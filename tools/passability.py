@@ -20,8 +20,9 @@ handlers read individually; see docs/logic-audit.md session #10 and
 docs/route-to-mind.md.)
 
 Usage: passability.py [route]   -- prints class histogram + spawn
-       area render, or BFS route stats for spawn -> (171,110) and
-       teleport landing (171,125) -> (171,110).
+       area render, or BFS route stats for spawn -> (171,110),
+       spawn -> Mind gate (118,121, class 30 admitted as goal),
+       and teleport landing (171,125) -> (171,110).
 Requires rop-original.gen in the repo root (git-ignored).
 """
 import struct, sys, os
@@ -71,12 +72,12 @@ def class_ok(cls, dx, dy):
         return dx == 0
     return False
 
-def edge_ok(x, y, dx, dy):
+def edge_ok(x, y, dx, dy, goal=None):
     nx, ny = x + dx, y + dy
     if not (0 <= nx < W and 0 <= ny < H):
         return False
     _t2, p2, c2, h2 = cell(nx, ny)
-    if not class_ok(c2, dx, dy):
+    if (nx, ny) != goal and not class_ok(c2, dx, dy):
         return False
     _t1, p1, _c1, h1 = cell(x, y)
     d = abs(h1 - h2)
@@ -84,16 +85,25 @@ def edge_ok(x, y, dx, dy):
         d -= 1
     return d < 4
 
-def bfs(src):
+def bfs(src, goal=None):
+    """BFS distances from src. When goal is given, stepping onto it is
+    admitted even if its class is not normally walkable (e.g. the
+    class-30 gate tile (118,121)); the height rule still applies."""
     from collections import deque
     seen = {src: 0}
     dq = deque([src])
     while dq:
         x, y = dq.popleft()
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            if (x + dx, y + dy) not in seen and edge_ok(x, y, dx, dy):
-                seen[(x + dx, y + dy)] = seen[(x, y)] + 1
-                dq.append((x + dx, y + dy))
+            if (x + dx, y + dy) in seen:
+                continue
+            if (x + dx, y + dy) == goal:
+                if not edge_ok(x, y, dx, dy, goal=goal):
+                    continue
+            elif not edge_ok(x, y, dx, dy):
+                continue
+            seen[(x + dx, y + dy)] = seen[(x, y)] + 1
+            dq.append((x + dx, y + dy))
     return seen
 
 if __name__ == '__main__':
@@ -102,6 +112,9 @@ if __name__ == '__main__':
         print('spawn (109,130): reachable', len(s),
               'cells; dist to east-cluster entry (171,110):',
               s.get((171, 110)))
+        sg = bfs((109, 130), goal=(118, 121))
+        print('spawn (109,130): dist to Mind gate (118,121),',
+              'class-30 admitted as goal:', sg.get((118, 121)))
         s2 = bfs((171, 125))
         print('teleport landing (171,125): reachable', len(s2),
               'cells; dist to (171,110):', s2.get((171, 110)),

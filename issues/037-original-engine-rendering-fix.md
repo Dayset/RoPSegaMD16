@@ -225,7 +225,7 @@ and only then decide whether there is a mechanism to fix.
 **Session #10 log (2026-11-09).** The road blocker is
 CLEARED: the route to Mind was solved from code and driven
 clean (docs/logic-audit.md §23.4, docs/route-to-mind.md —
-21 steps, gate tile (118,121), SAVE banked at (114,124)).
+24 steps as driven, gate tile (118,121), SAVE banked at (114,124)).
 The Academy of Sorcery's doorstep was reached and its banner
 read ("WELCOME TO THE CITY OF THE MIND, HOME OF THE WORLD
 FAMOUS ACADEMY OF SORCERY.", evidence s10-acad2 in the
@@ -237,7 +237,7 @@ watchpoints + $20A88/$11BD8 breakpoints through the Thalmus
 beat — remains unrun, exactly as scoped in session #9's
 verdict. **Gate still unmet: no patch built, none shipped.**
 Resume: restore rop9live/save-114124.eeprom (or
-save-970.eeprom), drive the 21-step route by day, enter the
+save-970.eeprom), drive the route by day (24 steps as driven from spawn; 7 steps from the (114,124) save via the 18-step BFS shortcut, grid-verified, live-untested), enter the
 Academy from the fountain plaza, and run the experiment
 inside; the Academy interior is also the largest untested
 location for the #021-follow-on Map purchase.

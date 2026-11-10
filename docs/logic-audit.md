@@ -2825,7 +2825,7 @@ live walks found it.
 - From spawn, **9,068 cells** are reachable. The direct east band
   (y ≈ 100–140) is solid from x ≈ 128 — ridge classes plus slope
   violations; no crossing anywhere in that band.
-- **The only route is a 335-step southern loop** (waypoints in
+- **The only route is a 334-step southern loop** (waypoints in
   `docs/route-to-mind.md`): west around the lake, south, east
   along y ≈ 175–192, north up x=120, east, north up x=155 and
   x=164 into the east town cluster (66 reachable cells in the
@@ -2890,15 +2890,21 @@ so the run restarted from the pristine 970 save. Corrections to
   rate in this view.
 - **Geography correction (supersedes §23.2's presumption).**
   Mind is the town immediately NE of spawn (§11.1), footprint
-  ≈ (113–127, 105–125); the 335-step southern loop leads to a
-  *different* east-coast city and was NOT driven. BFS
-  spawn→Mind-gate = **21 steps**: N×5 (109,125), E×2, N×1,
-  E×3 (114,124), N×1, E×6 (120,123), N×2 (120,121), then
-  W×1, N×1, W×2, S×1 onto the class-30 gate tile **(118,121)**
+  ≈ (113–127, 105–125); the 334-step southern loop leads to a
+  *different* east-coast city and was NOT driven. The driven
+  route to the Mind gate (debugger-verified leg endpoints) is
+  N×5 (109,125), E×2, N×1, E×3 (114,124), N×1, E×6 (120,123),
+  N×2 (120,121), then N×1, W×2, S×1 onto the class-30 gate
+  tile **(118,121)** — **24 steps** as driven (the record first
+  wrote 21 and the move list as first written summed to 25 with
+  the last leg backwards; corrected in docs/route-to-mind.md,
+  2026-11-10 — the W-first reading steps onto class-2 (119,121),
+  which the grid blocks). BFS-minimal spawn→gate is **18 steps**
+  via the south column (118,122), live-untested.
   ((121,121) itself is a standable class-6 tile beside it;
   (119,121)/(119,122) are class 2 and wall the direct row).
 - **The clean run (the one that counts):** camps to dawn
-  (HP 15→20), the 21-step route with an in-game SAVE banked at
+  (HP 15→20), the 24-step driven route with an in-game SAVE banked at
   (114,124), arrival in Mind with **gold 970 intact — no tax
   paid**: stepping *through* the south post's tiles in the
   overworld does not fire its event. Entry evidence:
@@ -2963,6 +2969,9 @@ so the run restarted from the pristine 970 save. Corrections to
   unreached and no watchpoint experiment ran — no patch, per
   the issue's trace-first gate.** Resume: restore
   save-114124.eeprom (114,124) or save-970.eeprom, drive the
-  21-step route by day, enter the Academy from the plaza,
+  route by day — 24 steps as driven from spawn, or the 18-step
+  BFS shortcut via the south column (7 steps from the (114,124)
+  save, grid-verified, live-untested) — enter the Academy from
+  the plaza,
   and run the census + $FF02A8 conversations inside (the
   Academy is also the largest untested seller location).

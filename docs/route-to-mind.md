@@ -3,9 +3,11 @@
 **Correction (session #10, live):** the town at the end of the
 southern loop below is a *different* east-coast city, not Mind.
 Mind is the town immediately NE of spawn (§11.1), and it was
-**reached live by a clean 21-step route** — see "Driven route"
+**reached live by a clean 24-step route** — see "Driven route"
 at the end of this file. The loop analysis stands as the solved
-route to the east-coast cluster.
+route to the east-coast cluster. (Correction, 2026-11-10: the
+session-#10 record first wrote 21 steps; the reconciliation at
+the end of this file shows 24 as driven, 18 BFS-minimal.)
 
 The east band is walled at ground level; the only foot route from
 spawn to the east-coast town cluster ($D1D00 point
@@ -16,7 +18,7 @@ town. Computed with `tools/passability.py` over the passability grid
 derived from FUN_0001C892 (see `docs/logic-audit.md` session #10 for
 the step/terrain model and its validation).
 
-## The route (335 steps, BFS-minimal; spawn → (171,110))
+## The route (334 steps, BFS-minimal; spawn → (171,110))
 
 Waypoints (close-view tile coordinates, x east / y south):
 
@@ -56,7 +58,7 @@ Terrain notes:
   direction-gated classes are used legally.
 - Provisioning: step costs are mode-1 defaults (food 3 / water 1),
   class 9 road = (1,1), class 19 = (6,7), plus slope delta/2 food.
-  The 335-step route costs on the order of 900–1,100 food. The
+  The 334-step route costs on the order of 900–1,100 food. The
   970-gold save's ~1,472 food (before camps) makes the clean run
   feasible but tight; walk roads (class 9) where the corridor
   offers them.
@@ -71,7 +73,7 @@ landing it is **13 steps to (164,119)** and **21 steps to
 (171,110)**, walking west then north along the town's south edge.
 A scratch-grant teleport + this short walk is a legitimate fallback
 for reaching Mind, and must be labelled grant-assisted, distinct
-from the clean 335-step run.
+from the clean 24-step run.
 
 ## Validation anchors
 
@@ -88,9 +90,11 @@ from the clean 335-step run.
 
 Mind's south gate is the class-30 tile **(118,121)**. BFS from
 spawn (tools/passability.py model, class 30 admitted as a goal
-tile) = **21 steps**, driven tile-exact with 400 ms holds
-(1 hold = 1 step; position verified by debugger reads after
-every leg):
+tile — `passability.py route` now prints this) = **18 steps**,
+via the south column (118,122); the driven route below took the
+longer eastern detour through (120,121) and is **24 steps** as
+driven, tile-exact with 400 ms holds (1 hold = 1 step; position
+verified by debugger reads after every leg):
 
 ```
 (109,130) spawn
@@ -101,7 +105,7 @@ every leg):
                          restores at the road with COMBAT kept)
 → N×1, E×6 (120,123)
 → N×2 (120,121)
-→ W×1, N×1, W×2 (118,120) (119,120) is class 10 (E/W-only),
+→ N×1, W×2 (118,120)    (119,120) is class 10 (E/W-only),
                          entered going west ✓; (119,121) and
                          (119,122) are class 2 — the direct row
                          south of the gate is walled
@@ -130,3 +134,39 @@ Hazards and traps (logic-audit §23.4 has the full record):
   post hides in a building south of the Academy courtyard
   ($FF0E98=$1E). Driven into (not restored into), a post
   charges once: pay, exit with C, step away.
+
+## Step-count reconciliation (2026-11-10 follow-up)
+
+The session-#10 record said "21 steps" in three places; none of
+the counts behind it is 21, and the record is corrected here
+rather than papered over. All figures below were recomputed
+from `tools/passability.py` against the shipped ROM
+(MD5 30c18fdbe2183f64702ae9f1a45d63f9):
+
+- **Driven route, 24 steps.** The debugger-verified leg
+  endpoints (109,125) → (114,124) → (120,123) → (120,121) →
+  (118,120) → (118,121) imply 5+6+7+2+3+1 = 24 moves. The move
+  list as first written summed to 25 and had the last leg
+  backwards: W×1 first steps onto class-2 (119,121), which the
+  grid blocks; the leg as driven must have been N×1, W×2 via
+  (120,120) → (119,120), which is also the only reading
+  consistent with the record's own note that (119,120) is
+  class 10 entered going west. Every step of the corrected
+  24-step route is grid-legal.
+- **BFS-minimal, 18 steps.** With the class-30 gate admitted
+  as a goal tile, BFS spawn → (118,121) = 18, via the south
+  column (118,124) → (118,123) → (118,122) → gate — 7 steps
+  from the banked (114,124) save. This is grid-verified only,
+  **live-untested**; it is the shortcut to try on the next
+  drive, not a claim about the drive already made. Note the
+  shipped `passability.py` did not admit class 30 at all, so
+  the "21" could not have come from the tool as shipped.
+- **Where 21 came from (probable).** The fallback section
+  above correctly gives 21 steps for teleport-landing →
+  (171,110); that 21 was most likely carried into the Mind
+  headline by mistake. The southern loop has the same kind of
+  slip: BFS spawn → (171,110) = **334 steps** (335 tiles
+  including spawn), corrected above from 335.
+- **What is unaffected:** arrival at the gate, gold 970
+  intact, and the banked (114,124) save are all live-verified
+  and stand; only the step counts were wrong.
