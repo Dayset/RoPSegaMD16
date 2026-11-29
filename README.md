@@ -7,11 +7,11 @@ USA/Europe, 1992, Naughty Dog — GM T-50176).
 
 Smooth isometric view — the fullscreen 10 MB build, Buc walking the Academy area (`make rom FEATURES=topdown --size 10m`).
 
-docs/demos/walk-academy8-outside-10s.mp4
+![Academy approach](docs/demos/walk-academy8-outside-10s.mp4)
 
 *Academy approach — harbour, docks and town square past the Academy, 10 s*
 
-docs/demos/walk-academy8-inside-10s.mp4
+![Academy classroom](docs/demos/walk-academy8-inside-10s.mp4)
 
 *Academy classroom (dest 156), 10 s — empty of NPCs: the warp in bypasses the real entry, so Thalmus and the five students never spawn*
 
