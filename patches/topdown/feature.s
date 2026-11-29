@@ -1399,23 +1399,23 @@ td_frame_go:
 	move.w	d1,TD_MAIN
 	move.w	FRAME,TD_LASTFR
 	tst.w	TD_VALID
-	beq.s	.bad
+	beq.w	.bad
 	cmpi.w	#$2400,SPRBASE
-	bne.s	.bad
+	bne.w	.bad
 	movea.l	GRIDPTR,a0
 	cmpa.l	TD_GRID,a0
-	bne.s	.bad
+	bne.w	.bad
 	move.w	MODE,d0
 	cmp.w	TD_MODE,d0
-	bne.s	.bad
+	bne.w	.bad
 	move.w	LOC,d0
 	cmp.w	TD_LOC,d0
-	bne.s	.bad
+	bne.w	.bad
 	move.w	d1,-(a7)
 	bsr.w	td_plane_check		; another screen owns the plane?
 	move.w	(a7)+,d1
 	tst.w	d0
-	bne.s	.bad
+	bne.w	.bad
 	move.w	#$8F02,VDP_CTRL
 	; menu open ($FF00AC): the world pauses under the game's own panels;
 	; blobs are taken off so they never sit on top of a panel
@@ -1423,9 +1423,19 @@ td_frame_go:
 	beq.s	.world
 	ifd	SIZE8M
 	addq.w	#1,TA_NMENU
+	cmpi.w	#$5A71,TA_ON		; pre-drawn view: the figures stay (an
+	bne.s	.mclr			; encounter's party showed nothing
+	lea	TD_LIST,a0		; under its question, #308), behind the
+	move.w	TD_NB,d0		; panels: low priority (the game's
+	bra.s	.mp1			; panel words have it)
+.mp:	andi.w	#$7FFF,4(a0)
+	addq.w	#8,a0
+.mp1:	dbra	d0,.mp
+	bra.s	.mkeep
+.mclr:
 	endif
 	clr.w	TD_NB
-	bsr.w	td_sprites
+.mkeep:	bsr.w	td_sprites
 	bsr.w	td_layers
 	tst.w	TD_ISO			; (iso: its own scroll)
 	bne.w	td_iso_scroll
