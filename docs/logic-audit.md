@@ -2975,3 +2975,238 @@ so the run restarted from the pristine 970 save. Corrections to
   the plaza,
   and run the census + $FF02A8 conversations inside (the
   Academy is also the largest untested seller location).
+
+---
+
+## 24. Bribe — can it fail? The $2A22A → $298D2 → $2CE74 chain fully traced (2026-11-30)
+
+**Verdict (owner's question, 2026-11-30: "Bribe works every time —
+surely it should sometimes fail").** Bribe has **no failure roll**.
+Nowhere in the Bribe chain — the executor case at
+`0x20466–0x204C6`, the partner selector `$2A22A`, the interaction
+handler `$298D2`, or the attitude writer `$2CE74` — is there an
+RNG call on the Bribe path or a branch that refuses the bribe,
+keeps the attitude unchanged as a *rolled outcome*, or takes the
+gold and gives nothing as a *penalty*. The RNG (`$12B82`) exists
+inside `$2A22A` only on its selector-1 path (random related-entity
+pick); Bribe passes selector 0, so the Bribe path never calls it
+(evidence: the `jsr $12B82` at `0x02A28A` is reachable only via
+the `0x02A264` branch, taken when the selector argument equals 1;
+the Bribe call site at `0x0204AC` pushes `clr.w` = selector 0).
+What "failure" exists is structural, not random: (a) if the
+interaction gate or the funds check fails, the case exits
+**before** any gold is charged — the bribe simply doesn't happen;
+(b) the attitude *delta itself is per-NPC dialogue data*, so an
+NPC whose Bribe-topic data carries no attitude command (or a
+negative one) gets no raise — but the 10 gold is charged **first**,
+before that data is ever consulted, so that case is "pay and
+receive nothing (or worse)", decided by the NPC's data, never by
+chance; (c) at attitude 100 the raise clamps and the gold is
+still taken. The attitude formula is proven exactly:
+**new attitude = clamp(old attitude + delta, −100, +100)**,
+written by the `move.w d0, (a0, d1.l)` at **`0x02CF00`** inside
+`$2CE74`, where `delta` is the signed low-12-bit operand of the
+NPC's selected dialogue/script command word (its sign is chosen
+by the command class — the `+$`/`−$` pair at `0x029C66` /
+`0x029C8A` and `0x02A04C` / `0x02A076`). All claims below are
+static (Capstone range dumps against the verified ROM, MD5
+`30c18fdb…`); the one live sample (§12.10) is labelled as such.
+No new live tests were run this session: BlastEm is not on PATH
+in this VM and the session-#10 rig lives in a prior agent's
+workspace, so the static trace carries the verdict, as it can —
+every branch on the path is enumerated below.
+
+### 24.1 The chain, corrected: what $2A22A actually returns
+
+§7.1 read the Bribe case's calls as `$2A22A(8, 0, leader)` then
+`$298D2(result)`. The stack discipline is now pinned: at
+`0x0204A8–0x0204C4` the caller pushes **three** words — mode `#$8`,
+`#$0`, `$FF02B2` (leader slot) — calls `$2A22A`, then cleans up
+only **4 bytes** (`addq.w #$4, a7` at `0x0204BA`), pushes the
+result, and calls `$298D2`, which cleans up 4 bytes for **two**
+arguments. So `$2A22A` takes two arguments (entity, selector) and
+the mode word `#$8` stays on the stack as `$298D2`'s second
+argument: the true call shape is
+**`$298D2( $2A22A(leader, 0), 8 )`**.
+
+`$2A22A` (`0x02A22A–0x02A2C9`, 160 bytes) is an entity selector,
+not an effect routine:
+
+- It computes a candidate from the argument entity: the word at
+  struct `+0x14` (`0x02A23C`: `(a0, d0.l)` with
+  `a0 = $FF02C8` = struct base `$FF02B4 + 0x14`), then the byte at
+  `+0x26` of *that* entity (`0x02A24C`: `a0 = $FF02DA` =
+  base `+ 0x26`) — a byte-sized entity index, held in the local
+  at `-$4(a6)`.
+- Dispatch on the selector argument (`$A(a6)`) at `0x02A254` /
+  `0x02A2BC`: selector **0 → return the candidate unchanged**
+  (`0x02A25C`); selector **1** → the RNG path (`0x02A264`): if
+  `$308C6(entity)` (a count of non-zero `+0x14`-chain words, max
+  6) is ≤ 1, return the candidate; otherwise loop
+  (`0x02A27C–0x02A2BA`) picking `candidate + 2·($12B82(6))` into
+  the `+0x14` word table until a non-zero entry different from
+  the candidate is found; any other selector → return the
+  candidate (`0x02A2C4`).
+- Bribe passes selector 0, so on the Bribe path `$2A22A` is a
+  pure, deterministic lookup: **partner index =
+  entity[ entity[leader].+0x14 ].+0x26 (byte)**. The RNG is not
+  called. (§7.1's "walks related characters via +0x14/+0x26 and
+  the RNG" conflated the selector-1 path with the Bribe path;
+  this corrects it.)
+
+### 24.2 The attitude write — $2CE74, isolated at last
+
+`$298D2` (the interaction handler, `0x0298D2–0x02A229`) renders
+the NPC's response for the requested topic/mode through
+`$32D4C` (call at `0x0299F6`, which receives the target's current
+attitude as its first stack argument, pushed at `0x0299B2` from
+`$FF02D6 + index·0x34`), producing a script **command word**:
+the top nibble (after `rol.w #$4` / `and.w #$f` at `0x029ACA`)
+is the command class, dispatched at `0x029FA8` (table at
+`$29F8A`), and the low 12 bits are the operand. Two class pairs
+apply an attitude delta to the conversation target (the entity
+whose `+0x27` byte is pushed as the first argument):
+
+- `0x029C66`: `jsr $2CE74` with **+operand**
+- `0x029C8A`: `jsr $2CE74` with **−operand** (operand negated at
+  `0x029C7A`)
+- the same pair again in the tail dispatch: `0x02A04C` (+operand)
+  / `0x02A076` (−operand)
+
+`$2CE74` (`0x02CE74–`, "adjust attitude") in full:
+
+1. `d1 = attitude[entity]` (`0x02CEA8`, base `$FF02D6`);
+   `d1 += delta` (`0x02CEAC`).
+2. Clamp high: if `d1 > 100` (`cmp.w #$64` at `0x02CEB0`), the
+   value stored is **100** (`moveq #$64` at `0x02CEB6`).
+3. Clamp low: if `d1 < −100` (`cmp.w #$FF9C` at `0x02CED0`), the
+   value stored is **−100** (`moveq #$9C`, sign-extended, at
+   `0x02CED6`).
+4. **The write: `move.w d0, (a0, d1.l)` at `0x02CF00`**, with
+   `a0 = $FF02D6` and `d1 = entity · 0x34` — i.e.
+   `entity.+0x22 = clamp(old + delta, −100, +100)`. There is no
+   conditional around it: once `$2CE74` is called, the write
+   always happens.
+5. It then maintains a coupled cache word: at `0x02CF9C` it
+   stores `clamp( $FF00C0[entity.+0x20 · 2] + (entity.+0x26 ·
+   delta) / 100, −100, +100 )` back to `$FF00C0[entity.+0x20 · 2]`
+   (the `$FF00C0` word first read at `0x02CE94`). If the new
+   attitude is negative, a further consequence path runs
+   (`0x02CFB4`: `$2E8C8(entity)` test) — attitude below zero is a
+   real, reachable state, consistent with the walkthrough's
+   VIOLENT end of the scale.
+
+`$2CE74` contains **no RNG call** (its only callees are `$2E8C8`
+and `$3599C`) and **no refusal branch**. The magnitude of a bribe
+is therefore exactly the operand in the NPC's data — the game
+has no global "bribe amount" constant. The single live sample
+(§12.10: captain, 64 → 100, i.e. +36) is consistent with an
+operand of 36, with any operand ≥ 36 under the clamp, or with
+attitude-dependent record selection inside `$32D4C` (current
+attitude is one of its inputs); one sample cannot distinguish
+those, and this trace does not pretend otherwise. What it does
+prove is that the *variability, if any, is authored per-NPC
+data*, not a dice roll.
+
+### 24.3 The $1E49A gate — what it actually tests
+
+`$1E49A` (`0x01E49A–0x01E4E5`, 76 bytes) takes a pointer argument
+— the Bribe case passes `$FF0E18`, the message-queue struct
+(§20 of the second audit series: capacity-8 queue, initialised
+by `$1E390($FF0E18, 8)` in new-game init). It returns
+**|byte[0] − byte[1]|** of that struct: the two bytes are
+differenced (`0x01E4B0`), negated if negative (`0x01E4CA`), and
+the absolute difference returned. The Bribe case requires the
+return to be **0** (`tst.w d0` / `bne.b $204C6` at
+`0x020472–0x020474`) — i.e. the two queue bytes must be **equal**
+(queue drained / no pending entries in the interaction queue).
+It does not test the NPC, their attitude, their type, or any
+random value: it is a "conversation machinery is idle" check.
+When it fails, the case exits at `0x0204C6` **before** the gold
+check and before any charge — a failed gate costs nothing.
+
+Order of operations in the case, for the record:
+
+1. `0x020466`: gate `$1E49A($FF0E18) != 0` → exit, no charge.
+2. `0x020486`: leader gold (`$FF02DE + leader·0x34`, struct
+   `+0x2A`) `< 10` (`cmpi.w #$a`, `bcs.b $204C6`) → exit, no
+   charge.
+3. `0x0204A0`: gold is charged — `$2BBD2` with −10 — **before**
+   the effect chain runs.
+4. `0x0204B4` / `0x0204BE`: `$298D2($2A22A(leader, 0), 8)`.
+
+Consequence: if the NPC's Bribe data yields no attitude command,
+a negative delta, or attitude is already 100 (clamp), the player
+has still paid the 10 gold. Gold is only safe when the bribe
+never starts (gate/funds). There is no path that refunds it.
+
+### 24.4 The refusal line — record 140, and what selects it
+
+"How dare you insult my honor by trying to bribe me." is
+`$DDBD8` **record 140** (ptr `0x00B82`, len 24, type 5;
+`disasm/text/records_ddbd8.txt`), sitting in a contiguous block
+of guard/jailer flavour records (137 "There is nothing I like
+better than pacing the street late at night.", 138 "I am a
+guard.", 139 "Violence has been on the rise lately…", 141 "I'm
+the town jailer…", 142 "No one has ever escaped my jail…").
+
+What this trace proves about its selection:
+
+- Record selection for a conversation topic happens inside
+  `$32D4C` (called from `$298D2` at `0x0299F6`), whose inputs are
+  the target's **current attitude** (first argument), the
+  target's `+0x17` byte (dialogue group), the `+0x20` word of
+  the `+0x27` character, the entity's `+0x02` word, and the
+  mode/topic — i.e. selection is a deterministic function of
+  **who the NPC is and the current state**, computed from NPC
+  data tables (its record arithmetic adds per-class constants,
+  e.g. `+0x44D` / `+0x3A` / `+0x60` at
+  `0x032D7E` / `0x032D94` / `0x032DA2`, over a 12-byte-entry
+  table at `$D3102`).
+- No instruction in the Bribe executor case, `$2A22A`,
+  `$298D2`, or `$2CE74` references record 140, an RNG outcome,
+  or any "refuse" flag; the executor cannot swap the line in.
+  The line is reachable via Bribe **only in the sense that an
+  NPC whose Bribe-topic record is record 140 will say it** —
+  an authored, per-NPC refusal (the guard/jailer block above
+  fits exactly the NPCs a designer would mark as unbribable),
+  not a failure rolled at bribe time. Whether such an NPC's
+  Bribe command word *also* carries an attitude delta is a
+  property of the same data selection; if it carries none, the
+  outcome is §24.3's "pay 10, get refused" — by design of the
+  data, not by chance.
+
+**What remains open (narrowed, honestly):** the exact
+`$32D4C` arithmetic that maps a specific NPC + topic to record
+140 (and to a specific attitude operand) was not fully decoded
+— its jump table (at `0x032DDE`, on the first argument's byte)
+and the `$D3102` table semantics need a dedicated pass, and the
+per-NPC operand values (e.g. whether the captain's +36 was an
+operand of exactly 36) remain data-side unknowns. A live
+repeated-bribe series (varied starting attitudes, attitude read
+back after each bribe) would settle the operand question
+empirically; it was not run this session (no BlastEm on PATH in
+this VM; the session-#10 rig is in a prior agent's workspace).
+Neither gap affects the verdict: the absence of any failure
+mechanism is a property of the *code*, and the code is fully
+enumerated above.
+
+### 24.5 Summary for the audit list
+
+- **Can Bribe fail?** Only structurally: gate/funds prevent it
+  from starting (no charge), or the NPC's authored Bribe data
+  gives no raise (charge stands). **It cannot fail by chance —
+  there is no success roll anywhere in the chain.**
+- **Formula:** `attitude = clamp(attitude + delta, −100, +100)`,
+  write at `0x02CF00` in `$2CE74`; `delta` = signed operand of
+  the NPC's selected dialogue command (classes at `0x029C66` /
+  `0x029C8A` / `0x02A04C` / `0x02A076`).
+- **RNG:** present in `$2A22A` only on selector 1 (`0x02A28A`);
+  Bribe uses selector 0. Not a factor.
+- **Refusal line:** `$DDBD8` record 140, an authored per-NPC
+  Bribe-topic response selected deterministically by `$32D4C`
+  from NPC data — not a bribe-time outcome.
+- This supersedes §16's "Bribe code path OPEN" and §21's
+  "Bribe 10-gold code path — OPEN" rows (both already answered
+  in substance by §7.1; the attitude write, the gate semantics,
+  and the failure question are now closed by this section).

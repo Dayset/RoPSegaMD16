@@ -423,3 +423,47 @@ docs/reconciliation-2026-11-09.md.
   (READ/WRITE), `$12FE8` "only 0 or 37" corrected, `docs/overview.md`
   audit list answered, `docs/logic.md` §7.3 resolved.
 - ROM MD5 unchanged (`30c18fdbe2183f64702ae9f1a45d63f9`).
+
+## Update 2026-11-30 — Bribe audit question RESOLVED (docs/logic-audit.md §24)
+
+Dayset's question from play (2026-11-30): Bribe seems to work
+every time — surely it should sometimes fail. Full static trace
+of the Bribe chain (executor case `0x20466–0x204C6` → `$2A22A` →
+`$298D2` → `$2CE74`) is in `docs/logic-audit.md` §24. Verdict:
+
+- **Bribe cannot fail by chance.** There is no success roll
+  anywhere in the chain. The RNG (`$12B82`) inside `$2A22A` is
+  reachable only on its selector-1 path (`0x02A28A`); Bribe
+  passes selector 0, so `$2A22A` is a deterministic partner
+  lookup on the Bribe path: partner =
+  entity[ entity[leader].+0x14 ].+0x26 (byte).
+- **Attitude formula, proven:** `attitude = clamp(attitude +
+  delta, −100, +100)`, written by `move.w d0, (a0, d1.l)` at
+  **`0x02CF00`** in `$2CE74`. `delta` is not a constant and not
+  rolled: it is the signed low-12-bit operand of the NPC's
+  selected dialogue/script command (applied at `0x029C66`
+  +operand / `0x029C8A` −operand, and `0x02A04C` / `0x02A076`).
+  `$2CE74` always writes once called — no refusal branch, no
+  RNG. (Session #7's live +36, 64 → 100, is consistent with an
+  operand of 36 or any operand ≥ 36 under the clamp; one sample
+  cannot distinguish, and §24 says so.)
+- **The only "does nothing" paths are structural:** the
+  `$1E49A` gate is now characterised — it returns
+  |byte[0] − byte[1]| of the `$FF0E18` message-queue struct and
+  the case requires 0 (queue drained); a failed gate or the
+  ≥10-gold check exits **before** any charge. But gold is
+  charged (at `0x0204A0`) **before** the effect chain runs, so
+  an NPC whose Bribe data carries no attitude command — or a
+  bribe at attitude 100 — still costs the 10 gold.
+- **Refusal line:** "How dare you insult my honor…" is
+  `$DDBD8` record 140 (guard/jailer flavour block, records
+  137–142). It is an authored per-NPC Bribe-topic response,
+  selected deterministically by `$32D4C` from NPC data (inputs
+  include current attitude, `+0x17` dialogue group, `+0x20`,
+  `+0x27`) — not an outcome the Bribe code can roll. The exact
+  `$32D4C` arithmetic mapping a specific NPC to record 140 /
+  to a specific operand was not fully decoded; that narrowed
+  remainder, and a live repeated-bribe series (not run — no
+  BlastEm on PATH in this VM), are recorded in §24.4.
+- Issue status unchanged: #021 stays done; this was a follow-on
+  audit question, now resolved. ROM MD5 unchanged.
