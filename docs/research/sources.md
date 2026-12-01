@@ -24,11 +24,18 @@ search results, full read still owed. Dead links are findings.
 | segagames.online — Rings of Power page | current | Embeds a YouTube playthrough (https://www.youtube.com/embed/8fjTHAd2wYs) — https://segagames.online/strategy/rings-of-power.html | background (visual reference only) |
 | gamecompanies.com — Rings of Power | current | "First released on 31 December, 1991" | background (release-date data point — see below; Dec 31 is a conventional placeholder date) |
 | VGFacts — Rings of Power | current | Release listed as December 31, 1991 — https://www.vgfacts.com/game/ringsofpower/ | background (same placeholder-date caveat) |
+| Pixelation forum — "Rings of Power (Genesis/Megadrive) World Map quest" (Helm) | thread from 2009 (OP last edited 2009‑09‑23); opened 2026‑11‑30 | Helm's thread (General Discussion board, read 23,215 times): he wanted a pixel-perfect full world map of the game's seamless world and asked for Genesis map-dumping help; a friend (Dai) dumped the map data and the stitched full overworld map was posted and discussed in-thread. This is the world-map work the Genesis Temple article credits ("the great people on the Pixelation forum (Helm above all)"), and that article's thanks link points to pixelation.org — https://pixelation.org/index.php?topic=9235.0 | **usable — thread FOUND (2026‑11‑30); closes the Pixelation item** |
+| World of Longplays (longplays.org) — "Remaining official Genesis/Mega Drive games" forum thread | posted 2025‑01‑26 by admin KAGE-008, last edited 2026‑11‑03; opened 2026‑11‑30 | The site's own tracker of official Genesis/Mega Drive games **not yet longplayed** explicitly lists "Rings of Power" among the remaining games — i.e. no World of Longplays longplay of the game exists. Searches of longplays.org and the World of Longplays YouTube channel surfaced no longplay page or video for the game (only a Crash Bandicoot 3 level named "Rings of Power", unrelated) — https://longplays.org/infusions/forum/viewthread.php?thread_id=15274&pid=41596 | **checked — no WoL entry exists as of 2026‑11‑30 (negative finding, from the site's own list); closes the World of Longplays item** |
+| Hardcore Gaming 101 | checked 2026‑11‑30 | **No HG101 article or entry on the game exists.** Domain-restricted searches (`site:hardcoregaming101.net "Rings of Power"` and variants) return only incidental mentions: one passing line in the Crash Bandicoot article ("formerly known for … *Rings of Power*, forever immortalized as 'that game where you can make the woman in the intro show her breasts'" — verified by opening the article) and a Tolkien-lore use of the phrase on an old Castlevania mythology mirror page. HG101's alphabetical article index was also consulted (G–K pages read live; the letter-R filter could not be rendered on 2026‑11‑30 because the site was mid server-migration and returned a maintenance page) | **checked — no HG101 entry exists as of 2026‑11‑30 (negative finding); closes the HG101 item** |
 
 ## Checked and NOT yet usable / still owed
 
 Updated 2026-11-09 (continuation session) — searches re-run for
 every item below; status changes from the first session noted.
+A further pass on 2026-11-30 closed the last three open items
+(Hardcore Gaming 101, the Pixelation/Helm thread, and World of
+Longplays) — see the RESOLVED notes in the bullets below and
+the new table rows above.
 
 - **Sega-16** — FOUND and read (see table): review of
   2011‑04‑25, score 4/10, "Released: 1991". Was OPEN, now
@@ -43,6 +50,12 @@ every item below; status changes from the first session noted.
   surface** in dedicated searches — recorded as not surfaced,
   still OPEN for that specific source; the item's visual-
   reference purpose is served by the YouTube finds.
+  **RESOLVED 2026‑11‑30:** no World of Longplays longplay of
+  the game exists — longplays.org's own "Remaining official
+  Genesis/Mega Drive games" tracker (admin KAGE-008, last
+  edited 2026‑11‑03, opened and read in full) explicitly lists
+  Rings of Power among the games **not yet longplayed** (see
+  table). **Closed as a negative finding.**
 - **Pixelation forum world-map thread (Helm)** — the thread
   itself did NOT surface in searches ("Pixelation forum Rings
   of Power world map Helm", "wayofthepixel.net Rings of Power
@@ -58,6 +71,17 @@ every item below; status changes from the first session noted.
   the same article: NTSC copies bundled a walkthrough in the
   manual's appendix; the author published a walkthrough with
   manual scans in 2004.)
+  **RESOLVED 2026‑11‑30: the thread is FOUND** —
+  https://pixelation.org/index.php?topic=9235.0, "Rings of
+  Power (Genesis/Megadrive) World Map quest" (General
+  Discussion; OP last edited by Helm 2009‑09‑23; read 23,215
+  times). Opened and read: Helm asked for map-dumping help to
+  build a pixel-perfect full world map; Dai dumped the map
+  data and the stitched overworld map was posted/discussed
+  in-thread. Route in: the Genesis Temple article's thanks
+  section links "Pixelation" to pixelation.org, and the thread
+  is live on the current forum. **Closed — usable (see
+  table).**
 - **Hardcore Gaming 101** — searched again ("Hardcore Gaming
   101 Rings of Power Sega Genesis", `"hardcoregaming101" Rings
   of Power`, plus a podcast/ranking query): **no HG101 article
@@ -66,6 +90,21 @@ every item below; status changes from the first session noted.
   included a small feature on nudity in early video games —
   not a Rings of Power article. Recorded honestly as not
   found. **OPEN.**
+  **RESOLVED 2026‑11‑30: no HG101 entry exists.** Re-checked
+  with domain-restricted searches
+  (`site:hardcoregaming101.net "Rings of Power"`, plus
+  name/domain variants): the only hits are incidental mentions
+  — one passing line in the Crash Bandicoot article (opened
+  and verified: RoP named only as a former Naughty Dog title
+  "forever immortalized" by the intro Easter egg) and a
+  Tolkien-lore use of the phrase on an old Castlevania
+  mythology mirror page. HG101's alphabetical article index
+  was also consulted (G–K pages read live 2026‑11‑30; the
+  letter-R filter returned the site's server-migration
+  maintenance page that day, so the R page itself could not
+  be rendered). **Closed as a negative finding: no HG101
+  article/entry on Rings of Power exists as of 2026‑11‑30
+  (see table).**
 - **eeggs.com** — the intro easter egg is corroborated by
   MobyGames + DualShockers (existence noted, per the issue no
   detail needed). eeggs itself not fetched. Partially checked.
