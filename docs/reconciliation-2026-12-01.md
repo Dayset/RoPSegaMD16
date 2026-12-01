@@ -85,6 +85,31 @@ statements stand with their dates, listed in §3 below.
   general merchant case. Neither text was altered; a decisive
   check would run both models over all merchant templates and
   compare winners against live picks.
+  **RESOLVED 2026-12-01 (later) — the decisive check was run and
+  the branch model is correct for the general merchant case.**
+  Both models were run head-to-head over all 200 kind-1 templates
+  × 6 attitudes (−100…+100) × both state conditions = 2,400 cases
+  (main model re-implemented from `docs/logic.md` §3.6; branch
+  model = `tools/bribe_selection.py` full $331A4 scoring).
+  Branch winner RNG-proof (margin > 0x3FF): 2,388/2,400 (99.5%).
+  Main model predicts an RNG tie in 2,376/2,400 — it omits
+  $331A4's score2 specificity gate and the byte-key/state
+  eligibility bits, so its "ties" are a model-completeness gap.
+  Merchant templates 0–39: entry 20 (+50) wins 468/480, entry 19
+  (delta 0) 12/480 (template 1 only). All three live picks match
+  the branch model deterministically (captain tpl 43 att 64 →
+  entry 20, margin 0x10000; main live tests npc02==0 → entry 20,
+  npc02==1 → entry 19); under the main model the first two are
+  each ~1/11 by RNG (~0.8% jointly). No mode-0x33 fallback fired;
+  no attitude dependence. **Caveats kept:** template 1's entries
+  18/19 tie exactly (margin 0) but both give delta 0, so the one
+  true coin flip changes nothing; template 193 is the single
+  condition-dependent case (entry 548's byte+5 = 0xFF is a live
+  RAM state condition, `$2C8F2(...) == 0` — if it fails, branch
+  picks entry 20 (+50), main still picks 548; no live Bribe of
+  template 193 observed). C1 is therefore resolved for 199/200
+  templates. A short resolution note was also added at
+  `docs/logic.md` §3.6; neither line's original text was altered.
 - **C2 — Gems sell price 428.** Branch line (`docs/logic.md`
   open-list item 4; #007 summary): "impossible under `$2EA92` —
   guide wrong, or a different sell path". Main line (resolved live

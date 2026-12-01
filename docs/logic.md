@@ -783,7 +783,30 @@ mod 0, no merchant):
   ends combat instead of changing attitude. The +4/+5-byte match flags do not
   discriminate for a typical merchant (most templates have
   +0x17 = 0, so the +4-byte flag is skipped; record+5 is 0x00
-  while the attitude index is non-zero). **Delta mechanism
+  while the attitude index is non-zero).
+
+  [Resolution of the C1 disagreement, 2026-12-01 (later): the
+  head-to-head check named in docs/reconciliation-2026-12-01.md
+  was run — this section's model vs the branch line's full
+  $331A4 scoring (tools/bribe_selection.py), over all 200 kind-1
+  templates × 6 attitudes × both state conditions (2,400 cases).
+  The branch model's winner is RNG-proof (deterministic margin
+  > 0x3FF over the 0..1023 tie-break) in 2,388/2,400 cases; for
+  merchant templates 0–39 the winner is entry 20 (+50) in 468/480
+  cases and entry 19 (delta 0, template 1 only) in 12. This
+  section's model predicts an RNG tie in 2,376/2,400 cases
+  because it omits $331A4's score2 specificity gate and the
+  byte-key/state eligibility bits — a model-completeness gap,
+  not observed randomness. All three live picks match the branch
+  model deterministically; under this section's model the first
+  two would each be ~1/11 by chance (~0.8% jointly). So for a
+  typical merchant the Bribe delta IS a single number: +50. The
+  only exact tie (template 1, entries 18/19) has delta 0 on both
+  sides, so its coin flip changes nothing. One condition-dependent
+  exception stands: template 193 (entry 548 carries a live RAM
+  state condition) — no live Bribe of template 193 has been
+  observed. Full results: docs/reconciliation-2026-12-01.md §3 C1.]
+  **Delta mechanism
   confirmed LIVE (2026-11-10, `.scratch023/`, 6/6, test ROM
   `d4a75f32562e6f3732ae0ec74df34b97`):** `$02CE74` called directly
   with a known merchant struct (char 5, +0x20=7) and a known delta
