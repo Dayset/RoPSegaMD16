@@ -467,3 +467,34 @@ of the Bribe chain (executor case `0x20466–0x204C6` → `$2A22A` →
   BlastEm on PATH in this VM), are recorded in §24.4.
 - Issue status unchanged: #021 stays done; this was a follow-on
   audit question, now resolved. ROM MD5 unchanged.
+
+## Update 2026-11-30 (later) — Bribe selection decoded (docs/logic-audit.md §25)
+
+The §24.4 data-side remainder is closed. `$32D4C` topic
+selection runs `$331A4` over the 1005×12-byte table at
+`$D3102` (scoring fully decoded in §25.2; implemented in
+`tools/bribe_selection.py`). Bribe findings:
+
+- **The captain's operand is 50, not 36.** Template 43 is
+  the unique kind-1 template with `+0x20` word == 14
+  (§12.10's captain); his Bribe selection is the generic
+  entry 20 (record 116, command `0x1032` = +50), and
+  64 + 50 clamps to the observed 100. (His §12.10 reply
+  line does not match record 116 — flagged in §25.4 as a
+  narrowed remainder; the numbers match uniquely.)
+- **Record 140 (the refusal) is selected exactly by
+  dialogue-group byte `+0x17` == 2** — the `$CECF0`
+  encounter records 62–65, 67, 70, 72, 156. No attitude
+  command; its class-3 operand-1 command fires a hostile
+  reaction instead. No kind-1 template has group 2.
+- **Per-group Bribe values:** generic NPCs +50 (entry 20);
+  group 23 → +99 (entry 75); group 20 → +15 (entry 603);
+  group 2 → refusal (entry 44); templates 1 / 194 / 86 and
+  the state-conditional templates 76 / 193 get special
+  lines with no raise.
+- **No attitude dependence, repeat bribes pay out:** all
+  11 topic-8 entries skip the attitude range test, so the
+  same delta applies every bribe until the 100 clamp —
+  including at attitude 100, where the same entry is
+  selected and the 10 gold is still charged for nothing.
+  "Bribe to WORSHIPFUL" is the shipped behaviour, by data.

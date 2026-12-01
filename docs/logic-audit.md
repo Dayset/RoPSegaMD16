@@ -3191,6 +3191,13 @@ Neither gap affects the verdict: the absence of any failure
 mechanism is a property of the *code*, and the code is fully
 enumerated above.
 
+**Resolved in §25 (2026-11-30, later):** the `$32D4C` / `$331A4`
+selection arithmetic is now fully decoded and implemented in
+`tools/bribe_selection.py`. The captain's operand is **50**
+(the observed +36 is 50 cut by the 100 clamp), and record 140
+is selected exactly by dialogue-group byte `+0x17 == 2`. See
+§25 for the per-NPC Bribe table and the repeat-bribe answer.
+
 ### 24.5 Summary for the audit list
 
 - **Can Bribe fail?** Only structurally: gate/funds prevent it
@@ -3210,3 +3217,275 @@ enumerated above.
   "Bribe 10-gold code path — OPEN" rows (both already answered
   in substance by §7.1; the attitude write, the gate semantics,
   and the failure question are now closed by this section).
+
+## 25. Bribe selection decoded — $32D4C / $331A4 and the $D3102 table (2026-11-30)
+
+This section closes the data-side remainder left open in
+§24.4: the exact arithmetic by which an NPC + topic becomes a
+`$DDBD8` record and a pair of script command words. It is
+implemented and validated by `tools/bribe_selection.py`, which
+runs the decoded selection over the ROM's actual tables.
+
+### 25.1 $32D4C — two-level dispatch
+
+`$298D2` calls `$32D4C` at `0x0299F6`. Argument frame (callee
+offsets): `$8` flag word (byte at `$9`; Bribe passes 3 — it is
+3 whenever `$298D2`'s entity argument is ≥ 0, else 5), `$A`
+mode/topic (byte at `$B`; Bribe = 8), `$C` target's `+0x02`
+word, `$E` the `+0x20` word of the entity indexed by the
+target's `+0x27` byte, `$10` target's `+0x17` byte (dialogue
+group), `$12` that same `+0x27` entity's current attitude,
+`$14` the `$FFBB86` text buffer, `$18` a 6-byte out-buffer.
+(The caller under-cleans the stack — it frees `0x14` of the
+`0x1C` bytes pushed — which is how §24.2's "leftover mode
+word" reaches `$298D2`'s other call; it does not affect the
+values above.)
+
+- **Mode `0xB` (direct record fetch)** — taken at `0x032D5E`.
+  The `+0x02` argument is written to out-buffer+4, then the
+  flag byte dispatches through the jump table at **`0x032DDE`**
+  (base `0x032DFA`; words `0002 FF8E FF96 FFA4 FF80 FFA4`):
+  flag 0 → return with no record set; flag 1 → record =
+  `+0x02`; flag 2 → record = `+0x02 + 0x3A`; **flag 3 →
+  record = `+0x02 + 0x60`**, and the `$D3102[+0x02]` entry's
+  words +8/+0xA are copied into the out-buffer; flag 4 →
+  record = `+0x02 + 0x44D`; flag 5 → same as flag 3. **This
+  explains the per-class constants §24.4 spotted**
+  (`+0x44D` at `0x032D7E`, `+0x3A` at `0x032D94`, `+0x60` at
+  `0x032DA2`): they are record-index bases for the mode-0xB
+  direct-lookup path only — different "classes" of caller ask
+  for the same authored line in different record banks. They
+  play no part in topic (Bribe) selection. Class-0 command
+  words in `$298D2` (`0x029F32` / `0x029FE0`) chain back into
+  this path: a command of class 0, operand N re-fetches entry
+  N's record (N + 0x60) and command words.
+- **Mode ≠ 0xB (topic selection)** — dispatch on the flag
+  byte at `0x032E9E`, table at `0x032E92` (base `0x032EAE`;
+  words `FFD6 FF5C FF72 FF8C FFC6 FF86`): flag 0 → fatal-error
+  trap `$12FA0(0x46)`; flag 1 → `$32F5E` (scans the 58×6-byte
+  table at `$D2EC2` for a (`+0x02`, `+0x20`) pair); flag 2 →
+  `$33136`; **flag 3 → `$331A4` with boolean argument 0**;
+  flag 4 → `$337D0`; flag 5 → `$331A4` with boolean 1.
+  **Bribe (flag 3, mode 8) therefore runs `$331A4(bool=0)`.**
+- Either way, the epilogue at `0x032EB0` extracts the chosen
+  record from `$DDBD8` via `$13654` and decodes its text into
+  `$FFBB86` (byte `0x26` '&' terminates a segment). `$298D2`
+  queues that text (`$26B58`) and executes the two command
+  words the selection left in the out-buffer: word +0xA first
+  (dispatch table at `0x029F8A`), then word +8 (tail dispatch
+  at `0x02A20A`) — unless the first word's case set the
+  `-$C(a6)` stop flag (the attitude classes 1/11 do, at
+  `0x029C68` / `0x029C8A`), in which case the second word is
+  suppressed (test at `0x29FCA`).
+
+### 25.2 $331A4 — the selection arithmetic over $D3102
+
+`$331A4` scans all **1005 entries × 12 bytes at `$D3102`**
+(loop bound `0x3ED` at `0x336C2`; every entry is nonzero in
+the ROM). Entry layout: word+0 = topic, word+2 = identity
+key, byte+4 = dialogue group, byte+5 = partner-`+0x20` key /
+state-condition class, byte+6/byte+7 = attitude range
+max/min, word+8 and word+0xA = the two command words. For
+each entry it computes two scores; the winner must be
+eligible, have score1 ≥ the best score1 so far (later index
+wins exact ties; initial best 0 / index −1), and satisfy
+score2 ≤ score1:
+
+- **score1** (`-$1E(a6)`):
+  - `+0x4000` identity match on word+2: if signed word+2 <
+    `0x800`, match iff word+2 == target `+0x02` and `+0x02`
+    ≠ 0; else match iff (word+2 − `0x800`) == the *current
+    conversation NPC's* `+0x02` (read via `$FF02A0` at
+    `0x03321A`), the target's `+0x02` ≠ 1, and that value
+    ≠ `0xFF`.
+  - `+0x10000` topic match: word+0 == mode and mode ≠ 0.
+  - `+0x2000` if both byte keys match, `+0x1000` if exactly
+    one: byte+5 == partner `+0x20` byte (argument ≠ 0), and
+    byte+4 == target `+0x17` byte (argument ≠ 0, and byte+5
+    outside `0xFA..0xFD`).
+  - `+0x8000` if byte+5 ≥ `0xFA` and its state condition
+    holds (dispatch table at `0x0334CA`, base `0x0334EC`):
+    FA: `$FFC326` flag bit byte+4 == 0; FB: == 1; FC: flag
+    bit byte+4+`0xA1` == 0; FD: == 1; FE:
+    `$2C8F2(leader, word+8 & 0xFFF)` ≠ 0; FF: == 0 (flag
+    tests via the bit reader `$2B656`). If the condition
+    fails the entry is **ineligible**, not merely unscored.
+    Entries with byte+5 < `0xFA` need no condition.
+  - `+0x800` if the current attitude is in range: byte+7 ==
+    `0x6F` (111) skips the test entirely; otherwise the
+    entry is eligible only if signed byte+7 ≤ attitude ≤
+    signed byte+6 (compares at `0x033522` / `0x03353A`).
+    Out of range = ineligible.
+  - Finally, if score1 > 0, score1 += `$12B82(0x400)` — a
+    random 0..1023 tie-break. Every deterministic bit is a
+    multiple of `0x800`, so the RNG can only flip exact
+    deterministic ties; a margin > `0x3FF` is RNG-proof.
+- **score2** (`-$22(a6)`, a specificity measure): word+2 ≠ 0
+  → `0x4000`; word+0 ≠ 0 → `0x10000`; byte+5 ≥ `0xFA` →
+  `0x8000`; 0 < byte+5 < `0xFA` → byte+4 ≠ 0 ? `0x2000` :
+  `0x1000`; byte+5 == 0 → byte+4 ≠ 0 ? `0x1000` : 0;
+  byte+5 in `0xFE..0xFF` with byte+4 ≠ 0 → a further
+  `0x1000`. (The boolean-1 path additionally applies a
+  `$FFB00A` seen-list veto; Bribe uses boolean 0 and never
+  touches it.)
+- **Result:** record index = winning entry + `0x60`
+  (`0x03373C`); out-buffer[0] = entry word+8, [2] = entry
+  word+0xA, [4] = entry index. If no entry wins, `$331A4`
+  recurses once with **mode `0x33`** (same NPC fields) — the
+  generic fallback. Its canonical entry is #24 (word+0 =
+  `0x33`, all keys 0, both command words `0xF000` no-ops) →
+  record 120, "I have nothing more to say on that topic." —
+  the line a topic with no authored response produces.
+
+Side note: `$331A4`'s prologue sets `$FF02A2` bit 3 when the
+mode is 8/9/`0x34`/`0x37`/`0x2E` and `+0x02` ≠ 1, and again
+after a win whose word+0xA class is `0xA`, or class 3 with
+operand 9 — a "topic produced a special response" marker,
+not a success/failure flag.
+
+### 25.3 The Bribe entries — the whole topic-8 set
+
+Only **11 of the 1005 entries have word+0 == 8**. Every one
+has byte+7 == `0x6F` — **no Bribe entry uses the attitude
+range test at all** (see §25.5). Keys: `id` = word+2 form
+(plain = target `+0x02`; `0x800+n` = current-NPC `+0x02`
+== n), `grp` = byte+4, `cond` = byte+5 state class.
+
+| entry | record | keys | word+0xA (runs first) | word+8 | attitude Δ |
+|---|---|---|---|---|---|
+| 18 | 114 "Pssst! How about 10 gold?" | id 1 | F000 no-op | F000 no-op | 0 |
+| 19 | 115 "Would you do me a favor for 10 gold?" | id 1 | F000 no-op | F000 no-op | 0 |
+| 20 | 116 "Thanks." | — (generic) | **1×032 = +50** | F000 no-op | **+50** |
+| 44 | 140 "How dare you insult my honor…" | grp 2 | 3×001 (see §25.4) | F000 no-op | 0 |
+| 75 | 171 "Thanks, the town appreciates your support." | grp 23 | **1×063 = +99** | 9×00A (suppressed) | **+99** |
+| 176 | 272 "Well … I doubt if anyone will miss a few gold pieces … go on in." | id 0x800+76, grp 16, cond FA (flag bit 16) | C×010 (class 12) | 3×008 | 0 |
+| 189 | 285 "The oasis is to the west of Division…" | id 0x800+86 | F000 no-op | 0×0BE (chain to entry 190) | 0 |
+| 438 | 534 "Here you go, one nice plump dove." | id 0x800+0x100, grp 18, cond FC | 6×356 (item case) | C×112 | 0 |
+| 548 | 644 "Thanks. The Knights told me … Carl. Here's his card." | id 193, cond FF | 6×45D (item case) | F45D | 0 |
+| 550 | 646 "Talk to Mean Dean at the Lobotomy Club…" | id 194 | F000 no-op | F000 no-op | 0 |
+| 603 | 699 "Thank you for the donation of 10 gold." | grp 20 | **1×00F = +15** | F000 no-op | **+15** |
+
+Per-NPC outcomes for shipped NPC data (kind-1 templates at
+`$CF1AC`: `+0x02` = template index, `+0x17` = template
+byte+3, per the spawner trace at `0x023D2E` / `0x023D86`;
+`tools/bribe_selection.py table`):
+
+- **Generic +50 (entry 20):** every kind-1 template except
+  the special cases below — 193 of the 199 templates with a
+  static `+0x20` (template word+0xC == `0x24` defers to
+  `$FFC408` and is excluded). No shipped kind-1 template
+  carries dialogue group 2, 20, or 23, so entries 44/75/603
+  never fire for kind-1 NPCs.
+- **Pay 10, get a line, no raise:** template 1 (entries
+  18/19 — identical keys and scores, `0x14000`; the per-entry
+  RNG tie-break makes records 114/115 a genuine coin flip,
+  the one place chance enters Bribe at all, and it changes
+  only the flavour line); template 194 (entry 550);
+  template 86 (entry 189, when he is the conversation NPC).
+- **State-dependent:** template 76 → entry 176 while
+  `$FFC326` flag bit 16 is 0, else the generic entry 20
+  (+50); template 193 → entry 548 while
+  `$2C8F2(leader, 0x45D)` == 0, else entry 20 (+50). Both
+  verified both ways in the tool.
+- **Groups 2 / 23 / 20 exist only in the `$CECF0`
+  encounter/character records** (kind-4 spawn path; `+0x17`
+  = record byte+3, written at `0x023FE2`): group 2 =
+  records 62–65, 67, 70, 72, 156 (all `00 01 xx 02 02 xx`);
+  group 23 = record 32; group 20 = records 38, 39. For
+  those, entries 44 / 75 / 603 win with score `0x11000`
+  (topic + group key), RNG-proof, and — their byte+5 keys
+  being 0 — independent of the partner `+0x20` argument.
+
+### 25.4 Record 140 and the captain's operand — both settled
+
+**Record 140** is selected iff the target's dialogue-group
+byte `+0x17` == **2** (and no identity-keyed Bribe entry
+outranks it — none of the group-2 records' `+0x02` values
+collide with entries 18/19/548/550). Its command word is
+class 3, operand 1 → sub-dispatch at `0x029DB4` (table
+`0x029DA0`) → case at `0x029CD6`: calls
+`$3599C(leader, leader.+0x29 byte)` and sets `$FFB08A =
+0xFF`, `$FF009C = -1`, clears `$FF00AC` — a hostile-act
+response (the offended character acts), **not** an attitude
+command: bribing a group-2 character costs the 10 gold
+(charged at `0x0204A0` before selection, §24.3) and buys a
+refusal plus that reaction. Validation (b) below reproduces
+the selection from the ROM tables.
+
+**The captain's operand is 50, not 36.** Session #7's
+captain (§12.10: slot 6, own `+0x20` = 14, attitude 64 →
+100) matches exactly one kind-1 template: **template 43**
+is the only one of the 200 whose word+0xC == 14 (raw
+`0016 0040 0040 0000 0000 0000 000E 0100 0028 2805 3004
+6301`; dialogue group byte+3 = 64, `+0x25` byte = 0 — not a
+shopkeeper, consistent with §12.13/§14). Running the decoded
+selection for template 43 (mode 8, `+0x02` = 43, group 64,
+partner `+0x20` byte 14, attitude 64) selects **entry 20 →
+record 116 "Thanks.", command `0x1032` = class 1, operand
+50 → Δ +50**, score `0x10000`, RNG-proof, identical under
+both state-condition settings. 64 + 50 = 114 → clamped to
+100: the live "+36" is a +50 operand cut by the clamp —
+the ≥36 branch of §24.4's alternative. One honest
+discrepancy: §12.10 quotes the captain's reply as the
+"nothing more to say" line (record 120), but entry 20's
+record is 116 ("Thanks."). The gold and attitude numbers
+match entry 20 uniquely and exactly; record 120 is the
+mode-`0x33` fallback line, so the quoted reply most
+plausibly belongs to another topic selection in the same
+multi-topic conversation. Flagged as a narrowed remainder
+(a live re-run reading the selected record would confirm),
+not silently overridden.
+
+### 25.5 Attitude dependence and repeat bribes
+
+**Selection never depends on current attitude for Bribe.**
+All 11 topic-8 entries skip the range test (byte+7 ==
+`0x6F`), and no other score term reads the attitude
+argument. Verified computationally for the captain: the
+winner is entry 20 (Δ +50) at **every** attitude from −100
+to +100. Consequently:
+
+- **Repeat bribes keep paying out.** Each Bribe re-runs the
+  same selection and applies the same delta until the
+  `$2CE74` clamp pins attitude at 100. The walkthrough's
+  "bribe to WORSHIPFUL" is exactly this: two generic bribes
+  (+50, +50) take any NPC from ≤ 0 to the cap.
+- **A second bribe at attitude 100 changes nothing but
+  still costs 10 gold:** the captain at attitude 100
+  selects entry 20 again (+50 → clamped to 100). There is
+  no high-attitude refusal entry for any shipped group —
+  record 140's group-2 refusal fires at *every* attitude,
+  including −100, because it is keyed on identity, not on
+  attitude.
+
+### 25.6 Validation — `tools/bribe_selection.py`
+
+The tool parses `$D3102` and `$CF1AC` from the ROM,
+implements §25.2 exactly (boolean-0 path; state conditions
+parameterised), and reproduces:
+
+- **(a) the captain case:** `bribe_selection.py captain` —
+  one candidate template (+0x20 == 14): template 43; winner
+  entry 20, record 116, Δ +50 at attitudes 64 and 100,
+  under both condition settings.
+- **(b) record 140:** `bribe_selection.py record140` shows
+  no kind-1 template selects it (no group-2 kind-1 NPCs
+  exist), and a direct run with group 2 (e.g. `+0x02` = 62,
+  the first `$CECF0` group-2 record) selects entry 44 →
+  record 140, score `0x11000`, RNG-proof, Δ 0. Group 23 →
+  entry 75 (Δ +99) and group 20 → entry 603 (Δ +15)
+  reproduce the same way.
+
+**Remainder (narrowed, not findings):** the two
+state-conditional winners (entries 176/548) depend on live
+`$FFC326` / `$2C8F2` state that a static pass cannot fix;
+the entries-18/19 tie is a true coin flip by design; the
+captain's template-43 identification rests on the unique
+kind-1 `+0x20` match plus the exact clamp arithmetic (his
+§12.10 reply line does not match record 116 — see §25.4);
+kind-4 `+0x20` is computed by `$31958`, so group-2/20/23
+outcomes are validated at the selection level (their
+winners are provably `+0x20`-independent). No live
+repeated-bribe series was run; none is needed — the
+selection function's attitude-independence is a property
+of the decoded arithmetic and the shipped table bytes.
