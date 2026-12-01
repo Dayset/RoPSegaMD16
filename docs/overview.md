@@ -259,6 +259,53 @@ marked unknown are the #015–#017 work.
 5. Ship as `patches/<name>.ips` + description + before/after.
    Original ROM is never committed and never modified in place.
 
+## Reception & release history (#036)
+
+Rings of Power shipped in early 1992 (ROM header `1992.JAN`;
+some databases list 1991 — unresolved). Contemporary reviews
+were split, and all four below are verified against the actual
+magazine scans — full sourcing, category scores and substance
+in `docs/research/reception.md` (§1–§1c):
+
+- **GamePro** (Feb 1992, issue 31, p.52, Earth Angel) —
+  **21/25** (Graphics 4, Sound 4, Gameplay 3, FunFactor 5,
+  Challenge 5): "a must for video adventurers"; praised the
+  unique isometric view/battles and "terrific" music, faulted
+  choppy scrolling and the steep learning curve.
+- **MegaTech** (Apr 1992, issue 4, pp.29–31) — **49%**:
+  controls "extremely awkward", combat so difficult early
+  encounters are near-guaranteed losses, navigation hard;
+  verdict: give it a miss.
+- **VideoGames & Computer Entertainment** (Mar 1992, issue 38,
+  pp.52+56, Howard H. Wen) — **6/10** (Sound/Music 6, Graphics
+  8, Playability 6): an engrossing, intriguing adventure in the
+  Ultima tradition with a Populous-like isometric look and a
+  world of daunting magnitude; the diagonal movement control
+  deflates the enjoyment fast, and the music-off function only
+  silences the music until you enter a building — the same
+  defect this repo's music-off patch fixes.
+- **Mean Machines** (Mar 1992, issue 18, pp.84–85, Radion
+  Automatic & Julian Rignall) — **41%** (Presentation 80%,
+  Graphics 64%, Sound 31%, Playability 42%, Lastability 60%):
+  a deep, playable RPG's ingredients wasted by a shoddy, slow,
+  dull, frustrating implementation — instant-death combat,
+  unresponsive, jerky movement, graphics and sound that drop
+  off after the intros.
+
+The recurring criticisms across the reviews are the controls,
+jerky scrolling, slow and cryptic gameplay, and an unmarked
+map with no quest journal; the recurring praise is the scope,
+ambition and presentation. Retrospective, kept separate:
+Sega-16 (2011) scored it **4/10**.
+
+Sales: the expensive 1 MB + serial-EEPROM cartridge sold out
+its first run and EA never restocked or reprinted it. The
+"best-selling used Genesis game" claim rests on Rubin's
+account alone — no second source was found. A "~50,000 units"
+figure circulates in community posts; it is unverified, do not
+cite it. Its reputation since is that of an ambitious, opaque,
+cult RPG — Naughty Dog's first console game.
+
 ## Open questions (the project's unknowns, owned by issues)
 
 - Where does real code end? (#011 — Ghidra recursive analysis)
