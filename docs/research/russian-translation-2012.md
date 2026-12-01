@@ -87,6 +87,114 @@ se1katsu and rebuilt its dictionary text system into plain
 blocks with Russian gender/number splits (matching §2); it
 contains no mod list.
 
+### Update 2026-11-30 — the 3 mods IDENTIFIED from the release's own files
+
+The romhacking.ru release page itself is **still not found**
+(routes tried this session, in addition to the four 2026-11-09
+searches: four more web searches — Russian release/mod queries
+and an emu-land query — and a Wayback CDX query over
+`romhacking.ru*` filtered for "rings" plus a `romhacking.ru/load*`
+listing grep; both CDX queries returned nothing). The mod
+identities no longer depend on the page: they are proven by
+diffing the release's own circulating ROM builds.
+
+**Files diffed** (Internet Archive, `genesisvariations`
+collection, items uploaded 2022-10-30; accessed 2026-11-30 via
+the archive.org metadata/download service; kept out of the repo,
+diffed in scratch space only). The base file was first verified
+to be the same build #004 diffed: against the verified original
+ROM it shows the checksum NOP at `0xFD09C` (`6602`→`4E71`), the
+`$136FC` table-base references at `0x1378A`/`0x1379A` repointed
+`$000DC0C2`→`$000D6F30`, a reference to the new table `$000D7030`
+(at `0xD6F6C`, inside the new reader) and to the reader
+`$000D6F50` (at `0x32ED6`) — all §2 claims reproduce exactly.
+
+| IA identifier | MD5 | vs base |
+|---|---|---|
+| `Rings_of_Power_UE__TRus_bybyc9lc9l` (base) | `e28442c707deb0dc9ae3ac9a6acb30b7` | — |
+| `…_Money_Hack` | `813c495e11113f35eb8dcf04f42dd195` | 26 bytes, 7 ranges |
+| `…_Easy_Hack` | `8c3b0f741390e7fe3abadd86f058453d` | 12 bytes, 4 ranges |
+| `…_Ero_Hack` | `162318a5e03b945eaab201837c3d81f6` | 10 bytes, 5 ranges |
+| `…_4_Mods_Hack` | `be8314b80a5c1c26d033a1463f0c1f70` | 48 bytes, 16 ranges |
+
+**The "4 Mods Hack" is exactly the byte union of the other
+three** (26+12+10 = 48 bytes; the three diff sets are disjoint
+and their union matches the 4-Mods diff range-for-range). So
+the release's three optional mods are **Money, Easy, Ero** —
+the NES Ninja names were right, but they are no longer a lead:
+each mod's mechanism is byte-proven below. The fourth
+modification relative to the original game is the
+archer-randomness removal of §1, which is baked into the base
+translation build all variants share (no separate variant file
+exists for it; its byte site was not isolated). That reconciles
+"+ 3 мода" (the three optional hacks) with "4 Mods Hack" (all
+four gameplay changes vs the original) — the reconciliation is
+an inference from the files; the mechanisms are proven.
+
+**Money** — gold pinned to max, provisions never drain:
+- In the step handler `FUN_00024984`, all six `sub.w` that
+  deduct the per-step food cost (`-$8(a6)` from `$FFC364`) and
+  water cost (`-$6(a6)` from `$FFC366`) are NOPed
+  (`0x24F4A`/`0x24F60`/`0x24F74`, `0x24F84`/`0x24F9A`/`0x24FAE`)
+  → food and water never decrease while travelling.
+- In the resource routine `$2BBD2`'s gold case, the `ble` at
+  `0x2C48E` is NOPed → every gold adjustment falls into the cap
+  load and stores `0x3A98` (15,000) to `$FF02DE`. Any gold
+  change — gain or spend — sets gold to the 15,000 cap.
+
+**Easy** — max level from any XP, free full restore, damage gated:
+- In `$2BBD2`'s XP case (`0x2C4E2`), the `bls` at `0x2C51A` is
+  NOPed → every XP grant falls into the cap load and sets XP
+  (`struct+0x1A`) to `0x32C8` (13,000, the cap) → maximum level
+  on the first XP grant.
+- In the options panel `$26E44`'s stat refresh, two one-byte
+  address tweaks: the store at `0x271EC` is retargeted from
+  `+0x20` (max HP) to `+0x1C` (current HP) — byte `0x271EB`
+  `D4`→`D0` — so current HP is written with the clamped max-HP
+  value; and the comparison source at `0x27280` is retargeted
+  from `+0x22` (max Power) to `+0x24` — byte `0x27285`
+  `D6`→`D8` — while the reload still comes from `+0x22`, so
+  current Power is set to max Power whenever it exceeds the
+  small `+0x24` word (in practice, always). Net: opening the
+  panel fully restores HP and Power.
+- In the damage routine `$3B1EE`'s tail, the subtraction
+  `move.w -$a(a6),d0; sub.w d0,$1c(a0)` at `0x3B3B2` is
+  replaced by `jsr $E6650; nop`. `$E6650` is a gate routine
+  added by the translation itself (present in all five builds,
+  called only from this Easy site): it performs the HP
+  subtraction only when the scratch word at `$FFFFCC` holds
+  one of {`6`, `0x11`, `0x14`, `0x17`, `0x30`, `0x31`}, and
+  returns without applying damage otherwise. `$FFFFCC` is
+  written only by the translation's `$B6550` hook (which stores
+  the current-entity index byte when `$FF0E78` changes), and
+  the original game never references it; its value during
+  combat is not statically determinable, so how often damage
+  lands in practice is the one point this diff cannot settle —
+  the gating mechanism itself is byte-proven.
+
+**Ero** — the intro's secret graphics always on:
+- The intro function at `0x123B0` reads joypad 2 (`$DCE2`) at
+  `0x12420`; only if the returned byte is `0xFA` (the secret
+  combo — the game's built-in uncensored-intro code) does it
+  set the local flag `-$E(a6)` (`0x1243A`). Five graphics
+  uploads later in the function are gated on that flag by
+  `tst.w -$e(a6); beq` (at `0x124E0`, `0x126C2`, `0x1282E`,
+  `0x128E6`, `0x129E8`). The Ero build NOPs all five `beq`s →
+  the extra tile uploads (blocks built around `$AAAA` pattern
+  words at VRAM offsets derived from `$FF866A`/`$FF8672`)
+  happen unconditionally: the Naughty Dog intro always uses
+  the secret-code graphics variant, no code entry needed.
+
+One-line summaries (acceptance item 3):
+- **Money:** gold is set to the 15,000 cap on any gold change,
+  and food/water never drain while travelling.
+- **Easy:** any XP grant sets XP to the 13,000 cap, the options
+  panel fully restores HP/Power, and `$3B1EE` HP damage is
+  routed through a gate that suppresses it for most values of
+  its scratch word.
+- **Ero:** the intro always shows the secret pad-2-code
+  graphics variant without entering the code.
+
 ## 4. User comments (acceptance item 4)
 
 - **Music-off bug comment:** recorded in `patches/music-off/README.md`
