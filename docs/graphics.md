@@ -676,14 +676,29 @@ returns immediately.
   map-scroll sites (0x166FA, 0x16D6A) that pass computed values
   as `(v, v, h, h)` — both planes scrolled together by the map
   offset.
-- **`$16512`** (0x16512–0x1664D, verified in outline): the
+- **`$16512`** (0x16512–0x1664D, tier 2, doc-pinned): the
   column writer. Sets R15=`$80` (auto-inc 128 = one 64-wide row
   per write), sets the VRAM address from its args, then writes
   32 cells down a column, each word built from the `$1AE98`
-  descriptor table (flip bits from the descriptor, tile index
-  from descriptor bits 2–7) plus the tile base `$FF8678`, and
-  restores R15=`$02`. Called from the map-chunk path. Its exact
-  cell semantics are not fully traced (§8).
+  descriptor table plus the tile base `$FF8678`, and restores
+  R15=`$02`. Called only from `map_view` (`$1664E`): `$016C1A`
+  (scroll-right edge) and `$016C6A` (scroll-left edge). The
+  descriptor packs **two tile variants per entry**, selected by
+  cell bit 12: low variant = flip bits from descriptor bits 0–1
+  and tile 0–63 from bits 2–7; high variant = flips from bits
+  8–9 and tile from bits 10–15. Final word = flip bits | tile
+  (0–63) | `$FF8678` (a VRAM tile-index base, the
+  `gfx_dma_tile_upload` return copied from `$FF867C` at
+  `$012DC0`); palette and priority are always 0. 434/512
+  descriptor entries have identical variants; 78 differ. Cell
+  semantics resolved 2026-11-11 [static] — full layout in
+  `docs/maps.md` (chunk cell word: bits 0–8 tile-type index
+  0–511, bit 9 height-stack flag, bit 10 step-tile flag,
+  bit 11 hazard floor — lava (Temple of Variation, tile 279,
+  26 damage), traps (217 scattered cells, 1 damage/step), and
+  sensors (8 cells, tile 1) are distinct hazards keyed on the
+  location number; the fifteen 71-cell rooms' bit-11 cells are
+  inert — bit 12 variant, bits 13–15 height).
 
 ### 6.5 Palette — `$170DA` and the loaders
 
@@ -851,11 +866,11 @@ disassembly; its H-scroll write is verified live in §7.2.
 
 ## 9. Open items (not solved here)
 
-- **Packed-vs-planar paradox: RESOLVED in #016 (§10.1).** The
-  decompressed tile bytes are packed and the VDP consumes them as
-  packed (live VRAM snapshot + minimal VDP test ROM). The remaining
-  open piece is re-verifying the textbook "bitplanar" claim against
-  the VDP manual / BlastEm source (§10.1 caveat).
+- **Packed-vs-planar: RESOLVED (#016 §10.1, #23).** The decompressed tile
+  bytes are packed 4bpp, 2 px per byte, high nibble first, and the VDP
+  consumes them as packed. The Mega Drive VDP's pattern format is packed
+  4bpp (8x8 tile = 32 bytes); bitplanar is the SNES, Game Boy and SMS format.
+  The earlier "textbook bitplanar" claim was wrong for this system.
 - **CRAM R/B order (new, #016 §10.2).** Corrected to
   `r=(w>>1)&7, b=(w>>9)&7` by the test ROM. The world-map sea colour
   (pal 11 code-pinned reads as browns/reds under the corrected
@@ -863,13 +878,54 @@ disassembly; its H-scroll write is verified live in §7.2.
   should be re-verified against a live game CRAM snapshot on the
   world map; the #005 PNGs should be regenerated with the corrected
   palette.
-- **`$16512` column writer:** the cell semantics (the `$1AE98`
-  descriptor table layout, the `$FF8678` tile base, the exact
-  column/row mapping) are only outlined in §6.4.
-- **Tile bases `$FF8674` / `$FF8678`:** `$FF8674` is the VRAM
-  tile base for the `$1B918` map-chunk DMA (set at 0x12D7E in
-  `$12C20`); `$FF8678` is the base added by `$16512`. How each is
-  chosen per scene is not traced.
+- **`$16512` column writer:** RESOLVED 2026-11-11 [static] — the
+  cell semantics, the `$1AE98` descriptor table layout (two tile
+  variants per entry, selected by cell bit 12), the `$FF8678` tile
+  base, and the exact column/row mapping are traced in `docs/maps.md`
+  (column-writer section) and §6.4 above.
+- **Tile bases `$FF8674` / `$FF8678`:** `$FF8678` is RESOLVED
+  2026-11-11 — it is the `gfx_dma_tile_upload` return (the old VRAM
+  cursor = the base tile index), copied from `$FF867C` at `$012DC0`.
+  `$FF8674` is RESOLVED 2026-11-11 — it is the VRAM tile-index base
+  of the software-rendered room (36×23 = 828 tiles), reserved by
+  `sys_counter_add($33C)` at `$012D7E` in `world_map_draw`
+  (`$12C20`): the same `$FF0076` allocator the upload returns draw
+  from, but allocate-only (no upload attached). In the standard
+  scene setup its value is `$38E` (counter starts at `$134` at
+  `$012D00`; font 103 + rec 1: 25 + rec 6: 438 + `$24` reserve).
+  Its `$1B918` consumer is `redraw_check`: when `$FF0098` is set
+  it re-renders the room into `$FF1EC0` via `map_chunk_pos`
+  (`$1B950`) and DMA-uploads `$FF1EC0 → VRAM $FF8674×32`
+  (`$33C0` words) at `$01B9E8`; the same upload runs once at scene
+  setup (`$012EB4`). The room name table is drawn into the window
+  plane (VRAM `$1000`, rows 0–22, cols 2–37) by
+  `gfx_tilemap_draw` with base `$FF8674` (23 rows × 36 cols,
+  `$012E50`; re-drawn by `world_map_redraw`, `$0162FE`). The panel
+  routines repaint bands of the same grid via
+  `gfx_tilemap_fill_seq`: `gfx_fill_panel_plain` rows 0–11,
+  `gfx_fill_panel_flagged` rows 12–17, `text_event_message` rows
+  20–22. `$FF8674` (window-plane room render, `$38E`) and
+  `$FF8678` (Plane A scrolling-map tileset, `$72A`) are two
+  different tile regions, not a duplicate. `$38E` is now
+  live-confirmed (2026-11-11): 3 breakpoint hits at `$01B9E8`
+  (`redraw_check`'s `dma_upload`), Buc save state, `$FF8674` = 0x38E
+  every time, d0 = $71C0 = $38E×32; `$FF8648` = $36A, `$FF8678` =
+  $72A, `$FF867A` = $6CA at the same hits.
+- **`$FF8648` = `$36A`: a shared 36-tile VRAM slot holding the
+  currently-active sprite record's tiles (palette 3), reloaded per
+  context** (pinned 2026-11-11, static; value live-confirmed above).
+  Reserved by `sys_counter_add($24)` at `$012D60–$012D6C`; a `$B86AE`
+  record is 1184 B = 32 B palette + 36 tiles, and `tile_record_load`
+  (`$011AE4`) uploads exactly 36 tiles (hardcoded `0x24`) from
+  `$FF1EE0` to VRAM `vram_base×32` plus the record's palette into slot
+  `pal_index`. Four `tile_record_load` sites pass `$FF8648` (all pal
+  3): rec 38 in the dialogue path (`$0120EC`), rec 23 at scene setup
+  (`$012EF2`), variable `$FF0E78` after `palette_fade` (`$01796E`),
+  variable `-$4(a6)` at `$026D6E` (guarded by `$FF0E78 != -$4(a6)`,
+  sets `$FF0E78` first). Six sites build the tilemap word `$E000 |
+  $FF8648` (palette 3, priority 1) to draw those tiles: `$012082`,
+  `$016372`, `$0195CA`, `$0275DE`, `$029140`, `$0163AC`. `$FF0E78` is
+  the currently-loaded record index for this slot.
 - **R18=`$94` window position** (0x1297C, inside `$123B0`):
   window down, V position 20 — the intro's window placement.
   Role not traced.
@@ -929,16 +985,10 @@ Evidence chain (all live, all in this issue):
    attract logo. A bitplanar format would make those bytes
    meaningless.
 
-**Caveat (do not drop this).** This contradicts the textbook "Genesis
-VDP pattern format is bitplanar" description (and Sonic's documented
-planar tiles). The resolution is proven for *this game's* data path
-(live VRAM + test ROM), but the textbook claim itself was not
-re-verified against the VDP manual or the BlastEm source — it is
-flagged for re-verification, not treated as settled. The most likely
-reading is that the textbook describes one valid layout and this
-game uses another that the VDP also accepts, but that is a
-hypothesis, not a finding. Do not present the VDP-format claim as
-unqualified fact outside this game.
+**Resolved (#23).** The earlier "Genesis VDP pattern format is bitplanar"
+description was wrong: the Mega Drive VDP uses packed 4bpp, the same as this
+game's data (see Sega Mega Drive VDP documentation and plutiedev). The live
+VRAM and test ROM evidence in §10.1 stands.
 
 **Test-ROM gotchas (recorded for reuse).** BlastEm faults on a TMSS
 write to `$A14000` for an unrecognised SHA1 — omit it. R15 must be
@@ -1102,8 +1152,7 @@ all decompressed clean by #005 (62/62 + 90/90).
 
 ### 10.5 What stays open (from #016)
 
-- The textbook "bitplanar" claim vs the live packed evidence — the
-  VDP-manual / BlastEm-source re-verification (see §10.1 caveat).
+- (resolved #23) The "bitplanar" claim: packed 4bpp is the Mega Drive VDP format.
 - Pal 11 / pal 13 sea-colour question: under the corrected decoding
   the world-map palette (pal 11, code-pinned) reads as browns/reds
   rather than the blue sea #006 described from the old (swapped)
@@ -1116,9 +1165,9 @@ all decompressed clean by #005 (62/62 + 90/90).
 - The `#005` PNGs in `disasm/graphics/` (rendered with the old
   R/B-swapped palette) should be regenerated with the corrected
   `render_tiles.py`.
-- `$D28E` case-23 writer, `$16512` cell semantics, `$FF8674`/
-  `$FF8678` tile bases, R18=`$94`, `$4E6` phase-2 visuals — carried
-  from §9.
+- `$D28E` case-23 writer, R18=`$94`, `$4E6` phase-2 visuals — carried
+  from §9. ($16512 cell semantics and the `$FF8674`/`$FF8678` tile
+  bases are resolved — see §6.4 / §8.)
 
 ## Files
 
@@ -1140,3 +1189,24 @@ all decompressed clean by #005 (62/62 + 90/90).
   `disasm/graphics/016_terrain_rec06_full.png`,
   `disasm/graphics/016_portrait_b86ae_rec00_full.png` — the #016
   full-tileset renders (corrected palette)
+
+## LZSS stream check (2026-11-11, `tools/lzss_check.py`, read only)
+
+- `$96120` table (base `0x09638C`): 62 of 62 type-1 records decode to their
+  declared length; last stream ends `0x0B86AE`.
+- `$B86AE` table (90 records, `0x0B86AE–0x0B8A31`), streams base `0x0B8A32`:
+  90 of 90 type-1 records decode to their declared length; last stream ends
+  `0x0CC9D8`.
+- Correction: `disasm/text/README.md` lists the `$B8A32` table with base
+  `$B86AE`, which is swapped. The table is at `0x0B86AE` and the streams base is
+  `0x0B8A32`.
+
+The decoder is the documented `$DD5C` format (32-bit LE length, mask bytes,
+12-bit offset, 4 KB ring pre-filled with 0x20). A clean length match on every
+record is strong evidence, and it covers the whole `lzss-stream` span.
+
+**Live:** the game's own `$DD5C` decodes all 404 records live
+(62 `$96120` + 90 `$B86AE` + 252 `$43850`), output byte-sum-identical to
+the static decode, 404/404, 0 mismatches — validating `tools/dd5c.py`
+and `tools/lzss_check.py` live. (A single record-0 call had already
+matched the static decode on its first 256 bytes, checksum `0x3CA`.)

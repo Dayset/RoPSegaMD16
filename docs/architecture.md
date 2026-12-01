@@ -184,8 +184,9 @@ papered over.
   1 → `$147D0(0,0x20)`, 2 → `$147D0(0,0x3D)`, 3 →
   `$147D0(0,0x3B)`, 0 → `$12C20` (world-map draw), then `rts`.
   Helper `$15012` plays music `$173BC(1)` + `$15C08`. Sets
-  `$FF0128=-1` at `0x15512` (the "intro ran" flag — see `$1B5D6`
-  below).
+  `$FF0128=-1` at `0x15512` (the **demo-mode flag** — see
+  `docs/title-menu.md`, #272 O1; the `$D28E` `$D328` branch then
+  auto-walks the leader until a button press or the clock exit).
 - `$1B5D6` — new-game init (next section).
 - `$32D0E` — song picker: returns `0x11` (17) if the leader
   struct `+0x06` == 2 or 3, else 2; d0 is passed to `$173BC`.
@@ -217,9 +218,10 @@ papered over.
   `$FF0128` is written at exactly one site, `0x15512` (in the
   `$14FB6` intro flow) — so the fixed spawn is the no-intro path
   and the random spawn is the normal post-intro path.
-  **`$FF0128` is likely a "loaded/continued game" flag** — still
-  to confirm (medium confidence: it is the only write, and it
-  sits in the intro driver).
+  **`$FF0128` is the demo/attract-mode flag** — confirmed live
+  (#272 O1, `docs/title-menu.md`): set only by the crawl-timeout
+  path, it selects `$D28E`'s `$D328` auto-walk branch, which exits
+  on any A/B/C/Start press or when the clock `$FF0E16/10 == 3`.
 - Then `$25456(leader, …)` + `$2CDD4` + `$243D6(leader)`.
 
 ### Character creation $23B84 — the Arrow/Feather answer, and a puzzle
@@ -231,35 +233,60 @@ papered over.
   `$23B84` is the general entity spawner, not a party-only
   routine.
 - Sets `+0x00` low nibble = arg `$8 & $F`; clears `+0x00`
-  bit 15; if arg `$A != -1` sets `+0x18` bits 4–9 =
-  arg `$A << 4` (level), else sets `+0x18` bits 4–9 = `0x20`;
+  bit 15; if arg `$A != -1` sets `+0x00` bits 4–9 =
+  arg `$A << 4` (level), else sets `+0x00` bits 4–9 = `0x20`;
   if arg `$8 == 1` and arg `$C != -1`, template byte
-  `+0x13` (`$CF1BF + $C*0x18`) → `+0x18` bits 4–9 (level);
-  if arg `$8 == 6` sets `+0x18` bits 4–9 = `0x90`; clears
-  `+0x18` bits 10–11; if arg `$8 == 4` sets `+0x18` bit 12,
+  `+19` (`$CF1BF + $C*0x18`) → `+0x00` bits 4–9 (level);
+  if arg `$8 == 6` sets `+0x00` bits 4–9 = `0x90`; clears
+  `+0x00` bits 10–11; if arg `$8 == 4` sets `+0x00` bit 12,
   else clears it; stores arg `$C` at
   `struct[$FF02B6 + idx*0x34]` and `0xFF` at
   `struct[$FF02B8 + idx*0x34]`; if arg `$C != -1` and arg
   `$8 == 1`, copies template words from `$CF1AC + $C*0x18`
-  (24-byte templates).
+  (24-byte templates). (An earlier version of this paragraph
+  mislabeled every `+0x00` field here as `+0x18` — corrected
+  2026-11-24, issue #273: the prologue at `$023B84`–`$023D08`
+  writes `+0x00` throughout; `+0x18` is written only in the
+  mode-4 block at `$023FA8`–`$024044`, from the spawn record,
+  as `(spawn+5 & 0xF)<<4 | (spawn+4 & 0xF)`.)
 - Template copy (0x23D5C–0x23D92): 6 words from
-  `$CF1AC + template*0x18` → struct `+0x14`…`+0x1E`. So
-  **template word 0 is the name index (`+0x14`)**.
+  `$CF1AC + template*0x18` → struct `+0x14`…`+0x1E`. These are
+  the template's six **spawn words**, not name indices — template
+  word 0 is the first spawn word, not a name. (And `+0x14` as a
+  char-struct field is mode-dependent — see `docs/logic.md` §1:
+  mode-1 combat-twin index, mode-4 the spawn record's name_idx
+  word, mode-5 event index, mode-6 `0x19` — so it is a name index
+  for mode-4 chars only, never for the mode-1 leader.) Names resolve
+  **template → first spawn word → spawn record (`$CECF0`,
+  6 bytes: name_idx word, portrait byte, +3/+4/+5 bytes) →
+  name_idx word → name table (`$CD430`, 16-byte entries)** —
+  verified by `tools/render_npc_by_location.py` (self-check:
+  spawn 1 → name_idx 57 = "Buc") and by the live probe
+  (`scratch-273/probe_273_recon.log.txt`: slot 0 is Buc, mode 1,
+  template 0). **NOT `names[spawn index]`** — that misreading
+  produced every wrong name in this section.
 - Templates (24 bytes each at `$CF1AC`;
-  `disasm/main-loop/entity_templates.txt`): template 0 = name
-  1 "Man", t1 "Fiver", t2 "Hideous", t3 "NEXUS", t4
-  "Abattoir", t5 "VOID", t6 "Bob", t7 "Eddie", t10/t11
-  "Alexi" (62), t35/t52–54 "Buc" (57).
-- **The new-game leader is created with template 0 in both
-  `$FF0128` branches — so its name index is 1 ("Man") at
-  creation.** That is not Buc (57). And the other party
-  members' templates (Slash 58, Mortimer 59, Obliky 60,
-  Feather 61) do not appear in templates 0–199 at all.
-  Conclusion: the party is **not** built from this template
-  table at new-game init — the leader's name must be set
-  after `$23B84` (by `$25456`/`$243D6`/`$2CDD4` or by the
-  intro/story flow), or the party joins later. **Open for
-  #021:** find where `+0x14` is written with 57–62.
+  `disasm/main-loop/entity_templates.txt`), correctly resolved:
+  template 0 = Buc (spawn 1), t1 = Thalmus (spawn 94), t27/t28
+  = Rashiid (spawns 71/72/72), t342 = Fezzik (spawn 108),
+  t390 = Tutu (spawn 186). The earlier list ("t0 'Man', t1
+  'Fiver', t2 'Hideous', t3 'NEXUS', t4 'Abattoir', t5 'VOID',
+  t6 'Bob', t7 'Eddie', t10/t11 'Alexi' (62), t35/t52–54 'Buc'
+  (57)") was the `names[spawn index]` artifact and is deleted.
+- **The new-game leader IS Buc, via the template table.** The
+  leader is created with template 0; template 0's first spawn
+  word is 1, and spawn record 1 has name_idx 57 = "Buc" — so
+  the leader's name is Buc at creation, no later fix-up needed.
+  The earlier "puzzle" (name index 1 = "Man") came from reading
+  template word 0 (the spawn word 1) as a name index. The
+  numbers 57–62 (Buc, Slash, Mortimer, Obliky, Feather) are
+  **name indices**, not template indices — looking for them
+  among template indices was the same misreading. **The #021
+  open item ("find where `+0x14` is written with 57–62") is a
+  phantom: the leader is a mode-1 char, whose `+0x14` is the
+  combat-twin index (1 = char 1), never a name index — mode-4
+  chars are the only ones whose `+0x14` carries a name_idx —
+  and nothing needs to be found.**
 - What **is** settled: the six **disciplines are named in
   ROM** (PARTY menu: Sorc, Knight, Archer, Necro, Enchnt,
   Conjur — see the verb table below). "Archer" exists as a
@@ -340,10 +367,12 @@ papered over.
 
 ### Input: where the VBlank joypad queue is consumed
 
-- The queue is the 16-entry ring `$FF001C` (head `$FF001A`,
-  tail `$FF001B`), filled by the VBlank handler `0x1272`,
-  popped by `$1350` (returns the next byte in d0 and
-  `$FF002C`; empty → returns the last value).
+- The queue is the 16-entry ring `$FF001C` (producer/write index
+  `$FF001A`, consumer/read index `$FF001B`), filled by the VBlank
+  handler `0x1272`, popped by `$1350` (returns the next byte in d0
+  and `$FF002C`; empty → returns the last value). See
+  `docs/title-menu.md` for the corrected roles and the ISR push
+  rules (#272).
 - `$1350` has **16 call sites**: 2 in `$D28E` itself
   (`0xD366`, `0xD398`); the menu-input block `$12F48`
   (`0x12F4C`, `0x12F6C`), `$12FB4` (`0x12FCA`), `$12FE8`
@@ -381,10 +410,15 @@ papered over.
   table at `$1B446` by `$FF0136*6` and formats a display
   value).
 - Note: `$12FE8` produces 0, 10, 20, 21, 22, 24, 25, 30,
-  35, 37, 40, 45, 50, 55 (see above) — the `$D28E` switch's
-  15 cases are all reachable from it. The remaining command
-  value, 23, has **no writer found** in the ROM (no literal
-  `move.b #$17` into the command slot) — open. Other writers:
+  35, 37, 40, 45, 50, 55 (see above) — 14 of the `$D28E` switch's
+  15 cases are reachable from it. The remaining command
+  value, 23, has **no writer anywhere in the ROM** — no literal
+  `move.b #$17` into the command slot in either disassembly file,
+  no register write or arithmetic on the slot, and `$FF0240`'s only
+  writers are the reset RAM-clear and `$12FE8`'s three exit sites —
+  so the command-23 dispatch entry (`$D566`, which calls `$1E5A0`)
+  is dead code [static, resolved 2026-11-10]. The handler `$1E5A0`
+  itself is NOT dead (called live from 4 other sites). Other writers:
   `$D328` writes 10 literally in the `$FF0128` branch;
   `$D43E` clears the command to 0 when a message is pending
   (unless the command is 0/37/40) and calls `$17586(-1, 0x14`).
@@ -424,18 +458,30 @@ papered over.
   (predicates: `$FF0E16`/18 > 30 → `0xFF`/0, else 0/`0xFF`),
   `0x2F1F0`/`0x2FA2A`/`0x302F0`.
 
-### Food/water consumption — NOT located (honest gap, narrowed)
+### Food/water consumption — LOCATED (`$024F38`, #276)
 
-- `$170DA` is a palette routine, **not** the consumption
-  routine (the `$FF0E16`/18 triggers in `$2155E` drive
-  palette fades, not food/water).
-- The `$2BBD2` codes `0x380`/`0x381` (food/water goods slots
-  0/1) are inventory-count codes (`$2C8F2`), not consumption.
-  No `$2BBD2` call site with a per-step decrement was found.
-  The consumption routine is still open for #021; the
-  strongest remaining leads are the `$FF0E16` step
-  counter's readers (`$2F1F0`, `$2FA2A`, `$302F0`, `$2EC80`)
-  and the `$32C56` position-based call in `$2155E`.
+- Consumption lives in `combat_move_unit` (`$024984`): at
+  `$024F38–$024FB2`, gated on `$FF00AE == 1` (overworld stepping
+  only). Food `$FFC364` (leader struct +0x1A) and water `$FFC366`
+  (+0x1C) each drop by the per-step costs computed by `$01C892`,
+  clamped to [1, 30000] — the floor is 1, so there is no starvation
+  death.
+- The only consequence at ≤1 is the Dino forage branch
+  `$021712–$02175E` (message rec_1105).
+- Live check (#276, BlastEm probe2): with the `$FF00AE` gate forced
+  and the vessel mode forced to 3 (Ship), 57 steps dropped food and
+  water by 57 (1/step here) and fired 7 × −4 gold drains (drain
+  `jsr inv_apply_resource` at `$024FE2`, args leader 0, `$400`, −4,
+  1; 7/57 ≈ 12%, consistent with the 1-in-10 roll at `$024FB8–
+  $024FEA`). Caveat: Ship is unobtainable in normal play (vessel
+  spawner is dead code), so this proves the code executes as written
+  when its preconditions hold, not a real Ship voyage. Probe logs:
+  `scratch/probe2_log.txt` in the #276 worktree.
+- Earlier dead ends, kept for the record: `$170DA` is a palette
+  routine, **not** the consumption routine (the `$FF0E16`/18
+  triggers in `$2155E` drive palette fades, not food/water). The
+  `$2BBD2` codes `0x380`/`0x381` (food/water goods slots 0/1) are
+  inventory-count codes (`$2C8F2`), not consumption.
 
 ### Terrain grid — NOT located, but the decoder is now understood (partial close of the #006 gap)
 
@@ -519,14 +565,20 @@ Called every frame (BlastEm log: `1272` hit; `EB772` hit). Full trace
    - If unchanged: `$FF0019--`; while it is non-zero, restore and
      `rte` (`0x134E`) — the same held byte is **not** re-queued.
    - When `$FF0019` reaches 0: push the byte into the 16-entry ring
-     buffer `$FF001C` at head `$FF001A`, unless full (head+1 & `$F`
-     == tail `$FF001B`); advance head; restore, `rte` (`0x1340`).
-   So a held button re-queues once every 3 frames — this is the
-   game's key-repeat. Three `rte` exits: `0x1312`, `0x1340`, `0x134E`.
+     buffer `$FF001C` at the producer index `$FF001A`, unless full
+     ((producer+1) & `$F` == consumer `$FF001B`); advance the
+     producer index; restore, `rte` (`0x1340`).
+   So a byte is pushed **~3 frames after it stabilises**; a held
+   button then re-pushes only once per **256 frames** (after the
+   push `$FF0019` is 0, so the next decrement wraps it to `$FF`,
+   which must count all the way down again) — **not** every 3
+   frames as previously written here. Three `rte` exits: `0x1312`,
+   `0x1340`, `0x134E`. (#272; corrected 2026-11-24.)
 5. `$1350` is a separate **polled pop** routine (`rts`, not `rte`,
    called from `$D28E`): returns the next queued byte into d0 and
-   `$FF002C`, advancing tail `$FF001B`; if the queue is empty it
-   returns the last value `$FF002C`. SR masked `$2700` during the
+   `$FF002C`, advancing the consumer index `$FF001B`; if the queue
+   is empty (`$FF001B == $FF001A`) it returns the last value
+   `$FF002C` (the echo defect). SR masked `$2700` during the
    pop, restored `$2000`.
 
 ### HBlank — 0x1270 (level 4), empty
@@ -718,11 +770,13 @@ graph to 446 functions / 1,449 edges; exports are under
   `0x1B` verified by independent recomputation). Real Load/Save are
   `$2068E` cases **81/82** (corrects the #021 "C=14" label — case 14
   is the 'Goods' shop verb). Open: chip identity (93C46 family
-  unproven), `$FF00C0` table meaning, `$FFBB6C` setter, `$2F896`'s
+  unproven), `$FFBB6C` setter, `$2F896`'s
   `0x4E` acceptance. BlastEm notes: fresh EEPROM reads as `0x00`
   (not `0xFF`); it writes `save.eeprom` on exit but does not reload
   it, so a live boot-from-save was not observed — persistence is
-  proven at the file level + via `$43012`. M2 is now COMPLETE.
+  proven at the file level + via `$43012`. `$FF00C0` is the
+  persistent merchant-attitude table (36 words, resolved 2026-11-10;
+  see `docs/save.md`). M2 is now COMPLETE.
 - **#020 (main loop / state machine): DONE 2026-11-09** — see the
   "Main loop + game state machine" section above. What it left
   open for #021: the exact mapping from the `0xCCDB8` verb-table

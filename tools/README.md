@@ -1,13 +1,26 @@
 # Tools
 
 - `checksum.py` — verify / fix the Genesis header checksum (issue #001)
-- `extract_text.py` — dump strings with offsets (issue #004); also the `$DD5C` LZSS decoder (`dd5c_decompress`)
+- `extract_text.py` — dump strings with offsets (issue #004)
 - `disassemble.py` — Capstone-based first-pass disassembly (issue #002)
-- `build.sh` — assemble `disasm/src/` back to a ROM (issue #009; scaffold — blocked on #012)
-- `verify_rebuild.py` — byte-identical rebuild gate (issue #013; `--selftest` passes without a ROM)
-- `split_disasm.py` — split plan / dry-run for `disasm/src/` (issue #012)
-- `test_harness.sh` — build → gate → BlastEm headless smoke harness (issue #014; scaffold)
-- `render_tiles.py` — render packed tiles/sprites/maps to PNG (issue #005/#016)
-- `decode_map.py` — decode `$96120` tilemap records (issue #006)
-- `extract_assets.py` — ROM → `tribute/assets/` export pipeline (issue #024; scaffold + palettes)
-- `decode_gamegenie.py` — decode Genesis Game Genie codes to (address, word); `--selftest`, `--rop` for the #033 table (issue #021)
+- `build.sh` — assemble `disasm/` back to a ROM (issue #009)
+- `md_run.py` — frame-stepped Mega Drive runner (Genesis Plus GX via
+  `pip install stable-retro`): route files, per-frame RAM words, screen
+  CRC, screenshots; ~500 frames/s, no X display (issue #249).
+- `md_stress.py` — N frames of seeded random pad input (A+B+C
+  included, or `--no-abc` after a `--prefix ROUTE:N` opening, to stay
+  in one view); longest VBlank gap and longest still screen.
+- `td_iso_frame.py` — generates the smooth iso view's frame data block
+  in `patches/topdown/feature.s` (hole, edge tiles, commit columns).
+- `md_smooth.py` — smoothness of a route segment from the rendered
+  frames: background shift per frame, redraws, palette changes, blob
+  steps (issue #249).
+- `md_vram.py` — VRAM/CRAM/VSRAM/registers from a GPGX savestate.
+- `md_video.py` — side-by-side 60 fps MP4 of ROMs on routes.
+- `build_rom.py` — feature build: `make rom FEATURES=a,b,c` (issue #239).
+  Assembles each `patches/<name>/feature.s` into a free-space allocator
+  (regions from `disasm/regions.csv`), applies `patches/<name>/hooks.csv`
+  (and `patches/<name>/data.csv` for data-only features), fails on
+  hook/blob/data collisions or split instructions, fixes both checksums,
+  writes `build/rop-<features>.rom` + `.ips` + `.manifest.json`.
+  See `docs/toolchain.md` for the feature format.

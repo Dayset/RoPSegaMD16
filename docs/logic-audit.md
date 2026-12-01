@@ -2082,11 +2082,13 @@ reachable, persisted toggle whose only live effect is the input
 decoder's extended mapping; there is no on-screen debug display.
 
 **Format string dead (high confidence).** The debug format string at
-`0x23934` ("N^NuSp:%i Dir:%i Ac:%i St:%i Dr:%i\n") has **no
-references**: no longword pointer `0x00023934` anywhere in ROM, no
-PC-relative/immediate reference in `disasm/rop.s`. A
-computed-address reference cannot be fully excluded statically, but
-none was found. It is dead data left from development.
+`0x23938` ("Sp:%i Dir:%i Ac:%i St:%i Dr:%i\n") is referenced once:
+`pea.l L023938(pc)` at `$02391A`, inside `$0238B8`
+(`sys_each_entry_238b8`). (An earlier note said it had no references
+and cited `0x23934` — that address is 4 bytes before the string, and
+the `pea.l` reference was missed.) Its sole referrer is itself
+uncalled, so the string is still dead data left from development.
+**Corrected 2026-11-11 [static].**
 
 **Other dead code (CODE-VERIFIED).** `$EB7C8` (stop-sound) is dead
 code, **zero callers** (it is the routine the music-off patch calls
@@ -2099,25 +2101,21 @@ this was wrong and was corrected before the #008 push.
 
 ---
 
-## 7. Void death message — text located, trigger NOT located (audit Q5)
+## 7. Void death message — SOLVED, no timer (audit Q5, #276)
 
-**Finding (OPEN).** The spaced string at ROM `0x1215A`
-(`disasm/text/spaced_strings.txt`, confirmed in
-`disasm/text/README.md`): "By a cruel twist of fate, Void has found
-your party and exterminated you in a mere \x00 seconds. There was
-nothing you could do. Please try again with a saved game." (The
-Russian patch note also cites the Void message at `0x1215E`.)
-
-**What was searched.** No longword pointer to `0x1215A` in ROM and
-no `lea $1215a` in `disasm/rop.s` — the reference mechanism is
-unknown (likely a 16-bit offset table or a computed address). The
-trigger routine and the timer were **not located**. No routine was
-found that writes a countdown, compares it to a Void threshold, or
-branches to a party-wipe on a timer expiry. **This is an honest open
-item, not a finding.** Leads: the `$FF0E16` step-counter readers are
-save-serialisation code, not a Void timer (§14); the verb/encounter
-tables in the `0x23000` area (which call the terrain decoder,
-§13) are the next place to look for a random-encounter timer.
+**Finding (CODE-VERIFIED).** The spaced string is at ROM `0x1215E`,
+not `0x1215A` (the Russian patch note's `0x1215E` was right).
+It is referenced by `pea.l L01215E` at `$120F2` inside `text_blit`
+(`$12072`), whose only caller is `error_show` (`$12FA0`, call at
+`$12FA8`). The earlier search missed the reference because it looked
+for a longword pointer or `lea` — the reference is a `pea.l`.
+There is **no timer**: all 36 `error_show` call sites push an
+immediate error-code constant, and "N seconds" is the error code
+printed as a decimal. The full code table — guard condition and
+normal-play verdict per code — is in `docs/error-codes.md`. The
+closest to a timer, `$C8` (save bit-offset cap), is provably
+unreachable: the save total is a data-independent 997 bits against
+the 1008-bit cap, confirmed live in BlastEm.
 
 ---
 
@@ -2142,8 +2140,10 @@ VBlank interrupts are masked and `$FF0016` never clears → the
 interrupts **are** enabled (SR=`$2000` sites at `0x1266`, `0x1382`,
 `0x138E`; the VBlank handler fills the joypad queue gameplay depends
 on), so the empty-slot branch is benign. **This was a harness-context
-artifact, not a game bug.** `$12072`'s only 2 callers: `0x1224C`
-and `0x12FA8` (via `$12FA0`).
+artifact, not a game bug.** `text_blit` (`$12072`) has exactly one
+caller: the call at `$12FA8` inside `error_show` (`$12FA0`).
+The alleged second caller at `0x1224C` does not exist — `$1224C`
+is inside data, not code (corrected #276).
 
 ---
 
@@ -2254,10 +2254,12 @@ type 1 direct; `$2B402` and `$2B5F4` **are** jsr-called (from spell
 routines `0x38D9E`/`0x38F6C`/`0x39104`/`0x39396`/`0x396CE`/`0x3FF20`/
 `0x3FF76`/`0x3FFCC`/`0x40022`/`0x41070` and new-game init `0x1B75A` /
 `0x2F904`). `$2B5F4` loops the `$D601E` table (`0xA1` then `0xB8`
-entries) via `$2B68C`. The most likely entry is a computed jump
-through the `$2BBD2` dispatch (a jump table whose entries are not
-visible as plain longwords) — open, narrowed to the `$2BBD2`
-major/minor dispatch and the party-join call sites.
+entries) via `$2B68C`. The `$2BBD2` computed-jump entry hypothesis is
+**falsified**: all four `$2BBD2` dispatch tables were decoded
+(2026-11-11) and contain no entry for `$2B2B2`/`$2B502`/`$2988E`,
+and all 71 `jmp *+2(pc,d0.w)` tables in the ROM were decoded with
+zero targets among them. The entry mechanism remains **open**, not
+narrowed to `$2BBD2`. **Corrected 2026-11-11 [static].**
 
 **`$1E0A4` helper — SOLVED (audit Q14).** `0x1E0A4–0x1E0E2`:
 jump table at `0x1E0C6`, input d0 (attacker.+0x0A): 0→2, 1→3, 2→0,
@@ -2333,8 +2335,16 @@ from the **button pressed + mode flags**:
 
 `$FF00AE` (1/2) is the input mode flag (set 1 at `$D29E` each
 `$D28E` iteration; set 2 at `0x1DC1C`, back to 1 at `0x1DE6A`).
-**Command 23's writer NOT found** (no literal `move.b #$17, -4(a6)`
-in `disasm/rop.s`) — OPEN. `$D28E` switch is on the `$FF0240`
+**Command 23 has no writer anywhere in the ROM** — resolved
+2026-11-10 [static]: no literal `move.b #$17, -4(a6)` in either
+disassembly file, no register write or arithmetic on the command
+slot, and `$FF0240`'s only writers are the reset RAM-clear and
+`$12FE8`'s three exit sites. `$12FE8` produces only 14 distinct
+command values (0, 10, 20, 21, 22, 24, 25, 30, 35, 37, 40, 45, 50,
+55) — 23 is the only switch case with no writer, so the command-23
+dispatch entry (`$D566`, which calls `$1E5A0`) is dead code. The
+handler `$1E5A0` itself is NOT dead (called live from 4 other
+sites). `$D28E` switch is on the `$FF0240`
 command byte (copied into the `$D28E` frame at `-4(a6)`); verb C
 codes are NOT `$D28E` codes — the bridge is `$D28E` case 21 →
 `$1F296`, which dispatches on the selected record's C byte. `$D328`
@@ -2462,22 +2472,71 @@ context.
 
 ## 16. Q12 misc — mostly answered
 
-**Bribe (text found, code path OPEN).** Text exists — `$DDBD8`
+**Bribe (text found, code path LOCATED 2026-11-10) [static].** Text exists — `$DDBD8`
 rec 140 (ptr `0x00B82`): "How dare you insult my honor by trying
 to bribe me."; dictionary word 'bribe' (`0x00CFD`). The 10-gold
-Bribe mechanic's code path is **not located** — OPEN.
+Bribe mechanic's code path is the merchant-submenu verb "Bribe" (ROM
+`0xCD38C`, record byte 12 = `0x19` = C 25) → C-dispatch case 25 →
+handler `$020466`: gates on `$01E49A($FF0E18)` returning 0, checks
+party gold ≥ 10 (`cmpi.w #$a`), deducts 10 gold via
+`$2BBD2(char, 0x400, −10, 1)` at `$0204A0`, and raises the attitude
+via `$02A22A` → `$0298D2` → `$02CE74` (event id 8). There is no
+Bribe goods code in `$2BBD2` (quotient 16 has remainders 0–4 only) —
+the Bribe is a verb/C-code action, not a goods transaction. **Delta
+mechanism PINNED (2026-11-10) [static]:** `$02CE74(char, delta)`
+moves the live attitude (`+0x22`) by the full delta and the
+persistent `$FF00C0` entry (indexed by `+0x20`) by
+`(char.+0x26 × delta) / 100`, both clamped to [−100, +100]
+(`$02CE74`); delta = ±(event word & `0xFFF`), positive at
+`$029C66` (type 1), negative at `$029C8A` (type 3). **Event
+records ENUMERATED (2026-11-10) [static]:** 11 records in the
+`$0D3102` table have word0 == 8; the event word is the record's
++10 word, (type << 12) | delta. Type-1 deltas: **50** (rec 20),
+**99** (rec 75), **15** (rec 603); type-3: 1 (rec 44); type-0xF:
+0 (recs 18/19/189/550 — conversation-continue, no `$02CE74`
+call). **Which record matches is the merchant's +0x02
+(template index):** `$0331A4` scores `0x4000` for a +2 match +
+`0x10000` for the event id + `RNG(0x400)`, highest wins; for
++0x02 == 1, recs 18/19 win (type 0xF); for other merchants the
+winner is RNG-selected among the tied records — **so the Bribe's
+delta is not a single universal number**. **Delta mechanism
+confirmed LIVE (2026-11-10, `.scratch023/`, 6/6, test ROM
+`d4a75f32562e6f3732ae0ec74df34b97`):** `$02CE74` moves the live
+attitude by the full delta and the persistent `$FF00C0` entry by
+pct×delta/100, both clamped [−100,+100] — six cases incl. the live
++100 clamp, the persistent −100 clamp, the −1350/100 → −13
+truncation, and the real +99 rec-75 delta (live 0→99, entry 0→79).
+The `$0331A4` record-match is **RESOLVED [live]** (2026-11-10,
+`.scratch025/`, batch mode, RNG seed 1): +0x02 == 1 → rec 19 ($F000,
+type 0xF, delta 0); +0x02 == 0 → rec 20 ($1032, type 1, +50) — the
+simulated picks, SP unchanged. The old debugger failures were a
+SIGSEGV from an unset char struct (`$FF02B2`/goods list), not a hang.
+**`$02A22A` return semantics
+PINNED (2026-11-10) [static]:** it returns
+`char[char[arg1].+0x14].+0x26`, used by `$0298D2` as a **char
+index** — in the Bribe context that byte is the merchant's char
+index, not a percentage; the percentage `$02CE74` uses is a
+different +0x26 byte (via the merchant's +0x27). See
+`docs/logic.md` §3.5/§7.
 
 **Doggonia 1,000-gold entry fee — NOT located in code** — OPEN
 (player-observed claim from the walkthrough; no routine found that
 checks gold ≥ 1000 at a Doggonia entry).
 
-**Gems sell 428 — guide wrong or a different sell path.**
-#007 §3.5: Gems sell 428 implies `$2EA92` = 856 = 4.28× base 200;
-max with doubling is 2.72× → impossible through the traced sell
-path (`$1FB88`, sell = `$2EA92(14, slot)/2`). Either the guide
-price is wrong or a different sell path exists. **Unresolved,
-carried as open** (needs a second sell-path candidate; none found
-in the `$2BBD2` handlers traced so far).
+**Gems sell 428 — RESOLVED: the guide was right (2026-11-10)
+[live].** #007 §3.5: the earlier "impossible, max 2.72×" verdict
+missed the second slot multiplier in `$2EA92` (§3.4): the `$1B299`
+doubling table. Gems (rec 188, base 200, slot 2) is the Commerce
+merchant's (m20=32) doubling slot (`$1B298` word `0xFF02`), so at
+Commerce `$2EA92(14, 2)` = 200 × 2 × attitude × 2; at att 40 that
+is 856, and sell = `$2EA92/2` = **428** exactly. **Live
+(2026-11-10, `.scratch024/`, 6/6):** `$2EA92(14, 2)` = 856 @ att 40
+(sell 428), 1084 @ att 0 (sell 542), 516 @ att 100 (sell 258),
+800 @ att 50 (sell 400); control (m20=0, loc 0, att 40) = 214;
+buy (m20=2, att 70) = 86 (the guide's buy number). No second sell
+path exists or is needed — the traced sell path (`$1FB88`) produces
+both guide numbers. True max `$2EA92` for a slot-doubled good is
+5.43× base (sell max 542 for Gems at Commerce).
 
 **+0x02 (CODE-VERIFIED).** Set by `$23B84` from its 3rd arg
 (`$C(a6)`, `0x23D28`: `move.w $C(a6), (a0,d0.l)` at `$FF02B6`);
@@ -2503,7 +2562,10 @@ OPEN.
 `$12B82(3)`: 0 → `0x5E` (94), 1 → `0x4D` (77), 2 → `0x4C` (76),
 then calls with `0x1E`; also calls `$26A8C` first if `$FF00AE==2`.
 Other `$2BBD2` handlers (`$2C0A6`/`$2C0BE`/`$2C0EE`/`$2C212`/
-`$2C0D6`) not yet traced — OPEN.
+`$2C0D6`) traced 2026-11-11 [static] — see logic.md §3.2: Q12 keys
+bitmap `$FFC33E`, Q13 items bitmap `$FFC340`, Q14 goods/food/water
+qty (cap 99; negative qty clamps to 99, floor-at-0 unreachable),
+Q15 find-or-spawn location entity, Q17 papers bitmap `$FFC345`.
 
 **Item-record +4..+9 bytes (dumped, meaning OPEN).**
 
@@ -2516,9 +2578,10 @@ Other `$2BBD2` handlers (`$2C0A6`/`$2C0BE`/`$2C0EE`/`$2C212`/
 | 18 (goods) | [6, 68, 25, 3, 0, 1] |
 
 Meaning open (display/icon params hypothesis; consumers in
-shop/message code — `$D66A6` base read at `0x27DA6`/`0x286C2`,
-`$D66A8+2` read at `0x1E8B8`/`0x1EB28`/`0x1F19A`/`0x1FCC4`/
-`0x20072`/`0x27D44`/`0x27EDC`/`0x282C0`/`0x2873A`/`0x28886`).
+shop/message code — the +3 name_idx field (`$D66A6` = base+3) read
+at `0x27DA6`/`0x286C2`, `$D66A8+2` read at `0x1E8B8`/`0x1EB28`/
+`0x1F19A`/`0x1FCC4`/`0x20072`/`0x27D44`/`0x27EDC`/`0x282C0`/`0x2873A`/
+`0x28886`).
 
 **`$23B84` tail (type-1 only, CODE-VERIFIED).** Template-derived
 stat (template word at `$CF1BC` + template byte `$CF1BE` ×
@@ -2527,6 +2590,13 @@ table[`$FF00C0` + template-word-6×2] / 100, clamped to [−100,
 below −100) stored at struct.+0x22; template bytes
 `$CF1BA`/`$CF1BB`/`$CF1BE` → +0x24/+0x25/+0x26; +0x20 from
 template word 6 (`$CF1B8`) or `$FFC408` if that word == `0x24`.
+`$FF00C0` itself is the persistent merchant-attitude table (36
+words, indices 0–35, values [−100, +100], saved to EEPROM with a
++0x80 bias; resolved 2026-11-10 — see `docs/save.md`): `+0x20` is
+the merchant's index into it, `+0x22` is the live attitude used by
+the price function `$2EA92`, and CAMP (`$03019a`, +3 toward 10),
+battle-end (`$035656`, −40), `$030628` (−5) and `$02CE74`
+(percentage-based) are the attitude adjustments.
 Note: +0x22 is written by **three** systems (template stat at
 spawn, max Power by `$2BBD2` on level-up, self-index by `$2B240`
 in combat) — field-reuse hazard, safe in combat only because
@@ -2715,18 +2785,18 @@ disassembly line; registers must be read explicitly.
 
 | item | status | narrowed lead |
 |---|---|---|
-| Void message trigger + timer | OPEN | No pointer to `0x1215A`; search the `0x23000`-area encounter tables and any timer that wipes the party (§7) |
+| Void message trigger + timer | SOLVED (#276) | Text at `0x1215E`, `pea.l L01215E` at `$120F2` in `text_blit`, called only from `error_show` (`$12FA0`); 36 codes mapped, no timer (§7, `docs/error-codes.md`) |
 | Command-23 writer | OPEN | No literal `move.b #$17` into the command slot in `disasm/rop.s` (§11) |
 | +0x14 chain passing 57–62 | OPEN | `$2BBD2` major/minor dispatch + party-join call sites (§14) |
-| Food/water consumption routine | OPEN | `$FF0E16` step-counter consumers in the `$2155E` tick path other than save code; `$32C56` callers (§13) |
-| Bribe 10-gold code path | OPEN | Text rec 140 exists; no routine found (§16) |
+| Food/water consumption routine | LOCATED (#276) | `$024F38–$024FB2` in `combat_move_unit` (`$024984`), gated on `$FF00AE == 1`; food `$FFC364`, water `$FFC366`, clamped [1, 30000] (`docs/architecture.md`) |
+| Bribe 10-gold code path | LOCATED + delta mechanism confirmed [live 6/6] (2026-11-10) | Verb "Bribe" (ROM `0xCD38C`, C 25) → handler `$020466`: gold ≥ 10, deduct 10 via `$2BBD2`, raise attitude via `$02A22A` → `$02CE74` (§16). `$02CE74`: live +0x22 += full delta, persistent `$FF00C0` += (pct × delta)/100, both clamped [−100,+100]. 11 event-8 records in `$0D3102`; type-1 deltas 50/99/15, type 11 is the attitude-down path, rec 44 (type 3, delta 1) ends combat. Type 0xF has no case in either dispatch table — a +0x02==1 merchant's Bribe changes attitude by exactly zero (corrected 2026-11-11, PR #138). Which record matches is the merchant's +0x02 (RNG tie-break) — not a single universal number. `$0331A4` record-match RESOLVED [live] (2026-11-10, `.scratch025/` batch mode: +0x02=1 → rec 19 $F000; +0x02=0 → rec 20 $1032). |
 | Doggonia 1,000-gold fee | OPEN | Player-observed only; no routine found (§16) |
-| Gems sell 428 | OPEN | Guide wrong or a second sell path; none found in the `$2BBD2` handlers traced (§16) |
+| Gems sell 428 | RESOLVED (2026-11-10) [live] | Guide was right; `$2EA92` slot-doubling table `$1B299` was missed. `$2EA92(14,2)` = 856 @ Commerce att 40, sell 428 (§16) |
 | Discipline↔spell-block mapping | OPEN | Names only suggest it; not proven from code (§14) |
-| `$2BBD2` handlers `$2C0A6`/`$2C0BE`/`$2C0EE`/`$2C212`/`$2C0D6` | OPEN | Not traced (§16) |
+| `$2BBD2` handlers `$2C0A6`/`$2C0BE`/`$2C0EE`/`$2C212`/`$2C0D6` | TRACED (2026-11-11) [static] | Q12 keys bitmap `$FFC33E`, Q13 items bitmap `$FFC340`, Q14 goods/food/water qty (cap 99; negative qty clamps to 99, floor-at-0 unreachable), Q15 find-or-spawn location entity, Q17 papers bitmap `$FFC345` (logic.md §3.2) |
 | Item-record +4..+9 byte meanings | OPEN | Dumped; consumers in shop/message code listed (§16) |
 | +0x27 exact semantic | OPEN (medium confidence: char index) | Read as an index in `$3B1EE` + message routines (§16) |
-| `$2B240` family entry mechanism | OPEN | No jsr/jmp/longword refs; likely a computed jump through `$2BBD2` (§10) |
+| `$2B240` family entry mechanism | OPEN | No jsr/jmp/longword refs; computed-jump entry via `$2BBD2` falsified 2026-11-11 (all four `$2BBD2` tables decoded, no entry for `$2B2B2`/`$2B502`/`$2988E`; all 71 computed-jump tables decoded, zero targets among them). Entry mechanism still open (§10) |
 | Giant-function per-block internals | OPEN (dispatch mapped) | `0x40880` max-HP path arithmetic; five `$39xxx` spell effects (§9) |
 | Live-combat headless drive | OPEN (not attempted) | Needs a save-state + scripted-input driver (§19) |
 | Joypad mashing / debounce in live play | OPEN | Pop semantics proven; overflow unmeasured (§17) |
@@ -2760,6 +2830,20 @@ disassembly line; registers must be read explicitly.
 `30c18fdbe2183f64702ae9f1a45d63f9`. No commit or push made by this
 issue (parent verifies and pushes).
 
+## 19. `vdp_ram_clear` boot RAM clear — not a game bug (#16, #112)
+
+- `$000A2C: movea.l #$ffff0000,a0` resolves to `$FF0000` on the 68000's
+  24-bit bus (start of work RAM). Same effect as `lea $FF0000,a0`.
+- Loop: `move.w #$3ff6,d0` + `dbra` = `$3FF7` longwords = 65,500 bytes.
+  `$FFFFDC-$FFFFFF` (36 bytes) is left uncleared. Nothing in `rop.s` or
+  `equates.s` reads that range and the initial SP (`$FFEC1E`) is below it,
+  so there is no observed effect. Recorded, not changed: ROM stays
+  byte-identical.
+- The clear also zeroes the EEPROM buffer `$FF016A` that `save_validate`
+  filled just before; the boot and clear harness "0xFF blank" expectations
+  are unreachable at the attract-loop hook (`$FF016A` is always zeros by
+  then). Harness expectations are wrong, not the game. The boot-EEPROM
+  probe hooks `$000312` (the first instruction after `save_validate` returns), before the clear (#112).
 ---
 
 ## 23. Session #10 — route to Mind solved STATICALLY (terrain/step model); live drive under way (2026-11-09)

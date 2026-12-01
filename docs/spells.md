@@ -20,20 +20,29 @@ in `docs/logic.md` §Background and are not repeated here.
   spells per character: Buc (sorcerer), Slash (knight), Arrow
   (archer), Alexi (conjuror), Mortimer (necromancer), Obliky
   (enchanter) — six characters, six disciplines, six price blocks.
-  That mapping is **not proven from code** (§1.3).
+  That mapping is **proven from code** (§1.3): block 1 = Sorc,
+  2 = Knight, 3 = Archer, 4 = Necro, 5 = Enchnt, 6 = Conjur.
+  (The guide's "Arrow" is the ROM's Feather, name 61 — see §1.1.)
 - The Russian walkthrough (rings-of-power.ru) mentions combat modes
   MANUAL / AUTO / Wary and spells STUN / WARN / CLUE. Player-observed
   only.
 
 ## 1. Spell list and names — verified
 
-### 1.1 The name table `$CD431` — verified
+### 1.1 The name table `$CD430` — verified
 
-893 entries × 16 bytes (`$CD431`–`$D0701`); entry = name, NUL-padded,
-trailing byte (`+15`) `0x10` / `0x11` / `0x0E` / `0x0F`, meaning
-unknown. Full dump: `disasm/spells/names_cd431.txt`. Referenced by
-the price table (`+0` word = name index), char struct `+0x14`, and
-the `$136FC` text-word indices.
+396 entries × 16 bytes (`$CD430`–`$CECF0`); entry = [1-byte category]
+[15-byte name, NUL-padded]. The category byte groups names — `0x11`:
+310 entries (the default); `0x10`: 28; `0x0E`: 26; `0x08`–`0x0D`:
+3 each (triples, e.g. `0x08`: Cerebrus/Brainiac/Smartus); `0x25`:
+'%Scourge'/'%Anthrax'; `0x30`: '0Sir George'/'0Sir Will'. Full dump:
+`disasm/spells/names_cd431.txt` (entries past 396 are binary data
+misread as names — the file needs regenerating at 396 entries).
+Referenced by the price table (`+0` word = name index), char struct
+`+0x14`, and the `$136FC` text-word indices. Base is `$CD430` per
+`npc_find_best_char` (`lea $CD430`); an earlier draft read the table
+from `$CD431` with 893 entries, which overruns into the spawn and
+template tables.
 
 Character names: **Buc 57, Slash 58, Mortimer 59, Obliky 60,
 Feather 61, Alexi 62**. No discipline names ("sorcerer", "knight",
@@ -74,18 +83,49 @@ and block 4 rec 74), `Master` (block 1 rec 20 and block 6 rec 117),
 — different price records, different `name_idx` values, so the
 duplicates are distinct spells that happen to share a display name.
 
-### 1.3 Block ↔ discipline mapping — NOT proven (hypothesis only)
+### 1.3 Block ↔ discipline mapping — PINNED (code + guide agree)
 
-The names suggest block 2 = knight weapons (Stab, Cleave, Knives…),
-block 3 = archer (Dart, Arrow, Ambush…), block 4 = necromancer
-(Claw, Death, Raise, Reaper…), block 5 = conjuror summons (Bear,
-Dragon, Wyrm, Djinn-adjacent…), but **no code found ties a price
-block to a discipline or a character**. The six characters' spell
-access is decided by the rank tables (§2) and the `+0x25` selector,
-not by the price block. The remake must not hard-code
-block→discipline until a character-creation / shop trace proves it
-(#020). The fan guide's six-characters structure is the hypothesis
-to test, not the answer.
+| Block | Price recs | Discipline | Character |
+|-------|-----------|------------|-----------|
+| 1 | 1–20 | Sorc | Buc |
+| 2 | 21–40 | Knight | Slash |
+| 3 | 41–60 | Archer | Feather |
+| 4 | 61–80 | Necro | Mortimer |
+| 5 | 81–100 | Enchnt | Obliky |
+| 6 | 101–120 | Conjur | Alexi |
+
+The mapping is the SPELLS verb menu (table [24], `$CD3B6`): its six
+items are the disciplines in order Sorc, Knight, Archer, Necro,
+Enchnt, Conjur, and each item's record writes its value (1–6) into
+`$BB6F` (verb-record byte +12, target selector byte +13 = 8, via the
+`$01F552` branch of the verb dispatch; next menu 25 = PICK).
+`$BB6F` is the item-category index used by the shop/spell listing
+(`menu_record_reload` `$01E5A0`, listing loops `$01E8AE`/`$01EB28`):
+price record = base(`$BB6F`) + i, where the base comes from the
+item-category table `$D66A3` (+5 word): 1, 21, 41, 61, 81, 101 for
+categories 1–6 (each count 20; see `docs/logic.md` §3.3). The PARTY
+menu (table [3], `$CCECA`) lists the same six disciplines with
+values 0–5, so block N ↔ discipline N−1. The spell a character
+casts is still decided by the rank tables (§2) and the `+0x25`
+selector — the block selects *which price records are offered*, not
+the effect.
+
+Cross-check against the GameFAQs Spell Guide
+(`gamefaqs.gamespot.com/genesis/586420-rings-of-power/faqs/13940/spell-guide`,
+per-character spell lists): all 108 spells the guide attributes
+agree — Sorc 20/20, Knight 20/20, Necro 20/20, Enchnt 20/20,
+Archer 9/9 named (the other 11 are the guide's unnamed "Force
+spells"), Conjur 19/19 named (the guide never discusses block-6
+`Axes`, rec 112). Zero disagreements; the guide was the lead, the
+code is the proof. Duplicate display names across blocks (`Insane`,
+`Master`, `Icebrg`, `Lava`, `Axes`) are distinct spells with
+different `name_idx` values, so they do not blur the mapping.
+(The guide calls the archer "Arrow"; the ROM name is Feather,
+name 61 — see §1.1.)
+
+Not traced: which guild sells which block (the BUY menu's category
+source — merchant vs character — was not followed); that does not
+affect the block↔discipline mapping itself.
 
 ## 2. Spell effect (rank) tables — verified
 
@@ -349,7 +389,10 @@ the player menu (`0x3BB72` writes `move.b #$13, $25(a3)` = 19).
   decrements `$FF010E` bits 6–8 when the leader acts; if
   `char.+0x28 & 3 != 0` → step 100.
 - **Steps 1–4:** movement toward target (`$25DE4`, `$36CFC`,
-  `$1E18A`), duration nibble −= 1 each step; steps 2/4 call
+  `$1E18A` — `$1E18A` decomposes the movement direction into
+  axis components); the spell duration nibble −= 1 each step
+  (a separate step operation, not performed by `$1E18A`);
+  steps 2/4 call
   `$3B748` when `(record.w1>>4 & 0x7FF)==0` and write the result
   to `char.+0x2C` low byte; returns `$FF0250 + 0x40` (which the
   caller at `0x225AA` turns into a `$37D0E` Power-deduction call
@@ -414,6 +457,130 @@ bit test on `+0x2C`) calling `$398E0(0x2F0, member)`.
 - **`$DE8E` is a 32-bit multiply** (`d0 = d0*d1`), not a table
   lookup — Ghidra decompiles of `$3B51E` / `$36E2E` / `$3B748`
   mislead on this; the asm is authoritative.
+
+### 6.7 Mood and tactic (`+0x2C` bits 8–12) — PINNED (static)
+
+FIGHT menu (table 1, grp 6): **Flee (C=6), Berzrk (C=1), Advnce
+(C=2), Hold (C=3), Wary (C=4)** — all grp-8 picks setting `$FFBB6F`,
+all free (no gold, mana, or HP cost). MOOD menu (table 2, grp 4):
+same C=1–4. TACTIC menu (table 4, grp 4): **Asasin (C=8), GangUp
+(C=9), Cover (C=10), Guard (C=11)** — all grp 8.
+
+`spell_dispatch_effect` (`$037850`, arg = `$FFBB6F`; jump table
+`$03788C`, 12 words): 0/5/7 no-op; 1–4 → `spell_set_status_lo(4−arg)`
+= mood; 6 → `combat_set_mode()`; 8–11 →
+`spell_set_status_hi(arg−8)` = tactic. Only observed caller: the
+C=16 handler (TALK "Fight"); single call site in the ROM (`$020326`).
+
+- `spell_set_status_lo` (`$0378BA`): `lsl.w #8`, `and.w #$300`,
+  OR into the char's `+0x2C` — **bits 8–9 = MOOD: 3 Berzrk, 2 Advnce,
+  1 Hold, 0 Wary.**
+- `spell_set_status_hi` (`$037918`): **bits 10–12 = TACTIC: 0 Asasin,
+  1 GangUp, 2 Cover, 3 Guard.**
+
+Mood consumers (targeting): `combat_pick_target` (`$03B748`) reads
+the mood — Wary/Hold get a `rand_next(3)` distance jitter, Berzrk
+picks farthest where others pick nearest — and
+`spell_find_target_cell` takes the caster's mood as an input arg.
+
+**Damage — lead correction (2026-11-11): `damage_calc` DOES read the
+mood.** The vessel report said it does not; that is wrong.
+`damage_calc` (`$3B1EE`) at `$03B2C4`/`$03B2DA` reads attacker and
+defender `+0x2C>>8 & 3` and adds (attacker mood × `$c`)>>4 while
+subtracting (defender mood × `$c`)>>4, where `$c` is the routine's
+third arg (a base power: a masked struct word at `$03B094`, a caller
+local at `$03A842`). So a Berserk attacker deals more damage than a
+Wary one (by 3×`$c`/16), and a Berserk defender takes less. The
+TerraBreaks hint's "higher damage" half HAS a traced mechanism; the
+"lower cost" half has none found — no cost path reads the mood in this
+investigation. The flat-70/flat-5 branch (event codes 0x8E–0x92/0x97)
+bypasses the computed path including the mood terms. The `$03B724`
+`+0x2C` read is the dead-bit test (bit 13), not a mood read.
+
+Flee: C=6 → `spell_dispatch_effect(6)` → `combat_set_mode()`
+(`$0368E4`); whether that implements a retreat is NOT established
+(it sets combat-flags bits 6–8 from party composition). rec_1107 'You
+manage to flee your enemy.' exists in text, but no code reference to
+record 1107 was found. "Advance" is the Advnce mood (C=2), not a
+separate command. Open: the mood→`spell_dispatch_effect` sequencing
+(menu-close dispatch site), tactic consumers (no reader of bits 10–12
+found), MANUAL/AUTO modes, C=56/80/101/102/105 handlers.
+
+### 6.8 No world-cast path — PINNED (static)
+
+Full verb menu table parsed (`$CCDB8`–`$CD430`, 26 menus). MAIN
+offers Inven/Spells/Party/Search/Map/Camp/System — no cast verb.
+SPELLS (table 24) is a listing/buying menu → PICK → C=8
+`spell_assign_by_rank` (assignment, not casting). C-dispatch `$2068E`:
+C=16 → `spell_dispatch_effect` (status applier, via TALK "Fight");
+**C=24 and C=27 → `bra settings_menu_open`** (menu returns, not
+casts). The casting machinery (`spell_find_target_cell` /
+`spell_apply_actor` / the `$FF012C` action codes) is combat-routed
+only. No C value casts a spell in the world — Buc has no world-cast
+path, and neither does any vessel (see docs/logic.md vessel section).
+
+### 6.9 Cast, resist, and hit poses (figure templates 16–27) — verified (static)
+
+The figure template table `tbl_map_figure_template` (`$197B0`,
+56×36 bytes; 4 phase groups × 8 bytes + 4-byte tail; stepcode +`$20`,
+stepphase +`$22`; indexed by record slot+4 + slot+2 in `hero_track`
+`$0231D8` / `map_promote_record` `$02343A`; see docs/maps.md) splits
+the 16–27 range three ways. Templates 16–27 use tile-stream offsets
+{0,2,3,4,5,8,10,11,12,13} — the cast poses Dayset identified
+("combat moves cast": front arms-out/cast, back with staff, back
+arms-out/cast); offsets 4, 5, 10, 11, 12, 13 appear in no walk or
+static template. No pose in 16–27 is unused.
+
+- **16–19 = the caster's cast pose.** `spell_effect_apply`
+  (`$037D0E`), call site `$037EB4`, calls `combat_effect_apply`
+  (`$02140A`) with the caster's record slot+4 = 16 and slot+2 =
+  direction, so the draw template becomes 16 + direction (0–3).
+  Call chain: `combat_turn_run` (`$0226BC`) → `combat_char_action`
+  (`$02241C`) → `spell_damage_calc` (`$036E2E`, returns `$40` +
+  direction) → `spell_effect_apply` (called at `$0225B2` with
+  d6−`$40`) → `combat_effect_apply`. If the direction is 4 (same
+  cell) it is first replaced by the actor's heading
+  (`ram_sys_field_02be`, `$037D1A` check). Note §3.2 documents
+  `$37D0E` as the Power-deduction routine but does not record the
+  pose assignment — the pose is set in the same routine's tail
+  (gated on `combat_target_check` returning nonzero).
+  `combat_action_main` (`$03E2D4`) also sets the actor's cast pose
+  to base 16 in spell-effect event branches (`$040460`, `$0416DE`;
+  slot+2 = `$FFFF`, unchanged).
+- **20–23 = the target resisted.** `spell_apply_target`
+  (`$03AF92`): if the resist roll succeeds, the target's record
+  gets slot+4 = 20 (`$03B072`; slot+2 = `$FFFF`). `attack_dispatch`
+  (`$03A62E`) also sets base 20 in attack-resolution branches
+  (`$03A7BA`, `$03A9C0`; slot+2 = reversed direction).
+- **24–27 = the target was hit.** `spell_apply_target`: if the
+  resist roll fails, `damage_calc` runs and the target gets slot+4
+  = 24 (`$03B0C8`). `spell_apply_group` (`$03888A`): a group spell
+  sets each live member's slot+4 = 24 (`$038918`). `attack_dispatch`
+  sets base 24 at `$03A80A`; `combat_action_main` sets base 24 at
+  `$03FB44` (slot+2 = `$FFFF` in both).
+
+Only 16–19 step: their tail is stepcode 5, stepphase 1, so the record
+stepper in `combat_turn_run` (`$022F52`) dispatches them at phase 1
+via jump table `$023076` to the NPC-spawn branch (`$023016`: if
+`ram_sys_field_010c` != 0, SFX 3 + `npc_spawn_at_step` + clear
+`$010c`) — the cast's effect trigger. Templates 20–27 are static
+(stepcode 0, stepphase 0), so they never step; they are pure display
+poses until the turn cleanup. `combat_apply_turn_effects` (`$0222D4`)
+resets slot+4 to 4 when it is 12, 16, 20, 24, 28, or ≥36
+(`$0223C0`); the leader idle reset sets slot+4 = 4 (`$02275C`).
+NPC pose is base 12 (`$029A4C`, in `npc_attitude_positive`); walk
+bases are 36/40/44/48/52 (`$024E68`/`$024EF0`).
+
+Open gaps: `ram_spell_0250` is written both as a direction output of
+`world_decompose_direction` (`$01E18A`, 0–4) and, in one
+`spell_damage_calc` branch, as a range flag (0 or `$10` at
+`$037500`/`$037508`); the `$037D1A` check supports the direction
+reading for the value reaching `spell_effect_apply`, but a
+live-combat breakpoint is still owed. `spell_dispatch_effect`
+(`$037850`, called from `$020326`) is a status applier on the menu
+TALK path, not the cast pose path. The +0x1E field puzzle
+(`attack_dispatch` reading attacker +0x1E as a target index) is
+already open as #021 (see §9 Q1).
 
 ## 7. Struct-field conflicts and navigation notes
 
@@ -630,9 +797,11 @@ ones from this issue:
    selection inside the giant function (`0x3E2D4`, state
    `$FF012A ≥ 22`) is not fully traced — which block runs for
    which effect class / `w1` value.
-3. **Discipline ↔ block mapping:** no code ties price blocks to
-   disciplines or characters (§1.3). Needs a character-creation /
-   shop trace (#020).
+3. **Discipline ↔ block mapping:** PINNED (§1.3) — SPELLS menu
+   values 1–6 → item-category bases 1/21/41/61/81/101; GameFAQs
+   guide cross-check 108/108 with zero disagreements. Open
+   remainder: which guild sells which block (BUY category source
+   untraced).
 4. **"Arrow" vs "Feather":** which is the archer's ROM name (§1.1).
    Needs a new-game character-creation trace (#020).
 5. **`$1E0A4(attacker.+0x0A)`** in `$3A62E`'s pre-check path:

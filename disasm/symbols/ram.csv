@@ -1,0 +1,214 @@
+addr,size,name,tier,note
+0xFF02B2,2,ram_party_leader,2,party leader index; docs/architecture.md, docs/logic.md
+0xFF0E82,12,ram_party_index_array,2,6 party member index words; docs/architecture.md, docs/logic.md
+0xFF02B4,4,ram_merchant_base,2,merchant struct base; docs/architecture.md, docs/logic.md
+0xFFA7CC,2,ram_actor_hp,2,HP word; docs/architecture.md, docs/logic.md
+0xFF0EAA,2,ram_actor_index,2,actor index for combat struct; docs/logic-audit.md, docs/logic.md
+0xFF010E,2,ram_combat_flags,2,combat flags; docs/architecture.md, docs/graphics.md
+0xFF012C,1,ram_event_code,2,event/state code; docs/logic-audit.md, docs/logic.md
+0xFFBB72,1,ram_shop_stock_byte,2,stock byte decremented on sell; docs/logic.md
+0xFF02C0,2,ram_header_leader,2,header leader word; docs/save.md
+0xFF012A,2,ram_sys_field_012a,0,word compared to 1 and 41 in spell_apply_actor_39df4 used by 5 routines
+0xFF02C2,2,ram_npc_field_02c2,0,word in stride-34 record table paired with ram_header_leader in npc_calc_delta_34ed0
+0xFF02C8,2,ram_npc_field_02c8,0,word in stride-34 record table read in npc_get_attr_34fc4
+0xFF02DC,1,ram_npc_flag_02dc,1,byte masked with 7f in npc_get_attr_34fc4
+0xFFA7FC,4,ram_map_grid_base,1,static: longword movea in move_cost_calc map_chunk_pos map_grid_set_cell all in map code
+0xFF8640,2,ram_text_field_8640,0,73 refs; subsystem from majority of named users; role not read
+0xFF02E0,4,ram_combat_field_02e0,1,static: 31 of 44 sites in combat_action_main
+0xFF02DD,4,ram_combat_field_02dd,1,static: 10 sites in combat_action_main plus combat_select_unit
+0xFF02DB,4,ram_combat_field_02db,1,static: 26 of 34 sites in combat_action_main
+0xFF867E,2,ram_world_field_867e,0,60 refs; subsystem from majority of named users; role not read
+0xFFC41C,2,ram_spell_effect_c41c,1,static: 57 of 58 sites in spell_effect_step
+0xFF0294,2,ram_combat_field_0294,1,static: all 58 sites in combat_action_main
+0xFF02BA,4,ram_menu_field_02ba,0,56 refs; subsystem from majority of named users; role not read
+0xFF02CC,4,ram_world_field_02cc,0,55 refs; subsystem from majority of named users; role not read
+0xFFA800,4,ram_save_buffer_a800,1,static: save_serialise and save_deserialise 51 of 55 sites
+0xFF867A,2,ram_world_sprite_867a,1,"static: writer world_map_draw read by world_sprites_setup; name kept, object is sprite value"
+0xFF00AC,2,ram_menu_field_00ac,0,50 refs; subsystem from majority of named users; role not read
+0xFFC384,4,ram_sys_event_c384,1,"static: writers menu_select_screen 10 of 11 sites; read by sys_event_run; name kept, object is event table pointer"
+0xFF00AE,2,ram_menu_field_00ae,0,45 refs; subsystem from majority of named users; role not read
+0xFF02B8,4,ram_world_field_02b8,0,42 refs; subsystem from majority of named users; role not read
+0xFF02A2,4,ram_menu_field_02a2,0,41 refs; subsystem from majority of named users; role not read
+0xFF02D0,4,ram_world_field_02d0,0,41 refs; subsystem from majority of named users; role not read
+0xFF0EA8,2,ram_spell_damage_0ea8,1,static: 30 of 40 sites in spell_damage_calc
+0xFF02D4,4,ram_world_field_02d4,0,37 refs; subsystem from majority of named users; role not read
+0xFF02D2,4,ram_world_field_02d2,0,37 refs; subsystem from majority of named users; role not read
+0xFFBB82,4,ram_sys_record_bb82,0,static: 4 writers sys_state_clear menu_record_reload and two others; no dominant writer; demoted to tier 0
+0xFFC418,2,ram_combat_field_c418,1,"static: writers combat_action_main and attack_dispatch; name kept, combat object"
+0xFF0E14,1,ram_sys_field_0e14,0,36 refs; subsystem from majority of named users; role not read
+0xFFBB6F,1,ram_sys_verb_bb6f,1,static: static: 22 of 36 sites in verb_exec; write check: 3 of 8 writes from outside owner
+0xFFA7F8,1,ram_sys_verb_a7f8,1,static: static: 18 of 35 sites in verb_exec; write check: 4 of 10 writes from outside owner
+0xFFC326,4,ram_sys_field_c326,0,35 refs; subsystem from majority of named users; role not read
+0xFF02D6,4,ram_world_field_02d6,0,34 refs; subsystem from majority of named users; role not read
+0xFF009A,2,ram_sys_field_009a,0,34 refs; subsystem from majority of named users; role not read
+0xFF0E92,4,ram_menu_field_0e92,0,33 refs; subsystem from majority of named users; role not read
+0xFF009C,2,ram_sys_field_009c,0,32 refs; subsystem from majority of named users; role not read
+0xFF02BE,4,ram_sys_field_02be,0,31 refs; subsystem from majority of named users; role not read
+0xFFB08A,1,ram_sys_field_b08a,0,27 refs; subsystem from majority of named users; role not read
+0xFF02DE,4,ram_world_field_02de,0,27 refs; subsystem from majority of named users; role not read
+0xFF8642,2,ram_gfx_scene_8642,1,static: static: 17 of 25 sites in scene_draw; subsystem inferred from owner scene_draw; write check: 3 of 7 writes from outside owner
+0xFF0092,2,ram_gfx_phase_0092,1,static: toggled mod 2 in world_tick at $021594; cleared in world_location_transition at $01DA88; read as arg in gfx_paint_stream_burst (6 reads); renamed from spell_scatter after writer check
+0xFFBB86,4,ram_sys_field_bb86,0,25 refs; subsystem from majority of named users; role not read
+0xFF02A8,2,ram_shop_merchant_02a8,1,static: writes sentinel 7530 and a value in shop_merchant_setup; reads in verb_exec; renamed from sys_verb
+0xFF02B6,4,ram_sys_field_02b6,0,23 refs; subsystem from majority of named users; role not read
+0xFF014E,2,ram_sys_field_014e,0,22 refs; subsystem from majority of named users; role not read
+0xFF0E8E,2,ram_sys_field_0e8e,0,22 refs; subsystem from majority of named users; role not read
+0xFFB36C,4,ram_sys_field_b36c,0,22 refs; subsystem from majority of named users; role not read
+0xFFBB80,1,ram_sys_verb_bb80,1,static: 15 of 22 sites in verb_exec
+0xFFC364,2,ram_world_field_c364,0,21 refs; subsystem from majority of named users; role not read
+0xFF0E16,2,ram_world_field_0e16,0,20 refs; subsystem from majority of named users; role not read
+0xFF8676,2,ram_world_field_8676,0,20 refs; subsystem from majority of named users; role not read
+0xFFC366,2,ram_world_field_c366,0,20 refs; subsystem from majority of named users; role not read
+0xFF0E80,2,ram_text_event_0e80,1,"static: writer msg_queue_consume at $026DAC; reads in text_event_message; name kept, object is the queued event value"
+0xFFB76C,4,ram_sys_field_b76c,0,19 refs; subsystem from majority of named users; role not read
+0xFF00C0,4,ram_save_field_00c0,0,19 refs; subsystem from majority of named users; role not read
+0xFFC414,2,ram_combat_field_c414,1,static: 18 of 18 sites in combat_action_main
+0xFFC416,2,ram_combat_field_c416,1,static: 18 of 18 sites in combat_action_main
+0xFF0124,2,ram_world_field_0124,0,17 refs; subsystem from majority of named users; role not read
+0xFF0245,1,ram_menu_verb_0245,1,static: 16 of 16 sites in menu_verb_input
+0xFF02AC,2,ram_menu_record_02ac,1,"static: writer shop_merchant_setup at $02A498 and $02A52C; reads in menu code; name kept, object is the value menu reads"
+0xFF02CA,4,ram_sys_field_02ca,0,16 refs; subsystem from majority of named users; role not read
+0xFF0130,2,ram_combat_char_0130,1,static: 13 of 16 sites in combat_char_action
+0xFF0296,2,ram_combat_field_0296,1,static: 16 of 16 sites in combat_action_main
+0xFF0142,2,ram_sys_field_0142,0,15 refs; subsystem from majority of named users; role not read
+0xFF0076,2,ram_world_field_0076,0,15 refs; subsystem from majority of named users; role not read
+0xFF0110,2,ram_menu_field_0110,0,15 refs; subsystem from majority of named users; role not read
+0xFF0086,1,ram_menu_verb_0086,1,static: 15 of 15 sites in menu_verb_input
+0xFF0246,1,ram_menu_verb_0246,1,static: 15 of 15 sites in menu_verb_input
+0xFF8686,2,ram_snd_music_8686,1,static: 14 of 15 sites in snd_music_start
+0xFFB0CC,4,ram_sys_field_b0cc,0,15 refs; subsystem from majority of named users; role not read
+0xFFB0D4,4,ram_sys_field_b0d4,0,15 refs; subsystem from majority of named users; role not read
+0xFF0298,2,ram_combat_field_0298,1,static: 15 of 15 sites in combat_action_main
+0xFF0E18,4,ram_menu_field_0e18,0,14 refs; subsystem from majority of named users; role not read
+0xFF013E,2,ram_world_location_013e,1,static: 9 of 14 sites in world_location_transition
+0xFF8680,2,ram_gfx_scene_8680,1,subsystem inferred from owner scene_draw 12 of 14 sites
+0xFF02D8,4,ram_sys_field_02d8,0,14 refs; subsystem from majority of named users; role not read
+0xFF02BC,4,ram_sys_field_02bc,0,14 refs; subsystem from majority of named users; role not read
+0xFF029A,2,ram_combat_field_029a,1,static: 14 of 14 sites in combat_action_main
+0xFF029C,2,ram_combat_field_029c,1,static: 14 of 14 sites in combat_action_main
+0xFF029E,2,ram_combat_field_029e,1,static: 14 of 14 sites in combat_action_main
+0xFF0112,2,ram_menu_field_0112,0,13 refs; subsystem from majority of named users; role not read
+0xFF0244,1,ram_menu_verb_0244,1,static: 13 of 13 sites in menu_verb_input
+0xFFC324,2,ram_text_message_c324,1,static: reset to ffff in new_game_init; written by msg_queue_consume; read by text_enqueue_message; name kept
+0xFF0E90,2,ram_world_field_0e90,0,13 refs; subsystem from majority of named users; role not read
+0xFF013C,2,ram_spell_effect_013c,1,static: 10 of 13 sites in spell_effect_step
+0xFF02A0,2,ram_sys_field_02a0,0,13 refs; subsystem from majority of named users; role not read
+0xFF0250,2,ram_spell_0250,1,static: 13 of 13 sites in spell_damage_calc
+0xFFC00C,2,ram_sys_c00c,1,static: 12 of 12 sites in attract_scroll subsystem sys default
+0xFF0E7E,2,ram_menu_field_0e7e,0,12 refs; subsystem from majority of named users; role not read
+0xFF02CE,4,ram_sys_field_02ce,0,12 refs; subsystem from majority of named users; role not read
+0xFFC410,2,ram_text_c410,0,static: writers npc_attitude_step and npc_attitude_adjust with sentinel 7530; no dominant owner; tier 0
+0xFF0114,2,ram_world_field_0114,0,11 refs; subsystem from majority of named users; role not read
+0xFF013A,2,ram_save_field_013a,0,11 refs; subsystem from majority of named users; role not read
+0xFF8648,2,ram_world_field_8648,0,11 refs; subsystem from majority of named users; role not read
+0xFFC380,2,ram_sys_field_c380,0,11 refs; subsystem from majority of named users; role not read
+0xFF0292,2,ram_spell_0292,1,static: 11 of 11 sites in spell_effect_step
+0xFFC008,4,ram_sys_field_c008,0,10 refs; subsystem from majority of named users; role not read
+0xFF8644,2,ram_sys_field_8644,0,10 refs; subsystem from majority of named users; role not read
+0xFF8684,2,ram_sys_8684,1,static: 8 of 10 sites in scene_draw subsystem sys default
+0xFF02DA,4,ram_sys_field_02da,0,10 refs; subsystem from majority of named users; role not read
+0xFF010A,2,ram_sys_field_010a,0,9 refs; subsystem from majority of named users; role not read
+0xFF0116,2,ram_menu_field_0116,0,9 refs; subsystem from majority of named users; role not read
+0xFF868A,2,ram_sys_field_868a,0,9 refs; subsystem from majority of named users; role not read
+0xFFBB70,1,ram_sys_field_bb70,0,9 refs; subsystem from majority of named users; role not read
+0xFFBB6C,1,ram_sys_field_bb6c,0,9 refs; subsystem from majority of named users; role not read
+0xFFB0D0,4,ram_sys_field_b0d0,0,"tier 0 owner read: combat_effect_apply 2, combat_turn_run 2 of 9 sites; role not read"
+0xFFC40C,2,ram_sys_field_c40c,0,"tier 0 owner read: text_event_message 3, npc_attitude_step 3 of 9 sites; role not read"
+0xFF0290,2,ram_sys_field_0290,0,tier 0 owner read: spell_effect_step 9 of 9 sites; role not read
+0xFF0030,2,ram_sys_field_0030,0,"tier 0 owner read: main_loop 7, struct52_dispatch 1 of 8 sites; role not read"
+0xFF8646,1,ram_sys_field_8646,0,"tier 0 owner read: map_view 3, window_down 2 of 8 sites; role not read"
+0xFF8674,2,ram_world_field_8674,0,"tier 0 owner read: world_map_draw 3, world_map_redraw 1 of 8 sites; role not read"
+0xFF8678,2,ram_world_field_8678,0,"tier 0 owner read: map_view 3, row_write 2 of 8 sites; role not read"
+0xFF0134,2,ram_save_field_0134,0,"tier 0 owner read: verb_exec 3, menu_verb_input 2 of 8 sites; role not read"
+0xFF0132,2,ram_menu_field_0132,0,"tier 0 owner read: verb_exec 3, menu_format 1 of 8 sites; role not read"
+0xFFA894,1,ram_sys_field_a894,0,tier 0 owner read: map_chunk_load 8 of 8 sites; role not read
+0xFF0E98,2,ram_sys_field_0e98,0,"tier 0 owner read: world_location_transition 4, location_divide 2 of 8 sites; role not read"
+0xFFBB74,4,ram_sys_field_bb74,0,"tier 0 owner read: verb_exec 5, cmd22_handler 1 of 8 sites; role not read"
+0xFFBB7A,4,ram_sys_field_bb7a,0,"tier 0 owner read: verb_exec 5, cmd22_handler 1 of 8 sites; role not read"
+0xFF011C,2,ram_sys_field_011c,0,"tier 0 owner read: combat_move_unit 3, sys_struct52_flag_test 3 of 8 sites; role not read"
+0xFFC40E,2,ram_sys_field_c40e,0,"tier 0 owner read: npc_attitude_adjust 7, text_event_message 1 of 8 sites; role not read"
+0xFFC37C,2,ram_sys_field_c37c,0,"tier 0 owner read: text_event_message 2, damage_calc 2 of 8 sites; role not read"
+0xFF0120,2,ram_sys_field_0120,0,"tier 0 owner read: struct52_dispatch 3, npc_place_char 2 of 7 sites; role not read"
+0xFF0128,2,ram_world_field_0128,0,"tier 0 owner read: main_loop 3, new_game_init 2 of 7 sites; role not read"
+0xFF1EC0,4,ram_world_field_1ec0,0,"tier 0 owner read: map_terrain_tile_lookup 2, tile_record_load 2 of 9 sites; role not read"
+0xFFA7FA,2,ram_menu_field_a7fa,0,"tier 0 owner read: sys_event_run 4, menu_format 1 of 7 sites; role not read"
+0xFF8688,2,ram_sys_field_8688,0,tier 0 owner read: scene_draw 5, snd_music_start 2 of 7 sites; role not read
+0xFFA896,4,ram_sys_field_a896,0,tier 0 owner read: map_chunk_load 5, map_chunk_load_buf 2 of 7 sites; role not read
+0xFFBB6D,1,ram_sys_field_bb6d,0,tier 0 owner read: verb_exec 5, cmd24_handler 1, menu_set_mode 1 of 7 sites; role not read
+0xFF02E2,4,ram_sys_field_02e2,0,tier 0 owner read: entity_spawn 3, inv_apply_resource 2, item_category_of 2 of 7 sites; role not read
+0xFFC34A,4,ram_save_field_c34a,0,tier 0 owner read: sys_adjust_goods_qty 4, item_category_of 1, world_reset_supplies 1 of 7 sites; role not read
+0xFFBC86,2,ram_sys_field_bc86,0,tier 0 owner read: npc_place_char 7 of 7 sites; role not read
+0xFF024C,2,ram_sys_field_024c,0,tier 0 owner read: spell_damage_calc 7 of 7 sites; role not read
+0xFF024E,2,ram_sys_field_024e,0,tier 0 owner read: spell_damage_calc 7 of 7 sites; role not read
+0xFF021E,1,ram_sys_field_021e,0,tier 0 owner read: snd_sfx_muted 2, sound_stop 1 of 7 sites; role not read
+0xFF0094,2,ram_world_field_0094,0,tier 0 owner read: combat_turn_run 3, main_loop 1 of 6 sites; role not read
+0xFF8672,2,ram_sys_field_8672,0,tier 0 owner read: window_down 6 of 6 sites; role not read
+0xFF0072,4,ram_sys_field_0072,0,tier 0 owner read: rand_next 5, sys_rng_seed_frame 1 of 6 sites; role not read
+0xFF0240,4,ram_menu_field_0240,0,tier 0 owner read: menu_verb_input 6 of 6 sites; role not read
+0xFF0126,2,ram_world_field_0126,0,tier 0 owner read: world_location_transition 4, palette_fade 1 of 6 sites; role not read
+0xFF012E,2,ram_world_field_012e,0,tier 0 owner read: song_request 2, world_location_transition 2 of 6 sites; role not read
+0xFF0098,2,ram_sys_field_0098,0,tier 0 owner read: redraw_check 4, redraw_flag_set 1 of 6 sites; role not read
+0xFF0118,2,ram_sys_field_0118,0,tier 0 owner read: cmd10_handler 4, sys_direct_apply 2 of 6 sites; role not read
+0xFF011A,2,ram_sys_field_011a,0,tier 0 owner read: cmd10_handler 4, sys_direct_apply 2 of 6 sites; role not read
+0xFF02D9,4,ram_sys_field_02d9,0,tier 0 owner read: entity_spawn 2, shop_merchant_setup 2 of 6 sites; role not read
+0xFF0252,4,ram_sys_field_0252,0,tier 0 owner read: spell_damage_calc 6 of 6 sites; role not read
+0xFFC002,2,ram_sys_field_c002,0,tier 0 owner read: attract_scroll 4, vram_cram_clear 1 of 5 sites; role not read
+0xFF0016,2,ram_sys_field_0016,0,tier 0 owner read: vdp_dma_copy 2, wait_vblank 2 of 5 sites; role not read
+0xFF0E30,4,ram_sys_field_0e30,0,tier 0 owner read: combat_turn_run 2, main_loop 1 of 5 sites; role not read
+0xFF0138,2,ram_sys_field_0138,0,tier 0 owner read: main_loop 3, cmd24_handler 1 of 5 sites; role not read
+0xFF866A,2,ram_sys_field_866a,0,tier 0 owner read: window_down 5 of 5 sites; role not read
+0xFF0E78,2,ram_world_field_0e78,0,tier 0 owner read: msg_queue_consume 2, world_map_draw 1 of 5 sites; role not read
+0xFF0108,2,ram_sys_field_0108,0,tier 0 owner read: new_game_init 3, intro_helper 2 of 5 sites; role not read
+0xFF009E,2,ram_sys_field_009e,0,tier 0 owner read: redraw_check 3, world_location_transition 2 of 5 sites; role not read
+0xFF0140,2,ram_sys_field_0140,0,tier 0 owner read: world_location_transition 4, combat_battle_end 1 of 5 sites; role not read
+0xFF02AA,2,ram_sys_field_02aa,0,tier 0 owner read: shop_merchant_setup 2, menu_record_reload 1 of 5 sites; role not read
+0xFFB0D6,4,ram_sys_field_b0d6,0,tier 0 owner read: combat_move_unit 2, map_grid_create 1 of 5 sites; role not read
+0xFF0144,2,ram_world_field_0144,0,tier 0 owner read: world_tick 5 of 5 sites; role not read
+0xFF010C,2,ram_sys_field_010c,0,tier 0 owner read: combat_turn_run 2, combat_battle_end 1 of 5 sites; role not read
+0xFFC378,2,ram_sys_field_c378,0,tier 0 owner read: combat_action_main 2, combat_turn_run 1 of 5 sites; role not read
+0xFFC376,2,ram_sys_field_c376,0,tier 0 owner read: combat_action_main 3, combat_turn_run 1 of 5 sites; role not read
+0xFF02CB,4,ram_sys_field_02cb,0,tier 0 owner read: npc_find_state1_2e8c8 2, entity_spawn 1 of 5 sites; role not read
+0xFF0122,2,ram_sys_field_0122,0,tier 0 owner read: world_seen_record 4, world_seen_reset 1 of 5 sites; role not read
+0xFFC41A,2,ram_sys_field_c41a,0,tier 0 owner read: combat_action_main 3, attack_dispatch 2 of 5 sites; role not read
+0xFF014C,2,ram_sys_field_014c,0,tier 0 owner read: eeprom_write_byte 3, eeprom_init 1 of 5 sites; role not read
+0xFF016A,4,ram_save_field_016a,0,tier 0 owner read: save_validate 4, FUN_043314 1 of 5 sites; role not read
+0xFFC000,2,ram_boot_field_c000,0,tier 0 owner read: attract_scroll 2, boot_display_attract 1 of 4 sites; role not read
+0xFFC004,2,ram_sys_field_c004,0,tier 0 owner read: attract_scroll 4 of 4 sites; role not read
+0xFF0010,4,ram_sys_field_0010,0,tier 0 owner read: main_init 2, vblank_handler 1 of 4 sites; role not read
+0xFF001A,2,ram_sys_field_001a,0,tier 0 owner read: vblank_handler 2, main_init 1 of 4 sites; role not read
+0xFF001B,2,ram_sys_field_001b,0,tier 0 owner read: joypad_queue_pop 2, main_init 1 of 4 sites; role not read
+0xFF011E,2,ram_sys_field_011e,0,tier 0 owner read: main_loop 1, struct52_dispatch 1 of 4 sites; role not read
+0xFF867C,2,ram_world_field_867c,0,tier 0 owner read: world_map_draw 2, world_sprites_setup 1 of 4 sites; role not read
+0xFFA884,4,ram_sys_field_a884,0,tier 0 owner read: map_chunk_load 4 of 4 sites; role not read
+0xFF01EA,4,ram_sys_field_01ea,0,tier 0 owner read: sys_state_clear 1, menu_record_reload 1 of 4 sites; role not read
+0xFF0096,2,ram_sys_field_0096,0,tier 0 owner read: shop_merchant_clear_all 1, map_grid_create 1 of 4 sites; role not read
+0xFFB0D2,4,ram_sys_field_b0d2,0,tier 0 owner read: sys_record12_scan 1, map_grid_create 1 of 4 sites; role not read
+0xFFB0CE,4,ram_sys_field_b0ce,0,tier 0 owner read: map_grid_create 1, combat_effect_apply 1 of 4 sites; role not read
+0xFF02A4,1,ram_sys_field_02a4,0,tier 0 owner read: npc_merchant_attitude_tick 2, npc_attitude_positive 1 of 4 sites; role not read
+0xFF0146,1,ram_sys_field_0146,0,tier 0 owner read: combat_turn_run 4 of 4 sites; role not read
+0xFF0148,2,ram_sys_field_0148,0,tier 0 owner read: map_animated_tile 4 of 4 sites; role not read
+0xFF02C4,4,ram_sys_field_02c4,0,tier 0 owner read: combat_move_unit 2, npc_struct_setup 1 of 4 sites; role not read
+0xFF02A6,2,ram_sys_field_02a6,0,tier 0 owner read: npc_attitude_positive 3, shop_merchant_setup 1 of 4 sites; role not read
+0xFFC340,4,ram_sys_field_c340,0,tier 0 owner read: world_reset_supplies 2, sys_set_item_flag 1 of 4 sites; role not read
+0xFFC345,4,ram_sys_field_c345,0,tier 0 owner read: world_reset_supplies 2, sys_set_paper_flag 1 of 4 sites; role not read
+0xFF0160,4,ram_sys_field_0160,0,tier 0 owner read: eeprom_write_byte 4 of 4 sites; role not read
+0xFF0164,4,ram_sys_field_0164,0,tier 0 owner read: eeprom_write_byte 4 of 4 sites; role not read
+0xFF0224,4,ram_sys_field_0224,0,tier 0 owner read: snd_music_streamer 3, z80_song_chunk_set 1 of 4 sites; role not read
+0xFF0228,4,ram_sys_field_0228,0,tier 0 owner read: snd_music_streamer 3, z80_song_chunk_set 1 of 4 sites; role not read
+0xFFC00E,2,ram_boot_field_c00e,0,tier 0 owner read: pad1_read_boot 2, boot_display_attract 1 of 3 sites; role not read
+0xFFC006,2,ram_sys_field_c006,0,tier 0 owner read: attract_scroll 3 of 3 sites; role not read
+0xFFD2EA,4,ram_sys_field_d2ea,0,tier 0 owner read: attract_scroll 2, gfx_bitmap_dither_fill 1 of 3 sites; role not read
+0xFFC036,4,ram_sys_field_c036,0,tier 0 owner read: attract_scroll 2, vram_cram_clear 1 of 3 sites; role not read
+0xFFC0C6,4,ram_sys_field_c0c6,0,tier 0 owner read: attract_scroll 2, vram_cram_clear 1 of 3 sites; role not read
+0xFFC07E,4,ram_sys_field_c07e,0,tier 0 owner read: attract_scroll 2, vram_cram_clear 1 of 3 sites; role not read
+0xFF0018,2,ram_sys_field_0018,0,tier 0 owner read: vblank_handler 2, main_init 1 of 3 sites; role not read
+0xFF002C,2,ram_sys_field_002c,0,tier 0 owner read: joypad_queue_pop 2, main_init 1 of 3 sites; role not read
+0xFF0019,2,ram_sys_field_0019,0,tier 0 owner read: main_init 1, vblank_handler 1 of 3 sites; role not read
+0xFF0136,2,ram_menu_field_0136,0,tier 0 owner read: menu_verb_input 2, menu_format 1 of 3 sites; role not read
+0xFF0088,2,ram_sys_field_0088,0,tier 0 owner read: sfx_request 3 of 3 sites; role not read
+0xFFA880,2,ram_sys_field_a880,0,tier 0 owner read: map_chunk_load 2, new_game_init 1 of 3 sites; role not read
+0xFFB08C,4,ram_sys_field_b08c,0,tier 0 owner read: new_game_init 2, world_location_transition 1 of 3 sites; role not read
+0xFF0E9A,2,ram_sys_field_0e9a,0,tier 0 owner read: world_location_transition 2, sys_event_run 1 of 3 sites; role not read
+0xFF0E9C,2,ram_sys_field_0e9c,0,tier 0 owner read: world_location_transition 2, sys_event_run 1 of 3 sites; role not read
+0xFF0EA2,2,ram_sys_field_0ea2,0,tier 0 owner read: world_location_transition 3 of 3 sites; role not read
+0xFFBB6E,1,ram_sys_field_bb6e,0,tier 0 owner read: verb_exec 1, cmd24_handler 1 of 3 sites; role not read

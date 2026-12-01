@@ -9,7 +9,8 @@ Usage:
     checksum.py verify-all <rom>        # header + in-game runtime checksum
     checksum.py fix <rom> <out>         # write a copy with the header checksum fixed
     checksum.py fix --in-place <rom>    # fix the file in place (never use on the original!)
-    checksum.py fix-all <rom> <out>     # fix header checksum AND runtime constant
+    checksum.py fix-all <rom> <out> [shift]  # fix header checksum AND runtime constant
+    checksum.py inc <image> <out.inc> [shift]  # build-time: RUNTIME_SUM / HEADER_SUM (#16)
 
 Runtime checksum (found 2026-11-09, issue #002): the game self-checks at
 boot — jsr $FD07C from the entry code at 0x300 sums 32-bit big-endian words
@@ -23,6 +24,7 @@ the end of the summed range, so patching it does not change the sum.
 """
 import struct
 import sys
+from pathlib import Path
 
 CHECKSUM_OFFSET = 0x18E
 CHECKSUM_START = 0x200
@@ -51,18 +53,19 @@ def compute_runtime_checksum(data: bytes) -> int:
     return total
 
 
-def stored_runtime_checksum(data: bytes) -> int:
-    if data[RT_CMPI_ADDR:RT_CMPI_ADDR + 2] != b"\x0c\x80":
-        raise ValueError(f"expected cmpi.l opcode 0C 80 at 0x{RT_CMPI_ADDR:06X}, "
-                         f"found {data[RT_CMPI_ADDR:RT_CMPI_ADDR + 2].hex()} — "
-                         f"ROM is not the known Rings of Power dump")
-    return struct.unpack_from(">I", data, RT_IMM_ADDR)[0]
+def stored_runtime_checksum(data: bytes, shift: int = 0) -> int:
+    cmp_at, imm_at = RT_CMPI_ADDR + shift, RT_IMM_ADDR + shift
+    if data[cmp_at:cmp_at + 2] != b"\x0c\x80":
+        raise ValueError(f"expected cmpi.l opcode 0C 80 at 0x{cmp_at:06X}, "
+                         f"found {data[cmp_at:cmp_at + 2].hex()} — "
+                         f"ROM is not the known Rings of Power dump (or shift is wrong)")
+    return struct.unpack_from(">I", data, imm_at)[0]
 
 
-def fix_runtime_checksum(data: bytearray) -> int:
+def fix_runtime_checksum(data: bytearray, shift: int = 0) -> int:
     value = compute_runtime_checksum(bytes(data))
-    stored_runtime_checksum(bytes(data))  # guard: refuse if not the known code
-    struct.pack_into(">I", data, RT_IMM_ADDR, value)
+    stored_runtime_checksum(bytes(data), shift)  # guard: refuse if not the known code
+    struct.pack_into(">I", data, RT_IMM_ADDR + shift, value)
     return value
 
 
@@ -111,23 +114,38 @@ def verify_all(path: str) -> bool:
 
 
 def main(argv):
-    if len(argv) < 3 or argv[1] not in ("verify", "verify-all", "fix", "fix-all"):
+    if len(argv) < 3 or argv[1] not in ("verify", "verify-all", "fix", "fix-all", "inc"):
         print(__doc__)
         return 2
     if argv[1] == "verify":
         return 0 if verify(argv[2]) else 1
     if argv[1] == "verify-all":
         return 0 if verify_all(argv[2]) else 1
+    if argv[1] == "inc":
+        # The runtime sum skips 0x18C and never reads 0xFD098, so it comes from the image as-is.
+        # The header sum reads 0xFD098, so it is taken after that immediate is set.
+        with open(argv[2], "rb") as f:
+            data = bytearray(f.read())
+        runtime = compute_runtime_checksum(bytes(data))
+        imm = RT_IMM_ADDR + (int(argv[4], 0) if len(argv) > 4 else 0)  # shift test moves the immediate
+        struct.pack_into(">I", data, imm, runtime)
+        header = compute_checksum(bytes(data))
+        Path(argv[3]).write_text(
+            f"RUNTIME_SUM\tequ\t${runtime:08X}\n"
+            f"HEADER_SUM\tequ\t${header:04X}\n")
+        print(f"{argv[3]}: runtime ${runtime:08X}, header ${header:04X}")
+        return 0
     if argv[1] == "fix-all":
         src, dst = argv[2], argv[3]
         with open(src, "rb") as f:
             data = bytearray(f.read())
         old_h = stored_checksum(bytes(data))
-        old_r = stored_runtime_checksum(bytes(data))
+        shift = int(argv[4], 0) if len(argv) > 4 else 0  # shifted builds move the immediate (#16 item 3)
+        old_r = stored_runtime_checksum(bytes(data), shift)
         # ORDER MATTERS: patch the runtime immediate FIRST (it lives at
         # 0xFD098, inside the header checksum's range), then fix the header
         # checksum LAST (it only touches 0x18E, which the runtime sum skips).
-        new_r = fix_runtime_checksum(data)
+        new_r = fix_runtime_checksum(data, shift)
         new_h = fix_checksum(data)
         with open(dst, "wb") as f:
             f.write(data)

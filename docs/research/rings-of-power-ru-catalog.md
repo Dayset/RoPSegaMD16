@@ -2,6 +2,44 @@
 
 Completed 2026-11-09 (agent session) from the existing scrape in
 `docs/research/rings-of-power-ru/` (SCRAPE-REPORT.md) + the saved
+files themselves. **No re-download was done or needed** — everything
+below is verified against the files in this repo. Site: Russian
+WordPress fan site 2009–2010 by Sozidatel (Kirill Bagnyukov),
+translation project that **never shipped** (see Gaps).
+
+## 1. File inventory (acceptance item 1 — MET for what exists in repo)
+
+Saved under `docs/research/rings-of-power-ru/`:
+| File | Size | What |
+|---|---|---|
+| `RingsOfPower-World.png` | 2,907,123 | Full world map 8076×4654 — Dayset-verified legit/perfect (#006) |
+| `4translate.doc` + `txt/4translate.txt` | 297,984 / 36,072 | Glossary, 18 pp (§4) |
+| `english-and-russian.doc` + txt | 237,568 / 92,981 | Game text EN+RU — the #004 ground-truth corpus (647/649) |
+| `russian.doc` + `txt/russian.txt` | 130,048 / 59,504 | Same text, Russian only |
+| `walkthrough/RingsofPower.doc` + `txt/RingsofPower.txt` | 1,234,432 / 133,578 | Full Russian walkthrough (Mayer/Efremov), ~11,600 words in txt form |
+| `SCRAPE-REPORT.md` | — | The 2026-11-09 scrape report this catalogue builds on |
+
+**Still only on the site (not saved, per .gitignore / scope):**
+the animated GIF of the map (9.7 MB), the other 16 soundtrack MP3s
+(only the main theme was fetched, to /tmp, now lost), the
+walkthrough `.rar` wrapper, and the English ROM link (deliberately
+never downloaded — commercial ROM). Blog pages were read via the
+browser but not archived as files. **Gap recorded:** if the site
+dies, the blog text and 16 MP3s are the un-backed-up remainder.
+
+## 2. Walkthrough mechanics leads (acceptance item 2 — hypotheses, NOT facts)
+
+Mined from `txt/RingsofPower.txt` (line refs to the txt file):
+- **Bribe = 10 gold, repeatable, raises merchant attitude to
+  WORSHIPFUL; at VIOLENT the merchant attacks and trade becomes
+  impossible** (line 11). Also: stealing from the Academy degrades
+  attitude; good attitude discounts FOOD & WATER. → Status vs ROM:
+  attitude itself is PROVEN in `$2EA92` + the `$2155E` drift loop
+  (#007/#020); the Bribe action and the 10-gold figure are
+  **still unlocated in code** (logic-audit §5 item 5). Hypothesis.
+
+[Main-line §1 above; the branch line's 2026-11-30 rewritten §1a–§1d follows — it supersedes on file inventory (live re-read) and on the Bribe lead. Both kept per the 2026-12-01 reconciliation.]
+
 files themselves. Site: Russian WordPress fan site 2009–2010 by
 Sozidatel (Kirill Bagnyukov), translation project that **never
 shipped** (see Gaps).

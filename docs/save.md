@@ -53,7 +53,7 @@ at `0x30C`. Entry ignores the return value and resets the stack
          jsr     $42FC8             ; EEPROM init
          jsr     $DCE2              ; pad-2 read -> d0
          cmp.b   #$E0, d0
-         beq     $432B6             ; B+C+Start -> clear-save path
+         beq     $432B6             ; A+C+Start -> clear-save path
 ```
 
 **Clear path (`$432B6`):** `$FF0168 = 1`; zero the 128-byte `$FF016A`
@@ -120,7 +120,7 @@ exit paths differ only in whether they hang (see §1.3).
 | `$FF0168` | Set at | Meaning |
 |---|---|---|
 | `0` | `0x43240` (entry clear) | Default. Also the value after a valid checksum, after an invalid checksum with neither combo held, and after a successful save/load (the save/load driver never touches it). |
-| `1` | `0x432B6` (`$E0` clear path) | The `$E0` (B+C+Start) clear-save path was taken at boot. |
+| `1` | `0x432B6` (`$E0` clear path) | The `$E0` (A+C+Start) clear-save path was taken at boot. |
 | `−1` | `0x432F6` (failure path) | EEPROM error (`$FF014E < 0` after the boot read), or an invalid checksum with `$B0` held at the re-read. |
 
 **Re-verified by grep 2026-11-09: exactly 3 references to `$FF0168`
@@ -255,11 +255,35 @@ in d0). Ghidra xrefs: 8 call sites (`0x4324A`, `0x432A8`,
 `0x432FE`, `0x43316` inside `$4323C`; `0x11BC8`, `0x12420`,
 `0x16B10`, `0x12F58` in game code).
 
-**Pad-2 button decoding (verified from the `$4323C` compares +
-`$DCE2` inversion): `$E0` = B+C+Start, `$B0` = A+C+Start**
-(inverted byte: pressed buttons read 0). `$DCE2` is a shared joypad
-utility, not a save routine — #003's "not a save routine" label
-stands.
+**Pad-2 button decoding — CORRECTED 2026-11-10 (the main-line labels
+were swapped; the PR #1 branch line was right): `$E0` = A+C+Start,
+`$B0` = B+C+Start.** `$DCE2` reads pad 2 in two phases: phase 1 drives
+TH=0 (`move.b #$0,$A10005.l` after setting TH as an output via
+`move.b #$40,$A1000B.l`) and reads `$A10005` → d0, `asl.b #2;
+and.b #$C0` (keeps bits 6,7); phase 2 drives TH=1
+(`move.b #$40,$A10005.l`) and reads `$A10005` → d1, `and.b #$3F`
+(keeps bits 0–5); the shared tail `or.b d1,d0; not.b d0` returns the
+inverted button byte (1 = pressed). Genesis 3-button protocol (TH=0 →
+A/Start on data bits 4/5; TH=1 → B/C on bits 4/5; data bits PD0=Up,
+PD1=Down, PD2=Left, PD3=Right, PD4=TL, PD5=TR) gives the result byte:
+bit 7 = Start, bit 6 = A, bit 5 = C, bit 4 = B, bits 3–0 =
+Right/Left/Down/Up. So `$E0` = bits 7,6,5 = Start+A+C =
+**A+C+Start** (the clear-save path at `$432B6`), and `$B0` = bits
+7,5,4 = Start+C+B = **B+C+Start** (the failure path at `$432F6`).
+[live, 2026-11-10, 8/8]: an injection harness
+(`.scratch022/harness_dce2_inj.s`, test ROM
+`c7c94fce21b84043e9c88556cb58430e`) patched the two `$DCE2` reads to
+RAM (`$FFD010`/`$FFD011`, same 6-byte length) and fed controlled raw
+bytes — A+C+Start → `$E0`, B+C+Start → `$B0`, A → `$40`, B → `$10`,
+C → `$20`, Start → `$80`, no keys → `$00`, all four → `$F0`. (An
+end-to-end test with real key presses was blocked: XTEST keyboard
+events do not reach BlastEm's SDL in this Xvfb — `esc` (ui.exit) and
+`p` (ui.screenshot) have no effect even with the window focused and
+the pointer inside it — and there is no /dev/uinput for a virtual
+joystick. The injection test verifies the decode logic live; the
+protocol half rests on the hardware spec, confirmed by three
+independent references.) `$DCE2` is a shared joypad utility, not a
+save routine — #003's "not a save routine" label stands.
 
 ---
 
@@ -363,19 +387,37 @@ total = 1001 bits** (7 bits spare, bits 1001..1007, zero):
 The party HP-ratio field is computed inline: `((curHP*5 + curPow)
 << 2) / ((maxHP*5 + maxPow))`, clamped to [1,3], forced to 0 if
 struct `+0x2C` bit 3 (`rol #3 & 1`) is set. Inventory counts come
-from the category table +7 bytes (verified ROM bytes: `$D66AD`/
+from the category table's count bytes (+0 field, base `$D66A3` —
+see `docs/logic.md` §3.3; verified ROM bytes: `$D66AD`/
 `$D66B7`/`$D66C1`/`$D66CB`/`$D66D5`/`$D66DF` = 20 each for spell
 cats 1–6; `$D6707` = 11 rings; `$D671B` = 15 keys; `$D6725` = 33
-items; `$D674D` = 33 papers; `$D672F` = 25 goods — these ARE the
-`$D66A6` record +7 bytes).
+items; `$D674D` = 33 papers; `$D672F` = 25 goods).
 
-**`$FF00C0` 36-word table: meaning OPEN.** Saved as 36×4-bit values
-of (`$FF00C0[i]` + `0x80`); `$FF00C0` is also read by `$23DF6`,
-`$2CE8E`, `$2CF96`, `$2F842`, `$300C8`, `$30268`, `$30286`,
-`$302A4`, `$302C2`, `$302D8`, `$30714`, `$30732`, `$30750`,
-`$30766`, `$35682`, `$356A2`, `$356C2`, `$356DA` (and `$23B84`'s
-tail uses `table[$FF00C0 + template-word-6×2]`). Describe as a
-36-word game table, stored +`0x80` mod 16.
+**`$FF00C0` 36-word table: RESOLVED (2026-11-10) [static] — the
+persistent merchant-attitude table.** 36 words, indices 0–35, one
+per merchant identity; each entry is a value in [−100, +100],
+saved as 36×4-bit values of (`$FF00C0[i]` + `0x80`). The entry is
+indexed by the entity struct's `+0x20` field (the merchant's
+identity, 0–35 — set at spawn from template word 6 (`$CF1B8`), or
+from the global `$FFC408` when that word is `0x24` = 36, the
+out-of-range sentinel). The merchant struct's `+0x22` is the LIVE
+attitude (0–100, used by the price function `$2EA92`: `m22 =
+att−50`, `price = v − m22·v/140`); `+0x22` is initialised at spawn
+(`$23B84` tail) from the persistent entry —
+`clamp(ROM base `$CF1BC` + (byte `$CF1BE` × `$FF00C0[idx]`) / 100,
+−100, +100)` — and `$FF00C0` is the persistent backing store,
+saved to / loaded from EEPROM. Writers: CAMP (`$03019a`) raises
+each entry by +3 toward 10 (entry 34 skipped) — the attitude
+recovery; battle-end (`$035656`) lowers an entry by 40; `$030628`
+lowers an entry by 5; `$02CE74` (called from conversation code
+`$029C66`/`$029C8A`/`$02A04C`/`$02A076`) adjusts an entry by a
+percentage of the event delta and the live `+0x22` by the full
+delta. Readers: spawn (`$23DF6`), `$02CE74`, the save serialiser
+(`$02F842`) and loader (`$0300C8`/`$0300DE`). The `+0x20 == 32`
+price-doubling check in `$2EA92` is merchant identity 32 (the
+Commerce merchant). Template indices read from ROM confirm the
+range: the first 40 templates use indices {1, 2, 10, 15, 19, 29,
+32, 34}, max 34 — all within 0–35.
 
 **`$2C8F2` inventory count (`0x2C8F2–0x2CA16`, fully traced):**
 `$2C8F2(char_idx, code)` returns the inventory count of item
@@ -477,22 +519,49 @@ phrase "the Load handler (C=14 → `0x202CC`, calls `$2A22A`/
   plays the song index from `$FFBB6F` — consistent with d0 being the
   C byte for those records; Load/Save's C=0 hits no `$2068E` case,
   hence the open routing question below.)
-- **How SYSTEM→Load (record C=0) reaches action code 81 is OPEN:**
+- **How SYSTEM→Load (record C=0) reaches action code 81 — CLOSED:**
   `$FFBB6C` (the d0 source for `$2068E`) **is** written — the setter
   exists: `move.b $C(a0), $FFBB6C` at five sites inside `$1F296`'s
   switches (`0x1F3C0`, `0x1F548`, `0x1F868`, `0x1F99A`, `0x1FA42`),
   copying the current menu record's C byte into `$FFBB6C`; plus
   `clr.b $FFBB6C` at `0x20920`/`0x20B6E` and `move.b #$10, $FFBB6C`
   at `0x20966`. (An earlier draft of this doc said no writer was
-  found — wrong; the grep output was truncated.) But that does not
-  close the routing question: the Load/Save records have C=0, so the
-  C-byte writes put 0 in `$FFBB6C`, not 81/82. How the SYSTEM-menu
-  Load/Save selection becomes `$2068E` action code 81/82 — or
-  whether it bypasses `$2068E` entirely — is still open. The
+  found — wrong; the grep output was truncated.) The routing is the
+  **B byte → submenu offset table → Yes/No submenu**: the B byte is
+  a submenu index, not a verb. `L01FEB8` (`$01FEB8`, the submenu-open
+  tail of `$1F296`) computes the next table as `$CCDB8 +
+  offset_table[B]`, where `offset_table` is 26 u16 in RAM at
+  `$FF01EA`, copied at boot by `main_init` (`$0011E8`, 288 words
+  `$FCE3C`→`$FF0000`) from ROM `$FD026`. Entry 14 = `0x0356` → LOAD
+  table `$CD10E`; entry 15 = `0x037E` → SAVE table `$CD136` (entry 8
+  = `0x023C` → SYSTEM `$CCFF4`; entry 0 = 0 → MAIN `$CCDB8`). Both
+  tables have header A=78 grp=2 and exactly two records: "Yes" A=0
+  B=0 **C=81** (LOAD) / **C=82** (SAVE) grp=1, "No" A=0 B=0 C=0
+  grp=1. So SYSTEM→Load (B=14, C=0) sets `$FFA7F8`=14 and opens the
+  LOAD table; picking "Yes" runs the A=78 handler `L01F45E`, whose
+  grp=1 case (`$01F532`) writes the record's C byte to `$FFBB6C` —
+  **81** — and sets `$FFA7F8`=0; `L01FEB8` then opens MAIN (offset
+  0) and, with `$FFA7F8`==0, falls through to `L020172`, which loads
+  d0=`$FFBB6C`=81 and `bra $2068E` → case 81 → `save_menu_load`
+  `$20652` → `$2F896`. Likewise Save → B=15 → SAVE table → "Yes"
+  C=82 → case 82 → `save_menu_save` `$20670` → `$2F11A`. "No"
+  (C=0) writes `$FFBB6C`=0 and dispatches to no `$2068E` case — it
+  cancels. The same B→table lookup is used by `sys_state_clear`
+  (`$01E562`), `menu_record_reload` (`$01E5A0`), and the `$D28E`
+  case-25 handler `cmd25_handler` (`$020A36`). The
   `$FFBB6C`/`$FFBB82`/`$FFBB6F` grep shows `$FFBB82` (record
   pointer) written at `0x1E596`/`0x1E5D2` and read widely, `$FFBB6F`
   read at `0x1EA50`/`0x1EB00`/`0x1EB1E`/`0x1EB70`/`0x1EBD8`/`0x1EC50`
   (Music case `$2063C` reads `$FFBB6F` as the song index).
+
+- **Region note:** the offset table truly starts at ROM `$FD026`,
+  but `disasm/regions.csv`'s `word-offset-table` row starts at
+  `$FD036` — it misses entries 0–7 (`$FD026–$FD035`), which sit
+  inside the `snd-sfx-records` region's last record (SFX record 61,
+  `$FD020–$FD035`; only SFX indices 0–38 are ever called, so the
+  overlap is inert). The `doc_regions.csv` SFX row still claims
+  62 records to `$FD036`. Correcting the boundary is a follow-up,
+  not done here.
 
 ---
 
@@ -715,7 +784,12 @@ Supporting traces (all verified by disassembly):
   == major).
 - **Template 0** (verified from ROM bytes): `+0x14` = 1, `+0x16` =
   0, `+0x18` = `0x0000`, `+0x1A` = 0, `+0x1C` = 0, `+0x1E` = 0 —
-  the only nonzero `+0x14` word is the name index 1.
+  the only nonzero `+0x14` word is 1. **Correction (2026-11-24,
+  issue #273): that 1 is NOT a name index.** This is a mode-1 char
+  (the leader), so `+0x14` is the combat-twin index (char 1); the
+  char's name is Buc (template 0 → spawn record 1 → name_idx 57).
+  The "name index 1 = Man" reading was the old `names[+0x14]`
+  misreading (see `docs/logic.md` §1).
 
 ### 8.5 The `$FFA800[125]` / `$FF00C0[35]` detail (open)
 
@@ -745,7 +819,7 @@ see §4.6).
 
 | # | Criterion | Status |
 |---|---|---|
-| 1 | `$DCE2`, `$42FC8`, `$43012` traced and documented (what they read, what the `$E0`/`$B0` magic bytes mean) | **DONE** — §2 (§2.1–2.4: init, bit-out/in, ACK, READ, WRITE + verify), §3 (`$DCE2` + `$E0` = B+C+Start, `$B0` = A+C+Start). |
+| 1 | `$DCE2`, `$42FC8`, `$43012` traced and documented (what they read, what the `$E0`/`$B0` magic bytes mean) | **DONE** — §2 (§2.1–2.4: init, bit-out/in, ACK, READ, WRITE + verify), §3 (`$DCE2` + `$E0` = A+C+Start, `$B0` = B+C+Start — labels corrected 2026-11-10, were swapped). |
 | 2 | Save medium decided: SRAM / EEPROM / passwords / none, with evidence | **DONE** — Verdict + §2: **128-byte serial EEPROM**, Microwire bit-bang via `$200000`, DI/DO = D7, CLK = D6; header declares no SRAM; BlastEm `rom.db` (`T-50176`, I2C, size 128) corroborates. Chip identity **open** (93C46 family is the suspect, unproven). |
 | 3 | The 128-byte `$FF016A` buffer format + its byte-sum check explained | **DONE** — §1.2 (the check), §4 (the real format: magic + parity + 1001-bit packed `$FFA800`), §5 (the incompatibility). |
 | 4 | `$FF0168` flag values (0 / 1 / −1) mapped to game states | **DONE** — §1.4 (table + the never-read re-verification). |
@@ -761,11 +835,6 @@ see §4.6).
 - **`$FF00C0` 36-word table: meaning** — saved as 36×4-bit values;
   its attract-time contents vary between runs (§8.5); the exact
   setter(s) and semantics are open.
-- **`$FFBB6C` → action codes 81/82** — the setter exists (`move.b
-  $C(a0), $FFBB6C` at five `$1F296` sites), but it copies the record
-  C byte, which is 0 for Load/Save — so how the SYSTEM-menu
-  Load/Save selection becomes `$2068E` action code 81/82 (or whether
-  it bypasses `$2068E`) is open (§6).
 - **`$2F896`'s `0x4E` acceptance** — `$177B4` returns only
   `0x49`/`0x4B` as traced; why `$2F896` also accepts `0x4E` is open
   (§4.7).
@@ -788,7 +857,7 @@ see §4.6).
 - The in-game save/load return codes are `0x48` (save OK), `0x4A`
   (save error), `0x49` (load OK), `0x4B` (load error), `0x4C`/`0x4D`
   (called with `$FF00AE != 1`).
-- The `$E0` (B+C+Start on pad 2) clear-save at boot is a real,
+- The `$E0` (A+C+Start on pad 2) clear-save at boot is a real,
   deliberate-feeling feature (it sets `$FF0168 = 1` and writes 128
   zeros); reproduce it in classic mode. Note the `$B0`/`$E0`
   re-read hang (`$4333A`) is a bug — holding either combo at any of
@@ -815,5 +884,54 @@ see §4.6).
   'Goods' shop verb; the real Load is **case 81 → `$20652` →
   `$2F896`** and the real Save is **case 82 → `$20670` →
   `$2F11A`** (§6). The never-read-`$FF0168` claim is unaffected.
+- **The SYSTEM Load/Save (C=0) → 81/82 bridge is closed (§6, §10
+  open item removed):** the B byte is a submenu index; `L01FEB8`
+  opens `$CCDB8 + offset_table[B]` (26 u16 in RAM `$FF01EA`,
+  copied at boot by `main_init` from ROM `$FD026`); the LOAD
+  `$CD10E` / SAVE `$CD136` "Yes" records carry C=81/82, which the
+  A=78 handler writes to `$FFBB6C`, reaching `$2068E` cases 81/82.
 - **`docs/overview.md`:** no change needed — it does not carry the
   C=14 label.
+
+## 13. The 2 MB container does not change the save mapping (#252)
+
+The 2 MB ROM (issue #252, Track B — `make rom SIZE=2m`, see
+`docs/smooth-topdown.md` step 3) occupies `$000000–$1FFFFF`; the
+EEPROM window at `$200000` sits immediately after the ROM's end,
+with no overlap, so **nothing about the save mapping changes**:
+same 128-byte serial EEPROM, same bit-bang (DI/DO = D7, CLK = D6),
+same `$43012`/`$430F4` routines, same `$17706`/`$177B4` format
+(magic `0x2A` + parity + 1001-bit packed `$FFA800`). The only
+header field the container touches is the ROM-end address at
+`0x1A4` (`0x000FFFFF` → `0x001FFFFF`).
+
+Verified 2026-11-23 on the 2 MB ROM with the full §8.1 save
+harness (same test ROM recipe, built on the 2 MB base): **all 21
+result words identical to the 1 MB run** — save `$2F11A` returns
+`0x48`, load `$2F896` returns `0x49`, EEPROM[0] re-read `0x2A`,
+EEPROM[1] parity `0x1B`, EEPROM[126]/[127] `0x11`/`0x00`,
+`$4323C` checksum-error count 3, `$FF014E` = 0, `$FF0168` = 0,
+canaries intact — and the flushed `save.eeprom` (128 bytes, magic
+`0x2A`, parity `0x1B`) matches §8.1 byte-for-byte. BlastEm models
+the EEPROM for the 2 MB cart with its shipped `rom.db` entry
+(the entry is matched by header serial `T-50176`); what the
+shipped entry does NOT model is the second megabyte as ROM (it
+maps ROM only to `$FFFFF`) — see `docs/smooth-topdown.md` step 3
+for the one-line `rom.db` fix. That gap affects tile-data reads,
+not the save: the EEPROM device at `$200000` is a separate map
+entry and works either way.
+
+**Superseded for builds (#284, 2026-11-23):** `make rom SIZE=2m`
+now adds `patches/sram-save` — the save moves to 128 odd bytes of
+header-declared SRAM at `$200001` under the product ID `ROPMD16`, so
+BlastEm no longer applies its `T-50176` entry (1 MB ROM + EEPROM)
+and needs no `rom.db` edit. Same 21 harness words in stock BlastEm
+and GPGX (`tools/md_save_check.py`). `--eeprom` builds the EEPROM
+variant above. For 4 MB, the same SRAM is switched over ROM through
+`$A130F1` (Sega mapper), which `sram-save` already writes.
+
+The 4 MB case is different and stays as step 3 says: a 4 MB ROM
+would occupy `$000000–$3FFFFF` and swallow `$200000`, so the
+EEPROM window would collide with ROM and 4 MB needs a different
+board or a flash cart with its own save mapping. Do not extend
+this container to 4 MB by changing the size constant alone.
