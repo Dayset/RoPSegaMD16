@@ -21,7 +21,9 @@ which is exactly the kind of thing #004/#009 need to know about.
   uploads `$FD0D0`/`$1AA70`/`$E8C70`, and NOPs the runtime checksum
   at `0xFD09C` (verify each claim against the patch, don't trust
   the description alone)
-- [ ] Its 3 mods described (what each does, in one line each)
+- [x] Its 3 mods described (what each does, in one line each) —
+  done 2026-11-30 from diffs of the release's own ROM builds
+  (see the update at the end of this file)
 - [ ] The user comment about the music-off bug recorded (it is the
   same bug our music-off patch fixes) and the EEPROM→SRAM comment
   recorded (for #019/#022)
@@ -56,3 +58,14 @@ open
 - **New lead (unverified, not the release page):** NES Ninja's ROM listing (http://nesninja.com/game/sega/rings-of-power/roms) catalogues bybyc9lc9l variants named (4 Mods Hack), (Easy Hack), (Ero Hack), (Money Hack), plus a Hand of Nexus translated variant. This suggests the bundled mods circulate as Money / Easy / Ero hacks — consistent with the IA [RUS] "Money Hack" listing from #034 — but set file names are not the release page's mod list, the count disagrees ("+3 мода" vs a combined "4 Mods" variant), and none of the names obviously maps to the known archer-randomness removal. **The other two mods remain UNVERIFIED; do not treat the lead as the answer.**
 - **Background:** Emu-Land interview with bybyc9lc9l confirms he took the game up on se1katsu's suggestion and rebuilt the dictionary text system into plain blocks with gender/number splits (matches the diff findings); no mod list there.
 - **Still open:** read the romhacking.ru release page itself (or a Wayback capture of it) and record the 3 mods from its own text.
+
+## Update 2026-11-30 — 3 mods IDENTIFIED from the release's own files; acceptance complete
+
+- **The release page is still not found** — four more web searches (Russian release/mod queries, an emu-land query) plus a Wayback CDX query over `romhacking.ru*` filtered for "rings" and a `romhacking.ru/load*` listing grep (both returned nothing), on top of the four 2026-11-09 searches. Recorded as not found, not as checked-and-empty. The mod identities were settled without it, from primary file evidence:
+- **Method:** the five circulating builds of this translation were pulled from the Internet Archive (`genesisvariations` collection, items `Rings_of_Power_UE__TRus_bybyc9lc9l` + its `(Money Hack)`, `(Easy Hack)`, `(Ero Hack)`, `(4 Mods Hack)` variants; accessed 2026-11-30) and diffed pairwise in scratch space (kept out of the repo). The base build was first verified to be the build #004 diffed — checksum NOP at `0xFD09C`, table repoint `$DC0C2`→`$D6F30` at `0x1378A`/`0x1379A`, new table `$D7030` and reader `$D6F50` references all reproduce. Full byte tables and mechanisms: docs/research/russian-translation-2012.md §3, 2026-11-30 update.
+- **The 3 mods are Money, Easy and Ero** — the NES Ninja lead is confirmed, but no longer rests on filenames: the "(4 Mods Hack)" build is *exactly* the byte union of the three single-mod diffs (26 + 12 + 10 = 48 bytes, disjoint ranges), and each mod's mechanism was read out of its diff:
+  - **Money:** gold is set to the 15,000 cap on any gold change (`ble` NOPed at `0x2C48E` in `$2BBD2`), and food/water never drain while travelling (all six per-step `sub.w` on `$FFC364`/`$FFC366` NOPed in `FUN_00024984`).
+  - **Easy:** any XP grant sets XP to the 13,000 cap (`bls` NOPed at `0x2C51A` in `$2BBD2`); the options panel (`$26E44`) fully restores HP/Power (one-byte address retargets at `0x271EB` and `0x27285`); and `$3B1EE`'s HP subtraction at `0x3B3B2` is routed through a translation-added gate at `$E6650` that applies damage only for six values of its scratch word `$FFFFCC` (whose in-combat value is not statically determinable — the one caveat, recorded in the research doc).
+  - **Ero:** the intro (`0x123B0`) always uses the secret pad-2-code (`0xFA`) graphics variant — the five `beq` gates on the code-entered flag `-$E(a6)` are NOPed (`0x124E0`, `0x126C2`, `0x1282E`, `0x128E6`, `0x129E8`).
+- **Count reconciled:** the fourth modification vs the original game is the archer-randomness removal, baked into the base translation build all variants share (part of the §1 change list; no separate variant file; its byte site was not isolated). So "+ 3 мода" = the three optional hacks above, and "4 Mods Hack" counts all four gameplay changes. This reconciliation is an inference from the files; each mod's mechanism is diff-proven.
+- **Acceptance:** all four items now MET (change list §1, technical approach diff-verified §2, 3 mods described §3, both user comments §4 of the research doc). Remaining honest caveats, neither blocking: the romhacking.ru release page itself remains unread (its own wording of the mod list is unrecorded), and the archer-randomness removal's byte site and the Easy damage gate's in-combat behaviour are not pinned down.
