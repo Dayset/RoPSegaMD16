@@ -127,9 +127,14 @@ CORRECTION note in the YouTube-longplays bullet below.
   be rendered). **Closed as a negative finding: no HG101
   article/entry on Rings of Power exists as of 2026‑11‑30
   (see table).**
-- **eeggs.com** — the intro easter egg is corroborated by
-  MobyGames + DualShockers (existence noted, per the issue no
-  detail needed). eeggs itself not fetched. Partially checked.
+- **eeggs.com** — FETCHED 2026-12-02: its "Eggs with Pictures"
+  index (https://eeggs.com/perl-bin/withpics.cgi) lists
+  "Rings of Power | R-Rated Logo Screen" (the entry is also
+  shown at 7.8 with 32 votes in eeggs search results).
+  Existence confirmed from eeggs itself; per #034 no detail
+  needed, and the trigger is already corroborated in-repo
+  (MobyGames + DualShockers, and #021's live verification of
+  the intro variant). **Closes the last #034 leftover.**
 
 ## Release-date question (acceptance item 3 — recorded, not settled)
 
