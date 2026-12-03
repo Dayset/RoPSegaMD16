@@ -133,18 +133,24 @@ PR, PC = 7, 13              # filler pattern past a building's canvas:
 # world palette (line 0, measured in the academy): star palette index ->
 # world index (0 is transparent, so black is 13)
 STAR_MAP = {1: 13, 2: 13, 4: 13, 5: 1, 6: 1, 7: 9, 8: 11, 11: 2, 14: 7, 15: 15}
-STAR_SKY = [(0, 3, 14, 24), (22, 28, 0, 3)]   # sky-only map areas (rows, cols)
+BLUE = 0.12                 # share of the sky's dark blue (no such colour
+                            # in the world palette) drawn as its blue
 
 
 def stars(rom):
-    """-> (PR * 8, PC * 8) world-palette pixels: dark sky and stars cut
-    from the combat arena's backdrop, seeded so a build is repeatable"""
+    """-> (PR * 8, PC * 8) world-palette pixels: the combat arena's
+    backdrop (dark blue haze, stars), tiles cut from the map's sky
+    (no planet, nebula or floor colours), seeded so a build repeats"""
     import decode_map
     import render_tiles
     words = decode_map.map_words(rom, 35)
     tiles = decode_map.record_bytes(rom, 34)
-    pool = [words[r * 40 + c] for r0, r1, c0, c1 in STAR_SKY
-            for r in range(r0, r1) for c in range(c0, c1)]
+    px = [np.array(render_tiles.decode_tile_packed(
+        tiles, (w & 0x7FF) * 32)).reshape(8, 8) for w in words]
+    pool = [i for i, t in enumerate(px)
+            if not np.isin(t, [0, 3, 13, 9, 10, 11]).any()
+            and np.isin(t, [7, 8, 14, 2]).sum() <= 4
+            and np.isin(t, [5, 6]).sum() <= 2]
     lut = np.zeros(16, np.uint8)
     for k, v in STAR_MAP.items():
         lut[k] = v
@@ -152,14 +158,15 @@ def stars(rom):
     img = np.zeros((PR * 8, PC * 8), np.uint8)
     for r in range(PR):
         for c in range(PC):
-            w = pool[rng.randint(len(pool))]
-            px = np.array(render_tiles.decode_tile_packed(
-                tiles, (w & 0x7FF) * 32)).reshape(8, 8)
+            i = pool[rng.randint(len(pool))]
+            t, w = px[i], words[i]
             if w & 0x800:
-                px = px[:, ::-1]
+                t = t[:, ::-1]
             if w & 0x1000:
-                px = px[::-1]
-            img[r * 8:r * 8 + 8, c * 8:c * 8 + 8] = lut[px]
+                t = t[::-1]
+            haze = (t == 4) & (rng.rand(8, 8) < BLUE)
+            t = np.where(haze, 1, lut[t])
+            img[r * 8:r * 8 + 8, c * 8:c * 8 + 8] = t
     return img
 
 
@@ -604,7 +611,7 @@ def noise(r, tex, bank):
     pats = []                           # the filler pattern too (#308)
     for ph, pt in enumerate(r[6]):
         pt = np.array(pt).copy()
-        for k in range(len(pt)):
+        for k in range(len(pt) if r[8] == (2, 7) else 0):   # not the stars
             key = tex.get(pt[k].tobytes()) or tex_key(pt[k].tobytes())
             if key is not None:
                 if (key, 0) not in bank:
@@ -844,7 +851,7 @@ def build(rom: bytes) -> bytes:
     return data
 
 
-FIG = 0x8D0000              # every $E358 image pre-drawn as td_extract
+FIG = 0x8E0000              # every $E358 image pre-drawn as td_extract
                             # would (#308): 944 streams x 2 variants x
                             # 16 tiles, column by column, 512 bytes each
 
