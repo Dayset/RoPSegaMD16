@@ -13,10 +13,12 @@ past the save RAM window):
            s16 dy, dx (canvas tile = plane row + dy, global column +
            dx), u32 tile base, u32 blank tile id, then u32 per block
            (BR x BC, row-major): its record, 0 = all blank
-  header   +16: the area's filler pattern, 2 x 14 u32 ids (phase 0, 1;
-           index (row % 2) 7 + column % 7): drawn past the canvas and in
-           blocks not stored; then u16 rows, columns of the period an
-           11x11 zone repeats with past its canvas (0 = the pattern)
+  header   +16: the area's filler pattern (after the block table): u16
+           TH, TW (the period an 11x11 zone repeats with past its canvas,
+           0 = the pattern), u16 pr, pc, then 2 x pr*pc u32 ids (phase 0,
+           1; index (row % pr) pc + column % pc; the pointer is to the
+           ids): 2 x 7 tiles, a building's 7 x 13 (the arena's
+           starfield); drawn past the canvas and in blocks not stored
   record   16x16 u8 pair index (row-major), u16 m, then m u24 phase-1
            ids, then a u24 phase-0 id per pair. Pairs 0..m-1 differ
            between the phases; pair k >= m shows its phase-0 tile in
@@ -125,6 +127,47 @@ TP = 12                     # torus period (cells): an 11x11 zone + a
 TH, TW = 24, 42             # filler row and column; in tiles (0,192 px
                             # and 336,0 px: tile-aligned)
 
+PR, PC = 7, 13              # filler pattern past a building's canvas:
+                            # PR x PC tiles (row % PR, column % PC)
+# the arena's starfield (map rec 35, tileset rec 34, palette 30) in the
+# world palette (line 0, measured in the academy): star palette index ->
+# world index (0 is transparent, so black is 13)
+STAR_MAP = {1: 13, 2: 13, 4: 13, 5: 1, 6: 1, 7: 9, 8: 11, 11: 2, 14: 7, 15: 15}
+STAR_SKY = [(0, 3, 14, 24), (22, 28, 0, 3)]   # sky-only map areas (rows, cols)
+
+
+def stars(rom):
+    """-> (PR * 8, PC * 8) world-palette pixels: dark sky and stars cut
+    from the combat arena's backdrop, seeded so a build is repeatable"""
+    import decode_map
+    import render_tiles
+    words = decode_map.map_words(rom, 35)
+    tiles = decode_map.record_bytes(rom, 34)
+    pool = [words[r * 40 + c] for r0, r1, c0, c1 in STAR_SKY
+            for r in range(r0, r1) for c in range(c0, c1)]
+    lut = np.zeros(16, np.uint8)
+    for k, v in STAR_MAP.items():
+        lut[k] = v
+    rng = np.random.RandomState(35)
+    img = np.zeros((PR * 8, PC * 8), np.uint8)
+    for r in range(PR):
+        for c in range(PC):
+            w = pool[rng.randint(len(pool))]
+            px = np.array(render_tiles.decode_tile_packed(
+                tiles, (w & 0x7FF) * 32)).reshape(8, 8)
+            if w & 0x800:
+                px = px[:, ::-1]
+            if w & 0x1000:
+                px = px[::-1]
+            img[r * 8:r * 8 + 8, c * 8:c * 8 + 8] = lut[px]
+    return img
+
+
+def star_pattern(img):
+    """-> (PR * PC, 32) packed tiles of the star image (row-major)"""
+    t = img.reshape(PR, 8, PC, 8).transpose(0, 2, 1, 3)
+    return (t[..., 0::2] << 4 | t[..., 1::2]).reshape(PR * PC, 32)
+
 
 def torus(ab, cells, fill, p):
     """the zone repeated on a 12-cell lattice (its 12th row and column
@@ -156,17 +199,19 @@ def torus(ab, cells, fill, p):
     return bytearray(b.tobytes()), (xs, ys), ww, hh, tc
 
 
-def render(ab, cells, tor=False):
+def render(ab, cells, tor=False, sky=None):
     """-> (u0, t0, u1, t1, (dx, dy) in tiles, (smin, sup, mask),
     (pattern tiles phase 0, phase 1): 2 x 7 tiles, row r % 2, col c % 7,
     (rows, cols) of the picture's period past the canvas, 0 = pattern)
     Pixels no cell paints show the filler cell's lattice, as does all
     past the canvas (the runtime repeats the pattern tiles there).
-    tor: an 11x11 zone repeated all around instead (#308)"""
+    tor: an 11x11 zone repeated all around instead (#308)
+    sky: star image (stars()): what a building shows past its walls and
+    wherever no cell paints, instead of the filler cell's lattice"""
     ph = []
     dep = None
     fill = filler(ab, cells)
-    tor = tor and fill is not None
+    tor = tor and fill is not None and sky is None
     for p in (0, 1):
         if tor:
             canvas, (ox, oy), w, h, ocells = torus(ab, cells, fill, p)
@@ -187,7 +232,11 @@ def render(ab, cells, tor=False):
         px = np.stack([b >> 4, b & 15], axis=2).reshape(h, w)
         px = np.pad(px, ((0, 0), (pad, rpad)))
         H, Wp = px.shape
-        if fill is not None:
+        if sky is not None:
+            S = np.tile(sky, (H // sky.shape[0] + 1, Wp // sky.shape[1] + 1))
+            px = np.where(own < 0, S[:H, :Wp], px)
+            pat = star_pattern(sky)
+        elif fill is not None:
             F, x0, y0 = lattice(ab, fill, p)
             gy = (np.arange(H)[:, None] + oy - y0) % 16
             gx = (np.arange(Wp)[None, :] - pad + ox - x0) % 28
@@ -195,16 +244,17 @@ def render(ab, cells, tor=False):
             ys = (np.arange(16)[:, None] + oy - y0) % 16
             xs = (np.arange(56)[None, :] - pad + ox - x0) % 28
             pat = F[ys, xs].reshape(2, 8, 7, 8).transpose(0, 2, 1, 3)
+            pat = (pat[..., 0::2] << 4 | pat[..., 1::2]).reshape(14, 32)
         else:
-            pat = np.zeros((2, 7, 8, 8), np.uint8)
-        pat = (pat[..., 0::2] << 4 | pat[..., 1::2]).reshape(14, 32)
+            pat = np.zeros((14, 32), np.uint8)
         rows = (px[:, 0::2] << 4 | px[:, 1::2]).astype(np.uint8)
         uniq, tmap, _ = ab.cut_tiles(bytearray(rows.tobytes()), w + pad + rpad, h)
         assert ky % 8 == 0
         ph.append((uniq, tmap, ((kx + pad) // 8, ky // 8), pat.astype(np.uint8)))
     (u0, t0, k0, p0), (u1, t1, k1, p1) = ph
     assert k0 == k1 and t0.shape == t1.shape
-    return u0, t0, u1, t1, k0, dep, (p0, p1), ((TH, TW) if tor else (0, 0))
+    return (u0, t0, u1, t1, k0, dep, (p0, p1), ((TH, TW) if tor else (0, 0)),
+            (PR, PC) if sky is not None else (2, 7))
 
 
 CLAMP = [0, 0]
@@ -223,15 +273,16 @@ def depth_bytes(smin, sup):
 
 
 def pairs_blocks(g0, g1, blank, dep, pid):
-    """pid: (2, 2, 7) pattern ids (phase, row % 2, col % 7); a block all
+    """pid: 2 pattern id grids (phase 0, 1; row % pr, col % pc); a block all
     pattern is not stored (the runtime draws the pattern there)"""
     R, C = g0.shape
     BR, BC = (R + BS - 1) // BS, (C + BS - 1) // BS
     pad = lambda g: np.pad(g, ((0, BR * BS - R), (0, BC * BS - C)),
                            constant_values=blank)
     g0, g1 = pad(g0), pad(g1)
-    rr = np.arange(BR * BS)[:, None] % 2      # past R / C: the pattern
-    cc = np.arange(BC * BS)[None, :] % 7      # (never read there)
+    pr, pc = pid[0].shape
+    rr = np.arange(BR * BS)[:, None] % pr     # past R / C: the pattern
+    cc = np.arange(BC * BS)[None, :] % pc     # (never read there)
     out_ = np.ones_like(g0, bool)
     out_[:R, :C] = False
     g0 = np.where(out_, pid[0][rr, cc], g0)
@@ -242,8 +293,8 @@ def pairs_blocks(g0, g1, blank, dep, pid):
         for bc in range(BC):
             a = g0[br * BS:(br + 1) * BS, bc * BS:(bc + 1) * BS].ravel()
             b = g1[br * BS:(br + 1) * BS, bc * BS:(bc + 1) * BS].ravel()
-            rr = (br * BS + np.arange(BS))[:, None] % 2
-            cc = (bc * BS + np.arange(BS))[None, :] % 7
+            rr = (br * BS + np.arange(BS))[:, None] % pr
+            cc = (bc * BS + np.arange(BS))[None, :] % pc
             if (a == pid[0][rr, cc].ravel()).all() and \
                     (b == pid[1][rr, cc].ravel()).all():
                 blocks.append(None)
@@ -401,7 +452,10 @@ def wrapped(cells, m=3, w=352, h=224):
 
 def areas(rom):
     ab = AtlasBuilder(rom)
-    ow = render(ab, wrapped(overworld_cells(ab)))
+    ocells = overworld_cells(ab)
+    ow = render(ab, wrapped(ocells))
+    use = collections.Counter(t & 0x1FF for _x, _y, t in ocells)
+    sky = stars(rom)
     rooms = {}
     for n in range(NLOC):
         ch = 77 + n
@@ -411,10 +465,17 @@ def areas(rom):
             continue
         edge = {121: 11, 1024: 32}.get(len(words))
         if edge:
-            rooms[n] = render(ab, room_cells(ab, ch, edge), edge == 11)
+            cells = room_cells(ab, ch, edge)
+            fill = filler(ab, cells)
+            # a building: its filler tile (floor) is rare outdoors
+            indoor = fill is None or use[fill & 0x1FF] < INDOOR
+            rooms[n] = render(ab, cells, edge == 11 and not indoor,
+                              sky if indoor else None)
     return ow, rooms
 
 
+INDOOR = 100                # overworld cells with the filler tile, below
+                            # which a small zone is a building
 NVAR = 8                    # noise variants per material and phase
 SOLID = os.environ.get("ROP_SOLID", "0") == "1"  # materials one colour
 NOISE = os.environ.get("ROP_NOISE", "0") == "1"  # materials as noise (off:
@@ -652,8 +713,9 @@ def layout(ow, rooms):
     pending = []                # (header offset, area blocks, store index)
     stores = []
     for gi, (rs, ids) in enumerate(groups):
-        k7 = np.arange(14).reshape(2, 7)
-        sets = [r[:4] for r in rs] + [(r[6][0], k7, r[6][1], k7) for r in rs]
+        kp = [np.arange(r[8][0] * r[8][1]).reshape(r[8]) for r in rs]
+        sets = [r[:4] for r in rs] + [(r[6][0], k, r[6][1], k)
+                                      for r, k in zip(rs, kp)]
         allu, maps, blank, nf = store(sets, gen)
         masks = id_masks(len(allu), maps[:len(rs)], [r[5] for r in rs])
         cinfo = None
@@ -681,12 +743,12 @@ def layout(ow, rooms):
             dx, dy = r[4]
             hdr = len(out)
             struct.pack_into(">I", out, 6 + 4 * aid, OFFSET + hdr)
-            ptab = OFFSET + hdr + 20 + 4 * BR * BC
+            ptab = OFFSET + hdr + 28 + 4 * BR * BC
             out += struct.pack(">HHHHhhII", R, C, BR, BC, dy, dx, 0, ptab)
             out += bytes(4 * BR * BC)
+            out += struct.pack(">HHHH", *r[7], *r[8])
             out += b"".join(struct.pack(">I", int(v))
                             for v in np.concatenate([pid[0].ravel(), pid[1].ravel()]))
-            out += struct.pack(">HH", *r[7])
             pending.append((hdr, blocks, gi))
     out += bytes(-len(out) % 2)     # materials (first bank, read direct):
     struct.pack_into(">I", out, MBASE + 16, OFFSET + len(out))
@@ -764,10 +826,10 @@ def hud_copy(rom):
 
 def build(rom: bytes) -> bytes:
     cache = (Path(__file__).resolve().parent.parent / "build" /
-             ("ow-atlas28-%s-t%d-h%d-c%d-s%d-a%d-n%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE)))
+             ("ow-atlas29-%s-t%d-h%d-c%d-s%d-a%d-n%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE)))
     if cache.is_file():
         return cache.read_bytes()
-    acache = cache.with_name("ow-areas11-%s.npz" % hashlib.md5(rom).hexdigest()[:12])
+    acache = cache.with_name("ow-areas12-%s.npz" % hashlib.md5(rom).hexdigest()[:12])
     import pickle
     if acache.is_file():
         ar = pickle.loads(acache.read_bytes())

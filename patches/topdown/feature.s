@@ -8409,43 +8409,54 @@ ta_look0:
 .out:	; past the canvas of a zone that repeats (#308): its picture at
 	; atlas row % period rows, column % period columns
 	movea.l	16(a1),a0
-	tst.w	112(a0)
+	tst.w	-8(a0)
 	beq.w	.bl
 	ext.l	d1
-	divs.w	112(a0),d1
+	divs.w	-8(a0),d1
 	swap	d1
 	tst.w	d1
 	bpl.s	.r1
-	add.w	112(a0),d1
+	add.w	-8(a0),d1
 .r1:	move.w	d4,d2
 	add.w	10(a1),d2
 	ext.l	d2
-	divs.w	114(a0),d2
+	divs.w	-6(a0),d2
 	swap	d2
 	tst.w	d2
 	bpl.s	.c1
-	add.w	114(a0),d2
+	add.w	-6(a0),d2
 .c1:	bsr.w	.in
 	move.w	#$FF,TA_LDB		; (nothing in front of anyone)
 	rts
 .bl:	; past the canvas, or a block not stored: the filler pattern (no
-	; pink void), tile (row % 2) 7 + column % 7 of the area's 2 x 14
+	; pink void), tile (row % pr) pc + column % pc of the area's 2 x
+	; pr x pc (pr, pc at -4, -2 of the ids: 2 x 7 lattice, a
+	; building's 5 x 11 stars)
+	movea.l	16(a1),a0
 	move.w	d5,d1
 	add.w	8(a1),d1		; atlas row, column (either sign)
 	move.w	d4,d2
 	add.w	10(a1),d2
-	add.w	#7*2000,d2
+	move.w	-4(a0),d0
+	mulu.w	#2000,d0
+	add.w	d0,d1
+	andi.l	#$FFFF,d1
+	divu.w	-4(a0),d1
+	swap	d1			; row % pr
+	mulu.w	-2(a0),d1
+	move.w	-2(a0),d0
+	mulu.w	#2000,d0
+	add.w	d0,d2
 	andi.l	#$FFFF,d2
-	divu.w	#7,d2
-	swap	d2
-	andi.w	#1,d1
-	mulu.w	#7,d1
+	divu.w	-2(a0),d2
+	swap	d2			; column % pc
 	add.w	d2,d1
 	tst.w	TA_PH
 	beq.s	.b0
-	add.w	#14,d1
+	move.w	-4(a0),d0
+	mulu.w	-2(a0),d0
+	add.w	d0,d1			; phase 1: pr * pc further
 .b0:	lsl.w	#2,d1
-	movea.l	16(a1),a0
 	move.l	(a0,d1.w),d0
 	move.w	#$FF,TA_LDB		; (nothing in front of anyone)
 	rts

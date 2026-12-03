@@ -47,7 +47,7 @@ def s16(v):
 
 class Atlas:
     def __init__(self):
-        f = sorted(glob.glob(str(REPO / "build" / ("ow-atlas28-*-t%s-h%s-c%s-s%s-a%s-n%s.bin" % (os.environ.get("ROP_TWIN", "3"), os.environ.get("ROP_HALF", "-1"), os.environ.get("ROP_COMPOSE", "0"), os.environ.get("ROP_SOLID", "0"), os.environ.get("ROP_STATIC", "1"), os.environ.get("ROP_NOISE", "0"))))))
+        f = sorted(glob.glob(str(REPO / "build" / ("ow-atlas29-*-t%s-h%s-c%s-s%s-a%s-n%s.bin" % (os.environ.get("ROP_TWIN", "3"), os.environ.get("ROP_HALF", "-1"), os.environ.get("ROP_COMPOSE", "0"), os.environ.get("ROP_SOLID", "0"), os.environ.get("ROP_STATIC", "1"), os.environ.get("ROP_NOISE", "0"))))))
         self.d = open(f[-1], "rb").read() if f else None
 
     def tile(self, area, row, col, ph):
@@ -56,13 +56,13 @@ class Atlas:
         R, C, BR, BC, dy, dx, TB, PT = struct.unpack_from(">HHHHhhII", d, h)
         r, c = row + dy, col + dx
         p = 0
-        TH, TW = struct.unpack_from(">HH", d, PT - o + 112)
+        TH, TW, PR, PC = struct.unpack_from(">HHHH", d, PT - o - 8)
         if TH and not (0 <= r < R and 0 <= c < C):   # a zone repeating
             r, c = r % TH, c % TW
         if 0 <= r < R and 0 <= c < C:
             p = struct.unpack_from(">I", d, h + 20 + 4 * ((r // 16) * BC + c // 16))[0]
         if not p:                       # the filler pattern
-            t = struct.unpack_from(">I", d, PT - o + 4 * (14 * ph + 7 * (r % 2) + c % 7))[0]
+            t = struct.unpack_from(">I", d, PT - o + 4 * (PR * PC * ph + PC * (r % PR) + c % PC))[0]
             return self.data(t)
         rec = p - o
         i = d[rec + (r % 16) * 16 + c % 16]
