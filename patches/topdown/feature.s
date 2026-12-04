@@ -983,10 +983,14 @@ td_fadein:	; the screen is black: its palette now is the scene's
 	lea	-128(a7),a7
 	movea.l	a7,a0
 	bsr.w	td_fdcap
+	move.w	#2,TD_DK		; (fading in: the VBlank hook lets go)
 	tst.w	TD_ISO
 	beq.s	.r7
 	move.w	#$871C,VDP_CTRL		; (td_iso_scroll's backdrop)
-.r7:	moveq	#1,d1
+.r7:	moveq	#0,d1
+	bsr.w	td_fdstep		; all black, then the display on
+	move.w	#$8174,VDP_CTRL
+	moveq	#1,d1
 .s:	bsr.w	td_fdstep
 	addq.w	#1,d1
 	cmpi.w	#8,d1
@@ -1014,20 +1018,17 @@ td_fdin_poll:	; main loop head
 	cmpi.w	#$8000,TA_L
 	beq.s	.no
 	endif
-.go:	bsr.s	td_fadein
+.go:	bsr.w	td_fadein
 .no:	movem.l	(a7)+,d0-d1
 .x:	rts
 
 td_fdcap:	; palette -> (a0), 64 words, inside a VBlank
 	movem.l	d0/d6,-(a7)
-.w1:	move.w	VDP_CTRL,d0
-	btst	#3,d0
-	bne.s	.w1
+	move.w	FRAME,d0		; (display off keeps the VBlank flag set:
+.w1:	cmp.w	FRAME,d0		; wait for the next VBlank interrupt)
+	beq.s	.w1
 	move.w	sr,d6
 	move.w	#$2700,sr
-.w2:	move.w	VDP_CTRL,d0
-	btst	#3,d0
-	beq.s	.w2
 	move.w	#$8F02,VDP_CTRL
 	move.l	#$00000020,VDP_CTRL	; CRAM read from 0
 	moveq	#63,d0
@@ -1044,14 +1045,11 @@ td_fdstep:	; (a0) palette at level d1 (0-8) -> CRAM, one VBlank
 	move.w	d1,d0
 	lsl.w	#3,d0
 	adda.w	d0,a1
-.w1:	move.w	VDP_CTRL,d0
-	btst	#3,d0
-	bne.s	.w1
+	move.w	FRAME,d0		; (display off keeps the VBlank flag set:
+.w1:	cmp.w	FRAME,d0		; wait for the next VBlank interrupt)
+	beq.s	.w1
 	move.w	sr,d6
 	move.w	#$2700,sr
-.w2:	move.w	VDP_CTRL,d0
-	btst	#3,d0
-	beq.s	.w2
 	move.w	#$8F02,VDP_CTRL
 	move.l	#$C0000000,VDP_CTRL	; CRAM write from 0
 	movea.l	a0,a2
@@ -1160,6 +1158,10 @@ td_poll_pgc:
 ; hold the picture. Elsewhere the main-thread polls do it.
 td_vint:
 	addq.l	#1,$FF0010
+	cmpi.w	#1,TD_DK		; loading in the dark: display stays off
+	bne.s	tdv_nd
+	move.w	#$8134,VDP_CTRL
+tdv_nd:
 	ifd	HELDPC			; debug: where VBlank found the main
 	move.l	6(a7),($FF7EC0).l	; thread (tools/md_held.py)
 	move.w	$FF0012,($FF7EC4).l
