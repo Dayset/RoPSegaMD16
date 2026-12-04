@@ -344,7 +344,14 @@ TD_HB1		equ TD_RPER+2	; 32 B: a half-width tile doubled (ta_up)
 TD_HB2		equ TD_HB1+32	; 32 B: the same for ta_occ
 TD_DK		equ TD_HB2+32	; display dark (ta_dark): 1
 TD_DKC		equ TD_DK+2	; the backdrop colour it saved
+	ifnd	SIZE8M
+TA_ON		equ TD_DKC+2	; (always 0: the pre-drawn view is 8M only)
+TA_LOST		equ TD_DKC+4
+TA_MSGT		equ TD_DKC+6
+TD_END		equ TD_DKC+8
+	else
 TD_END		equ TD_DKC+2
+	endif
 
 TI_NSLOT	equ 639		; iso tile pool slots (hash table, 24-slot probe)
 TI_PHASH	equ $FFFFD2EA	; pool hashes (words) + ages (bytes): in the
@@ -927,6 +934,153 @@ s52_find:
 .o:	movem.l	(a7)+,d2-d5
 	rts
 
+
+;=======================================================================
+; Fades. A location change (world_location_transition, mode 1) fades the
+; screen to black first (8 frames), the load happens behind a black
+; backdrop (TD_DK; the pink void of the game's own display-off and the
+; tile fill never show) and the new scene fades in once its picture is
+; valid (td_fdin_poll, main loop head). Levels are x/8 per colour
+; component, written in VBlank from a copy of the palette on the stack.
+;=======================================================================
+TD_DKMIN	equ 8		; frames dark at least
+TD_DKMAX	equ 240		; ... and at most (never stay black)
+
+td_fdt:
+	dc.b	0,0,0,0,0,0,0,0
+	dc.b	0,0,0,0,0,0,0,0
+	dc.b	0,0,0,0,1,1,1,1
+	dc.b	0,0,0,1,1,1,2,2
+	dc.b	0,0,1,1,2,2,3,3
+	dc.b	0,0,1,1,2,3,3,4
+	dc.b	0,0,1,2,3,3,4,5
+	dc.b	0,0,1,2,3,4,5,6
+	dc.b	0,1,2,3,4,5,6,7
+td_fadeout:	; hook at $01DA7C, the displaced clr.w $FF0142
+	clr.w	($FF0142).l
+	cmpi.w	#$7D7D,TD_MAGIC
+	bne.s	.x
+	cmpi.w	#1,8(a6)		; a location entry (not combat, victory)
+	bne.s	.x
+	tst.w	TD_DK
+	bne.s	.x
+	movem.l	d0-d7/a0-a2,-(a7)
+	lea	-128(a7),a7
+	movea.l	a7,a0
+	bsr.w	td_fdcap
+	moveq	#7,d1
+.s:	bsr.w	td_fdstep
+	dbra	d1,.s
+	lea	128(a7),a7
+	move.w	#1,TD_DK
+	move.w	FRAME,TD_DKC
+	move.w	#$8700,VDP_CTRL		; backdrop colour 0: black
+	movem.l	(a7)+,d0-d7/a0-a2
+.x:	rts
+
+td_fadein:	; the screen is black: its palette now is the scene's
+	movem.l	d0-d7/a0-a2,-(a7)
+	lea	-128(a7),a7
+	movea.l	a7,a0
+	bsr.w	td_fdcap
+	tst.w	TD_ISO
+	beq.s	.r7
+	move.w	#$871C,VDP_CTRL		; (td_iso_scroll's backdrop)
+.r7:	moveq	#1,d1
+.s:	bsr.w	td_fdstep
+	addq.w	#1,d1
+	cmpi.w	#8,d1
+	bls.s	.s
+	lea	128(a7),a7
+	clr.w	TD_DK
+	movem.l	(a7)+,d0-d7/a0-a2
+	rts
+
+td_fdin_poll:	; main loop head
+	tst.w	TD_DK
+	beq.s	.x
+	movem.l	d0-d1,-(a7)
+	move.w	FRAME,d0
+	sub.w	TD_DKC,d0
+	cmpi.w	#TD_DKMAX,d0
+	bcc.s	.go
+	cmpi.w	#TD_DKMIN,d0
+	bcs.s	.no
+	tst.w	TD_VALID
+	beq.s	.no
+	ifd	SIZE8M
+	cmpi.w	#$5A71,TA_ON		; pre-drawn view: its fill is done
+	bne.s	.go
+	cmpi.w	#$8000,TA_L
+	beq.s	.no
+	endif
+.go:	bsr.s	td_fadein
+.no:	movem.l	(a7)+,d0-d1
+.x:	rts
+
+td_fdcap:	; palette -> (a0), 64 words, inside a VBlank
+	movem.l	d0/d6,-(a7)
+.w1:	move.w	VDP_CTRL,d0
+	btst	#3,d0
+	bne.s	.w1
+	move.w	sr,d6
+	move.w	#$2700,sr
+.w2:	move.w	VDP_CTRL,d0
+	btst	#3,d0
+	beq.s	.w2
+	move.w	#$8F02,VDP_CTRL
+	move.l	#$00000020,VDP_CTRL	; CRAM read from 0
+	moveq	#63,d0
+	movea.l	a0,a1
+.r:	move.w	VDP_DATA,(a1)+
+	dbra	d0,.r
+	move.w	d6,sr
+	movem.l	(a7)+,d0/d6
+	rts
+
+td_fdstep:	; (a0) palette at level d1 (0-8) -> CRAM, one VBlank
+	movem.l	d0/d2-d6/a1-a2,-(a7)
+	lea	td_fdt(pc),a1
+	move.w	d1,d0
+	lsl.w	#3,d0
+	adda.w	d0,a1
+.w1:	move.w	VDP_CTRL,d0
+	btst	#3,d0
+	bne.s	.w1
+	move.w	sr,d6
+	move.w	#$2700,sr
+.w2:	move.w	VDP_CTRL,d0
+	btst	#3,d0
+	beq.s	.w2
+	move.w	#$8F02,VDP_CTRL
+	move.l	#$C0000000,VDP_CTRL	; CRAM write from 0
+	movea.l	a0,a2
+	moveq	#63,d0
+.l:	move.w	(a2)+,d2
+	move.w	d2,d3			; red, bits 1-3
+	lsr.w	#1,d3
+	andi.w	#7,d3
+	move.b	(a1,d3.w),d3
+	add.w	d3,d3
+	move.w	d2,d4			; green, bits 5-7
+	lsr.w	#5,d4
+	andi.w	#7,d4
+	move.b	(a1,d4.w),d4
+	lsl.w	#5,d4
+	or.w	d4,d3
+	lsr.w	#8,d2			; blue, bits 9-11
+	lsr.w	#1,d2
+	andi.w	#7,d2
+	move.b	(a1,d2.w),d2
+	lsl.w	#8,d2
+	add.w	d2,d2
+	or.w	d2,d3
+	move.w	d3,VDP_DATA
+	dbra	d0,.l
+	move.w	d6,sr
+	movem.l	(a7)+,d0/d2-d6/a1-a2
+	rts
+
 ;=======================================================================
 ; td_poll — combat_turn_run char-loop head: picture update if a new
 ; frame started, then the two displaced instructions.
@@ -982,6 +1136,7 @@ td_menufmt:
 ;=======================================================================
 td_poll_head:
 	bsr.w	td_poll_vb
+	bsr.w	td_fdin_poll
 	tst.w	$FF00AC
 	rts
 
@@ -3441,7 +3596,10 @@ td_ilayers:
 	endif
 	move.w	#$8B00,VDP_CTRL		; full-screen scroll
 	move.w	#$8C81,VDP_CTRL		; no shadow/highlight
+	tst.w	TD_DK			; (black while a scene loads)
+	bne.s	.dk7
 	move.w	#$871C,VDP_CTRL		; backdrop: parchment (pal 1 colour 12)
+.dk7:
 	move.w	#$8400,VDP_CTRL		; the game's window over the whole
 	move.w	#$9180,VDP_CTRL		; screen, picture on Plane B
 	move.w	#$9200,VDP_CTRL
