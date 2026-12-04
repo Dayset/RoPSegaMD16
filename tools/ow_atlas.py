@@ -133,6 +133,7 @@ PR, PC = 7, 13              # filler pattern past a building's canvas:
 # world palette (line 0, measured in the academy): star palette index ->
 # world index (0 is transparent, so black is 13)
 STAR_MAP = {1: 13, 2: 13, 4: 13, 5: 1, 6: 1, 7: 9, 8: 11, 11: 2, 14: 7, 15: 15}
+BLACK = os.environ.get("ROP_BLACK", "0") == "1"   # past a building's walls: solid black, one tile
 BLUE = 0.12                 # share of the sky's dark blue (no such colour
                             # in the world palette) drawn as its blue
 
@@ -141,6 +142,8 @@ def stars(rom):
     """-> (PR * 8, PC * 8) world-palette pixels: the combat arena's
     backdrop (dark blue haze, stars), tiles cut from the map's sky
     (no planet, nebula or floor colours), seeded so a build repeats"""
+    if BLACK:
+        return np.full((PR * 8, PC * 8), 13, np.uint8)     # world pal 0 colour 13 = black
     import decode_map
     import render_tiles
     words = decode_map.map_words(rom, 35)
@@ -833,10 +836,10 @@ def hud_copy(rom):
 
 def build(rom: bytes) -> bytes:
     cache = (Path(__file__).resolve().parent.parent / "build" /
-             ("ow-atlas29-%s-t%d-h%d-c%d-s%d-a%d-n%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE)))
+             ("ow-atlas29-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK)))
     if cache.is_file():
         return cache.read_bytes()
-    acache = cache.with_name("ow-areas12-%s.npz" % hashlib.md5(rom).hexdigest()[:12])
+    acache = cache.with_name("ow-areas12-%s-k%d.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK))
     import pickle
     if acache.is_file():
         ar = pickle.loads(acache.read_bytes())
