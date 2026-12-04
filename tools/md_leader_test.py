@@ -10,14 +10,17 @@ every frame the pre-drawn view and the leader controller are on:
   fontblank  the font blank tile (every blank window cell) stays blank
   hud        no gold / time / food-water words in the HUD rows (td_hsrc
              cells) while no message shows
-  jump       the leader figure moves <= 1/16 cell a frame (no teleport)
-  lift       the figure's lift is the lift of the game's cell it stands
-             on (no stale height after a step onto a raised cell)
+  jump       the leader figure moves <= 2/16 cell a frame (no teleport; 8-10
+             frame steps go 1.6-2/16 a frame)
+  lift       the figure's lift is the lift of the cell nearest its drawn
+             place (a refused step stops at 1/8 cell: never a wall's),
+             two frames late at most
   plane      every 30th frame: every screen tile matches the atlas
   late       leader images shown late (TA_MISS), reported, not failed
 
 Exit status 1 if any of the failing checks has a hit.
 """
+import os
 import argparse
 import glob
 import struct
@@ -44,23 +47,65 @@ def s16(v):
 
 class Atlas:
     def __init__(self):
-        f = sorted(glob.glob(str(REPO / "build" / "ow-atlas4-*.bin")))
+        f = sorted(glob.glob(str(REPO / "build" / ("ow-atlas29-*-t%s-h%s-c%s-s%s-a%s-n%s.bin" % (os.environ.get("ROP_TWIN", "3"), os.environ.get("ROP_HALF", "-1"), os.environ.get("ROP_COMPOSE", "0"), os.environ.get("ROP_SOLID", "0"), os.environ.get("ROP_STATIC", "1"), os.environ.get("ROP_NOISE", "0"))))))
         self.d = open(f[-1], "rb").read() if f else None
 
     def tile(self, area, row, col, ph):
         d, o = self.d, 0x210000
         h = struct.unpack_from(">I", d, 6 + 4 * area)[0] - o
-        R, C, BR, BC, dy, dx, TB, BL = struct.unpack_from(">HHHHhhII", d, h)
+        R, C, BR, BC, dy, dx, TB, PT = struct.unpack_from(">HHHHhhII", d, h)
         r, c = row + dy, col + dx
-        if not (0 <= r < R and 0 <= c < C):
-            return None
-        p = struct.unpack_from(">I", d, h + 20 + 4 * ((r // 16) * BC + c // 16))[0]
-        if not p:
-            return None
+        p = 0
+        TH, TW, PR, PC = struct.unpack_from(">HHHH", d, PT - o - 8)
+        if TH and not (0 <= r < R and 0 <= c < C):   # a zone repeating
+            r, c = r % TH, c % TW
+        if 0 <= r < R and 0 <= c < C:
+            p = struct.unpack_from(">I", d, h + 20 + 4 * ((r // 16) * BC + c // 16))[0]
+        if not p:                       # the filler pattern
+            t = struct.unpack_from(">I", d, PT - o + 4 * (PR * PC * ph + PC * (r % PR) + c % PC))[0]
+            return self.data(t)
         rec = p - o
         i = d[rec + (r % 16) * 16 + c % 16]
-        t = int.from_bytes(d[rec + 256 + 6 * i + 3 * ph:rec + 259 + 6 * i + 3 * ph], "big")
-        return None if t == BL else d[TB - o + 32 * t:TB - o + 32 * t + 32]
+        m = struct.unpack_from(">H", d, rec + 512)[0]
+        k = i if (ph and i < m) else m + i
+        t = int.from_bytes(d[rec + 514 + 3 * k:rec + 517 + 3 * k], "big")
+        return self.data(t)
+
+    def data(self, t):
+        d, o = self.d, 0x210000
+        nf, hb, gb, mt, nfld, cb, otab, omk = struct.unpack_from(">IIIIIIII", d, 714)
+        if t >= cb:                     # composite: ground noise + overlay
+            o, m = divmod(t - cb, 128)
+            g = bytearray(self.data(gb + m * 8 + (o & 7)))
+            p = struct.unpack_from(">I", d, otab - 0x210000 + 4 * (o >> 3))[0] - 0x210000
+            for _ in range(o & 7):
+                n = sum(bin(x).count("1") for x in d[p:p + 8])
+                p += 8 + (n + 1) // 2
+            bits = int.from_bytes(d[p:p + 8], "big")
+            q, hi = p + 8, True
+            for k in range(64):
+                if bits >> (63 - k) & 1:
+                    nb = d[q] >> 4 if hi else d[q] & 15
+                    if not hi:
+                        q += 1
+                    hi = not hi
+                    g[k // 2] = (g[k // 2] & 0x0F) | nb << 4 if k % 2 == 0 else (g[k // 2] & 0xF0) | nb
+            return bytes(g)
+        if t >= gb:                     # material noise from the shared field
+            m, v = divmod(t - gb, 8)
+            c = d[mt - o + 8 * m:mt - o + 8 * m + 8]
+            f = d[nfld - o + 64 * ((v - c[7]) & 7):][:64]
+            px = [c[(u >= c[4]) + (u >= c[5]) + (u >= c[6])] for u in f]
+            return bytes(px[i] << 4 | px[i + 1] for i in range(0, 64, 2))
+        if t < nf:
+            TB = struct.unpack_from(">I", d, struct.unpack_from(">I", d, 6)[0] - o + 12)[0]
+            return d[TB - o + 32 * t:TB - o + 32 * t + 32]
+        h = d[hb - o + 16 * (t - nf):hb - o + 16 * (t - nf) + 16]
+        out = []
+        for i, b in enumerate(h):           # even rows p p q q, odd p q p q
+            p, q = b >> 4, b & 15
+            out += [p << 4 | p, q << 4 | q] if (i // 2) % 2 == 0 else [p << 4 | q, p << 4 | q]
+        return bytes(out)
 
 
 def main():
@@ -79,6 +124,7 @@ def main():
     md = MD(a.rom)
     hits = {k: [] for k in ("fontblank", "hud", "jump", "lift", "plane")}
     prev = None
+    lbad = 0
     miss0 = None
     frames = 0
     for i in range(hi):
@@ -109,17 +155,20 @@ def main():
         g = (W(0xFF02B4 + ld * 0x34 + 0xC), W(0xFF02B4 + ld * 0x34 + 0xE))
         pos = (s16(W(E["TD_LEADX"])), s16(W(E["TD_LEADY"])))
         area = W(TA_AR)
-        if prev and prev[2] == area and max(abs(pos[0] - prev[0][0]), abs(pos[1] - prev[0][1])) > 1 \
+        if prev and prev[2] == area and max(abs(pos[0] - prev[0][0]), abs(pos[1] - prev[0][1])) > 2 \
                 and max(abs(g[0] - prev[1][0]), abs(g[1] - prev[1][1])) <= 1:
             hits["jump"].append((i, pos, prev[0]))
         lt = {(W(TA_LT + 6 * k), W(TA_LT + 6 * k + 2)): W(TA_LT + 6 * k + 4) for k in range(5)}
         lfd = W(E["TD_LFD"] + 2 * ld)
-        if g in lt and lt[g] != lfd and prev and prev[1] == g:
-            hits["lift"].append((i, g, lfd, lt[g]))
+        near = ((pos[0] + 8) >> 4, (pos[1] + 8) >> 4)  # half a step on
+        bad = near in lt and lt[near] != lfd and prev and prev[2] == area
+        lbad = lbad + 1 if bad else 0                   # (2 frames late is fine)
+        if lbad == 3:
+            hits["lift"].append((i, near, lfd, lt[near]))
         if atlas.d and i % 30 == 0:
             gx, gy = s16(W(E["TD_IGX"])), s16(W(E["TD_IGY"]))
             bad = 0
-            for sy in range(0, 224, 8):
+            for sy in range(8, 216, 8):   # rows 1-26 (0, 27: bars)
                 for sx in range(0, 320, 8):
                     px, py = gx + sx, gy - 6 + sy
                     pc, pr = (px // 8) & 63, (py // 8) & 31

@@ -52,17 +52,30 @@
 	org ORGVAL
 
 ; ---- tuning ----------------------------------------------------------
+	ifd	SIZE8M			; pre-drawn view: a quicker walk (#308)
+TD_T1		equ 10		; frames per world tick, overworld (orig avg 26.5)
+TD_T2		equ 8		; frames per world tick, rooms (orig 17.0)
+	else
 TD_T1		equ 26		; frames per world tick, overworld (orig avg 26.5)
 TD_T2		equ 17		; frames per world tick, rooms (orig 17.0)
+	endif
+TD_TC		equ 2		; combat arena tick period (frames)
 TD_TF		equ 22		; overworld on the dragon (orig attract flight 22.0)
-TD_TS		equ 19		; boat / ship (orig over open sea 17-19)
+TD_TS		equ 10		; boat / ship (orig over open sea 17-19)
+	ifd	SIZE8M
+TD_TB		equ 8		; big rooms: no render to wait for in the
+	else			; pre-drawn view (and the grid search is fast)
 TD_TB		equ 22		; big (32x32) rooms (orig room 156: 22)
+	endif
 TD_SLOT0	equ 68		; first sprite slot for blobs (game uses <= 67)
 TD_NSLOT	equ 12		; our sprite slots (2 HUD box + figures)
 TD_NFIG		equ 10		; figure sprites max
 TD_BOXT		equ 802		; HUD box: 12 solid parchment tiles (bank offset)
 TD_VC		equ 84		; screen line the leader is centred on
 TD_NFC		equ 25		; figure images cached in VRAM (4x4 tiles each)
+TA_W		equ 42		; window columns (wider ran out of VRAM slots: pink holes)
+TA_H		equ 28		; window rows: 26 shown + 2 (TA_W x TA_H <= TA_N)
+				; camera runs ahead of the loading, #308)
 TD_SHL		equ 3		; extra cell columns left (shear: 42 px at line 0)
 TD_SHR		equ 8		; extra cell columns right (shear: 69 px at line 223)
 TD_NROW		equ 16		; cell rows drawn (the whole ring)
@@ -137,6 +150,7 @@ TD_TMP		equ TD_UPTXT+14	; (unused since #297)
 TD_BTOP		equ TD_UPTXT+16	; first plane tile row of the HUD band
 TD_GSPON	equ TD_UPTXT+18	; game sprites above the band get priority
 TD_RAISED	equ TD_UPTXT+20	; 64 B (unused since #297)
+MG_CACHE	equ TD_RAISED	; mg_find: 16 x (id, layer<<10|cell)
 TD_GSP		equ TD_RAISED+64	; 80 words: tile word we gave priority to
 TD_WROW		equ TD_GSP+160	; 40-word window row buffer
 TD_ROWB		equ TD_WROW+80	; 64-word plane row buffer
@@ -262,12 +276,55 @@ TA_CFR		equ TA_MOV+2	; frame the controller last ran
 TA_MISS		equ TA_CFR+2	; leader images shown late (count, a measure)
 TA_NMENU	equ TA_MISS+32	; counts (a measure): updates by the menu path,
 TA_NBAD		equ TA_NMENU+2	; by the bad path
+TA_LP		equ TA_NBAD+2	; pad nibble of the direction held last
+TA_TRN		equ TA_LP+2	; frame of a turn from standing (no step yet)
+TA_LOST		equ TA_TRN+2	; the game decoded into DECBUF: tables gone
+TA_WHO		equ TA_LOST+2	; the char the pad moves (ta_who)
+TA_WFQ		equ TA_WHO+2	; ticks the window is cleaned every tick
+TA_MSG0		equ TA_WFQ+2	; TD_MSG last tick
+TA_LDB		equ TA_MSG0+2	; ta_look: the cell's depth byte, atlas row
+TA_LROW		equ TA_LDB+2
+TA_BLIFT	equ TA_LROW+2	; the leader's lift (td_chars)
+TA_OVK		equ TA_BLIFT+2	; overlay key: column, row, depth, phase, area
+TA_OVOK		equ TA_OVK+10	; overlay drawn (TA_OVT), at global TA_OVX/Y
+TA_OVX		equ TA_OVOK+2
+TA_OVY		equ TA_OVX+2
+TA_WFF		equ TA_OVY+2	; frames the window is cleaned every 4th
+TA_DFACE	equ TA_WFF+2	; the facing drawn: the way he moves (a
+TA_POX		equ TA_DFACE+2	; corrected step goes sideways), TA_FACE
+TA_POY		equ TA_POX+2	; standing
+TA_LMF		equ TA_POY+2	; last frame he did not move
+TA_CAP		equ TA_LMF+2
+TA_DCAND	equ TA_CAP+2
+TA_CDIR		equ TA_DCAND+2	; the step handed to the game: its direction
+TA_SX		equ TA_CDIR+2	; the camera last shown (ta_clamp)
+TA_PFP		equ TA_SX+4	; prefetch (ta_pfetch): progress, direction
+TA_PFD		equ TA_PFP+2	; (1 right 2 left 3 down 4 up), the window
+TA_PFL		equ TA_PFD+2	; it was for, the camera seen last
+TA_PFT		equ TA_PFL+2
+TA_PFGX		equ TA_PFT+2
+TA_PFGY		equ TA_PFGX+2
+TA_FPH		equ TA_PFGY+2	; figure animation phase held while he walks
+TA_WSK		equ TA_FPH+2	; window scans: every other one while he walks
+TA_CX		equ TA_WSK+2	; camera, 1/16 px (long): eased to the target
+TA_CY		equ TA_CX+4
+TA_RGX		equ TA_CY+4	; the camera's target before easing (tests)
+TA_RGY		equ TA_RGX+2
+TA_HELD		equ TA_RGY+2	; the camera held at the window's edge
+TA_FARN		equ TA_HELD+2	; a far camera target seen (once: not yet)
+TA_INV		equ TA_FARN+2	; ta_stream called by ta_vstream (VBlank)
+TA_MSGT		equ TA_INV+2	; cb_msg: frame of the last combat message
+TA_SY		equ TA_SX+2	; a new drawn facing, seen once (2 frames turn it)	; how far a step goes before the game takes it
+TA_OVT		equ 1958	; its 16 tiles: TA_N's last 16 slots
+OVBUF		equ DECBUF+21376	; 512 B scratch (past the slot tables)
 TA_LT		equ TA_MISS+2	; 5 x (cell x, y, lift): the leader's cell and
 				; its neighbours, read ahead (main loop)
 TA_DZ		equ TI_CU	; camera: dead zone, lead, speed cap (units)
 TA_LEAD		equ 2*TI_CU
-TA_VMAX		equ 8
-TA_N		equ 1214	; tile slots: bank 64-272, 401-827, rec 6's 436-873,
+TA_VMAX		equ 16
+TA_CMTP		equ 16		; progress (1/256 cell) the step goes to the game
+TA_TURN		equ 3		; frames a new facing is held before a step
+TA_N		equ 1182	; tile slots (42 x 28 = 1176 cells: never short): bank 64-272, 401-827, rec 6's 436-873,
 				; records 16-17's 1834-1973 (pad, gauges); 1974-2037:
 				; figure images 8-11 (the leader's other facings)
 TA_HUD		equ $9F0000	; their copy (restored on leaving)
@@ -277,9 +334,24 @@ TA_ID		equ TA_SH+4096	; TA_N longs: slot -> tile id, -1 free
 TA_NX		equ TA_ID+4*TA_N	; next slot + 1 in the bucket
 TA_RC		equ TA_NX+2*TA_N	; cells of the loaded window using the slot
 ATL		equ $210000	; tools/ow_atlas.py
+FIGIMG		equ $8E0000	; tools/ow_atlas.py FIG
 	endif
 TD_END2		equ TD_VDIF+8
-TD_END		equ TD_END2
+TD_ARN		equ TD_END2	; combat arena shown by the game itself
+TD_RLAST	equ TD_ARN+2	; frame td_tick last handed back to the game
+TD_RPER		equ TD_RLAST+2	; frames its ticks take (peak, slow decay)
+TD_HB1		equ TD_RPER+2	; 32 B: a half-width tile doubled (ta_up)
+TD_HB2		equ TD_HB1+32	; 32 B: the same for ta_occ
+TD_DK		equ TD_HB2+32	; display dark (ta_dark): 1
+TD_DKC		equ TD_DK+2	; the backdrop colour it saved
+	ifnd	SIZE8M
+TA_ON		equ TD_DKC+2	; (always 0: the pre-drawn view is 8M only)
+TA_LOST		equ TD_DKC+4
+TA_MSGT		equ TD_DKC+6
+TD_END		equ TD_DKC+8
+	else
+TD_END		equ TD_DKC+2
+	endif
 
 TI_NSLOT	equ 639		; iso tile pool slots (hash table, 24-slot probe)
 TI_PHASH	equ $FFFFD2EA	; pool hashes (words) + ages (bytes): in the
@@ -321,8 +393,19 @@ td_tick:
 	cmpi.w	#$7D7D,TD_MAGIC
 	bne.w	.on
 	tst.w	TD_REQ			; A+B+C: original -> top-down ->
-	beq.s	.noreq			; smooth iso -> original
+	beq.w	.noreq			; smooth iso -> original
 	clr.w	TD_REQ
+	tst.w	TD_ARN			; (not in the arena)
+	bne.w	.noreq
+	ifd	SIZE8M
+	cmpi.w	#$5A71,TA_ON		; leaving the pre-drawn view: its plane
+	bne.s	.na			; words off (they would show the next
+	addq.w	#1,TD_BUSY		; view's tiles), records 16-17 and 6
+	bsr.w	ta_pblank		; back
+	bsr.w	ta_out
+	subq.w	#1,TD_BUSY
+.na:
+	endif
 	tst.w	TD_OFF
 	bne.s	.toon
 	tst.w	TD_ISOU
@@ -343,7 +426,34 @@ td_tick:
 	clr.w	TD_ISO
 	clr.w	TD_VALID		; reinstall from scratch
 	clr.w	TD_TILES
-.noreq:	tst.w	TD_OFF			; iso in effect = chosen, and not the
+.noreq:	cmpi.l	#$FFB0BC,GRIDPTR	; combat arena: the game's own
+	bne.s	.narn			; (classic) arena and menus, any view
+	tst.w	TD_OFF
+	bne.s	.arn1
+	addq.w	#1,TD_BUSY
+	ifd	SIZE8M
+	cmpi.w	#$5A71,TA_ON
+	bne.s	.a1
+	bsr.w	ta_pblank
+	bsr.w	ta_out
+.a1:
+	endif
+	tst.w	TD_ISO
+	beq.s	.a2
+	bsr.w	td_iso_off
+.a2:	bsr.w	td_restore
+	move.w	#1,TD_OFF
+	move.w	#1,TD_ARN
+	subq.w	#1,TD_BUSY
+	bra.s	.arn1
+.narn:	tst.w	TD_ARN			; arena over: the chosen view back
+	beq.s	.arn1			; from scratch
+	clr.w	TD_ARN
+	clr.w	TD_OFF
+	clr.w	TD_ISO
+	clr.w	TD_VALID
+	clr.w	TD_TILES
+.arn1:	tst.w	TD_OFF			; iso in effect = chosen, and not the
 	bne.s	.noiso			; combat arena (grid $FFB0BC, drawn
 	moveq	#0,d0			; zoomed by the game: the top-down
 	tst.w	TD_ISOU			; picture stands in there)
@@ -356,6 +466,12 @@ td_tick:
 	addq.w	#1,TD_BUSY
 	tst.w	d0
 	bne.s	.ion
+	ifd	SIZE8M
+	cmpi.w	#$5A71,TA_ON		; (combat: the pre-drawn view off; it
+	bne.s	.nc			; comes back from scratch after)
+	bsr.w	ta_out
+.nc:
+	endif
 	bsr.w	td_iso_off		; iso -> top-down
 	bra.s	.ire
 .ion:	bsr.w	td_restore		; top-down -> iso: the game's own scene
@@ -370,7 +486,10 @@ td_tick:
 	addq.w	#4,a7
 	movem.l	(a7)+,d0-d7/a0-a6
 	rts
-.on:	moveq	#TD_T2,d0
+.on:	moveq	#TD_TC,d0		; combat arena: the game's own pace
+	cmpi.l	#$FFB0BC,GRIDPTR	; (its moves are its animation; a
+	beq.s	.per			; walking period made it crawl)
+	moveq	#TD_T2,d0
 	cmpi.w	#1,MODE
 	beq.s	.ow
 	movea.l	GRIDPTR,a0		; rooms: 32x32 ones at the original's
@@ -414,6 +533,7 @@ ti_tw0:
 .upd:
 	ifd	SIZE8M
 	bsr.w	ta_stream		; pre-drawn overworld: every frame
+	bsr.w	ta_pfetch		; (and tiles ahead, while it waits)
 	endif
 	tst.w	d7
 	bne.s	.chk
@@ -428,10 +548,535 @@ ti_tw0:
 	move.w	d0,d1
 	sub.w	TD_TICKFR,d1		; frames since the last tick ended
 	cmp.w	TD_PERIOD,d1
-	bcs.s	.wait			; < period: keep waiting
+	bcc.s	.tk
+	ifd	SIZE8M
+	cmpi.w	#$5A71,TA_ON		; pre-drawn view: a step handed over
+	bne.w	.wait			; is taken once half the period is
+	tst.w	TA_CMT			; over (a tick the game's own work made
+	beq.w	.wait			; late left the walk standing at the
+	move.w	TD_PERIOD,d2		; cell's end, #308)
+	lsr.w	#1,d2
+	cmp.w	d2,d1
+	bcs.w	.wait
+	else
+	bra.w	.wait
+	endif
+.tk:	move.w	d0,d1			; how long the game's ticks really take
+	sub.w	TD_RLAST,d1		; (its own work in a busy room runs
+	move.w	d0,TD_RLAST		; past the period: the walk is paced
+	move.w	TD_PERIOD,d2		; to that, not left waiting, #308):
+	move.w	d2,d3			; peak, decaying by a quarter of the
+	add.w	d3,d3			; difference; ticks over 2 periods
+	cmp.w	d3,d1			; (loads, menus) not counted, at most
+	bhi.s	.tk1			; 1.5 periods
+	lsr.w	#1,d3
+	add.w	d2,d3
+	cmp.w	d3,d1
+	bls.s	.tkc
+	move.w	d3,d1
+.tkc:	move.w	TD_RPER,d2
+	cmp.w	d2,d1
+	bcs.s	.tkd
+	cmpi.w	#2,MODE			; rooms: the peak at once (a long tick
+	beq.s	.tk0			; there left the walk standing: stop
+	sub.w	d2,d1			; and go, #308)
+	addq.w	#1,d1
+	lsr.w	#1,d1
+	add.w	d2,d1
+	bra.s	.tk0
+.tkd:
+	sub.w	d1,d2
+	cmpi.w	#2,MODE			; (and in rooms down by a 16th only)
+	bne.s	.tkq
+	add.w	#15,d2
+	lsr.w	#4,d2
+	bra.s	.tkn
+.tkq:	addq.w	#3,d2
+	lsr.w	#2,d2
+.tkn:	neg.w	d2
+	add.w	TD_RPER,d2
+	move.w	d2,d1
+.tk0:	move.w	d1,TD_RPER
+.tk1:
 	move.w	d0,TD_TICKFR		; game logic starts near the top of
 ti_tw1:
 	movem.l	(a7)+,d0-d7/a0-a6	; a frame, right after an update
+	rts
+
+;=======================================================================
+; mg_find — the game's grid search ($02103E, "map_grid_clear"): the
+; first cell, row-major, of grid $FFB36C (layer 0) or $FFB76C (layer 1)
+; holding byte (arg) -> (row, col, layer) at (ptr), d0 = -1; 0 if none.
+; The compiled loop took a fifth of a busy room's tick (#308).
+;=======================================================================
+mg_find:
+	ifd	HELDPC
+	addq.w	#1,$FF7ECC
+	endif
+	move.w	4(a7),d0
+	cmpi.w	#255,d0
+	bhi.s	.no
+	moveq	#15,d1			; where it was last found (a record
+	and.w	d0,d1			; sits in one cell): checked there first
+	lsl.w	#2,d1
+	lea	MG_CACHE,a0
+	adda.w	d1,a0
+	cmp.w	(a0)+,d0
+	bne.s	.sc
+	move.w	(a0),d1			; layer << 10 | index
+	andi.w	#2047,d1
+	lea	$FFB36C,a1
+	cmp.b	(a1,d1.w),d0
+	bne.s	.sc
+	move.w	d1,d0
+	lsr.w	#8,d0
+	lsr.w	#2,d0
+	andi.w	#1023,d1
+	movea.l	6(a7),a0
+	move.w	d0,4(a0)
+	move.w	d1,d0
+	lsr.w	#5,d0
+	move.w	d0,(a0)
+	andi.w	#31,d1
+	move.w	d1,2(a0)
+	moveq	#-1,d0
+	rts
+.sc:	lea	$FFB36C,a0
+	lea	$FFB76C,a1
+	move.w	#1024-1,d1
+.l:	cmp.b	(a0)+,d0
+	beq.s	.f0
+	cmp.b	(a1)+,d0
+	beq.s	.f1
+	dbra	d1,.l
+.no:	moveq	#0,d0
+	ifd	HELDPC
+	addq.w	#1,$FF7ECE
+	endif
+	rts
+.f1:	moveq	#1,d0
+	bra.s	.f
+.f0:	moveq	#0,d0
+.f:	neg.w	d1			; index 1023 - d1
+	add.w	#1023,d1
+	move.l	d2,-(a7)		; remember it
+	move.w	8(a7),d2
+	andi.w	#15,d2
+	lsl.w	#2,d2
+	lea	MG_CACHE,a0
+	adda.w	d2,a0
+	move.w	8(a7),(a0)+
+	move.w	d0,d2
+	lsl.w	#8,d2
+	lsl.w	#2,d2
+	or.w	d1,d2
+	move.w	d2,(a0)
+	move.l	(a7)+,d2
+	movea.l	6(a7),a0
+	move.w	d0,4(a0)
+	move.w	d1,d0
+	lsr.w	#5,d0
+	move.w	d0,(a0)
+	andi.w	#31,d1
+	move.w	d1,2(a0)
+	moveq	#-1,d0
+	rts
+mg_fend:
+
+
+;=======================================================================
+; ta_bar — the pre-drawn view shows rows 1-26 (42 x 28 loaded cells fit
+; the 1182 slots: no pink holes); window rows 0 and 27 are opaque bars,
+; the bottom one with the time, gold, food and water as numbers
+; (tiles 1942-1957: ta_glyphs, the font on a solid ground). #308
+;=======================================================================
+TA_GLY		equ 1942
+TA_GW		equ $A000+TA_GLY	; priority, palette 1
+TA_GBG		equ 13			; the bars' colour (palette 1)
+
+ta_barrow:	; d6 = window row -> Z set if it is a bar (pre-drawn view)
+	cmpi.w	#$5A71,TA_ON
+	bne.s	.o
+	tst.w	d6
+	beq.s	.o
+	cmpi.w	#27,d6
+.o:	rts
+
+ta_glc:	dc.b	"0123456789:$FW  "
+	even
+
+ta_glyphs:
+	movem.l	d0-d5/a0-a2,-(a7)
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	lea	ta_glc(pc),a2
+	moveq	#0,d5
+.g:	moveq	#0,d0
+	move.b	(a2,d5.w),d0
+	sub.w	#32,d0
+	add.w	FONTBLK,d0
+	lsl.w	#5,d0
+	bsr.w	td_vcmd
+	move.l	d0,VDP_CTRL
+	lea	TD_ROWB,a0
+	moveq	#16-1,d1
+.r:	move.w	VDP_DATA,(a0)+
+	dbra	d1,.r
+	lea	TD_ROWB,a0
+	moveq	#32-1,d1
+.p:	move.b	(a0),d2
+	move.b	d2,d3
+	andi.b	#$F0,d3
+	bne.s	.p1
+	ori.b	#TA_GBG<<4,d2
+.p1:	move.b	d2,d3
+	andi.b	#$0F,d3
+	bne.s	.p2
+	ori.b	#TA_GBG,d2
+.p2:	move.b	d2,(a0)+
+	dbra	d1,.p
+	move.w	d5,d0
+	add.w	#TA_GLY,d0
+	lsl.w	#5,d0
+	bsr.w	td_vwrite
+	lea	TD_ROWB,a0
+	moveq	#16-1,d1
+.w:	move.w	(a0)+,VDP_DATA
+	dbra	d1,.w
+	addq.w	#1,d5
+	cmpi.w	#16,d5
+	bcs.s	.g
+	move.w	(a7)+,sr
+	movem.l	(a7)+,d0-d5/a0-a2
+	rts
+
+ta_bar:
+	cmpi.w	#$5A71,TA_ON
+	bne.w	.o
+	move.w	FRAME,d0
+	andi.w	#7,d0
+	bne.w	.o
+	movem.l	d2-d4/a2,-(a7)
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	move.w	#$1000,d0		; top bar
+	bsr.w	td_vwrite
+	moveq	#40-1,d1
+.t:	move.w	#TA_GW+15,VDP_DATA
+	dbra	d1,.t
+	tst.w	TD_MSG			; a message: the bottom rows are its
+	bne.w	.x
+	lea	TD_ROWB,a2
+	moveq	#40-1,d1
+.c:	move.w	#15,(a2)+
+	dbra	d1,.c
+	lea	TD_ROWB+2*2,a2		; time hh:mm (the game's clock: hour
+	moveq	#0,d0			; (clock / 100 + 11) mod 24)
+	move.w	$FF0E16,d0
+	divu.w	#100,d0
+	move.l	d0,d2
+	swap	d2			; d2 = clock mod 100
+	addi.w	#11,d0
+	ext.l	d0
+	divu.w	#24,d0
+	swap	d0
+	bsr.s	.two
+	move.w	#10,(a2)+		; :
+	move.w	d2,d0
+	mulu.w	#3,d0
+	divu.w	#5,d0
+	bsr.s	.two
+	lea	TD_ROWB+11*2,a2		; $ gold
+	move.w	#11,(a2)+
+	move.w	LEADER,d0
+	mulu.w	#$34,d0
+	lea	$FF02DE,a0
+	move.w	(a0,d0.l),d0
+	bsr.s	.num
+	lea	TD_ROWB+21*2,a2		; F food
+	move.w	#12,(a2)+
+	move.w	$FFC364,d0
+	bsr.s	.num
+	lea	TD_ROWB+30*2,a2		; W water
+	move.w	#13,(a2)+
+	move.w	$FFC366,d0
+	bsr.s	.num
+	move.w	#$1000+27*128,d0
+	bsr.w	td_vwrite
+	lea	TD_ROWB,a2
+	moveq	#40-1,d1
+.wr:	move.w	(a2)+,d0
+	add.w	#TA_GW,d0
+	move.w	d0,VDP_DATA
+	dbra	d1,.wr
+.x:	move.w	(a7)+,sr
+	movem.l	(a7)+,d2-d4/a2
+.o:	rts
+.two:	andi.l	#$FFFF,d0		; d0 < 100 -> two digits at (a2)+
+	divu.w	#10,d0
+	move.w	d0,(a2)+
+	swap	d0
+	move.w	d0,(a2)+
+	rts
+.num:	andi.l	#$FFFF,d0		; d0 -> its digits at (a2)+
+	moveq	#0,d3
+.n1:	divu.w	#10,d0
+	swap	d0
+	move.w	d0,-(a7)
+	addq.w	#1,d3
+	clr.w	d0
+	swap	d0
+	tst.w	d0
+	bne.s	.n1
+	subq.w	#1,d3
+.n2:	move.w	(a7)+,(a2)+
+	dbra	d3,.n2
+	rts
+
+; hp_gauge — the combat roster's HP / Power bars ($02736A jsr
+; text_draw_gauge): the HP as a number in the bars' 4 cells instead (#308)
+hp_gauge:
+	tst.w	$16(a7)			; down: the game's own word
+	beq.s	.up
+	jmp	($011416).l
+.up:	movem.l	d2-d4,-(a7)
+	move.w	12+$C(a7),d0		; row * stride + column
+	mulu.w	12+8(a7),d0
+	add.w	12+$A(a7),d0
+	add.w	d0,d0
+	add.w	12+6(a7),d0		; + base
+	move.w	FONTBLK,d4
+	add.w	12+$18(a7),d4		; blank word, the bars' attribute
+	moveq	#0,d1
+	move.w	12+$E(a7),d1		; HP
+	bpl.s	.p
+	moveq	#0,d1
+.p:	moveq	#0,d3			; its digits on the stack
+.d:	divu.w	#10,d1
+	swap	d1
+	move.w	d1,-(a7)
+	addq.w	#1,d3
+	clr.w	d1
+	swap	d1
+	tst.w	d1
+	bne.s	.d
+	move.w	sr,d2
+	move.w	#$2700,sr
+	bsr.w	td_vwrite
+	moveq	#4,d1
+	sub.w	d3,d1
+	subq.w	#1,d3
+.w:	move.w	(a7)+,d0
+	add.w	#16,d0			; '0' - ' '
+	add.w	d4,d0
+	move.w	d0,VDP_DATA
+	dbra	d3,.w
+	bra.s	.b1
+.b:	move.w	d4,VDP_DATA
+.b1:	dbra	d1,.b
+	move.w	d2,sr
+	movem.l	(a7)+,d2-d4
+	rts
+
+; cb_msg — text_event_message ($0275B0) in a combat arena: the last
+; message stays a second at least (the next cast's came at once and
+; replaced it: a cast with no damage told, #308)
+CB_HOLD		equ 60
+cb_msg:
+	cmpi.l	#$FFB0BC,GRIDPTR
+	bne.s	.go
+.w:	move.w	FRAME,d0
+	sub.w	TA_MSGT,d0
+	cmpi.w	#CB_HOLD,d0
+	bcc.s	.ok
+	jsr	($01386A).l		; wait_vblank
+	bra.s	.w
+.ok:	move.w	FRAME,TA_MSGT
+.go:	link.w	a6,#-$F0
+	movem.l	d4-d7/a3-a4,-(a7)
+	jmp	($0275B8).l
+
+; s_beh — a character's behaviour switch ($022F22): everyone but the
+; party and scripted moves (0 follow, 9 go/attack) stands still: no
+; wandering (11, 13) and no chasing or fleeing the leader (5, 6) (#308)
+s_beh:
+	cmpi.l	#14,d0
+	bcc.s	.x
+	move.w	#$0800,d1
+	btst	d0,d1
+	bne.s	.x
+	jmp	($022F2A).l
+.x:	jmp	($022F34).l
+
+; s52_find — the game's "n-th character at cell (x, y)" ($0258EE): the
+; same answer with a pointer walk (the compiled one multiplied for each
+; field of each of the 56, #308)
+s52_find:
+	movem.l	d2-d5,-(a7)
+	movem.w	20(a7),d1-d3		; x, y, n
+	lea	$FF02B4,a0
+	moveq	#0,d0
+	moveq	#56-1,d4
+.l:	moveq	#15,d5
+	and.b	1(a0),d5
+	beq.s	.n
+	cmp.w	$C(a0),d1
+	bne.s	.n
+	cmp.w	$E(a0),d2
+	bne.s	.n
+	tst.w	d3
+	beq.s	.o
+	subq.w	#1,d3
+.n:	lea	$34(a0),a0
+	addq.w	#1,d0
+	dbra	d4,.l
+	moveq	#-1,d0
+.o:	movem.l	(a7)+,d2-d5
+	rts
+
+
+;=======================================================================
+; Fades. A location change (world_location_transition, mode 1) fades the
+; screen to black first (8 frames), the load happens behind a black
+; backdrop (TD_DK; the pink void of the game's own display-off and the
+; tile fill never show) and the new scene fades in once its picture is
+; valid (td_fdin_poll, main loop head). Levels are x/8 per colour
+; component, written in VBlank from a copy of the palette on the stack.
+;=======================================================================
+TD_DKMIN	equ 8		; frames dark at least
+TD_DKMAX	equ 240		; ... and at most (never stay black)
+
+td_fdt:
+	dc.b	0,0,0,0,0,0,0,0
+	dc.b	0,0,0,0,0,0,0,0
+	dc.b	0,0,0,0,1,1,1,1
+	dc.b	0,0,0,1,1,1,2,2
+	dc.b	0,0,1,1,2,2,3,3
+	dc.b	0,0,1,1,2,3,3,4
+	dc.b	0,0,1,2,3,3,4,5
+	dc.b	0,0,1,2,3,4,5,6
+	dc.b	0,1,2,3,4,5,6,7
+td_fadeout:	; hook at $01DA7C, the displaced clr.w $FF0142
+	clr.w	($FF0142).l
+	cmpi.w	#$7D7D,TD_MAGIC
+	bne.s	.x
+	cmpi.w	#1,8(a6)		; a location entry (not combat, victory)
+	bne.s	.x
+	tst.w	TD_DK
+	bne.s	.x
+	movem.l	d0-d7/a0-a2,-(a7)
+	lea	-128(a7),a7
+	movea.l	a7,a0
+	bsr.w	td_fdcap
+	moveq	#7,d1
+.s:	bsr.w	td_fdstep
+	dbra	d1,.s
+	lea	128(a7),a7
+	move.w	#1,TD_DK
+	move.w	FRAME,TD_DKC
+	move.w	#$8700,VDP_CTRL		; backdrop colour 0: black
+	movem.l	(a7)+,d0-d7/a0-a2
+.x:	rts
+
+td_fadein:	; the screen is black: its palette now is the scene's
+	movem.l	d0-d7/a0-a2,-(a7)
+	lea	-128(a7),a7
+	movea.l	a7,a0
+	bsr.w	td_fdcap
+	move.w	#2,TD_DK		; (fading in: the VBlank hook lets go)
+	tst.w	TD_ISO
+	beq.s	.r7
+	move.w	#$871C,VDP_CTRL		; (td_iso_scroll's backdrop)
+.r7:	moveq	#0,d1
+	bsr.w	td_fdstep		; all black, then the display on
+	move.w	#$8174,VDP_CTRL
+	moveq	#1,d1
+.s:	bsr.w	td_fdstep
+	addq.w	#1,d1
+	cmpi.w	#8,d1
+	bls.s	.s
+	lea	128(a7),a7
+	clr.w	TD_DK
+	movem.l	(a7)+,d0-d7/a0-a2
+	rts
+
+td_fdin_poll:	; main loop head
+	tst.w	TD_DK
+	beq.s	.x
+	movem.l	d0-d1,-(a7)
+	move.w	FRAME,d0
+	sub.w	TD_DKC,d0
+	cmpi.w	#TD_DKMAX,d0
+	bcc.s	.go
+	cmpi.w	#TD_DKMIN,d0
+	bcs.s	.no
+	tst.w	TD_VALID
+	beq.s	.no
+	ifd	SIZE8M
+	cmpi.w	#$5A71,TA_ON		; pre-drawn view: its fill is done
+	bne.s	.go
+	cmpi.w	#$8000,TA_L
+	beq.s	.no
+	endif
+.go:	bsr.w	td_fadein
+.no:	movem.l	(a7)+,d0-d1
+.x:	rts
+
+td_fdcap:	; palette -> (a0), 64 words, inside a VBlank
+	movem.l	d0/d6,-(a7)
+	move.w	FRAME,d0		; (display off keeps the VBlank flag set:
+.w1:	cmp.w	FRAME,d0		; wait for the next VBlank interrupt)
+	beq.s	.w1
+	move.w	sr,d6
+	move.w	#$2700,sr
+	move.w	#$8F02,VDP_CTRL
+	move.l	#$00000020,VDP_CTRL	; CRAM read from 0
+	moveq	#63,d0
+	movea.l	a0,a1
+.r:	move.w	VDP_DATA,(a1)+
+	dbra	d0,.r
+	move.w	d6,sr
+	movem.l	(a7)+,d0/d6
+	rts
+
+td_fdstep:	; (a0) palette at level d1 (0-8) -> CRAM, one VBlank
+	movem.l	d0/d2-d6/a1-a2,-(a7)
+	lea	td_fdt(pc),a1
+	move.w	d1,d0
+	lsl.w	#3,d0
+	adda.w	d0,a1
+	move.w	FRAME,d0		; (display off keeps the VBlank flag set:
+.w1:	cmp.w	FRAME,d0		; wait for the next VBlank interrupt)
+	beq.s	.w1
+	move.w	sr,d6
+	move.w	#$2700,sr
+	move.w	#$8F02,VDP_CTRL
+	move.l	#$C0000000,VDP_CTRL	; CRAM write from 0
+	movea.l	a0,a2
+	moveq	#63,d0
+.l:	move.w	(a2)+,d2
+	move.w	d2,d3			; red, bits 1-3
+	lsr.w	#1,d3
+	andi.w	#7,d3
+	move.b	(a1,d3.w),d3
+	add.w	d3,d3
+	move.w	d2,d4			; green, bits 5-7
+	lsr.w	#5,d4
+	andi.w	#7,d4
+	move.b	(a1,d4.w),d4
+	lsl.w	#5,d4
+	or.w	d4,d3
+	lsr.w	#8,d2			; blue, bits 9-11
+	lsr.w	#1,d2
+	andi.w	#7,d2
+	move.b	(a1,d2.w),d2
+	lsl.w	#8,d2
+	add.w	d2,d2
+	or.w	d2,d3
+	move.w	d3,VDP_DATA
+	dbra	d0,.l
+	move.w	d6,sr
+	movem.l	(a7)+,d0/d2-d6/a1-a2
 	rts
 
 ;=======================================================================
@@ -489,6 +1134,7 @@ td_menufmt:
 ;=======================================================================
 td_poll_head:
 	bsr.w	td_poll_vb
+	bsr.w	td_fdin_poll
 	tst.w	$FF00AC
 	rts
 
@@ -512,11 +1158,22 @@ td_poll_pgc:
 ; hold the picture. Elsewhere the main-thread polls do it.
 td_vint:
 	addq.l	#1,$FF0010
+	cmpi.w	#1,TD_DK		; loading in the dark: display stays off
+	bne.s	tdv_nd
+	move.w	#$8134,VDP_CTRL
+tdv_nd:
 	ifd	HELDPC			; debug: where VBlank found the main
-	move.l	6(a7),($FF7E00).l	; thread (tools/md_held.py)
-	move.w	$FF0012,($FF7E04).l
-	move.w	TD_BUSY,($FF7E06).l
-	move.w	TD_VALID,($FF7E08).l
+	move.l	6(a7),($FF7EC0).l	; thread (tools/md_held.py)
+	move.w	$FF0012,($FF7EC4).l
+	move.w	TD_BUSY,($FF7EC6).l
+	move.w	TD_VALID,($FF7EC8).l
+	movem.l	d0/a0-a1,-(a7)
+	lea	22(a7),a0
+	lea	($FF7E40).l,a1
+	moveq	#24-1,d0
+.hp:	move.l	(a0)+,(a1)+
+	dbra	d0,.hp
+	movem.l	(a7)+,d0/a0-a1
 	endif
 	cmpi.w	#$7D7D,TD_MAGIC		; cheap exits first (game timing)
 	bne.w	.q
@@ -563,6 +1220,9 @@ td_vint:
 	endif
 	bra.s	.out
 .ns:	bsr.w	td_frame_ns
+	ifd	SIZE8M
+	bsr.w	ta_vstream
+	endif
 .out:	movem.l	(a7)+,d0-d7/a0-a6
 .q:	rts
 td_vin:	; d0 = PC -> Z set if inside a td_vwl range (uses d1-d2, a0)
@@ -810,6 +1470,7 @@ td_sync:
 	dbra	d1,.clr
 	move.w	#1,TD_BUSY		; we are inside td_sync
 	move.w	#$7D7D,TD_MAGIC
+	move.w	#1,TD_ISOU		; the full-screen pre-drawn view from the start
 	move.w	FRAME,TD_TICKFR
 	move.w	#TD_T2,TD_PERIOD
 	bsr.w	td_chr_reset
@@ -895,23 +1556,23 @@ td_frame_go:
 	move.w	d1,TD_MAIN
 	move.w	FRAME,TD_LASTFR
 	tst.w	TD_VALID
-	beq.s	.bad
+	beq.w	.bad
 	cmpi.w	#$2400,SPRBASE
-	bne.s	.bad
+	bne.w	.bad
 	movea.l	GRIDPTR,a0
 	cmpa.l	TD_GRID,a0
-	bne.s	.bad
+	bne.w	.bad
 	move.w	MODE,d0
 	cmp.w	TD_MODE,d0
-	bne.s	.bad
+	bne.w	.bad
 	move.w	LOC,d0
 	cmp.w	TD_LOC,d0
-	bne.s	.bad
+	bne.w	.bad
 	move.w	d1,-(a7)
 	bsr.w	td_plane_check		; another screen owns the plane?
 	move.w	(a7)+,d1
 	tst.w	d0
-	bne.s	.bad
+	bne.w	.bad
 	move.w	#$8F02,VDP_CTRL
 	; menu open ($FF00AC): the world pauses under the game's own panels;
 	; blobs are taken off so they never sit on top of a panel
@@ -919,9 +1580,19 @@ td_frame_go:
 	beq.s	.world
 	ifd	SIZE8M
 	addq.w	#1,TA_NMENU
+	cmpi.w	#$5A71,TA_ON		; pre-drawn view: the figures stay (an
+	bne.s	.mclr			; encounter's party showed nothing
+	lea	TD_LIST,a0		; under its question, #308), behind the
+	move.w	TD_NB,d0		; panels: low priority (the game's
+	bra.s	.mp1			; panel words have it)
+.mp:	andi.w	#$7FFF,4(a0)
+	addq.w	#8,a0
+.mp1:	dbra	d0,.mp
+	bra.s	.mkeep
+.mclr:
 	endif
 	clr.w	TD_NB
-	bsr.w	td_sprites
+.mkeep:	bsr.w	td_sprites
 	bsr.w	td_layers
 	tst.w	TD_ISO			; (iso: its own scroll)
 	bne.w	td_iso_scroll
@@ -1225,9 +1896,13 @@ td_chars:
 	sub.w	2(a4),d1
 	bpl.s	.ay
 	neg.w	d1
-.ay:	cmpi.w	#2,d0
+.ay:	moveq	#2,d4			; (the dragon: 6, #308)
+	cmpi.w	#TD_TF,TD_PERIOD
+	bne.s	.az
+	moveq	#6,d4
+.az:	cmp.w	d4,d0
 	bgt.s	.snap
-	cmpi.w	#2,d1
+	cmp.w	d4,d1
 	bgt.s	.snap
 	move.w	d5,4(a4)
 	move.w	d6,6(a4)
@@ -1304,6 +1979,14 @@ td_chars:
 	move.w	d0,(a2)+
 	addq.w	#1,TD_NB
 .lchk:	; the leader's figure: char == leader, or a type-4 redirect to it
+	ifd	SIZE8M
+	tst.w	TA_CTL			; (the controller's figure)
+	beq.s	.lc0
+	bsr.w	ta_isldr
+	beq.s	.isl
+	bra.s	.next
+.lc0:
+	endif
 	cmp.w	LEADER,d7
 	beq.s	.isl
 	move.w	(a3),d0
@@ -1317,6 +2000,9 @@ td_chars:
 .isl:	move.w	d5,TD_LEADX
 	move.w	d6,TD_LEADY
 	move.w	#1,TD_LEADOK
+	ifd	SIZE8M
+	move.w	TD_TLIFT,TA_BLIFT
+	endif
 	bra.s	.next
 .gone:
 	move.w	#NOPOS,(a4)
@@ -1326,6 +2012,9 @@ td_chars:
 	addq.w	#1,d7
 	cmpi.w	#56,d7
 	bcs.w	.loop
+	ifd	SIZE8M
+	bsr.w	ta_ovl			; the terrain in front of the leader
+	endif
 	movem.l	(a7)+,d2-d7/a2-a4
 	rts
 
@@ -1345,11 +2034,16 @@ td_figure:
 	mulu.w	#12,d0
 	lea	RECS,a1
 	adda.w	d0,a1
-	move.w	2(a1),d0		; template
+	cmpi.w	#2,10(a1)		; draw type 2 (an item: map_tile_at_
+	bcs.s	.tp			; offset) or 3 (an animated object,
+	moveq	#0,d2			; its first frame): the record's own
+	moveq	#0,d3			; image, no template (a key, a scroll
+	bra.w	.key			; showed a sack and a knife, #308)
+.tp:	move.w	2(a1),d0		; template
 	ifd	SIZE8M
 	bsr.w	ta_isldr		; (the leader: the controller's facing)
 	bne.s	.nf
-	move.w	TA_FACE,d0
+	move.w	TA_DFACE,d0
 .nf:
 	endif
 	add.w	4(a1),d0
@@ -1358,6 +2052,14 @@ td_figure:
 	mulu.w	#36,d0
 	movea.l	GRIDPTR,a0
 	move.w	$A(a0),d1		; phase 0..3
+	ifd	SIZE8M
+	cmpi.w	#$5A71,TA_ON		; pre-drawn view: only the leader
+	bne.s	.ph1			; animates; everyone else holds the
+	bsr.w	ta_isldr		; first frame of his pose and only
+	beq.s	.ph1			; turns (fountains and fires too, #308)
+	moveq	#0,d1
+.ph1:
+	endif
 	andi.w	#3,d1
 	lsl.w	#3,d1
 	add.w	d1,d0
@@ -1365,6 +2067,15 @@ td_figure:
 	adda.w	d0,a0
 	move.w	(a0),d2			; image offset
 	move.w	2(a0),d3		; mirror param
+	movea.l	a0,a2			; a template animated by the phase (the
+	suba.w	d1,a2			; dragon's wings, a missile) is drawn as
+	move.w	(a2),d0			; it is: no walk poses (its offsets 6/7
+	cmp.w	8(a2),d0		; are the dragon's shadow, #308)
+	bne.w	.key
+	cmp.w	16(a2),d0
+	bne.w	.key
+	cmp.w	24(a2),d0
+	bne.w	.key
 	ifd	SIZE8M
 	bsr.w	ta_isldr		; the leader walks while he moves
 	bne.s	.nw
@@ -1378,7 +2089,8 @@ td_figure:
 .lw:	move.w	TA_WPH,d0		; 4 frames a cell
 	lsr.w	#6,d0
 	bra.s	.wf
-.nw:
+.nw:	cmpi.w	#$5A71,TA_ON		; (no walk poses for the others)
+	beq.w	.key
 	endif
 	cmp.w	TD_PERIOD,d4		; sliding?
 	bcc.s	.key
@@ -1508,6 +2220,41 @@ td_slot:
 
 td_extract:
 	movem.l	d0-d7/a0-a6,-(a7)
+	ifd	HELDPC
+	addq.w	#1,$FF7ECA
+	endif
+	ifd	SIZE8M			; 8 MB+: the image pre-drawn in the ROM
+	move.w	d0,d1			; (tools/ow_atlas.py figs, #308)
+	andi.l	#$7FFF,d1
+	add.l	d1,d1
+	tst.w	d0
+	bpl.s	.pv
+	addq.l	#1,d1
+.pv:	moveq	#9,d0
+	lsl.l	d0,d1
+	addi.l	#FIGIMG,d1
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	move.w	TA_B7,-(a7)
+	bsr.w	ta_t7			; a0 = the image
+	move.w	14(a7),d0		; saved d2 = slot -> VRAM address
+	bsr.w	td_slot
+	lsl.w	#5,d0
+	bsr.w	td_vwrite
+	lea	VDP_DATA,a1
+	moveq	#16-1,d1
+.pc:	rept	8
+	move.l	(a0)+,(a1)
+	endr
+	dbra	d1,.pc
+	move.w	(a7)+,d2		; slot 7 back as it was
+	bmi.s	.pb
+	move.w	d2,TA_B7
+	move.b	d2,$A130FF
+.pb:	move.w	(a7)+,sr
+	movem.l	(a7)+,d0-d7/a0-a6
+	rts
+	endif
 	bsr.w	ti_xswap		; a render in progress: save its corner
 	move.w	d0,d7
 	moveq	#5-1,d1			; clear rows 2..6, cols 16..19
@@ -1531,7 +2278,7 @@ td_extract:
 	jsr	($00E358).l
 	addq.w	#8,a7
 	move.w	10(a7),d0		; saved d2 = slot -> VRAM address
-	bsr.s	td_slot
+	bsr.w	td_slot
 	lsl.w	#5,d0
 	move.w	sr,-(a7)		; (a VBlank between address and data
 	move.w	#$2700,sr		; put the image after the sprite table)
@@ -1944,9 +2691,12 @@ td_vwrite:
 	rts
 
 td_vread:				; -> d0.w = VRAM word
-	bsr.s	td_vcmd
+	bsr.s	td_vcmd			; (masked: an interrupt between command
+	move.w	sr,-(a7)		; and read leaves the port in write
+	ori.w	#$0700,sr		; mode; BlastEm freezes on that read)
 	move.l	d0,VDP_CTRL
 	move.w	VDP_DATA,d0
+	move.w	(a7)+,sr
 	rts
 
 td_vcmd:
@@ -2000,6 +2750,8 @@ td_anim:
 	lsl.w	#5,d1
 	move.w	d1,d0			; tile's VRAM address
 	bsr.s	td_vcmd
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
 	move.l	d0,VDP_CTRL
 	moveq	#16-1,d1
 .rd:	move.w	VDP_DATA,d0
@@ -2012,6 +2764,7 @@ td_anim:
 	ror.w	#8,d0
 	move.w	d0,(a2)+
 	dbra	d1,.rd
+	move.w	(a7)+,sr
 	subq.w	#1,d2
 	dbeq	d4,.t
 	tst.w	d2
@@ -2390,6 +3143,8 @@ td_winfix:
 					; updates during the scan see the last
 					; tick's state); d6 = row
 .row:	bsr.w	td_poll_vb		; a scan takes ~1 frame: keep updating
+	bsr.w	ta_barrow		; (the pre-drawn view's bars: ta_bar's)
+	beq.w	.nr
 	move.w	d6,d0			; read the 40 visible words of row d6
 	lsl.w	#7,d0
 	add.w	#$1000,d0
@@ -2406,7 +3161,13 @@ td_winfix:
 	move.w	(a7)+,sr
 	lea	TD_WROW,a2
 	moveq	#0,d4			; column 0..39
+	move.w	FONTBLK,d3		; the word most cells hold: nothing to do
+	cmpi.w	#TD_WBROW,d6
+	bcs.s	.col
+	ori.w	#$8000,d3
 .col:	move.w	(a2)+,d0
+	cmp.w	d3,d0
+	beq.w	.nx
 	move.w	d0,d1
 	sub.w	FONTBLK,d1
 	andi.w	#$7FF,d1		; a blank, any attributes
@@ -2469,7 +3230,7 @@ td_winfix:
 .nx:	addq.w	#1,d4
 	cmpi.w	#40,d4
 	bcs.w	.col
-	addq.w	#1,d6
+.nr:	addq.w	#1,d6
 	cmpi.w	#28,d6
 	bcs.w	.row
 	moveq	#0,d0
@@ -2514,12 +3275,15 @@ td_hud:
 	bsr.w	.addr
 	move.w	d0,d7			; source address
 	bsr.w	td_vcmd
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
 	move.l	d0,VDP_CTRL
 	lea	TD_ROW,a2
 	move.w	d4,d0
 	subq.w	#1,d0
 .rd:	move.w	VDP_DATA,(a2)+
 	dbra	d0,.rd
+	move.w	(a7)+,sr
 	lea	TD_ROW,a2		; anything there?
 	move.w	d4,d0
 	subq.w	#1,d0
@@ -2834,7 +3598,10 @@ td_ilayers:
 	endif
 	move.w	#$8B00,VDP_CTRL		; full-screen scroll
 	move.w	#$8C81,VDP_CTRL		; no shadow/highlight
+	tst.w	TD_DK			; (black while a scene loads)
+	bne.s	.dk7
 	move.w	#$871C,VDP_CTRL		; backdrop: parchment (pal 1 colour 12)
+.dk7:
 	move.w	#$8400,VDP_CTRL		; the game's window over the whole
 	move.w	#$9180,VDP_CTRL		; screen, picture on Plane B
 	move.w	#$9200,VDP_CTRL
@@ -2947,9 +3714,12 @@ td_iso_cam:
 	move.w	TD_CFY,d5
 	lea	TD_CMY,a0
 	bsr.s	.ax
-.xy:	move.w	TD_CMX,d0
-	sub.w	TD_CMY,d0
-	asr.w	#3,d0			; 14 (x - y) / 112
+.xy:	moveq	#0,d0			; (unsigned: x past cell 292 is past
+	move.w	TD_CMX,d0		; 32767 units; as a signed word the
+	moveq	#0,d1			; east of the map jumped 585 cells
+	move.w	TD_CMY,d1		; west, into nothing, #308)
+	sub.l	d1,d0
+	asr.l	#3,d0			; 14 (x - y) / 112
 	sub.w	#148,d0
 	move.w	d0,TD_IGX
 	moveq	#0,d0
@@ -3021,8 +3791,12 @@ td_ilift:
 	ifd	SIZE8M
 	bsr.w	ta_isldr		; the leader (controller): his cell's
 	bne.s	.nl			; lift at once, read ahead by ta_lifts
-	move.w	(a4),d2
-	move.w	2(a4),d3
+	move.w	d5,d2			; the cell nearest his drawn place
+	addq.w	#8,d2			; (d5/d6): the lift turns at half a
+	asr.w	#4,d2			; step (a refused one stops at 1/8:
+	move.w	d6,d3			; never a wall's lift)
+	addq.w	#8,d3
+	asr.w	#4,d3
 	bsr.w	ta_ltget
 	bmi.s	.nl
 	move.w	d0,TD_TLIFT
@@ -3139,10 +3913,15 @@ ti_spr_xform:
 	movem.l	d2-d3/d7/a2,-(a7)
 	lea	TD_LIST,a2
 	move.w	TD_NB,d7
-	bra.s	.c
+	bra.w	.c
 .t:	move.w	(a2),d0
 	move.w	2(a2),d1
-	move.w	d0,d2
+	cmpi.b	#3,7(a2)		; kind 3 (overlay): global x already
+	bne.s	.t3
+	sub.w	TD_IGX,d0
+	move.w	d0,(a2)
+	bra.w	.n
+.t3:	move.w	d0,d2
 	sub.w	d1,d2
 	muls.w	#7,d2
 	asr.l	#3,d2			; global x = 14 (x - y)
@@ -3151,6 +3930,22 @@ ti_spr_xform:
 	move.w	d0,2(a2)
 	sub.w	TD_IGX,d2
 	move.w	d2,(a2)
+	ifd	SIZE8M
+	cmpi.w	#$5A71,TA_ON		; the pre-drawn view: the whole screen
+	bne.w	.hole			; (not the old view's hole: far
+	cmpi.w	#-40,d2			; figures showed only close by, #308)
+	blt.w	.off
+	cmpi.w	#360,d2
+	bgt.w	.off
+	sub.w	TD_IGY,d0
+	cmpi.w	#-64,d0
+	blt.w	.off
+	cmpi.w	#264,d0
+	ble.w	.n
+.off:	move.w	#$8000,(a2)
+	bra.w	.n
+.hole:
+	endif
 	add.w	#14-TI_CX,d2		; face centre in the hole?
 	bpl.s	.a
 	neg.w	d2
@@ -5047,7 +5842,9 @@ td_iso_winfix:
 .row:	tst.w	TD_UNFR
 	bne.s	.r0
 	bsr.w	td_poll_vb
-.r0:	move.w	d6,d0
+.r0:	bsr.w	ta_barrow
+	beq.s	.nr
+	move.w	d6,d0
 	lsl.w	#7,d0
 	add.w	#$1000,d0
 	move.w	d0,d5
@@ -5081,7 +5878,7 @@ td_iso_winfix:
 .nx:	addq.w	#1,d4
 	cmpi.w	#40,d4
 	bcs.s	.col
-	addq.w	#1,d6
+.nr:	addq.w	#1,d6
 	cmpi.w	#28,d6
 	bcs.s	.row
 	clr.w	TD_INWF
@@ -5094,10 +5891,29 @@ ti_blankish:	; d0 = window word -> Z set if it is ours to (re)write
 	move.w	d0,d1
 	sub.w	FONTBLK,d1
 	andi.w	#$7FF,d1
-	beq.s	.y
+	beq.w	.y
+	ifd	SIZE8M
+	cmpi.w	#$5A71,TA_ON		; pre-drawn: nothing of the game's own
+	bne.s	.nt			; picture stays in the window, only
+	move.w	d0,d1			; text (the font) and the portrait
+	andi.w	#$7FF,d1		; (874-909)
+	sub.w	FONTBLK,d1
+	cmpi.w	#100,d1
+	bcs.s	.kn
+	move.w	d0,d1
+	andi.w	#$7FF,d1
+	sub.w	#874,d1
+	cmpi.w	#36,d1
+	bcs.s	.kn
+	bra.w	.y
+.kn:	moveq	#1,d1			; (keep)
+	movem.l	(a7)+,d0-d1
+	rts
+.nt:
+	endif
 	move.w	d0,d1
 	andi.w	#$F800,d1
-	beq.s	.room
+	beq.w	.room
 	ifd	SIZE2M
 	cmpi.w	#$2000,d1		; frame art: palette 1, rec 6's tiles
 	bcs.s	.na			; (any flips)
@@ -5107,7 +5923,7 @@ ti_blankish:	; d0 = window word -> Z set if it is ours to (re)write
 	andi.w	#$7FF,d1
 	sub.w	#TI_ARTB&$7FF,d1
 	cmpi.w	#438,d1
-	bcs.s	.y
+	bcs.w	.y
 .na:	move.w	d0,d1
 	andi.w	#$F800,d1
 	endif
@@ -5116,14 +5932,40 @@ ti_blankish:	; d0 = window word -> Z set if it is ours to (re)write
 	andi.w	#$7FF,d0
 	sub.w	TD_BASE,d0
 	cmpi.w	#256,d0
-	beq.s	.y
+	beq.w	.y
 	sub.w	#TI_EDGE,d0
 	cmpi.w	#TI_NEDGE,d0
-	bcs.s	.y
+	bcs.w	.y
 	bra.s	.n
-.room:	sub.w	BANKBASE,d0
+.room:
+	ifd	SIZE8M
+	cmpi.w	#$5A71,TA_ON		; pre-drawn: a word on one of our
+	bne.s	.rm			; slot tiles is the game's picture
+	andi.w	#$7FF,d0		; (shows our tiles, not its own); on
+	beq.w	.y			; tile 0 too (our plane table there)
+	cmpi.w	#436,d0
+	bcs.s	.rb
+	cmpi.w	#874,d0
+	bcs.w	.y
+	cmpi.w	#1834,d0
+	bcs.s	.rb
+	cmpi.w	#1974,d0
+	bcs.w	.y
+.rb:	sub.w	TD_BASE,d0
+	cmpi.w	#64,d0
+	bcs.s	.rm0
+	cmpi.w	#273,d0
+	bcs.w	.y
+	cmpi.w	#401,d0
+	bcs.s	.rm0
 	cmpi.w	#828,d0
-	bcs.s	.y
+	bcs.w	.y
+.rm0:	move.l	(a7),d0
+.rm:
+	endif
+	sub.w	BANKBASE,d0
+	cmpi.w	#828,d0
+	bcs.w	.y
 .n:	moveq	#1,d1
 	bra.s	.o
 .y:	moveq	#0,d1
@@ -5542,6 +6384,40 @@ td_blob:	; TL quadrant (body E, highlight F)
 ; the pre-drawn overworld a sprite showing records 16-17 (pad picture,
 ; gauges) goes off screen, their tiles hold terrain there (#307).
 ;=======================================================================
+;=======================================================================
+; ta_dbuf — tile_record_load ($011AE8) and map_decode ($013840): the game
+; decodes into DECBUF, where the pre-drawn view keeps its slot tables
+; (a portrait with a message does it). Its `pea DECBUF`, and the tables
+; are built again on the next frame.
+;=======================================================================
+ta_dbuf:				; tile_record_load: 36 tiles (1.2 KB)
+	tst.w	TA_LOST			; reach the hash heads only
+	bne.s	ta_dbuf0
+	move.w	#1,TA_LOST
+	bra.s	ta_dbuf0
+ta_dbuf2:				; map_decode: a text record (small:
+	bra.s	ta_dbuf			; the heads too)
+ta_dbuf0:
+	movea.l	(a7)+,a0
+	pea	($FF1EC0).l
+	jmp	(a0)
+
+;=======================================================================
+; ta_gread — the game's VRAM word read ($01111E): command and read with
+; interrupts masked, so a VBlank picture update between them can not
+; leave the port in write mode (BlastEm freezes the CPU on that read).
+;=======================================================================
+ta_gread:
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	move.w	d0,VDP_CTRL
+	move.w	#$20,VDP_CTRL
+	moveq	#0,d0
+	move.w	VDP_DATA,d0
+	move.w	(a7)+,sr
+	unlk	a6
+	rts
+
 ta_sprw:
 	move.w	$C(a6),d0
 	ifd	SIZE8M
@@ -5580,8 +6456,12 @@ ta_ctl:
 	beq.w	.o
 	move.w	d0,TA_CFR
 	movem.l	d2-d6/a0,-(a7)
-	move.w	LEADER,d0
-	mulu.w	#$34,d0
+	bsr.w	ta_who
+	cmp.w	TA_WHO,d0		; another figure (a room): start over
+	beq.s	.ws			; on its cell
+	move.w	d0,TA_WHO
+	clr.w	TA_CTL
+.ws:	mulu.w	#$34,d0
 	lea	CHARS,a0
 	adda.l	d0,a0
 	move.w	$C(a0),d2		; the game's cell
@@ -5638,9 +6518,30 @@ ta_ctl:
 	andi.w	#$F,d5
 	bsr.w	ta_hdir			; -> d4 = 0-3 or -1
 	tst.w	d4
+	bmi.s	.rl
+	move.w	d5,TA_LP
+	cmp.w	TA_FACE,d4		; a new facing: the turn shows at once,
+	beq.s	.hd			; the step if still held TA_TURN frames
+	move.w	FRAME,TA_TRN		; on (its walk images get drawn)
+	bra.s	.hd
+.rl:	tst.w	TA_BLK			; released: a step under way goes on
+	bne.s	.hd			; to the next cell, never back
+	move.w	TA_FACE,d0
+	add.w	d0,d0
+	add.w	d0,d0
+	lea	ta_dxy(pc),a0
+	move.w	TA_OX,d1
+	muls.w	(a0,d0.w),d1
+	move.w	TA_OY,d2
+	muls.w	2(a0,d0.w),d2
+	add.l	d2,d1
+	ble.s	.hd
+	move.w	TA_FACE,d4
+	move.w	TA_LP,d5
+.hd:	tst.w	d4
 	bmi.s	.nh
 	move.w	d4,TA_FACE		; facing: at once (the game's draw
-	move.w	LEADER,d0		; record too, so it stays when the
+	move.w	TA_WHO,d0		; record too, so it stays when the
 	mulu.w	#$34,d0			; controller pauses)
 	lea	CHARS,a0
 	adda.l	d0,a0
@@ -5656,11 +6557,21 @@ ta_ctl:
 .nh:	move.w	d4,TA_LH
 	moveq	#0,d2			; target offset: a cell that way, or 0
 	moveq	#0,d3
-	tst.w	d4
+	tst.w	TA_CMT			; a step handed out goes on whatever
+	bne.s	.pd			; the pad does now (no turn back)
+	tst.w	TA_CF
+	beq.s	.np
+.pd:	move.w	TA_CDIR,d4
+	bra.s	.go
+.np:	tst.w	d4
 	bmi.s	.t
 	tst.w	TA_BLK
 	bne.s	.t
-	move.w	d4,d0
+	move.w	FRAME,d0		; turning: not yet
+	sub.w	TA_TRN,d0
+	cmpi.w	#TA_TURN,d0
+	bcs.s	.t
+.go:	move.w	d4,d0
 	add.w	d0,d0
 	add.w	d0,d0
 	lea	ta_dxy(pc),a0
@@ -5668,10 +6579,39 @@ ta_ctl:
 	move.w	2(a0,d0.w),d3
 	lsl.w	#8,d2
 	lsl.w	#8,d3
-.t:	move.w	#256,d6			; speed: a cell per tick period
+	tst.w	TA_CMT			; handed to the game, not taken yet:
+	bne.s	.hw			; no further than TA_CAP (from rest
+	tst.w	TA_CF			; 1/4: a step it refuses is a nudge;
+					; walking on 1/2: the game is busy)
+	beq.s	.t
+.hw:	muls.w	TA_CAP,d2		; (past it already: stay there)
+	asr.l	#8,d2
+	muls.w	TA_CAP,d3
+	asr.l	#8,d3
+	move.w	TA_OX,d0
+	muls.w	d2,d0
+	move.w	TA_OY,d1
+	muls.w	d3,d1
+	add.l	d1,d0
+	move.w	TA_CAP,d1
+	mulu.w	d1,d1
+	cmp.l	d1,d0
+	blt.s	.t
+	move.w	TA_OX,d2
+	move.w	TA_OY,d3
+.t:	move.w	TA_OX,TA_POX		; (where he was: the way he moves)
+	move.w	TA_OY,TA_POY
+	move.w	#256,d6			; speed: a cell per tick period
 	ext.l	d6
-	divu.w	TD_PERIOD,d6
+	move.w	TD_RPER,d0		; (or per tick when the game's ticks
+					; run longer)
+	cmp.w	TD_PERIOD,d0
+	bls.s	.sp
+	divu.w	d0,d6
+	bra.s	.sp1
+.sp:	divu.w	TD_PERIOD,d6
 	addq.w	#1,d6
+.sp1:
 	clr.w	TA_MOV
 	tst.w	d2			; moving along x: y back to 0 first
 	beq.s	.ny
@@ -5695,7 +6635,38 @@ ta_ctl:
 	move.w	d3,d0
 	lea	TA_OY,a0
 	bsr.w	ta_toward
-.cm:	tst.w	d4			; half way: the step to the game
+.cm:	move.w	TA_FACE,d0		; the facing drawn: his motion's
+	tst.w	TA_BLK			; (back from a refused step: facing)
+	bne.s	.vt
+	move.w	TA_OX,d1
+	sub.w	TA_POX,d1
+	beq.s	.vy
+	moveq	#1,d0
+	tst.w	d1
+	bpl.s	.vf
+	moveq	#3,d0
+	bra.s	.vf
+.vy:	move.w	TA_OY,d1
+	sub.w	TA_POY,d1
+	beq.s	.vf
+	moveq	#2,d0
+	tst.w	d1
+	bpl.s	.vf
+	moveq	#0,d0
+.vf:	cmp.w	TA_DFACE,d0		; (a lone frame sideways, as a step
+	beq.s	.vk			; is put right, keeps the facing)
+	cmp.w	TA_DCAND,d0
+	beq.s	.vt
+	move.w	d0,TA_DCAND
+	tst.w	TA_MOV			; (standing: at once)
+	bne.s	.vk
+.vt:	move.w	d0,TA_DFACE
+.vk:	move.w	TA_DFACE,d0
+	tst.w	TA_MOV
+	bne.s	.mv
+	move.w	FRAME,TA_LMF
+.mv:
+	tst.w	d4			; the step to the game
 	bmi.s	.x
 	tst.w	TA_BLK
 	bne.s	.x
@@ -5712,8 +6683,15 @@ ta_ctl:
 	move.w	TA_OY,d2
 	muls.w	2(a0,d0.w),d2
 	add.l	d2,d1
-	cmpi.l	#128,d1
-	blt.s	.x
+	cmpi.l	#TA_CMTP,d1		; (at once: its answer comes before he
+	blt.s	.x			; is far, so a wall stops him short)
+	move.w	#96,TA_CAP
+	move.w	FRAME,d0
+	sub.w	TA_LMF,d0
+	cmpi.w	#4,d0
+	bls.s	.cp
+	move.w	#192,TA_CAP
+.cp:	move.w	d4,TA_CDIR
 	move.w	d5,TA_CMT
 	move.w	FRAME,d0		; and the game's tick now
 	sub.w	TD_PERIOD,d0
@@ -5745,6 +6723,257 @@ ta_toward:	; (a0) toward d0 by at most d6; TA_WPH, TA_MOV count it
 
 ta_dxy:	dc.w	0,-1, 1,0, 0,1, -1,0
 
+;=======================================================================
+; ta_ovl — td_chars: the overlay (ta_occ) as a list entry, kind 3: a
+; 32x32 sprite of the terrain painted after the leader's cell, sorted
+; just in front of him (depth + 4).
+;=======================================================================
+ta_ovl:
+	tst.w	TA_OVOK
+	beq.s	.o
+	tst.w	TD_LEADOK
+	beq.s	.o
+	cmpi.w	#TD_NFIG,TD_NB
+	bcc.s	.o
+	movem.l	d0-d1/a0,-(a7)
+	move.w	TD_NB,d0
+	lsl.w	#3,d0
+	lea	TD_LIST,a0
+	adda.w	d0,a0
+	move.w	TA_OVX,(a0)+		; global x
+	move.w	TD_LEADX,d0		; depth y: the leader's + 4
+	add.w	TD_LEADY,d0
+	asr.w	#1,d0
+	addq.w	#4,d0
+	move.w	d0,(a0)+
+	move.w	#TA_OVT,(a0)+
+	subq.w	#8,d0			; "lift": top = depth - 8 - lift
+	sub.w	TA_OVY,d0
+	cmpi.w	#255,d0
+	bhi.s	.x
+	lsl.w	#8,d0
+	addq.w	#3,d0
+	move.w	d0,(a0)+
+	addq.w	#1,TD_NB
+.x:	movem.l	(a7)+,d0-d1/a0
+.o:	rts
+
+;=======================================================================
+; ta_occ — main loop: the 4x4 plane tiles over the leader's figure, cut
+; to what is painted after his cell (the game's order: deeper cells
+; later). Per tile: its cell depth smin and the next one up (depth
+; byte), and the pixels at that next depth (the tile's mask): wholly
+; in front if S < smin, those pixels if smin <= S < sup. Redone when
+; the tiles, his cell, the water phase or the area change.
+;=======================================================================
+ta_occ:
+	tst.w	TA_CTL
+	beq.w	.off
+	tst.w	TD_LEADOK
+	beq.w	.off
+	movem.l	d2-d7/a2-a4,-(a7)
+	move.w	TD_LEADX,d0
+	move.w	TD_LEADY,d1
+	move.w	d0,d2			; c0 = (left + 4) / 8
+	sub.w	d1,d2
+	muls.w	#7,d2
+	asr.l	#3,d2
+	addq.w	#4,d2
+	asr.w	#3,d2
+	add.w	d1,d0			; r0 = (top - 2) / 8 (rows from y 6)
+	asr.w	#1,d0
+	sub.w	TA_BLIFT,d0
+	sub.w	#10,d0
+	asr.w	#3,d0
+	move.w	d0,d3
+	move.w	TD_LEADX,d4		; S: his nearest cell's depth
+	addq.w	#8,d4
+	asr.w	#4,d4
+	move.w	TD_LEADY,d0
+	addq.w	#8,d0
+	asr.w	#4,d0
+	add.w	d0,d4
+	lea	TA_OVK,a2
+	cmp.w	(a2),d2
+	bne.s	.new
+	cmp.w	2(a2),d3
+	bne.s	.new
+	cmp.w	4(a2),d4
+	bne.s	.new
+	move.w	TA_PH,d0
+	cmp.w	6(a2),d0
+	bne.s	.new
+	move.w	TA_AR,d0
+	cmp.w	8(a2),d0
+	beq.w	.same
+.new:	clr.w	TA_OVOK			; (off while its tiles change: never
+	move.w	d2,(a2)			; new place, old pixels)
+	move.w	d3,2(a2)
+	move.w	d4,4(a2)
+	move.w	TA_PH,6(a2)
+	move.w	TA_AR,8(a2)
+	move.w	d4,d7			; S
+	lea	OVBUF,a3
+	moveq	#0,d6			; anything in front
+	moveq	#0,d3			; i (column)
+.ci:	moveq	#0,d2			; j (row)
+.rj:	move.w	TA_OVK,d4
+	add.w	d3,d4
+	move.w	TA_OVK+2,d5
+	add.w	d2,d5
+	move.w	d2,-(a7)
+	bsr.w	ta_look
+	move.w	(a7)+,d2
+	tst.l	d0
+	bmi.w	.zero
+	move.l	d0,a4			; tile id
+	move.w	TA_LDB,d1
+	cmpi.w	#$FF,d1			; (no cell painted it: the filler)
+	beq.s	.zero
+	move.w	d1,d0
+	lsr.w	#3,d1
+	sub.w	#16,d1
+	add.w	TA_LROW,d1		; smin
+	cmp.w	d1,d7
+	blt.s	.all
+	andi.w	#7,d0
+	beq.s	.zero
+	add.w	d0,d1			; sup
+	cmp.w	d1,d7
+	bge.s	.zero
+	bsr.w	.copy			; the pixels at sup only
+	move.l	a4,d0
+	cmp.l	ATL+734,d0		; a composite: its overlay's mask
+	bcs.s	.mt
+	sub.l	ATL+734,d0
+	lsr.l	#7,d0
+	lsl.l	#3,d0
+	add.l	ATL+742,d0
+	bra.s	.mo
+.mt:	lsl.l	#3,d0
+	add.l	ATL+6+4*(1+175),d0	; the mask (via slot 6)
+.mo:
+	bsr.w	ta_map6
+	lea	ta_nib(pc),a1
+	moveq	#8-1,d1
+.m:	moveq	#0,d0
+	move.b	(a0)+,d0
+	lsl.w	#2,d0
+	move.l	(a1,d0.w),d0
+	and.l	d0,-32(a3)
+	addq.l	#4,a3
+	dbra	d1,.m
+	lea	-32(a3),a3
+	moveq	#1,d6
+	bra.s	.nx
+.all:	bsr.w	.copy
+	moveq	#1,d6
+	bra.s	.nx
+.zero:	moveq	#8-1,d1
+.z:	clr.l	(a3)+
+	dbra	d1,.z
+.nx:	addq.w	#1,d2
+	cmpi.w	#4,d2
+	bcs.w	.rj
+	addq.w	#1,d3
+	cmpi.w	#4,d3
+	bcs.w	.ci
+	tst.w	d6
+	beq.s	.done
+	lea	OVBUF,a0		; up: 64 bytes at a time, masked
+	move.w	#TA_OVT*32,d2
+	moveq	#8-1,d3
+.u:	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	move.w	d2,d0
+	bsr.w	td_vwrite
+	lea	VDP_DATA,a1
+	moveq	#16-1,d1
+.uw:	move.l	(a0)+,(a1)
+	dbra	d1,.uw
+	move.w	(a7)+,sr
+	add.w	#64,d2
+	dbra	d3,.u
+	move.w	TA_OVK,d0
+	lsl.w	#3,d0
+	move.w	d0,TA_OVX
+	move.w	TA_OVK+2,d0
+	lsl.w	#3,d0
+	addq.w	#6,d0
+	move.w	d0,TA_OVY
+	move.w	#1,TA_OVOK
+.done:
+.same:	movem.l	(a7)+,d2-d7/a2-a4
+	rts
+.off:	clr.w	TA_OVOK
+	move.w	#$8000,TA_OVK
+	rts
+
+.copy:	; tile a4 -> a3 (32 bytes, a3 past it)
+	movem.l	d2/a2,-(a7)
+	move.l	a4,d1
+	lea	TD_HB2,a2
+	bsr.w	ta_tget
+	movem.l	(a7)+,d2/a2
+	moveq	#8-1,d1
+.cl:	move.l	(a0)+,(a3)+
+	dbra	d1,.cl
+	rts
+
+ta_nib:	; mask byte -> 8 nibbles ($F where the bit is set)
+	dc.l	$00000000,$0000000F,$000000F0,$000000FF,$00000F00,$00000F0F,$00000FF0,$00000FFF
+	dc.l	$0000F000,$0000F00F,$0000F0F0,$0000F0FF,$0000FF00,$0000FF0F,$0000FFF0,$0000FFFF
+	dc.l	$000F0000,$000F000F,$000F00F0,$000F00FF,$000F0F00,$000F0F0F,$000F0FF0,$000F0FFF
+	dc.l	$000FF000,$000FF00F,$000FF0F0,$000FF0FF,$000FFF00,$000FFF0F,$000FFFF0,$000FFFFF
+	dc.l	$00F00000,$00F0000F,$00F000F0,$00F000FF,$00F00F00,$00F00F0F,$00F00FF0,$00F00FFF
+	dc.l	$00F0F000,$00F0F00F,$00F0F0F0,$00F0F0FF,$00F0FF00,$00F0FF0F,$00F0FFF0,$00F0FFFF
+	dc.l	$00FF0000,$00FF000F,$00FF00F0,$00FF00FF,$00FF0F00,$00FF0F0F,$00FF0FF0,$00FF0FFF
+	dc.l	$00FFF000,$00FFF00F,$00FFF0F0,$00FFF0FF,$00FFFF00,$00FFFF0F,$00FFFFF0,$00FFFFFF
+	dc.l	$0F000000,$0F00000F,$0F0000F0,$0F0000FF,$0F000F00,$0F000F0F,$0F000FF0,$0F000FFF
+	dc.l	$0F00F000,$0F00F00F,$0F00F0F0,$0F00F0FF,$0F00FF00,$0F00FF0F,$0F00FFF0,$0F00FFFF
+	dc.l	$0F0F0000,$0F0F000F,$0F0F00F0,$0F0F00FF,$0F0F0F00,$0F0F0F0F,$0F0F0FF0,$0F0F0FFF
+	dc.l	$0F0FF000,$0F0FF00F,$0F0FF0F0,$0F0FF0FF,$0F0FFF00,$0F0FFF0F,$0F0FFFF0,$0F0FFFFF
+	dc.l	$0FF00000,$0FF0000F,$0FF000F0,$0FF000FF,$0FF00F00,$0FF00F0F,$0FF00FF0,$0FF00FFF
+	dc.l	$0FF0F000,$0FF0F00F,$0FF0F0F0,$0FF0F0FF,$0FF0FF00,$0FF0FF0F,$0FF0FFF0,$0FF0FFFF
+	dc.l	$0FFF0000,$0FFF000F,$0FFF00F0,$0FFF00FF,$0FFF0F00,$0FFF0F0F,$0FFF0FF0,$0FFF0FFF
+	dc.l	$0FFFF000,$0FFFF00F,$0FFFF0F0,$0FFFF0FF,$0FFFFF00,$0FFFFF0F,$0FFFFFF0,$0FFFFFFF
+	dc.l	$F0000000,$F000000F,$F00000F0,$F00000FF,$F0000F00,$F0000F0F,$F0000FF0,$F0000FFF
+	dc.l	$F000F000,$F000F00F,$F000F0F0,$F000F0FF,$F000FF00,$F000FF0F,$F000FFF0,$F000FFFF
+	dc.l	$F00F0000,$F00F000F,$F00F00F0,$F00F00FF,$F00F0F00,$F00F0F0F,$F00F0FF0,$F00F0FFF
+	dc.l	$F00FF000,$F00FF00F,$F00FF0F0,$F00FF0FF,$F00FFF00,$F00FFF0F,$F00FFFF0,$F00FFFFF
+	dc.l	$F0F00000,$F0F0000F,$F0F000F0,$F0F000FF,$F0F00F00,$F0F00F0F,$F0F00FF0,$F0F00FFF
+	dc.l	$F0F0F000,$F0F0F00F,$F0F0F0F0,$F0F0F0FF,$F0F0FF00,$F0F0FF0F,$F0F0FFF0,$F0F0FFFF
+	dc.l	$F0FF0000,$F0FF000F,$F0FF00F0,$F0FF00FF,$F0FF0F00,$F0FF0F0F,$F0FF0FF0,$F0FF0FFF
+	dc.l	$F0FFF000,$F0FFF00F,$F0FFF0F0,$F0FFF0FF,$F0FFFF00,$F0FFFF0F,$F0FFFFF0,$F0FFFFFF
+	dc.l	$FF000000,$FF00000F,$FF0000F0,$FF0000FF,$FF000F00,$FF000F0F,$FF000FF0,$FF000FFF
+	dc.l	$FF00F000,$FF00F00F,$FF00F0F0,$FF00F0FF,$FF00FF00,$FF00FF0F,$FF00FFF0,$FF00FFFF
+	dc.l	$FF0F0000,$FF0F000F,$FF0F00F0,$FF0F00FF,$FF0F0F00,$FF0F0F0F,$FF0F0FF0,$FF0F0FFF
+	dc.l	$FF0FF000,$FF0FF00F,$FF0FF0F0,$FF0FF0FF,$FF0FFF00,$FF0FFF0F,$FF0FFFF0,$FF0FFFFF
+	dc.l	$FFF00000,$FFF0000F,$FFF000F0,$FFF000FF,$FFF00F00,$FFF00F0F,$FFF00FF0,$FFF00FFF
+	dc.l	$FFF0F000,$FFF0F00F,$FFF0F0F0,$FFF0F0FF,$FFF0FF00,$FFF0FF0F,$FFF0FFF0,$FFF0FFFF
+	dc.l	$FFFF0000,$FFFF000F,$FFFF00F0,$FFFF00FF,$FFFF0F00,$FFFF0F0F,$FFFF0FF0,$FFFF0FFF
+	dc.l	$FFFFF000,$FFFFF00F,$FFFFF0F0,$FFFFF0FF,$FFFFFF00,$FFFFFF0F,$FFFFFFF0,$FFFFFFFF
+
+ta_who:	; -> d0 = the char the pad moves: the party leader, or in a room
+	; (his cell off this map: the party splits) the first party member
+	movem.l	a0-a1,-(a7)
+	move.w	LEADER,d0
+	mulu.w	#$34,d0
+	lea	CHARS,a0
+	adda.l	d0,a0
+	movea.l	GRIDPTR,a1
+	move.w	$C(a0),d0
+	cmp.w	(a1),d0
+	bcc.s	.r
+	move.w	$E(a0),d0
+	cmp.w	2(a1),d0
+	bcc.s	.r
+	move.w	LEADER,d0
+	bra.s	.o
+.r:	move.w	($FF0E82).l,d0
+.o:	movem.l	(a7)+,a0-a1
+	rts
+
 ta_hdir:	; d5 = pad nibble (U D L R) -> d4 = direction 0-3, -1 none, as
 	; menu_verb_input maps it ($0116: turned layout, $0134: diagonals)
 	moveq	#-1,d4
@@ -5775,11 +7004,30 @@ ta_padf:	; td_pad: d0 = the popped pad byte. With the controller on, the
 	; game sees no direction but the step it is handed (once)
 	tst.w	TA_CTL
 	beq.s	.o
+	cmpi.w	#$5A71,TA_ON		; only the walk's own pop (main_loop's
+	bne.s	.o			; menu_verb_input, $012FF2), in the
+	tst.w	$FF00AC			; pre-drawn view, no menu, no combat:
+	bne.s	.o			; menus, talk and the arena keep their
+	cmpi.l	#$FFB0BC,GRIDPTR	; arrows
+	beq.s	.o
+	cmpi.l	#$012FF8,4(a7)
+	bne.s	.o
 	andi.b	#$F0,d0
 	tst.w	TA_CMT
 	beq.s	.o
 	or.b	TA_CMT+1,d0
 	clr.w	TA_CMT
+	movem.l	d1-d2,-(a7)		; the frames between the steps the game
+	move.w	FRAME,d1		; takes pace the walk too: one taken
+	sub.w	TA_CF,d1		; later than the walk expected raises it
+	move.w	TD_PERIOD,d2		; at once (no stop and go in a busy
+	add.w	d2,d2			; room, #308); a pause (2 periods or
+	cmp.w	d2,d1			; more) does not count
+	bcc.s	.nr
+	cmp.w	TD_RPER,d1
+	bls.s	.nr
+	move.w	d1,TD_RPER
+.nr:	movem.l	(a7)+,d1-d2
 	move.w	FRAME,TA_CF
 	bne.s	.o
 	move.w	#1,TA_CF		; (frame 0)
@@ -5802,7 +7050,7 @@ ta_ltget:	; d2/d3 = cell -> d0 = its lift from TA_LT (N set: not there)
 ta_lifts:	; main loop: TA_LT <- the leader's cell and its 4 neighbours
 	; (only cells not there yet are read: CELLREAD is a game call)
 	movem.l	d2-d6/a2,-(a7)
-	move.w	LEADER,d0
+	move.w	TA_WHO,d0
 	mulu.w	#$34,d0
 	lea	CHARS,a2
 	adda.l	d0,a2
@@ -5869,7 +7117,7 @@ ta_pref:	; main loop (ta_stream): the leader's images for his facing
 	tst.w	TA_CTL
 	beq.s	.o
 	movem.l	d2-d7/a2-a3,-(a7)
-	move.w	LEADER,d0
+	move.w	TA_WHO,d0
 	mulu.w	#$34,d0
 	lea	CHARS,a3
 	adda.l	d0,a3
@@ -5880,7 +7128,7 @@ ta_pref:	; main loop (ta_stream): the leader's images for his facing
 	lea	RECS,a2
 	adda.w	d0,a2
 	moveq	#5,d7			; drawings left this frame
-	move.w	TA_FACE,d5		; (d5: the facing ta_lkey uses)
+	move.w	TA_DFACE,d5		; (d5: the facing ta_lkey uses)
 	moveq	#-1,d6			; the image shown now first:
 	tst.w	TA_MOV			; walk frame or standing
 	beq.s	.f
@@ -5954,7 +7202,7 @@ ta_isldr:	; d7 = char index, a3 = char -> Z if it is the leader's figure
 	movem.l	d0,-(a7)
 	tst.w	TA_CTL
 	beq.s	.n
-	cmp.w	LEADER,d7
+	cmp.w	TA_WHO,d7
 	beq.s	.y
 	move.w	(a3),d0
 	andi.w	#$F,d0
@@ -5962,7 +7210,7 @@ ta_isldr:	; d7 = char index, a3 = char -> Z if it is the leader's figure
 	bne.s	.n
 	moveq	#0,d0
 	move.b	$27(a3),d0
-	cmp.w	LEADER,d0
+	cmp.w	TA_WHO,d0
 	beq.s	.y
 .n:	movem.l	(a7)+,d0
 	andi	#$FB,ccr
@@ -5995,10 +7243,16 @@ ta_pathc:
 	tst.w	$8(a6)
 	bmi.w	.o
 	move.w	-$34(a6),d0		; the party leader
-	cmp.w	($FF02B2).l,d0
+	cmp.w	TA_WHO,d0
 	bne.w	.o
 	cmpi.l	#$FFB0BC,GRIDPTR	; not in a combat arena
 	beq.w	.o
+	cmpi.w	#$FF,-$A(a6)		; plain ground only: a building, door or
+	bne.w	.o			; person is bumped (entered, talked to)
+	move.w	($FF0E92).l,d0		; (a location's key: the game names
+	andi.w	#$3FF,d0		; it, then enters)
+	cmpi.w	#$3FF,d0
+	bne.w	.o
 	move.l	-$22(a6),TA_SXY
 	move.w	-$A(a6),TA_SFL
 	move.w	TA_LS,d0		; (no ping-pong along a wall)
@@ -6176,8 +7430,10 @@ td_hud_map:
 	ifd	SIZE8M
 	even
 ta_want:	; -> d0 = 1 + the area to show (0 none), a0 = its header
-	cmpi.l	#$4F574134,ATL		; 'OWA4'
+	cmpi.l	#$4F574138,ATL		; 'OWA8'
 	bne.s	.n
+	cmpi.l	#$FFB0BC,GRIDPTR	; a combat arena: none (its own art
+	beq.s	.n			; goes where our slots are)
 	moveq	#0,d0			; area 0: the overworld,
 	move.w	LOC,d1			; 1 + n: location n
 	cmpi.w	#$FFFF,d1
@@ -6204,12 +7460,22 @@ ta_sync:	; td_isync, once per tick: enter, change area or leave
 	cmp.w	TA_AR,d0
 	beq.w	.same
 	tst.w	d0
-	beq.s	.leave
+	beq.w	.leave
 	move.l	a0,TA_A			; another area: all of it again
 	move.w	d0,TA_AR
 	move.w	#1,TD_VALID		; (a new map cleared it)
 	bsr.w	ta_reset
-	bra.s	.snap
+	bsr.w	ta_pblank		; (no old area at the new scroll)
+	move.w	#120,TA_WFF		; (the game draws its room into the
+	move.w	#4,TA_WFQ		; window for a while; its old picture:
+	bsr.s	.snap			; off it now, and the next 4 ticks)
+	subq.w	#1,TD_BUSY
+	bsr.w	td_winfix
+	move.w	#1,TD_UNFR
+	bsr.w	td_iso_winfix
+	clr.w	TD_UNFR
+	addq.w	#1,TD_BUSY
+	rts
 .off:	tst.w	d0
 	beq.w	.o
 	move.l	a0,TA_A
@@ -6221,35 +7487,44 @@ ta_sync:	; td_isync, once per tick: enter, change area or leave
 	move.w	d1,TD_PEND
 	bsr.w	.unfr
 	bsr.w	ta_reset
+	bsr.w	ta_pblank		; (the game's arena / view words off)
+	lea	TD_FC,a0		; figure images: the game wrote over
+	moveq	#TD_NFC-1,d1		; them meanwhile (combat): all again
+.fc:	move.l	#$FFFF0000,(a0)+
+	dbra	d1,.fc
+	move.w	#120,TA_WFF		; (and its window words, a while)
 	move.w	#$5A71,TA_ON
 	move.w	#1,TD_VALID
 .snap:	move.w	$FF0E8E,TD_ICX		; camera on the game camera's cell
 	move.w	$FF0E90,TD_ICY
 	bsr.w	td_iso_snap
 	bra.w	td_iso_cam
-.leave:	clr.w	TA_ON			; the iso picture's tiles, pool and
-	clr.w	TD_VALID		; plane come back (td_iso_load)
-	clr.w	TD_TILES
-	move.w	#TA_HUD>>19,d0		; records 16-17 back from their copy
-	move.w	d0,TA_B7
-	move.b	d0,$A130FF
-	lea	$380000+(TA_HUD&$7FFFF),a0
-	move.w	#1834*32,d0
-	move.w	sr,-(a7)
-	move.w	#$2700,sr
-	bsr.w	td_vwrite
-	move.w	#204*8-1,d1
-.hr:	move.l	(a0)+,VDP_DATA
-	dbra	d1,.hr
-	move.w	(a7)+,sr
-	rts
+.leave:	bra.w	ta_out
 .same:	move.w	#1,TD_VALID
 	bsr.w	ta_fblk			; (writes that miss the sprite table
 	tst.w	d0			; land on it: keep it blank)
 	tst.w	d0			; on: room-bitmap and frame words the
-	beq.s	.o			; game put in the window go blank (they
+	beq.w	.o			; game put in the window go blank (they
 	bsr.w	ta_hud			; would show our tiles), every 4th tick
-	addq.w	#1,TD_WFC		; each; the HUD words every tick
+	move.w	TD_MSG,d0		; each; the HUD words every tick. A
+	cmp.w	TA_MSG0,d0		; message gone or a new area: both
+	beq.s	.mq			; every tick for a while (the game puts
+	move.w	d0,TA_MSG0		; its old picture back under the box)
+	tst.w	d0
+	bne.s	.mq
+	move.w	#3,TA_WFQ
+	move.w	#60,TA_WFF
+.mq:	tst.w	TA_WFQ
+	beq.s	.nq
+	subq.w	#1,TA_WFQ
+	subq.w	#1,TD_BUSY
+	bsr.w	td_winfix
+	move.w	#1,TD_UNFR
+	bsr.w	td_iso_winfix
+	clr.w	TD_UNFR
+	addq.w	#1,TD_BUSY
+	rts
+.nq:	addq.w	#1,TD_WFC
 	move.w	TD_WFC,d0
 	andi.w	#3,d0
 	beq.s	.unfr
@@ -6266,10 +7541,85 @@ ta_sync:	; td_isync, once per tick: enter, change area or leave
 	clr.w	TD_UNFR
 .o:	rts
 
+ta_out:	; the pre-drawn view off: records 16-17 and 6 back
+	move.l	d2,-(a7)
+	clr.w	TA_ON			; the iso picture's tiles, pool and
+	clr.w	TD_VALID		; plane come back (td_iso_load)
+	clr.w	TD_TILES
+	move.w	#TA_HUD>>19,d0		; records 16-17 back from their copy
+	move.w	d0,TA_B7
+	move.b	d0,$A130FF
+	lea	$380000+(TA_HUD&$7FFFF),a0
+	move.w	#1834*32,d0
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	bsr.w	td_vwrite
+	move.w	#204*8-1,d1
+.hr:	move.l	(a0)+,VDP_DATA
+	dbra	d1,.hr
+	move.w	(a7)+,sr
+	move.w	#436*32,d0		; record 6 (frame art) right after it,
+	moveq	#7-1,d2			; 64 tiles a go
+.r6:	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	move.w	d0,-(a7)
+	bsr.w	td_vwrite
+	move.w	#64*8-1,d1
+	tst.w	d2
+	bne.s	.r7
+	move.w	#(438-6*64)*8-1,d1
+.r7:	move.l	(a0)+,VDP_DATA
+	dbra	d1,.r7
+	move.w	(a7)+,d0
+	move.w	(a7)+,sr
+	add.w	#64*32,d0
+	dbra	d2,.r6
+	move.w	TD_BASE,d0		; the room bitmap's tiles we used: clear
+	add.w	#64,d0			; (the game redraws only its window
+	moveq	#209-1,d1		; there; the rest showed our tiles)
+	bsr.s	.clr
+	move.w	TD_BASE,d0
+	add.w	#401,d0
+	move.w	#427-1,d1
+	bsr.s	.clr
+	move.l	(a7)+,d2
+	rts
+.clr:	; tiles d0.. (d1 + 1 of them) <- 0, 16 a go
+	lsl.w	#5,d0
+.c0:	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	move.w	d0,-(a7)
+	bsr.w	td_vwrite
+	moveq	#16-1,d2
+.c1:	moveq	#8-1,d0
+.c2:	move.l	#0,VDP_DATA
+	dbra	d0,.c2
+	subq.w	#1,d1
+	bmi.s	.c3
+	dbra	d2,.c1
+.c3:	move.w	(a7)+,d0
+	move.w	(a7)+,sr
+	add.w	#16*32,d0
+	tst.w	d1
+	bpl.s	.c0
+	rts
+
 ta_hud:	; no gold, time, food / water words: td_hsrc's cells blank
 	tst.w	TD_MSG			; (unless a message is in those rows)
-	bne.s	.o
+	bne.w	.o
 	movem.l	d2-d3/a2,-(a7)
+	move.w	#$1000+20*128+3*2,d2	; a message shows on row 20 where no
+.m:	move.w	d2,d0			; HUD word goes (portrait cols 3-5,
+	bsr.w	td_vread		; text from col 10): leave it be
+	andi.w	#$7FF,d0
+	cmp.w	FONTBLK,d0
+	bne.s	.x
+	addq.w	#2,d2
+	cmpi.w	#$1000+20*128+6*2,d2
+	bne.s	.m1
+	move.w	#$1000+20*128+10*2,d2
+.m1:	cmpi.w	#$1000+20*128+22*2,d2
+	bcs.s	.m
 	lea	td_hsrc(pc),a2
 	moveq	#20,d2			; row
 .r:	moveq	#0,d3
@@ -6291,7 +7641,7 @@ ta_hud:	; no gold, time, food / water words: td_hsrc's cells blank
 	addq.w	#1,d2
 	cmpi.w	#26,d2
 	bcs.s	.r
-	movem.l	(a7)+,d2-d3/a2
+.x:	movem.l	(a7)+,d2-d3/a2
 .o:	rts
 
 ta_spr:	; the game's sprites showing records 16-17 (pad, gauges): off
@@ -6306,9 +7656,12 @@ ta_spr:	; the game's sprites showing records 16-17 (pad, gauges): off
 	add.w	SPRBASE,d4
 	move.w	sr,-(a7)
 	move.w	#$2700,sr
-	move.w	d4,d0
-	addq.w	#4,d0
-	bsr.w	td_vread
+	move.w	d4,d0			; link and tile in one read
+	addq.w	#2,d0
+	bsr.w	td_vcmd
+	move.l	d0,VDP_CTRL
+	move.w	VDP_DATA,d2
+	move.w	VDP_DATA,d0
 	andi.w	#$7FF,d0
 	cmpi.w	#1834,d0
 	bcs.s	.k
@@ -6317,12 +7670,8 @@ ta_spr:	; the game's sprites showing records 16-17 (pad, gauges): off
 	move.w	d4,d0
 	bsr.w	td_vwrite
 	move.w	#0,VDP_DATA
-.k:	move.w	d4,d0
-	addq.w	#2,d0
-	bsr.w	td_vread
-	move.w	(a7)+,sr
-	andi.w	#$7F,d0
-	move.w	d0,d2
+.k:	move.w	(a7)+,sr
+	andi.w	#$7F,d2
 	dbra	d3,.l
 .o:	movem.l	(a7)+,d2-d4
 	rts
@@ -6367,7 +7716,12 @@ ta_rub:	; rubber-band camera (td_iso_cam): still while the leader's cell
 	mulu.w	#TI_CU/16,d0
 .gy:	move.w	TA_LY,d1
 	lea	TD_CMY,a0
-.ax:	tst.w	d4
+.ax:	move.w	d0,(a0)			; the camera is the leader: no dead
+	rts				; zone, lead or spring (a reversed walk
+					; made it hold, then race at 2 px a
+					; frame: the zigzag). The easing in
+					; ta_clamp makes the glide (#308)
+	tst.w	d4
 	beq.s	.w
 	muls.w	#TA_LEAD,d1
 	add.w	d1,d0
@@ -6375,12 +7729,23 @@ ta_rub:	; rubber-band camera (td_iso_cam): still while the leader's cell
 	move.w	d0,d2
 	bpl.s	.p
 	neg.w	d2
-.p:	cmpi.w	#4*TI_CU,d2		; far (door, scene): snap
+.p:	cmpi.w	#8*TI_CU,d2		; far (door, scene): snap (a turned
+					; walk lead is a glide, not a jump)
 	bls.s	.s
 	add.w	d0,(a0)
 	rts
 .s:	sub.w	#TA_DZ,d2
 	bls.s	.o
+	tst.w	d4			; stopped: no glide back against the
+	bne.s	.sw			; last walk (the lead stays)
+	move.w	d1,d3
+	eor.w	d0,d3
+	bpl.s	.sw
+	tst.w	d1
+	beq.s	.sw
+	sub.w	#TA_LEAD,d2
+	bls.s	.o
+.sw:
 	lsr.w	#4,d2			; 1/16 of the way out of the zone
 	addq.w	#1,d2
 	cmpi.w	#TA_VMAX,d2
@@ -6445,13 +7810,59 @@ ta_fblk:	; the font blank tile (every blank window cell) blank again, if
 	beq.s	.ok
 	bsr.w	td_vwrite
 	moveq	#8-1,d1
-.c:	clr.l	VDP_DATA
+.c:	move.l	#0,VDP_DATA		; (not clr: it reads the port first)
 	dbra	d1,.c
 .ok:	move.w	(a7)+,sr
 	movem.l	(a7)+,d0-d1
 	rts
 
+ta_pblank:	; the plane all blank at once (256 cells a go)
+	movem.l	d2-d4,-(a7)
+	moveq	#0,d4			; once (all blank, 256 cells a go):
+	moveq	#8-1,d2			; no old area at the new scroll
+.pb:	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	move.w	d4,d0
+	bsr.w	td_vwrite
+	move.w	FONTBLK,d1
+	swap	d1
+	move.w	FONTBLK,d1
+	moveq	#128-1,d3
+.pw:	move.l	d1,VDP_DATA
+	dbra	d3,.pw
+	move.w	(a7)+,sr
+	add.w	#512,d4
+	dbra	d2,.pb
+	movem.l	(a7)+,d2-d4
+	rts
+
+ta_rehash:	; TA_HEAD / TA_NX again from TA_ID
+	movem.l	d2-d4/a2,-(a7)
+	lea	TA_HEAD,a0
+	move.w	#512/2-1,d0
+.h:	clr.l	(a0)+
+	dbra	d0,.h
+	lea	TA_HEAD,a0
+	lea	TA_ID,a1
+	lea	TA_NX,a2
+	moveq	#0,d3			; slot
+.s:	move.l	(a1)+,d4
+	bmi.s	.n
+	bsr.w	ta_hash			; d2 = bucket * 2
+	move.w	d3,d0
+	add.w	d0,d0
+	move.w	(a0,d2.w),(a2,d0.w)
+	move.w	d3,d0
+	addq.w	#1,d0
+	move.w	d0,(a0,d2.w)
+.n:	addq.w	#1,d3
+	cmpi.w	#TA_N,d3
+	bcs.s	.s
+	movem.l	(a7)+,d2-d4/a2
+	rts
+
 ta_reset:
+	bsr.w	ta_glyphs		; (records 16-17 came back meanwhile)
 	lea	TA_HEAD,a0
 	move.w	#512/2-1,d0
 .h:	clr.l	(a0)+
@@ -6464,7 +7875,7 @@ ta_reset:
 	move.w	#TA_N-1,d0
 .i:	move.l	#-1,(a0)+
 	dbra	d0,.i
-	bsr.s	ta_norc
+	bsr.w	ta_norc
 	clr.w	TA_HAND
 	clr.w	TA_BAD
 	move.w	FONTBLK,d0		; the font blank blank again
@@ -6473,7 +7884,7 @@ ta_reset:
 	move.w	#$2700,sr
 	bsr.w	td_vwrite
 	moveq	#8-1,d1
-.fb:	clr.l	VDP_DATA
+.fb:	move.l	#0,VDP_DATA		; (not clr: it reads the port first)
 	dbra	d1,.fb
 	move.w	(a7)+,sr
 	move.w	#-1,TA_PR
@@ -6493,30 +7904,130 @@ ta_norc:	; no cell uses any slot
 
 ta_clamp:	; td_iso_cam: the camera stays inside the loaded window
 	cmpi.w	#$5A71,TA_ON
-	bne.s	.o
+	bne.w	.o
+	move.w	TD_IGX,TA_RGX
+	move.w	TD_IGY,TA_RGY
+	movem.l	a0-a1/d2,-(a7)
+	lea	TD_IGX,a0		; a target 64 px or more away: a snap
+	lea	TA_CX,a1		; only when seen twice running (a
+	bsr.w	.far			; single wild one, (0,1) while the game
+	bne.s	.f1			; is busy, shook the scroll, #308)
+	lea	TD_IGY,a0
+	lea	TA_CY,a1
+	bsr.w	.far
+	bne.s	.f1
+	clr.w	TA_FARN
+	bra.s	.f2
+.f1:	tst.w	TA_FARN
+	bne.s	.f3
+	move.w	#1,TA_FARN		; the first: keep the last view
+	move.l	TA_CX,d0
+	addq.l	#8,d0
+	asr.l	#4,d0
+	move.w	d0,TD_IGX
+	move.l	TA_CY,d0
+	addq.l	#8,d0
+	asr.l	#4,d0
+	move.w	d0,TD_IGY
+	bra.s	.f4
+.f3:	clr.w	TA_FARN
+.f2:
+	lea	TD_IGX,a0		; shown: eased toward the target, a
+	lea	TA_CX,a1		; 16th of the way a frame in 1/16 px
+	bsr.w	.lim			; (a zigzag of the leader's diagonal
+	lea	TD_IGY,a0		; steps comes out a straight glide; the
+	lea	TA_CY,a1		; rounding even both ways, #308), at
+	bsr.w	.lim			; most 3 px a frame; 64 px or more: a
+.f4:	movem.l	(a7)+,a0-a1/d2		; snap. The window follows it
 	move.w	TD_IGX,TA_GX
 	move.w	TD_IGY,TA_GY
 	move.w	TA_L,d0
 	cmpi.w	#$8000,d0
-	beq.s	.o
+	beq.w	.o
 	lsl.w	#3,d0			; columns L .. L+41 hold x 8L .. 8L+16
 	cmp.w	TD_IGX,d0
 	ble.s	.k1
 	move.w	d0,TD_IGX
-.k1:	add.w	#16,d0
+.k1:	add.w	#16+8*(TA_W-42),d0
 	cmp.w	TD_IGX,d0
 	bge.s	.k2
 	move.w	d0,TD_IGX
-.k2:	move.w	TA_T,d0			; rows T .. T+29: plane line IGY - 6
-	lsl.w	#3,d0
-	addq.w	#6,d0
+.k2:	move.w	TA_T,d0			; rows T .. T+27: screen line 8 at
+	lsl.w	#3,d0			; plane line IGY + 2
+	subq.w	#2,d0
 	cmp.w	TD_IGY,d0
 	ble.s	.k3
 	move.w	d0,TD_IGY
 .k3:	add.w	#16,d0
 	cmp.w	TD_IGY,d0
-	bge.s	.o
+	bge.s	.sm
 	move.w	d0,TD_IGY
+.sm:	clr.w	TA_HELD
+	lea	TD_IGX,a0		; held at the window's edge: the
+	lea	TA_CX,a1		; easing goes on from there
+	bsr.s	.rs
+	lea	TD_IGY,a0
+	lea	TA_CY,a1
+.rs:	move.l	(a1),d0
+	addq.l	#8,d0
+	asr.l	#4,d0
+	cmp.w	(a0),d0
+	beq.s	.rs1
+	move.w	(a0),d0
+	ext.l	d0
+	asl.l	#4,d0
+	move.l	d0,(a1)
+	move.w	#1,TA_HELD
+.rs1:	rts
+.far:	move.w	(a0),d0			; Z clear: (a0) 64 px or more from
+	ext.l	d0			; the eased view (a1)
+	asl.l	#4,d0
+	sub.l	(a1),d0
+	bpl.s	.fa
+	neg.l	d0
+.fa:	cmpi.w	#TD_TF,TD_PERIOD	; (the dragon: 4-6 cells a step
+	beq.s	.fd			; glide too, #308)
+	cmpi.l	#64*16,d0
+	bra.s	.fe
+.fd:	cmpi.l	#192*16,d0
+.fe:	scc	d0
+	tst.b	d0
+	rts
+.lim:	move.w	(a0),d0
+	ext.l	d0
+	asl.l	#4,d0			; target, 1/16 px
+	move.l	d0,d1
+	sub.l	(a1),d1			; how far
+	move.l	d1,d2
+	bpl.s	.l1
+	neg.l	d2
+.l1:	move.l	d3,-(a7)
+	moveq	#3*16,d3		; at most 3 px a frame, 64 px: a snap
+	cmpi.w	#TD_TF,TD_PERIOD	; (the dragon: 8, 192)
+	bne.s	.ld
+	cmpi.l	#192*16,d2
+	bcc.s	.sx
+	moveq	#8*16,d3
+	bra.s	.le
+.ld:	cmpi.l	#64*16,d2
+	bcc.s	.sx
+.le:	addq.l	#8,d2			; a 16th, rounded, the sign put back
+	lsr.l	#4,d2
+	cmp.l	d3,d2
+	bls.s	.l2
+	move.l	d3,d2
+.l2:	move.l	(a7)+,d3
+	tst.l	d1
+	bpl.s	.l3
+	neg.l	d2
+.l3:	add.l	(a1),d2
+	move.l	d2,d0
+	bra.s	.sn
+.sx:	move.l	(a7)+,d3
+.sn:	move.l	d0,(a1)
+	addq.l	#8,d0			; shown: the nearest pixel
+	asr.l	#4,d0
+	move.w	d0,(a0)
 .o:	rts
 
 ta_start:
@@ -6524,7 +8035,18 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	cmpi.w	#$5A71,TA_ON
 	bne.w	.x
 	movem.l	d2-d7/a2-a6,-(a7)
-	tst.w	TA_BAD
+	tst.w	TA_LOST			; the game decoded into DECBUF: a short
+	beq.s	.nlo			; decode (a portrait) only hit the hash
+	cmpi.w	#1,TA_LOST		; heads (TA_LOST 1): them again from the
+	bne.s	.lo			; slots; else all from scratch
+	clr.w	TA_LOST
+	bsr.w	ta_rehash
+	bra.s	.g
+.lo:	clr.w	TA_LOST
+	bsr.w	ta_reset
+	move.w	#$8000,TA_L
+	bra.s	.g
+.nlo:	tst.w	TA_BAD
 	beq.s	.g
 	clr.w	TA_BAD
 	move.w	#$8000,TA_L
@@ -6538,22 +8060,27 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	move.w	$FF0E90,TD_ICY
 	move.w	TA_GX,d6
 	asr.w	#3,d6			; d6/d7 = wanted left column, top row
-	move.w	TA_GY,d7
-	subq.w	#6,d7
+	sub.w	#(TA_W-42)/2,d6
+	move.w	TA_GY,d7		; (rows 1-26 show the picture, 0 and
+	addq.w	#2,d7			; 27 are the bars: ta_bar)
 	asr.w	#3,d7
 	cmpi.w	#$8000,TA_L
 	beq.w	.full
-	move.w	d6,d0
+	moveq	#8,d1			; (in VBlank: one line at most)
+	tst.w	TA_INV
+	beq.s	.mx
+	moveq	#1,d1
+.mx:	move.w	d6,d0
 	sub.w	TA_L,d0
 	bpl.s	.a
 	neg.w	d0
-.a:	cmpi.w	#8,d0			; a jump: all of it again
+.a:	cmp.w	d1,d0			; a jump: all of it again
 	bhi.w	.full
 	move.w	d7,d0
 	sub.w	TA_T,d0
 	bpl.s	.b
 	neg.w	d0
-.b:	cmpi.w	#8,d0
+.b:	cmp.w	d1,d0
 	bhi.w	.full
 .lp:	move.w	TA_L,d0
 	cmp.w	d6,d0
@@ -6566,44 +8093,70 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	bra.w	.done
 .right:	move.w	TA_L,d4
 	bsr.w	ta_dcol
-	add.w	#42,d4
+	add.w	#TA_W,d4
 	bsr.w	ta_fcol
 	addq.w	#1,TA_L
 	bra.s	.lp
 .left:	move.w	TA_L,d4
-	add.w	#41,d4
+	add.w	#TA_W-1,d4
 	bsr.w	ta_dcol
-	sub.w	#42,d4
+	sub.w	#TA_W,d4
 	bsr.w	ta_fcol
 	subq.w	#1,TA_L
 	bra.s	.lp
 .down:	move.w	TA_T,d5
 	bsr.w	ta_drow
-	add.w	#30,d5
+	add.w	#TA_H,d5
 	bsr.w	ta_frow
 	addq.w	#1,TA_T
 	bra.s	.lp
 .up:	move.w	TA_T,d5
-	add.w	#29,d5
+	add.w	#TA_H-1,d5
 	bsr.w	ta_drow
-	sub.w	#30,d5
+	sub.w	#TA_H,d5
 	bsr.w	ta_frow
 	subq.w	#1,TA_T
 	bra.w	.lp
-.full:	bsr.w	ta_norc
+.full:
+	tst.w	TA_INV			; not from VBlank: the main thread's
+	bne.w	.vx			; job
+	ifd	HELDPC
+	move.w	FRAME,($FF7E30).l
+	endif
+	bsr.w	ta_norc
 	move.w	d6,TA_L
 	move.w	d7,TA_T
-	move.w	d7,d5
-	moveq	#30-1,d3
-.fr:	bsr.w	ta_frow
-	addq.w	#1,d5
-	dbra	d3,.fr
-.done:	bsr.w	ta_want			; (not while the location changes)
+	addq.w	#1,TD_BUSY		; (no picture updates meanwhile: all
+	move.w	#$8134,VDP_CTRL		; (the screen off meanwhile: a jump
+	moveq	#TA_H-1,d3		; of it at once is quicker), from the
+.fr:	moveq	#0,d5			; middle out: the leader's surroundings
+	lea	ta_mid(pc),a0		; first (#308)
+	move.b	(a0,d3.w),d5
+	add.w	TA_T,d5
+	bsr.w	ta_frow
+	cmpi.w	#10,d3			; the game's picture in the window
+	beq.s	.fw			; (drawn meanwhile): off, twice
+	cmpi.w	#20,d3
+	bne.s	.fn
+.fw:	move.w	#1,TD_UNFR
+	bsr.w	td_iso_winfix
+	clr.w	TD_UNFR
+.fn:	dbra	d3,.fr
+	move.w	#$8174,VDP_CTRL		; showed old and new mixed, #308)
+	subq.w	#1,TD_BUSY
+	ifd	HELDPC
+	move.w	FRAME,($FF7E32).l
+	endif
+.done:	tst.w	TA_INV			; from VBlank: the line, nothing else
+	bne.w	.vx			; (ta_want / ta_lifts call the game,
+	bsr.w	ta_want			; which the main thread is inside;
+					; the scans take a frame; #308)
 	cmp.w	TA_AR,d0
 	bne.s	.end
 	tst.w	TA_PR			; terrain phase (water): a changed
 	bpl.s	.sw			; phase is swept in, 3 rows a frame
-	bsr.w	ta_phnow
+	bra.s	.end			; no tile animation in the pre-drawn
+	bsr.w	ta_phnow		; view: the row sweep showed (#308)
 	cmp.w	TA_PH,d0
 	beq.s	.end
 	move.w	d0,TA_PH
@@ -6613,7 +8166,7 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	add.w	TA_PR,d5
 	bsr.w	ta_rerow
 	addq.w	#1,TA_PR
-	cmpi.w	#30,TA_PR
+	cmpi.w	#TA_H,TA_PR
 	bcs.s	.sn
 	move.w	#-1,TA_PR
 	bra.s	.end
@@ -6623,7 +8176,152 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	beq.s	.nl
 	bsr.w	ta_lifts
 .nl:	bsr.w	ta_hud			; no HUD words, every frame
-	movem.l	(a7)+,d2-d7/a2-a6
+	bsr.w	ta_bar			; the bars and their numbers
+	bsr.w	ta_occ			; terrain in front of the leader
+	tst.w	TA_WFF			; the window, often after a change
+	beq.s	.nw
+	subq.w	#1,TA_WFF
+	move.w	TA_WFF,d0
+	andi.w	#7,d0			; (every 8th frame: a scan is ~1 frame)
+	bne.s	.nw
+	bsr.w	td_winfix
+	move.w	#1,TD_UNFR
+	bsr.w	td_iso_winfix
+	clr.w	TD_UNFR
+.vx:
+.nw:	movem.l	(a7)+,d2-d7/a2-a6
+.x:	rts
+
+ta_vstream:	; VBlank, the main thread busy in game logic (a long tick
+	; in a big room) and the camera held at the window's edge: the
+	; window catches up here, not when the tick ends (the stop and go
+	; of the scroll, #308). Only in routines that leave DECBUF alone.
+	cmpi.w	#$5A71,TA_ON
+	bne.s	.x
+	tst.w	TA_HELD
+	beq.s	.x
+	move.l	66+4(a7),d0		; interrupted PC (our caller's frame)
+	lea	ta_vsl(pc),a0
+.l:	move.l	(a0)+,d1
+	beq.s	.x
+	move.l	(a0)+,d2
+	cmp.l	d1,d0
+	bcs.s	.l
+	cmp.l	d2,d0
+	bcc.s	.l
+	tst.w	TA_LOST			; only a line or so here: a refill
+	bne.s	.x			; from VBlank took frames, and the
+	tst.w	TA_BAD			; next VBlank did it again: the game
+	bne.s	.x			; never ran (the freeze in the academy
+	move.w	#1,TA_INV		; cutscene, #308)
+	bsr.w	ta_stream
+	clr.w	TA_INV
+.x:	rts
+ta_vsl:	dc.l	$02155E,$021FE6		; world_tick
+	dc.l	$0226BC,$0231D8		; combat_turn_run
+	dc.l	$024676,$024916		; map_grid_place_chars
+	dc.l	$01C83E,$01D9BA		; location_divide, move_cost_calc
+	dc.l	$00DE8E,$00DF58		; mul32 .. math_udiv32
+	dc.l	mg_find,mg_fend		; the grid search
+	dc.l	0
+
+ta_pfetch:	; idle frames: the 3 lines of tiles past the window ahead of
+	; the camera into the slot cache (no plane words): a column or row
+	; the walk brings in then needs no uploads that frame (#308)
+	cmpi.w	#$5A71,TA_ON
+	bne.w	.x
+	cmpi.w	#$8000,TA_L
+	beq.w	.x
+	movem.l	d2-d7,-(a7)
+	move.w	TA_GX,d0		; the camera's way (the larger axis)
+	sub.w	TA_PFGX,d0
+	move.w	TA_GX,TA_PFGX
+	move.w	TA_GY,d1
+	sub.w	TA_PFGY,d1
+	move.w	TA_GY,TA_PFGY
+	move.w	d0,d2
+	bpl.w	.a0
+	neg.w	d2
+.a0:	move.w	d1,d3
+	bpl.w	.a1
+	neg.w	d3
+.a1:	move.w	TA_PFD,d4
+	cmpi.w	#64,d2			; (a jump: not a way)
+	bcc.w	.kd
+	cmpi.w	#64,d3
+	bcc.w	.kd
+	cmp.w	d3,d2
+	bcs.w	.vy
+	tst.w	d0
+	beq.w	.kd
+	moveq	#1,d4
+	tst.w	d0
+	bpl.w	.kd
+	moveq	#2,d4
+	bra.w	.kd
+.vy:	moveq	#3,d4
+	tst.w	d1
+	bpl.w	.kd
+	moveq	#4,d4
+.kd:	cmp.w	TA_PFD,d4		; a new way or window: from the start
+	bne.w	.rs
+	move.w	TA_L,d0
+	cmp.w	TA_PFL,d0
+	bne.w	.rs
+	move.w	TA_T,d0
+	cmp.w	TA_PFT,d0
+	beq.w	.go
+.rs:	move.w	d4,TA_PFD
+	move.w	TA_L,TA_PFL
+	move.w	TA_T,TA_PFT
+	clr.w	TA_PFP
+.go:	tst.w	d4
+	beq.w	.o
+	moveq	#TA_H,d6		; line length: a column TA_H, a row TA_W
+	cmpi.w	#3,d4
+	bcs.w	.ll
+	moveq	#TA_W,d6
+.ll:	moveq	#6-1,d7			; 6 tiles a frame
+.l:	move.w	TA_PFP,d0
+	move.w	d6,d1
+	mulu.w	#3,d1
+	cmp.w	d1,d0
+	bcc.w	.o
+	addq.w	#1,TA_PFP
+	ext.l	d0
+	divu.w	d6,d0			; d0 = line, high word = place
+	move.l	d0,d1
+	swap	d1
+	move.w	TA_PFD,d2
+	cmpi.w	#2,d2
+	bhi.w	.row
+	move.w	TA_T,d5			; columns: row = top + place
+	add.w	d1,d5
+	move.w	TA_L,d4
+	cmpi.w	#1,d2
+	bne.w	.lf
+	add.w	#TA_W,d4		; right: past the last column
+	add.w	d0,d4
+	bra.w	.f
+.lf:	subq.w	#1,d4			; left: before the first
+	sub.w	d0,d4
+	bra.w	.f
+.row:	move.w	TA_L,d4			; rows: column = left + place
+	add.w	d1,d4
+	move.w	TA_T,d5
+	cmpi.w	#3,d2
+	bne.w	.up
+	add.w	#TA_H,d5
+	add.w	d0,d5
+	bra.w	.f
+.up:	subq.w	#1,d5
+	sub.w	d0,d5
+.f:	bsr.w	ta_look
+	tst.l	d0
+	bmi.w	.n
+	bsr.w	ta_get
+.n:	dbra	d7,.l
+.o:	movem.l	(a7)+,d2-d7
 .x:	rts
 
 ta_phnow:	; -> d0 = the game's terrain phase (0/1)
@@ -6636,7 +8334,7 @@ ta_phnow:	; -> d0 = the game's terrain phase (0/1)
 ta_rerow:	; d5 = row: its cells again (the phase changed)
 	movem.l	d3-d4,-(a7)
 	move.w	TA_L,d4
-	moveq	#42-1,d3
+	moveq	#TA_W-1,d3
 .l:	bsr.w	ta_drop
 	bsr.w	ta_fill
 	addq.w	#1,d4
@@ -6644,20 +8342,24 @@ ta_rerow:	; d5 = row: its cells again (the phase changed)
 	movem.l	(a7)+,d3-d4
 	rts
 
+ta_mid:	; .full row order (indexed by the count down): the middle out
+	dc.b	0,27,1,26,2,25,3,24,4,23,5,22,6,21,7,20,8,19,9,18,10,17,11,16,12,15,13,14
+	even
+
 ta_frow:	; d5 = row: its 42 cells from TA_L
 	movem.l	d3-d4,-(a7)
 	move.w	TA_L,d4
-	moveq	#42-1,d3
+	moveq	#TA_W-1,d3
 .l:	bsr.w	ta_fill
 	addq.w	#1,d4
 	dbra	d3,.l
 	movem.l	(a7)+,d3-d4
 	rts
 
-ta_fcol:	; d4 = column: its 30 cells from TA_T
+ta_fcol:	; d4 = column: its TA_H cells from TA_T
 	movem.l	d3/d5,-(a7)
 	move.w	TA_T,d5
-	moveq	#30-1,d3
+	moveq	#TA_H-1,d3
 .l:	bsr.w	ta_fill
 	addq.w	#1,d5
 	dbra	d3,.l
@@ -6667,7 +8369,7 @@ ta_fcol:	; d4 = column: its 30 cells from TA_T
 ta_drow:	; d5 = row leaves the window
 	movem.l	d3-d4,-(a7)
 	move.w	TA_L,d4
-	moveq	#42-1,d3
+	moveq	#TA_W-1,d3
 .l:	bsr.s	ta_drop
 	addq.w	#1,d4
 	dbra	d3,.l
@@ -6677,7 +8379,7 @@ ta_drow:	; d5 = row leaves the window
 ta_dcol:	; d4 = column leaves the window
 	movem.l	d3/d5,-(a7)
 	move.w	TA_T,d5
-	moveq	#30-1,d3
+	moveq	#TA_H-1,d3
 .l:	bsr.s	ta_drop
 	addq.w	#1,d5
 	dbra	d3,.l
@@ -6763,19 +8465,62 @@ ta_vt:	; d0 = slot -> d0 = its VRAM tile: bank 64-272 (0-63: the game
 	rts
 
 ta_look:	; d5 = row, d4 = column -> d0.l = tile id, -1 blank
-	; (uses d1-d2/a0-a1)
+	; (uses d1-d2/a0-a1; TA_LDB = depth byte, TA_LROW = atlas row)
+	cmpi.w	#1,TA_AR		; the world (area 0) wraps both ways,
+	bne.s	ta_look0		; 352 x 224 cells: cell (x, y) is at
+	movem.l	d4-d5,-(a7)		; row x + y, column 14 (x - y) / 8, so
+	move.w	d4,d0			; a lap is (352, 616) or (224, -392)
+	lsl.w	#3,d0			; tiles: a tile past an edge is the
+	addq.w	#4,d0			; one that many laps back (#308)
+	ext.l	d0
+	divs.w	#14,d0			; x - y (the tile's middle)
+	move.w	d5,d1
+	add.w	d0,d1			; 2x
+	ext.l	d1
+	divs.w	#2*352,d1
+	swap	d1
+	tst.w	d1
+	swap	d1
+	bpl.s	.w1
+	subq.w	#1,d1			; laps east (floor)
+.w1:	move.w	d5,d2
+	sub.w	d0,d2			; 2y
+	ext.l	d2
+	divs.w	#2*224,d2
+	swap	d2
+	tst.w	d2
+	swap	d2
+	bpl.s	.w2
+	subq.w	#1,d2			; laps south (floor)
+.w2:	move.w	d1,d0
+	muls.w	#352,d0
+	sub.w	d0,d5
+	move.w	d2,d0
+	muls.w	#224,d0
+	sub.w	d0,d5
+	move.w	d1,d0
+	muls.w	#616,d0
+	sub.w	d0,d4
+	move.w	d2,d0
+	muls.w	#392,d0
+	add.w	d0,d4
+	bsr.s	ta_look0
+	movem.l	(a7)+,d4-d5
+	rts
+ta_look0:
 	movea.l	TA_A,a1
 	move.w	d5,d1
 	add.w	8(a1),d1		; atlas row
-	bmi.s	.bl
+	move.w	d1,TA_LROW
+	bmi.w	.out
 	cmp.w	(a1),d1
-	bcc.s	.bl
+	bcc.w	.out
 	move.w	d4,d2
 	add.w	10(a1),d2		; atlas column
-	bmi.s	.bl
+	bmi.w	.out
 	cmp.w	2(a1),d2
-	bcc.s	.bl
-	move.w	d1,d0			; block (row / 16) * BC + column / 16
+	bcc.w	.out
+.in:	move.w	d1,d0			; block (row / 16) * BC + column / 16
 	lsr.w	#4,d0
 	mulu.w	6(a1),d0
 	move.w	d2,-(a7)
@@ -6785,32 +8530,96 @@ ta_look:	; d5 = row, d4 = column -> d0.l = tile id, -1 blank
 	lsl.w	#2,d0
 	lea	20(a1),a0
 	move.l	(a0,d0.w),d0
-	beq.s	.bl
+	beq.w	.bl
 	move.w	d1,-(a7)
-	bsr.s	ta_map6
+	bsr.w	ta_map6
 	move.w	(a7)+,d1		; its pair: u8 at (r & 15) 16 + c & 15
 	andi.w	#15,d1
 	lsl.w	#4,d1
 	andi.w	#15,d2
 	or.w	d2,d1
 	moveq	#0,d0
-	move.b	(a0,d1.w),d0
-	add.w	d0,d0			; pair: 6 bytes, two u24 ids
-	move.w	d0,d1
+	move.b	(a0,d1.w),d0		; pair k
+	move.w	d0,-(a7)
+	lea	256(a0),a0
+	move.b	(a0,d1.w),d0		; its depth byte
+	move.w	d0,TA_LDB
+	move.w	(a7)+,d0
+	lea	256(a0),a0
+	move.w	(a0)+,d2		; m: pairs 0..m-1 differ by phase
+	move.w	d0,d1			; 3 k
 	add.w	d0,d0
 	add.w	d1,d0
-	lea	256(a0),a0
+	cmp.w	d2,d1
+	bcc.s	.p0			; k >= m: the same in both phases
 	tst.w	TA_PH
-	bne.s	.p1
-	move.l	(a0,d0.w),d0		; phase 0: the first 3 bytes
-	lsr.l	#8,d0
-	bra.s	.cm
-.p1:	move.l	2(a0,d0.w),d0		; phase 1: the last 3
-	andi.l	#$FFFFFF,d0
-.cm:	cmp.l	16(a1),d0
-	bne.s	.o
-.bl:	moveq	#-1,d0
+	bne.s	.rd			; phase 1: the k-th u24 of m
+.p0:	add.w	d2,d0			; phase 0: past the m phase-1 ids
+	add.w	d2,d0
+	add.w	d2,d0
+.rd:	adda.w	d0,a0			; (u24 at any address: by bytes)
+	moveq	#0,d0
+	move.b	(a0)+,d0
+	swap	d0
+	move.b	(a0)+,d1
+	lsl.w	#8,d1
+	move.b	(a0),d1
+	move.w	d1,d0
 .o:	rts
+.out:	; past the canvas of a zone that repeats (#308): its picture at
+	; atlas row % period rows, column % period columns
+	movea.l	16(a1),a0
+	tst.w	-8(a0)
+	beq.w	.bl
+	ext.l	d1
+	divs.w	-8(a0),d1
+	swap	d1
+	tst.w	d1
+	bpl.s	.r1
+	add.w	-8(a0),d1
+.r1:	move.w	d4,d2
+	add.w	10(a1),d2
+	ext.l	d2
+	divs.w	-6(a0),d2
+	swap	d2
+	tst.w	d2
+	bpl.s	.c1
+	add.w	-6(a0),d2
+.c1:	bsr.w	.in
+	move.w	#$FF,TA_LDB		; (nothing in front of anyone)
+	rts
+.bl:	; past the canvas, or a block not stored: the filler pattern (no
+	; pink void), tile (row % pr) pc + column % pc of the area's 2 x
+	; pr x pc (pr, pc at -4, -2 of the ids: 2 x 7 lattice, a
+	; building's 5 x 11 stars)
+	movea.l	16(a1),a0
+	move.w	d5,d1
+	add.w	8(a1),d1		; atlas row, column (either sign)
+	move.w	d4,d2
+	add.w	10(a1),d2
+	move.w	-4(a0),d0
+	mulu.w	#2000,d0
+	add.w	d0,d1
+	andi.l	#$FFFF,d1
+	divu.w	-4(a0),d1
+	swap	d1			; row % pr
+	mulu.w	-2(a0),d1
+	move.w	-2(a0),d0
+	mulu.w	#2000,d0
+	add.w	d0,d2
+	andi.l	#$FFFF,d2
+	divu.w	-2(a0),d2
+	swap	d2			; column % pc
+	add.w	d2,d1
+	tst.w	TA_PH
+	beq.s	.b0
+	move.w	-4(a0),d0
+	mulu.w	-2(a0),d0
+	add.w	d0,d1			; phase 1: pr * pc further
+.b0:	lsl.w	#2,d1
+	move.l	(a0,d1.w),d0
+	move.w	#$FF,TA_LDB		; (nothing in front of anyone)
+	rts
 
 ta_map6:	; d0 = ROM address -> a0 = where the CPU sees it (slot 6)
 	cmpi.l	#$300000,d0
@@ -6845,20 +8654,29 @@ ta_get:	; d0.l = tile id -> d0.w = its slot (uploaded), -1 none free
 	add.w	d0,d0
 	move.w	(a2,d0.w),d0
 	bra.s	.f
-.miss:	lea	TA_RC,a2		; a free slot from the hand on
-	move.w	TA_HAND,d0
+.miss:	lea	TA_RC,a2		; a free slot from the hand on (a tight
+	move.w	TA_HAND,d0		; scan: with the window full it walked
+	move.w	d0,d1			; most of the slots, a quarter of a big
+	add.w	d1,d1			; room's time, #308)
+	lea	(a2,d1.w),a0
 	move.w	#TA_N-1,d3
-.s:	move.w	d0,d1
-	add.w	d1,d1
-	tst.w	(a2,d1.w)
-	beq.s	.got
-	addq.w	#1,d0
-	cmpi.w	#TA_N,d0
-	bcs.s	.s1
-	moveq	#0,d0
-.s1:	dbra	d3,.s
-	moveq	#-1,d0
+	sub.w	d0,d3
+.s:	tst.w	(a0)+
+	dbeq	d3,.s
+	beq.s	.fnd
+	movea.l	a2,a0			; then from the start to the hand
+	move.w	d0,d3
+	subq.w	#1,d3
+	bmi.s	.none
+.s2:	tst.w	(a0)+
+	dbeq	d3,.s2
+	beq.s	.fnd
+.none:	moveq	#-1,d0
 	bra.s	.o
+.fnd:	move.l	a0,d0
+	sub.l	a2,d0
+	lsr.w	#1,d0
+	subq.w	#1,d0
 .got:	move.w	d0,d1
 	addq.w	#1,d1
 	cmpi.w	#TA_N,d1
@@ -6918,13 +8736,158 @@ ta_unlink:	; d0 = slot: out of its bucket (keeps d0, d2, d4)
 .o:	movem.l	(a7)+,d0/d2/d4
 	rts
 
-ta_up:	; slot d0 <- the 32 bytes of tile d4 (keeps d0)
-	movem.l	d0/d2,-(a7)
-	move.l	d4,d1
+ta_tget:	; d1.l = tile id, a2 = 32-byte buffer -> a0 = its 32 bytes
+	; (uses d1-d2): ids from ATL+714 on are half-width, 16 bytes at
+	; ATL+718 on, each pixel doubled here; from ATL+722 on: material
+	; noise, made here from the one field all materials share (#308)
+	cmp.l	ATL+734,d1		; a composite: ground + overlay
+	bcc.w	ta_comp
+	cmp.l	ATL+722,d1
+	bcc.s	.g
+	cmp.l	ATL+714,d1
+	bcc.s	.h
 	lsl.l	#5,d1
-	movea.l	TA_A,a1
-	add.l	12(a1),d1		; ROM address, in slot 7's window
-	move.l	d1,d2
+	movea.l	TA_A,a0
+	add.l	12(a0),d1		; ROM address, in slot 7's window
+	bra.w	ta_t7
+.h:	sub.l	ATL+714,d1
+	lsl.l	#4,d1
+	add.l	ATL+718,d1
+	bsr.w	ta_t7
+	move.l	a1,-(a7)
+	move.l	a2,-(a7)
+	move.l	a3,-(a7)
+	lea	ta_dbl(pc),a1		; even rows p p q q, odd rows p q p q
+	lea	512(a1),a3		; (a dither where the half pixels
+	moveq	#4-1,d2			; change: detail back, #308)
+.e:	moveq	#0,d1
+	move.b	(a0)+,d1
+	add.w	d1,d1
+	move.w	(a1,d1.w),(a2)+
+	moveq	#0,d1
+	move.b	(a0)+,d1
+	add.w	d1,d1
+	move.w	(a1,d1.w),(a2)+
+	moveq	#0,d1
+	move.b	(a0)+,d1
+	add.w	d1,d1
+	move.w	(a3,d1.w),(a2)+
+	moveq	#0,d1
+	move.b	(a0)+,d1
+	add.w	d1,d1
+	move.w	(a3,d1.w),(a2)+
+	dbra	d2,.e
+	movea.l	(a7)+,a3
+	movea.l	(a7)+,a0
+	movea.l	(a7)+,a1
+	rts
+.g:	sub.l	ATL+722,d1		; material 8 + variant
+ta_gen:	; d1 = material 8 + variant, a2 = buffer -> a0 = a2, its noise
+	movem.l	d0/d3-d6/a1-a3,-(a7)
+	moveq	#7,d2
+	and.w	d1,d2
+	lsr.l	#3,d1
+	lsl.l	#3,d1
+	movea.l	ATL+726,a1
+	adda.l	d1,a1			; c0 c1 c2 c3 t1 t2 t3 shift
+	sub.b	7(a1),d2		; field row (variant - shift) & 7
+	andi.w	#7,d2
+	lsl.w	#6,d2
+	movea.l	ATL+730,a0
+	adda.w	d2,a0
+	movea.l	a2,a3
+	move.b	4(a1),d3
+	move.b	5(a1),d4
+	move.b	6(a1),d5
+	moveq	#32-1,d6
+.gp:	bsr.s	.px			; left pixel
+	lsl.b	#4,d1
+	move.b	d1,d2
+	bsr.s	.px
+	or.b	d1,d2
+	move.b	d2,(a3)+
+	dbra	d6,.gp
+	movea.l	a2,a0
+	movem.l	(a7)+,d0/d3-d6/a1-a3
+	rts
+.px:	moveq	#0,d1			; colour of the next field byte
+	move.b	(a0)+,d0
+	cmp.b	d3,d0
+	bcs.s	.p
+	addq.w	#1,d1
+	cmp.b	d4,d0
+	bcs.s	.p
+	addq.w	#1,d1
+	cmp.b	d5,d0
+	bcs.s	.p
+	addq.w	#1,d1
+.p:	move.b	(a1,d1.w),d1
+	rts
+ta_comp:	; d1 = composite id: material noise, the object overlay over it
+	sub.l	ATL+734,d1		; overlay 128 + material
+	movem.l	d0/d3-d6/a1/a3,-(a7)
+	move.l	d1,d6
+	lsr.l	#7,d6			; d6 = overlay
+	andi.l	#127,d1
+	lsl.w	#3,d1
+	moveq	#7,d0			; variant: the overlay's low bits
+	and.w	d6,d0
+	or.w	d0,d1
+	bsr.w	ta_gen			; the ground into (a2)
+	move.l	d6,d0			; its group of 8: address
+	lsr.l	#3,d0
+	lsl.l	#2,d0
+	add.l	ATL+738,d0
+	bsr.w	ta_map6
+	move.l	(a0),d1
+	bsr.w	ta_t7			; a0 = the group (one bank)
+	lea	ta_pop(pc),a1
+	moveq	#7,d5
+	and.w	d6,d5
+	bra.s	.sk1
+.sk:	moveq	#0,d3			; skip one: 8 mask bytes + pixels
+	moveq	#8-1,d4
+.sc:	moveq	#0,d0
+	move.b	(a0)+,d0
+	add.b	(a1,d0.w),d3
+	dbra	d4,.sc
+	addq.w	#1,d3
+	lsr.w	#1,d3
+	adda.w	d3,a0
+.sk1:	dbra	d5,.sk
+	lea	8(a0),a1		; a1 = its pixels, 2 a byte
+	movea.l	a2,a3
+	moveq	#0,d5			; nibble: 0 high next
+	moveq	#8-1,d6
+.mb:	move.b	(a0)+,d3
+	moveq	#4-1,d4
+.pb:	add.b	d3,d3
+	bcc.s	.h0
+	bsr.s	.nib
+	lsl.b	#4,d0
+	andi.b	#$0F,(a3)
+	or.b	d0,(a3)
+.h0:	add.b	d3,d3
+	bcc.s	.l0
+	bsr.s	.nib
+	andi.b	#$F0,(a3)
+	or.b	d0,(a3)
+.l0:	addq.l	#1,a3
+	dbra	d4,.pb
+	dbra	d6,.mb
+	movea.l	a2,a0
+	movem.l	(a7)+,d0/d3-d6/a1/a3
+	rts
+.nib:	move.b	(a1),d0
+	not.b	d5
+	beq.s	.lo
+	lsr.b	#4,d0
+	rts
+.lo:	andi.b	#$0F,d0
+	addq.l	#1,a1
+	rts
+
+ta_t7:	move.l	d1,d2			; d1 = ROM address -> a0 (slot 7)
 	swap	d2
 	lsr.w	#3,d2
 	cmp.w	TA_B7,d2
@@ -6934,6 +8897,13 @@ ta_up:	; slot d0 <- the 32 bytes of tile d4 (keeps d0)
 .s:	andi.l	#$7FFFF,d1
 	addi.l	#$380000,d1
 	movea.l	d1,a0
+	rts
+
+ta_up:	; slot d0 <- the 32 bytes of tile d4 (keeps d0)
+	movem.l	d0/d2/a2,-(a7)
+	move.l	d4,d1
+	lea	TD_HB1,a2
+	bsr.w	ta_tget
 	bsr.w	ta_vt
 	lsl.w	#5,d0
 	move.w	sr,-(a7)
@@ -6949,7 +8919,60 @@ ta_up:	; slot d0 <- the 32 bytes of tile d4 (keeps d0)
 	move.l	(a0)+,(a1)
 	move.l	(a0)+,(a1)
 	move.w	(a7)+,sr
-	movem.l	(a7)+,d0/d2
+	movem.l	(a7)+,d0/d2/a2
 	rts
+
+ta_pop:	; bits set per byte
+	dc.b	0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4
+	dc.b	1,2,2,3,2,3,3,4,2,3,3,4,3,4,4,5
+	dc.b	1,2,2,3,2,3,3,4,2,3,3,4,3,4,4,5
+	dc.b	2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6
+	dc.b	1,2,2,3,2,3,3,4,2,3,3,4,3,4,4,5
+	dc.b	2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6
+	dc.b	2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6
+	dc.b	3,4,4,5,4,5,5,6,4,5,5,6,5,6,6,7
+	dc.b	1,2,2,3,2,3,3,4,2,3,3,4,3,4,4,5
+	dc.b	2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6
+	dc.b	2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6
+	dc.b	3,4,4,5,4,5,5,6,4,5,5,6,5,6,6,7
+	dc.b	2,3,3,4,3,4,4,5,3,4,4,5,4,5,5,6
+	dc.b	3,4,4,5,4,5,5,6,4,5,5,6,5,6,6,7
+	dc.b	3,4,4,5,4,5,5,6,4,5,5,6,5,6,6,7
+	dc.b	4,5,5,6,5,6,6,7,5,6,6,7,6,7,7,8
+
+ta_dbl:	; byte -> word, each pixel doubled
+	dc.w	$0000,$0011,$0022,$0033,$0044,$0055,$0066,$0077,$0088,$0099,$00AA,$00BB,$00CC,$00DD,$00EE,$00FF
+	dc.w	$1100,$1111,$1122,$1133,$1144,$1155,$1166,$1177,$1188,$1199,$11AA,$11BB,$11CC,$11DD,$11EE,$11FF
+	dc.w	$2200,$2211,$2222,$2233,$2244,$2255,$2266,$2277,$2288,$2299,$22AA,$22BB,$22CC,$22DD,$22EE,$22FF
+	dc.w	$3300,$3311,$3322,$3333,$3344,$3355,$3366,$3377,$3388,$3399,$33AA,$33BB,$33CC,$33DD,$33EE,$33FF
+	dc.w	$4400,$4411,$4422,$4433,$4444,$4455,$4466,$4477,$4488,$4499,$44AA,$44BB,$44CC,$44DD,$44EE,$44FF
+	dc.w	$5500,$5511,$5522,$5533,$5544,$5555,$5566,$5577,$5588,$5599,$55AA,$55BB,$55CC,$55DD,$55EE,$55FF
+	dc.w	$6600,$6611,$6622,$6633,$6644,$6655,$6666,$6677,$6688,$6699,$66AA,$66BB,$66CC,$66DD,$66EE,$66FF
+	dc.w	$7700,$7711,$7722,$7733,$7744,$7755,$7766,$7777,$7788,$7799,$77AA,$77BB,$77CC,$77DD,$77EE,$77FF
+	dc.w	$8800,$8811,$8822,$8833,$8844,$8855,$8866,$8877,$8888,$8899,$88AA,$88BB,$88CC,$88DD,$88EE,$88FF
+	dc.w	$9900,$9911,$9922,$9933,$9944,$9955,$9966,$9977,$9988,$9999,$99AA,$99BB,$99CC,$99DD,$99EE,$99FF
+	dc.w	$AA00,$AA11,$AA22,$AA33,$AA44,$AA55,$AA66,$AA77,$AA88,$AA99,$AAAA,$AABB,$AACC,$AADD,$AAEE,$AAFF
+	dc.w	$BB00,$BB11,$BB22,$BB33,$BB44,$BB55,$BB66,$BB77,$BB88,$BB99,$BBAA,$BBBB,$BBCC,$BBDD,$BBEE,$BBFF
+	dc.w	$CC00,$CC11,$CC22,$CC33,$CC44,$CC55,$CC66,$CC77,$CC88,$CC99,$CCAA,$CCBB,$CCCC,$CCDD,$CCEE,$CCFF
+	dc.w	$DD00,$DD11,$DD22,$DD33,$DD44,$DD55,$DD66,$DD77,$DD88,$DD99,$DDAA,$DDBB,$DDCC,$DDDD,$DDEE,$DDFF
+	dc.w	$EE00,$EE11,$EE22,$EE33,$EE44,$EE55,$EE66,$EE77,$EE88,$EE99,$EEAA,$EEBB,$EECC,$EEDD,$EEEE,$EEFF
+	dc.w	$FF00,$FF11,$FF22,$FF33,$FF44,$FF55,$FF66,$FF77,$FF88,$FF99,$FFAA,$FFBB,$FFCC,$FFDD,$FFEE,$FFFF
+ta_dbl2:	; odd rows: p q p q
+	dc.w	$0000,$0101,$0202,$0303,$0404,$0505,$0606,$0707,$0808,$0909,$0A0A,$0B0B,$0C0C,$0D0D,$0E0E,$0F0F
+	dc.w	$1010,$1111,$1212,$1313,$1414,$1515,$1616,$1717,$1818,$1919,$1A1A,$1B1B,$1C1C,$1D1D,$1E1E,$1F1F
+	dc.w	$2020,$2121,$2222,$2323,$2424,$2525,$2626,$2727,$2828,$2929,$2A2A,$2B2B,$2C2C,$2D2D,$2E2E,$2F2F
+	dc.w	$3030,$3131,$3232,$3333,$3434,$3535,$3636,$3737,$3838,$3939,$3A3A,$3B3B,$3C3C,$3D3D,$3E3E,$3F3F
+	dc.w	$4040,$4141,$4242,$4343,$4444,$4545,$4646,$4747,$4848,$4949,$4A4A,$4B4B,$4C4C,$4D4D,$4E4E,$4F4F
+	dc.w	$5050,$5151,$5252,$5353,$5454,$5555,$5656,$5757,$5858,$5959,$5A5A,$5B5B,$5C5C,$5D5D,$5E5E,$5F5F
+	dc.w	$6060,$6161,$6262,$6363,$6464,$6565,$6666,$6767,$6868,$6969,$6A6A,$6B6B,$6C6C,$6D6D,$6E6E,$6F6F
+	dc.w	$7070,$7171,$7272,$7373,$7474,$7575,$7676,$7777,$7878,$7979,$7A7A,$7B7B,$7C7C,$7D7D,$7E7E,$7F7F
+	dc.w	$8080,$8181,$8282,$8383,$8484,$8585,$8686,$8787,$8888,$8989,$8A8A,$8B8B,$8C8C,$8D8D,$8E8E,$8F8F
+	dc.w	$9090,$9191,$9292,$9393,$9494,$9595,$9696,$9797,$9898,$9999,$9A9A,$9B9B,$9C9C,$9D9D,$9E9E,$9F9F
+	dc.w	$A0A0,$A1A1,$A2A2,$A3A3,$A4A4,$A5A5,$A6A6,$A7A7,$A8A8,$A9A9,$AAAA,$ABAB,$ACAC,$ADAD,$AEAE,$AFAF
+	dc.w	$B0B0,$B1B1,$B2B2,$B3B3,$B4B4,$B5B5,$B6B6,$B7B7,$B8B8,$B9B9,$BABA,$BBBB,$BCBC,$BDBD,$BEBE,$BFBF
+	dc.w	$C0C0,$C1C1,$C2C2,$C3C3,$C4C4,$C5C5,$C6C6,$C7C7,$C8C8,$C9C9,$CACA,$CBCB,$CCCC,$CDCD,$CECE,$CFCF
+	dc.w	$D0D0,$D1D1,$D2D2,$D3D3,$D4D4,$D5D5,$D6D6,$D7D7,$D8D8,$D9D9,$DADA,$DBDB,$DCDC,$DDDD,$DEDE,$DFDF
+	dc.w	$E0E0,$E1E1,$E2E2,$E3E3,$E4E4,$E5E5,$E6E6,$E7E7,$E8E8,$E9E9,$EAEA,$EBEB,$ECEC,$EDED,$EEEE,$EFEF
+	dc.w	$F0F0,$F1F1,$F2F2,$F3F3,$F4F4,$F5F5,$F6F6,$F7F7,$F8F8,$F9F9,$FAFA,$FBFB,$FCFC,$FDFD,$FEFE,$FFFF
 ta_end:
 	endif
