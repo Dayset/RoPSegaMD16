@@ -14,6 +14,10 @@ VG&CE (6/10) and Mean Machines (41%) scores captured. §4
 remains a **draft proposal — still NOT applied to
 docs/overview.md**.
 
+Update 2026-12-01: §4 **APPLIED to docs/overview.md** (expanded
+version — see the note at §4). The 2026-11-30 "still NOT applied"
+line below is the state as of that date.
+
 Update 2026-11-30: the last two secondary-source-only scores
 are now **scan-verified against the actual magazines** (§1b,
 §1c). VG&CE's Overall **6** and Mean Machines' Overall
@@ -196,7 +200,15 @@ street date. No winner picked (per #034's instruction).
 - "~50,000 units" circulates in community posts — **unverified,
   do not cite** (noted in sources.md).
 
-## 4. PROPOSED reception section for docs/overview.md (not applied)
+## 4. Reception section for docs/overview.md — APPLIED 2026-12-01
+
+Applied to `docs/overview.md` as a new "Reception & release
+history" section on 2026-12-01. The applied text is an expansion
+of the draft below, not a verbatim paste: the draft named only
+GamePro and MegaTech, so the applied version adds VG&CE 6/10 and
+Mean Machines 41% (both scan-verified 2026-11-30), the Sega-16
+retrospective, and the sales caveats (§3). The draft is kept
+below as the proposal it was.
 
 > ### Reception (proposed, #036)
 > Rings of Power shipped for Genesis in early 1992 (ROM header

@@ -66,3 +66,24 @@ open
   - Sales/publishing facts recorded with sources — **met as recorded** (unchanged this session): the "best-selling used Genesis game" claim is recorded as single-source (Rubin) with no second source found, as the acceptance item allows; the ~50,000-units figure remains flagged unverified.
   - Reception section drafted as a proposal, not applied — **met**: reception.md §4 is that draft; it has not been applied to `docs/overview.md`.
 - **Status: still open — not marked done by this session.** Every acceptance item now appears met on the evidence above, but closure is left to the parent/owner review, consistent with how previous sessions on this issue recorded their work. Remaining gaps: none for the review scores; the standing, by-design open records are the unresolved 1991-vs-1992.JAN release-date tension and the single-source status of the "best-selling used game" claim.
+
+## Update 2026-12-01
+
+- **§4 APPLIED to docs/overview.md.** The reception section is now
+  live in the overview as "Reception & release history (#036)",
+  placed before "Open questions". It is an expansion of the §4
+  draft, not a verbatim paste: the draft named only GamePro and
+  MegaTech, so the applied version adds VG&CE 6/10 and Mean
+  Machines 41% (both scan-verified 2026-11-30), the Sega-16 4/10
+  retrospective (kept separate), and the §3 sales caveats
+  (single-source Rubin claim; ~50,000 units unverified, do not
+  cite). All four contemporary scores in the applied section were
+  cross-checked against reception.md §1/§1a–§1c before applying.
+  `docs/research/reception.md` now records §4 as applied, with
+  the original draft kept below it as the proposal it was.
+- **Files changed (uncommitted in the working tree):**
+  `docs/overview.md`, `docs/research/reception.md`, this issue
+  file. No ROM, code, or build files touched; no rebuild
+  verification needed for a docs-only change. Commit/push/PR is
+  for the parent step — PR #1 is merged, so this belongs on a new
+  branch, not on agent/all-open-issues.
