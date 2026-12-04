@@ -22,6 +22,14 @@ search results, full read still owed. Dead links are findings.
 | RetroMania — Rings of Power page | crawled 2026‑11 | Lists "Game manual: Rings_Of_Power_-_Genesis_-_Manual.pdf" — corroborates that a manual scan circulates — https://retromania.gg/index.php/games/genesis/rings-of-power | background (corroboration) |
 | YouTube — "Best Video Games of 1991" playlist | current | Entry 67 "Rings of Power Tutorial [Genesis, 1991]" and entry 68 "RPG Quest #62: Rings of Power (Genesis) Part 1" (RPG Quest = series attempting to beat every English console RPG) — https://www.youtube.com/playlist?list=PL2tKc9KSoR_3k2cOkMbNIvP3FnS5OnG5V | background (visual reference for areas the RE hasn't reached) |
 | segagames.online — Rings of Power page | current | Embeds a YouTube playthrough (https://www.youtube.com/embed/8fjTHAd2wYs) — https://segagames.online/strategy/rings-of-power.html | background (visual reference only) |
+| YouTube — Landail, "RPG Quest #62: Rings of Power (Genesis)" | series running since 2016; checked 2026‑11‑30 | RPG Quest is Landail's project to beat every English RPG released on consoles, in order (channel https://www.youtube.com/channel/UCrlBgVSAJP3MqegLG4K97YA; channel description states the premise verbatim). Game #62 is Rings of Power, a multi-part commented playthrough; Part 1 is catalogued as entry 68 of the "Best Video Games of 1991" playlist (row above). The series' format is completing each game before moving on, and it is now past #530 — so #62 is a completed full-game run; the exact part count for #62 was not pinned from primary pages in this pass | background (visual reference; full-game run) |
+| YouTube — independent longplays / playthroughs (NOT World of Longplays) | checked 2026‑11‑30 on YouTube's own search results ("Rings of Power" Mega Drive longplay) | Complete independent runs of the game exist: **Mikebloke** — "Rings of Power (Mega Drive)" Parts 1–10, Part 10 titled "(Final)" (~2017, complete playthrough); **Endara Gaming** — "Rings of Power (Genesis) \| Longplay" series including Part 1, Part 2 and a "Final Part" (~2023, complete); **Ukionik** — "Rings of Power Sega Genesis Longplay" 4K 60 FPS in 3 parts, Parts 1/3–3/3 (2025, complete); **Pig Goes Moo Productions** — single-video "Rings of Power LongPlay Sega Genesis Mega Drive" (~2018); **GeekVerse Podcast Network** — 8-part playthrough, ≈12 h total, completed Oct 2022 (per PopDex's index of the channel's output); **The Phenomenal Sir** — "Rings of Power By the Book (Long Play)" series, from Pt. 1 (~2021). Further LP series are indexed by Let's Play Index (Willy Wonka, ~59 parts, 2013; FatherStack, 10+ episodes, 2018; Phillip Plays, 8+ parts, 2024). None of these is a World of Longplays production | background (visual reference) |
+| speedrun.com — Rings of Power | opened 2026‑11‑30 | A speedrun.com game page EXISTS — https://www.speedrun.com/rings_of_power?h=Any-console&x=7kjp45zk-e8m5o9en.p12pg3vq — game listed as (1991), Genesis; stats: 10 runs, 3 players, 4 followers; super moderator Anko. Two categories: **Any%** and **Any% No Teleport**. Category rules (per the site's rules text): timing starts when the game world loads (7.4 s after selecting "Start") and ends after defeating Darius, when Buc flies to Nexus; Any% expressly allows the pad‑2 A+C+Start map teleport — the fan teleport cheat this repo verified in #021 — while No Teleport prohibits controller‑2 teleportation; in-game saves and console reset are allowed. Records: Any% WR **Anko — 49m 12s** (Fusion emulator, run dated 2023‑11‑30; video "'Rings of Power': 'Any%' speedrun in 49:12 [WR]", https://youtu.be/v2aiChZs9qE); Any% 2nd DrakeTheWise 59m 23s (Fusion); Any% No Teleport: Anko 1:04:27 (Fusion, 2018) and The_Phenomenal_Sir 2:28:25 (Steam). Anko's earlier Any% run video (1:04:34, no commentary, ends by showing the intro Easter egg) is at https://www.youtube.com/watch?v=nniaNJjCoUg. No published TAS exists — TASVideos carries only a bounty request for a sub‑55‑minute Genesis any% TAS | **usable — speedruns exist and are catalogued; the Any% teleport rule independently confirms the #021 cheat finding** |
+| gamecompanies.com — Rings of Power | current | "First released on 31 December, 1991" | background (release-date data point — see below; Dec 31 is a conventional placeholder date) |
+| VGFacts — Rings of Power | current | Release listed as December 31, 1991 — https://www.vgfacts.com/game/ringsofpower/ | background (same placeholder-date caveat) |
+| Pixelation forum — "Rings of Power (Genesis/Megadrive) World Map quest" (Helm) | thread from 2009 (OP last edited 2009‑09‑23); opened 2026‑11‑30 | Helm's thread (General Discussion board, read 23,215 times): he wanted a pixel-perfect full world map of the game's seamless world and asked for Genesis map-dumping help; a friend (Dai) dumped the map data and the stitched full overworld map was posted and discussed in-thread. This is the world-map work the Genesis Temple article credits ("the great people on the Pixelation forum (Helm above all)"), and that article's thanks link points to pixelation.org — https://pixelation.org/index.php?topic=9235.0 | **usable — thread FOUND (2026‑11‑30); closes the Pixelation item** |
+| World of Longplays (longplays.org) — "Remaining official Genesis/Mega Drive games" forum thread | posted 2025‑01‑26 by admin KAGE-008, last edited 2026‑11‑03; opened 2026‑11‑30 | The site's own tracker of official Genesis/Mega Drive games **not yet longplayed** explicitly lists "Rings of Power" among the remaining games — i.e. no World of Longplays longplay of the game exists. Searches of longplays.org and the World of Longplays YouTube channel surfaced no longplay page or video for the game (only a Crash Bandicoot 3 level named "Rings of Power", unrelated). **Scope note: this negative is about the World of Longplays organisation only — independent YouTube longplays/playthroughs and speedruns of the game DO exist (see the Landail, independent-longplays and speedrun.com rows below)** — https://longplays.org/infusions/forum/viewthread.php?thread_id=15274&pid=41596 | **checked — no WoL entry exists as of 2026‑11‑30 (negative finding, from the site's own list); closes the World of Longplays item** |
+| Hardcore Gaming 101 | checked 2026‑11‑30 | **No HG101 article or entry on the game exists.** Domain-restricted searches (`site:hardcoregaming101.net "Rings of Power"` and variants) return only incidental mentions: one passing line in the Crash Bandicoot article ("formerly known for … *Rings of Power*, forever immortalized as 'that game where you can make the woman in the intro show her breasts'" — verified by opening the article) and a Tolkien-lore use of the phrase on an old Castlevania mythology mirror page. HG101's alphabetical article index was also consulted (G–K pages read live; the letter-R filter could not be rendered on 2026‑11‑30 because the site was mid server-migration and returned a maintenance page) | **checked — no HG101 entry exists as of 2026‑11‑30 (negative finding); closes the HG101 item** |
 | gamecompanies.com — Rings of Power | current | "First released on 31 December, 1991" | background (release-date data point — see below; Dec 31 is a conventional placeholder date) |
 | VGFacts — Rings of Power | current | Release listed as December 31, 1991 — https://www.vgfacts.com/game/ringsofpower/ | background (same placeholder-date caveat) |
 
@@ -29,6 +37,14 @@ search results, full read still owed. Dead links are findings.
 
 Updated 2026-11-09 (continuation session) — searches re-run for
 every item below; status changes from the first session noted.
+A further pass on 2026-11-30 closed the last three open items
+(Hardcore Gaming 101, the Pixelation/Helm thread, and World of
+Longplays) — see the RESOLVED notes in the bullets below and
+the new table rows above. A correction pass later the same
+day (prompted by the user) catalogued the independent YouTube
+longplays and the speedrun.com leaderboards that exist
+outside the World of Longplays organisation — see the
+CORRECTION note in the YouTube-longplays bullet below.
 
 - **Sega-16** — FOUND and read (see table): review of
   2011‑04‑25, score 4/10, "Released: 1991". Was OPEN, now
@@ -43,6 +59,25 @@ every item below; status changes from the first session noted.
   surface** in dedicated searches — recorded as not surfaced,
   still OPEN for that specific source; the item's visual-
   reference purpose is served by the YouTube finds.
+  **RESOLVED 2026‑11‑30:** no World of Longplays longplay of
+  the game exists — longplays.org's own "Remaining official
+  Genesis/Mega Drive games" tracker (admin KAGE-008, last
+  edited 2026‑11‑03, opened and read in full) explicitly lists
+  Rings of Power among the games **not yet longplayed** (see
+  table). **Closed as a negative finding.**
+  **CORRECTION 2026‑11‑30 (later):** that negative is about
+  the World of Longplays *organisation* only. Independent
+  YouTube longplays/playthroughs of the game DO exist and are
+  now catalogued in the table (Landail's RPG Quest #62;
+  Mikebloke's complete 10-part run; Endara Gaming's longplay
+  series; Ukionik's 3-part 4K longplay; Pig Goes Moo
+  Productions; GeekVerse Podcast Network's 8-part
+  playthrough), and so do speedruns — speedrun.com has a
+  Rings of Power page with Any% and Any% No Teleport
+  leaderboards (WR 49m 12s by Anko). Any earlier phrasing
+  that read as "no longplays exist" was wrong; the precise
+  statement is: WoL-the-organisation has none, independents
+  do.
 - **Pixelation forum world-map thread (Helm)** — the thread
   itself did NOT surface in searches ("Pixelation forum Rings
   of Power world map Helm", "wayofthepixel.net Rings of Power
@@ -58,6 +93,17 @@ every item below; status changes from the first session noted.
   the same article: NTSC copies bundled a walkthrough in the
   manual's appendix; the author published a walkthrough with
   manual scans in 2004.)
+  **RESOLVED 2026‑11‑30: the thread is FOUND** —
+  https://pixelation.org/index.php?topic=9235.0, "Rings of
+  Power (Genesis/Megadrive) World Map quest" (General
+  Discussion; OP last edited by Helm 2009‑09‑23; read 23,215
+  times). Opened and read: Helm asked for map-dumping help to
+  build a pixel-perfect full world map; Dai dumped the map
+  data and the stitched overworld map was posted/discussed
+  in-thread. Route in: the Genesis Temple article's thanks
+  section links "Pixelation" to pixelation.org, and the thread
+  is live on the current forum. **Closed — usable (see
+  table).**
 - **Hardcore Gaming 101** — searched again ("Hardcore Gaming
   101 Rings of Power Sega Genesis", `"hardcoregaming101" Rings
   of Power`, plus a podcast/ranking query): **no HG101 article
@@ -66,6 +112,21 @@ every item below; status changes from the first session noted.
   included a small feature on nudity in early video games —
   not a Rings of Power article. Recorded honestly as not
   found. **OPEN.**
+  **RESOLVED 2026‑11‑30: no HG101 entry exists.** Re-checked
+  with domain-restricted searches
+  (`site:hardcoregaming101.net "Rings of Power"`, plus
+  name/domain variants): the only hits are incidental mentions
+  — one passing line in the Crash Bandicoot article (opened
+  and verified: RoP named only as a former Naughty Dog title
+  "forever immortalized" by the intro Easter egg) and a
+  Tolkien-lore use of the phrase on an old Castlevania
+  mythology mirror page. HG101's alphabetical article index
+  was also consulted (G–K pages read live 2026‑11‑30; the
+  letter-R filter returned the site's server-migration
+  maintenance page that day, so the R page itself could not
+  be rendered). **Closed as a negative finding: no HG101
+  article/entry on Rings of Power exists as of 2026‑11‑30
+  (see table).**
 - **eeggs.com** — the intro easter egg is corroborated by
   MobyGames + DualShockers (existence noted, per the issue no
   detail needed). eeggs itself not fetched. Partially checked.

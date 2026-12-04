@@ -694,6 +694,18 @@ mod 0, no merchant):
   chosen via `$2CC62(leader, $FFBB6F, $FFBB72+1)`; if result < 2 → exit
   (`0x1FC74`).
 - **Bribe / attitude:** attitude lives in merchant `+0x22` and enters
+  the price formula. The Bribe action is **located** (#021,
+  `docs/logic-audit.md` §7.1 + §24): executor case
+  `0x20466–0x204C6` in `$1F296`, exactly −10 gold, effect via
+  `$298D2($2A22A(leader, 0), 8)`; the attitude write itself is in
+  `$2CE74` at `0x02CF00` — `attitude = clamp(attitude + delta,
+  −100, +100)`, where `delta` is a per-NPC dialogue-data operand.
+  There is **no success roll**: Bribe cannot fail by chance
+  (§24). Merchant attitude levels (WORSHIPFUL…VIOLENT) are
+  player-observed only.
+
+  [Main-line trace of the same Bribe mechanism (2026-11-10/11) follows — the two lines agree on the write site (0x02CF00 in $2CE74), the clamp formula and the record deltas (50/99/15); they disagree on how $331A4 scoring selects among records for a typical merchant. Both statements kept — see docs/reconciliation-2026-12-01.md.]
+
   the price formula. **Attitude repair is LOCATED (2026-11-10)
   [static]:** the persistent attitude table is `$FF00C0` (36 words,
   indices 0–35, one per merchant identity, each in [−100, +100],
@@ -1707,6 +1719,16 @@ Combat message strings (`0x295C8`–`0x29603`): "Enemy" / " lost " / " got
    Leads: decoder `0xE3B4`/`0xE412`, tables `$433C0`–`$436E0`, decoded
    map `$FF1EC0`, location code `$FF0E92`, `$2BBD2` codes `0x380`/`0x381`.
    The guide's rates are the verification target. (#020.)
+3. **Bribe (10 gold) / attitude repair** — LOCATED (#021,
+   `docs/logic-audit.md` §7.1 + §24): executor case
+   `0x20466–0x204C6`; attitude write in `$2CE74` at `0x02CF00`,
+   `clamp(attitude + delta, −100, +100)` with a per-NPC data
+   delta; no success roll exists.
+4. **Gems sell price 428** — impossible under `$2EA92` (§3.5). Guide
+   wrong, or a different sell path. (#021.)
+
+   [Main-line version of items 3–4 (2026-11-10) follows — it RESOLVES the Gems-428 item live, where the branch line's list above still records it as impossible; and its Bribe selection model differs from §24/§25 as noted in §3.6. Both kept — see docs/reconciliation-2026-12-01.md.]
+
 3. **Bribe (10 gold)** — **LOCATED (2026-11-10) [static]:** the
    merchant-submenu verb "Bribe" (ROM `0xCD38C`), C 25, handler
    `$020466`: checks gold ≥ 10, deducts 10 gold via `$2BBD2(char,

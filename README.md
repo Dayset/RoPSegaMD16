@@ -5,19 +5,15 @@ USA/Europe, 1992, Naughty Dog — GM T-50176).
 
 ## Demos
 
-Top-down view — the big world rendered flat from above instead of the original isometric diamond (`make rom FEATURES=topdown`).
+Smooth isometric view — the fullscreen 10 MB build, Buc walking the Academy area (`make rom FEATURES=topdown --size 10m`).
 
-https://github.com/user-attachments/assets/0e6cd230-5f4d-49f0-827a-ea66a068913a
+https://github.com/user-attachments/assets/d89034d2-e3eb-4143-81ea-79d7a7bd4380
 
-*Dragon flight, original isometric (left) vs top-down (right) — desert, forest, ocean, snow, 60 s*
+*Academy approach — harbour, docks and town square past the Academy, 10 s*
 
-https://github.com/user-attachments/assets/c058afae-c12a-4d16-862c-2e835217af0d
+https://github.com/user-attachments/assets/06570b05-c37a-4847-85e4-8c290eb4fa51
 
-*Top-down walk, green overworld, 20 s*
-
-https://github.com/user-attachments/assets/3f67e769-b9f9-4046-8bfe-4742a22ff362
-
-*Top-down walk, dark terrain to river bridge, 50 s*
+*Academy classroom (dest 156), 10 s — empty of NPCs: the warp in bypasses the real entry, so Thalmus and the five students never spawn*
 
 Repo: https://github.com/Dayset/RoPSegaMD16
 
