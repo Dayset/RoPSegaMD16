@@ -15,7 +15,7 @@ Issues live in `issues/` — one file each. Update both together.
 | 3 | Graphics & audio pipeline | VDP, tiles, sprites, palettes, compression, Z80 sound | 🟡 in progress (7/8 done; #037's fix not accepted — see below; images/maps/audio follow-ups done 2026-11-10) |
 | 4 | Mods | A few chosen changes, each as a tested patch | 🟡 in progress (first patches shipped: music-off + smooth-move 2026-11-09; #022 target still TBD) |
 | 5 | Tribute remake (Esenthel/Titan) | Recreate the same environment in a modern 3D engine — RE docs as spec, classic-isometric vs modern-3D, old vs new combat | ⏸️ on hold (Dayset's call 2026-11-09; issues #023–#031 open) |
-| 6 | Research & history | Fansites, translations, interviews, reception — the reference database | 🟡 in progress (issues #032–#036 open, all ready to start) |
+| 6 | Research & history | Fansites, translations, interviews, reception — the reference database | 🟡 in progress (#032 and #036 done 2026-11-30; #034 and #035 acceptance complete, issue files still open; #033 substantially complete — maze GIF + tradinginv.htm remain) |
 
 ## Milestones
 
@@ -69,10 +69,10 @@ Issues live in `issues/` — one file each. Update both together.
 | #030 | 5 | Audio (music & SFX in the tribute) | ⬜ not started | M7 |
 | #031 | 5 | Save system (modern saves for the tribute) | ⬜ not started | M7 |
 | #032 | 6 | Catalogue rings-of-power.ru (Russian fan site) | ✅ done 2026-11-30 (live-site re-verification: all 21 downloadable files enumerated — 4 on /files/ + 17 MP3s with filenames/URLs/sizes; Bribe lead corrected to live-verified per logic-audit §7.1/§12.10) | Research |
-| #033 | 6 | Read the remaining ringsofpower.co.uk pages | ⬜ not started | Research |
-| #034 | 6 | Find more fansites & history sources | ⬜ not started | Research |
-| #035 | 6 | Russian 2012 translation: technical notes | ⬜ not started | Research |
-| #036 | 6 | Reception & release history (reviews, dates, sales) | ⬜ not started | Research |
+| #033 | 6 | Read the remaining ringsofpower.co.uk pages | 🟡 in progress (29 of 31 HTML pages read in full 2026-11-09; maze GIF untranscribed — genuine dead end, needs a human download — and tradinginv.htm has no readable Wayback capture) | Research |
+| #034 | 6 | Find more fansites & history sources | 🟡 in progress (every named source checked; eeggs.com confirmed 2026-12-02, no leftovers remain; issue file still open pending owner review) | Research |
+| #035 | 6 | Russian 2012 translation: technical notes | 🟡 in progress (all four acceptance items met 2026-11-30 from the release's own builds — Money/Easy/Ero identified; romhacking.ru release page itself still unfound; issue file still open pending owner review) | Research |
+| #036 | 6 | Reception & release history (reviews, dates, sales) | ✅ done 2026-11-30 (all four contemporary reviews scan-verified; reception section applied to docs/overview.md on PR #310, 2026-12-01) | Research |
 | #037 | 3 | Original-engine rendering fix: multilevel lag + smooth tile movement | 🟡 in progress (smooth-motion patch shipped + verified by measurement, but initial fix not accepted by Dayset 2026-11-10 — map teleported, no sub-cell movement at all; framerate/sub-cell investigation with Claude stalled, Dayset asking Claude to clarify; multilevel design-only) | M3 |
 
 ## Done so far (2026-11-09)
@@ -111,7 +111,7 @@ Issues live in `issues/` — one file each. Update both together.
 1. Dayset picks the first mod target for #022 — difficulty, a spell, dialogue, or a fix.
 2. ~~PR #35 (Claude's bit-ops + jump-table dispatch, `gh-12` branch `abfbcd9`) needs a rebase onto current main before it can merge — it would remove the last 102 `dc.w` fallbacks.~~ Closed 2026-11-10, unmerged — its content landed via `fe29602` and the fallbacks are already gone (coverage raw=0); nothing pending.
 3. #009 carve (`0x000200–0x00FFFF`) is Claude's; the other carve regions (#10–#13) and the symbol database (M11) are open.
-4. Tribute remake (Epic 5, M7) is **on hold** by Dayset's call — do not resume it. Research (Epic 6) — #032–#036 are all junior-agent-ready now. **M3 is complete** (#004–#006, #015–#018, #037 all done; images/maps/audio follow-ups done 2026-11-10).
+4. Tribute remake (Epic 5, M7) is **on hold** by Dayset's call — do not resume it. Research (Epic 6) — #032 and #036 done 2026-11-30, #034 and #035 acceptance complete (issue files still open pending owner review), #033 substantially complete (maze GIF + tradinginv.htm remain). **M3 is complete except #037**, whose fix was not accepted (see issue); images/maps/audio follow-ups done 2026-11-10.
 
 ## Reconciliation 2026-12-01 — agent/all-open-issues line entries (2026-11-30)
 
