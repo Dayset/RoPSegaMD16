@@ -30,8 +30,8 @@ Issues live in `issues/` — one file each. Update both together.
 | M7 | Tribute remake in Esenthel/Titan (classic + modern, old + new combat) | ⏸️ on hold (Dayset's call 2026-11-09) |
 | M8 | Full disassembly | 🟡 in progress (446 functions mapped; ~80–100 traced in detail; ~350 KB of ROM data unproven) |
 | M9 | Shiftable build | ⬜ not started |
-| M10 | Asset round-trip | 🟡 in progress (tiles, sprites, maps, chunks rendered from ROM 2026-11-10; edit → rebuild round-trip not done) |
-| M11 | Naming & symbol database | 🟡 in progress (5,017 labels in `disasm/src/rop.s`; 80 of 446 routines named — 18% — on `gh-11-routine-names` (rebased onto main, 2026-11-10; gate PASS, raw=0, 80 names each defined once; `disasm/names.txt`, names used only where a doc states the routine's role); RAM/hardware naming open) |
+| M10 | Asset round-trip | ✅ done 2026-11-23 (#285, commit `00ab249`) — `make roundtrip` 4/4 classes pass: lzss 404/404, text 1184/1184, assets 400/400, song 19/19 |
+| M11 | Naming & symbol database | 🟡 in progress (446 of 446 routines named — 100%, 0 tier-0 — on main; last tier-0 named 2026-11-11 in `2c27c2c`; RAM/hardware naming open) |
 
 ## Issue board
 
@@ -110,7 +110,7 @@ Issues live in `issues/` — one file each. Update both together.
 
 1. Dayset picks the first mod target for #022 — difficulty, a spell, dialogue, or a fix.
 2. ~~PR #35 (Claude's bit-ops + jump-table dispatch, `gh-12` branch `abfbcd9`) needs a rebase onto current main before it can merge — it would remove the last 102 `dc.w` fallbacks.~~ Closed 2026-11-10, unmerged — its content landed via `fe29602` and the fallbacks are already gone (coverage raw=0); nothing pending.
-3. #009 carve (`0x000200–0x00FFFF`) is Claude's; the other carve regions (#10–#13) and the symbol database (M11) are open.
+3. #009 carve (`0x000200–0x00FFFF`) is Claude's; the other carve regions (#10–#13) are present on main in equal or refined form (compared 2026-12-05 against origin/main `a8bf7dd` — no rebase batch needed); routine naming (M11) is 446/446, RAM/hardware naming still open.
 4. Tribute remake (Epic 5, M7) is **on hold** by Dayset's call — do not resume it. Research (Epic 6) — #032 and #036 done 2026-11-30, #034 and #035 acceptance complete (issue files still open pending owner review), #033 substantially complete (maze GIF + tradinginv.htm remain). **M3 is complete except #037**, whose fix was not accepted (see issue); images/maps/audio follow-ups done 2026-11-10.
 
 ## Reconciliation 2026-12-01 — agent/all-open-issues line entries (2026-11-30)
