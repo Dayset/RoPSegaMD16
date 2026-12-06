@@ -61,6 +61,7 @@ status:
 	@python3 tools/status.py
 
 shift-test:
+	@python3 -c 'import capstone' 2>/dev/null || { echo "shift-test needs the Python capstone module — run 'make setup' first."; exit 1; }
 	sh tools/shift_test.sh
 
 setup:

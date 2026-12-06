@@ -91,3 +91,25 @@ Work continues on the default.
 - Default taken: only while idle (jitter-free first).
 - **Answered (Dayset, 2026-11-24): smoothness first** — keep overlays idle-only.
 - If the answer is different: drop the `TD_IREQ` test before `ti_obuild` in `td_iso_render`.
+
+## Q20 — unlanded remote branches (housekeeping, GitHub #244, 2026-12-05)
+- Default: keep all of the branches below. Each has commits not on `main` and no merged PR, so none was deleted in the 2026-12-05 prune (91 merged branches deleted; remote is now `main` + this list). Several are known-superseded in content (e.g. `gh-11-routine-names`, whose 80 names are all on main and naming is now 446/446) but stay until the owner rules.
+- If the owner rules otherwise: delete the named branch(es); the content verdicts recorded in PROGRESS.md / the reconciliation notes stand either way.
+
+| branch | ahead of main | last commit |
+|---|---|---|
+| gh-11-routine-names | 1 | Routine naming rebased onto main: 80 of 446 named (M11, #11 naming) |
+| gh-11-routine-naming | 1 | Name $26B58 text_enqueue_message and $2BBD2 inv_apply_resource (M11, 82/446) |
+| gh-15-unclassified-regions | 1 | Inventory ROM data regions and classify the documented ones (#15) |
+| gh-20-symbol-db | 1 | Symbol database: one names source, three outputs (#20) |
+| gh-252-e358-port | 1 | #252: Python port of $E358 terrain decoder, offline atlas, shrink measurement |
+| gh-252-rom2mb | 1 | #252: 2 MB ROM container (make rom SIZE=2m) |
+| gh-278-iso-occlusion | 5 | topdown: ti_cell subset mode for occlusion overlays; occlusion code 2 MB only (fixes 1 MB build space) (#278 step 4) |
+| gh-306-island | 1 | topdown: original frame art around the iso hole (2 MB) (#306) |
+| gh-4-pin-toolchain | 2 | Status for GitHub #3, #4, #7, #8, #20 with evidence (local counts unchanged) |
+| gh-5-make-gate | 2 | Status: record #5, #6, #15 PRs pending with evidence; README updated line (#5) |
+| gh-6-coverage-rop | 3 | Fix raw-line regex in coverage_rop.py (#6) |
+| gh-7-jump-dispatch | 1 | Emit indexed jumps as jmp *+N(pc,Xn) mnemonics; remove raw dc.w fallbacks in code (#7, #8) |
+| gh-8-dispatch-labels-2 | 1 | WIP: dispatch-target pass in gen_src.py (#8), not yet effective |
+| gh-naming-tier1-m8-lead | 1 | names: two routines to tier 1; log M8 lead and #14 status |
+
