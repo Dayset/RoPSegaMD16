@@ -24,7 +24,7 @@ addr,count,users
 0xFFA800,55,save_parity save_write_eeprom save_validate_magic save_serialise save_deserialise
 0xFF867A,51,world_map_draw world_sprites_setup intro_helper
 0xFF00AC,50,main_loop struct52_dispatch menu_verb_input menu_format redraw_check
-0xFFC384,48,menu_select_screen sys_event_run
+0xFFC384,48,menu_select_screen sys_event_run sys_event_op0_grant sys_event_op5_move sys_event_op1_teleport
 0xFF00AE,45,main_loop menu_verb_input menu_format map_view move_cost_calc
 0xFF02B8,42,world_tick combat_apply_turn_effects combat_turn_run shop_merchant_init combat_attacker_check
 0xFF02A2,41,main_loop struct52_dispatch menu_format verb_exec cmd22_handler
@@ -47,7 +47,7 @@ addr,count,users
 0xFF02DE,27,verb_exec world_tick entity_spawn text_event_message world_ensure_location_entity
 0xFF8642,25,text_draw_gauge world_map_draw intro_helper scene_draw
 0xFF0092,25,map_chunk_pos world_location_transition world_tick map_promote_record gfx_paint_stream_burst
-0xFFBB86,25,combat_move_unit npc_attitude_positive sys_event_run sys_dispatch_action_2dcce world_camp
+0xFFBB86,25,combat_move_unit npc_attitude_positive sys_event_op15_resolve sys_event_op6_text sys_dispatch_action_2dcce
 0xFF02A8,24,menu_record_reload cmd10_handler verb_exec text_event_message shop_merchant_setup
 0xFFB36C,23,map_chunk_pos leader_spawn move_cost_calc table_fill_ff map_grid_create
 0xFF02B6,23,world_location_transition combat_turn_run entity_spawn combat_move_unit sys_struct52_nibble_read
@@ -76,7 +76,7 @@ addr,count,users
 0xFF0246,15,menu_verb_input
 0xFF8686,15,intro_helper snd_music_start
 0xFFB0CC,15,map_chunk_pos sys_record12_scan_20cca sys_record12_scan map_grid_create map_record_remove
-0xFFB0D4,15,map_grid_create npc_struct_setup map_grid_place_chars npc_leader_init sys_event_run
+0xFFB0D4,15,map_grid_create npc_struct_setup map_grid_place_chars npc_leader_init sys_event_op8_kill
 0xFF0298,15,combat_action_main
 0xFF0E18,14,main_loop menu_format new_game_init verb_exec text_enqueue_message
 0xFF013E,14,main_loop world_location_transition combat_turn_run combat_move_unit world_ambient_event
@@ -208,7 +208,7 @@ addr,count,users
 0xFF0088,3,sfx_request
 0xFFA880,3,map_chunk_load new_game_init
 0xFFB08C,3,new_game_init world_location_transition
-0xFF0E9A,3,world_location_transition sys_event_run
-0xFF0E9C,3,world_location_transition sys_event_run
+0xFF0E9A,3,world_location_transition sys_event_op9_stage
+0xFF0E9C,3,world_location_transition sys_event_op9_stage
 0xFF0EA2,3,world_location_transition
 0xFFBB6E,3,verb_exec cmd24_handler menu_set_mode
