@@ -61,7 +61,7 @@ ram_sys_field_0122	equ	$FF0122
 ram_world_field_0124	equ	$FF0124
 ram_world_field_0126	equ	$FF0126
 ram_world_field_0128	equ	$FF0128
-ram_sys_field_012a	equ	$FF012A
+ram_combat_effect_step_012a	equ	$FF012A
 ram_event_code	equ	$FF012C
 ram_world_field_012e	equ	$FF012E
 ram_combat_char_0130	equ	$FF0130

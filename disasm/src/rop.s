@@ -25514,7 +25514,7 @@ L0222DE:
 	lea.l ram_merchant_base.l,a1	; $0222E6
 	adda.l a1,a0	; $0222EC
 	andi.w #$bfff,(a0)	; $0222EE
-	tst.w ram_sys_field_012a.l	; $0222F2
+	tst.w ram_combat_effect_step_012a.l	; $0222F2
 	ble.b L022340	; $0222F8
 	cmpi.w #$22,ram_event_code.l	; $0222FA
 	bne.b L022340	; $022302
@@ -25803,7 +25803,7 @@ L0226B8:
 combat_turn_run:
 	link.w a6,#$ffe8	; $0226BC
 	movem.l d4-d7/a3-a4,-(a7)	; $0226C0
-	tst.w ram_sys_field_012a.l	; $0226C4
+	tst.w ram_combat_effect_step_012a.l	; $0226C4
 	beq.b L0226DA	; $0226CA
 	move.w ram_world_field_0094.l,-(a7)	; $0226CC
 	jsr combat_action_main.l	; $0226D2
@@ -25868,7 +25868,7 @@ L022790:
 	move.w (a0),d0	; $0227AA
 	and.w #$1,d0	; $0227AC
 	beq.b L0227C6	; $0227B0
-	tst.w ram_sys_field_012a.l	; $0227B2
+	tst.w ram_combat_effect_step_012a.l	; $0227B2
 	bne.b L0227C6	; $0227B8
 	tst.w ram_menu_field_0112.l	; $0227BA
 	bne.b L0227C6	; $0227C0
@@ -49545,7 +49545,7 @@ L036188:
 	move.w #$ffff,ram_redraw_panel.l	; $0361E4
 	move.w #$ffff,ram_spell_damage_0ea8.l	; $0361EC
 	clr.w ram_combat_char_0130.l	; $0361F4
-	clr.w ram_sys_field_012a.l	; $0361FA
+	clr.w ram_combat_effect_step_012a.l	; $0361FA
 	clr.w ram_event_code.l	; $036200
 	bra.w L035A30	; $036206
 	; code $03620A-$0362D5
@@ -51668,7 +51668,7 @@ L037EBE:
 	movea.l -$10(a6),a0	; $037EBE
 	andi.w #$bfff,(a0)	; $037EC2
 	ori.w #$4000,(a0)	; $037EC6
-	move.w #$1,ram_sys_field_012a.l	; $037ECA
+	move.w #$1,ram_combat_effect_step_012a.l	; $037ECA
 	unlk a6	; $037ED2
 	rts	; $037ED4
 	; code $037ED6-$037EE5
@@ -52124,7 +52124,7 @@ L0383C2:
 	move.w d0,ram_sys_ff014a.l	; $0383E2
 	tst.w ram_sys_ff014a.l	; $0383E8
 	bne.b L0383F6	; $0383EE
-	addq.w #$1,ram_sys_field_012a.l	; $0383F0
+	addq.w #$1,ram_combat_effect_step_012a.l	; $0383F0
 L0383F6:
 	movem.l (a7)+,d4-d5	; $0383F6
 	unlk a6	; $0383FA
@@ -52613,7 +52613,7 @@ L038962:
 	ext.l d0	; $0389AE
 	divs.w #$2,d0	; $0389B0
 	asl.w #$1,d0	; $0389B4
-	move.w ram_sys_field_012a.l,d1	; $0389B6
+	move.w ram_combat_effect_step_012a.l,d1	; $0389B6
 	ext.l d1	; $0389BC
 	divs.w #$2,d1	; $0389BE
 	swap d1	; $0389C2
@@ -52800,7 +52800,7 @@ npc_wander_move:
 	move.w d0,-$2(a6)	; $038BA6
 	cmpi.w #$4,-$2(a6)	; $038BAA
 	beq.b L038BC4	; $038BB0
-	move.w ram_sys_field_012a.l,d0	; $038BB2
+	move.w ram_combat_effect_step_012a.l,d0	; $038BB2
 	ext.l d0	; $038BB8
 	divs.w #$3,d0	; $038BBA
 	swap d0	; $038BBE
@@ -52844,7 +52844,7 @@ L038C2E:
 	move.w d0,-$4(a6)	; $038C46
 L038C4A:
 	clr.w ram_combat_char_0130.l	; $038C4A
-	addq.w #$1,ram_sys_field_012a.l	; $038C50
+	addq.w #$1,ram_combat_effect_step_012a.l	; $038C50
 	unlk a6	; $038C56
 	rts	; $038C58
 	; code $038C5A-$038DE9
@@ -52854,7 +52854,7 @@ spell_multihit_scatter:
 	move.w #$10,-(a7)	; $038C62
 	jsr sfx_request.l	; $038C66
 	addq.w #$4,a7	; $038C6C
-	cmpi.w #$1,ram_sys_field_012a.l	; $038C6E
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $038C6E
 	bne.w L038DC0	; $038C76
 	move.w ram_actor_index.l,d0	; $038C7A
 	muls.w #$34,d0	; $038C80
@@ -52952,15 +52952,15 @@ L038D84:
 L038DB0:
 	tst.w -$c(a6)	; $038DB0
 	bne.w L038CEC	; $038DB4
-	addq.w #$1,ram_sys_field_012a.l	; $038DB8
+	addq.w #$1,ram_combat_effect_step_012a.l	; $038DB8
 	bra.b L038DE6	; $038DBE
 L038DC0:
-	cmpi.w #$14,ram_sys_field_012a.l	; $038DC0
+	cmpi.w #$14,ram_combat_effect_step_012a.l	; $038DC0
 	bge.b L038DD2	; $038DC8
-	addq.w #$1,ram_sys_field_012a.l	; $038DCA
+	addq.w #$1,ram_combat_effect_step_012a.l	; $038DCA
 	bra.b L038DE6	; $038DD0
 L038DD2:
-	clr.w ram_sys_field_012a.l	; $038DD2
+	clr.w ram_combat_effect_step_012a.l	; $038DD2
 	lea.l ram_combat_flags.l,a0	; $038DD8
 	andi.w #$dfff,(a0)	; $038DDE
 	ori.w #$2000,(a0)	; $038DE2
@@ -52974,7 +52974,7 @@ spell_multihit_cross:
 	move.w #$d,-(a7)	; $038DF2
 	jsr sfx_request.l	; $038DF6
 	addq.w #$4,a7	; $038DFC
-	cmpi.w #$1,ram_sys_field_012a.l	; $038DFE
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $038DFE
 	bne.w L038F8E	; $038E06
 	move.w ram_actor_index.l,d0	; $038E0A
 	muls.w #$34,d0	; $038E10
@@ -53092,15 +53092,15 @@ L038F52:
 L038F7E:
 	tst.w -$c(a6)	; $038F7E
 	bne.w L038E7C	; $038F82
-	addq.w #$1,ram_sys_field_012a.l	; $038F86
+	addq.w #$1,ram_combat_effect_step_012a.l	; $038F86
 	bra.b L038FB4	; $038F8C
 L038F8E:
-	cmpi.w #$14,ram_sys_field_012a.l	; $038F8E
+	cmpi.w #$14,ram_combat_effect_step_012a.l	; $038F8E
 	bge.b L038FA0	; $038F96
-	addq.w #$1,ram_sys_field_012a.l	; $038F98
+	addq.w #$1,ram_combat_effect_step_012a.l	; $038F98
 	bra.b L038FB4	; $038F9E
 L038FA0:
-	clr.w ram_sys_field_012a.l	; $038FA0
+	clr.w ram_combat_effect_step_012a.l	; $038FA0
 	lea.l ram_combat_flags.l,a0	; $038FA6
 	andi.w #$dfff,(a0)	; $038FAC
 	ori.w #$2000,(a0)	; $038FB0
@@ -53114,7 +53114,7 @@ spell_multihit_grid:
 	move.w #$f,-(a7)	; $038FC0
 	jsr sfx_request.l	; $038FC4
 	addq.w #$4,a7	; $038FCA
-	cmpi.w #$1,ram_sys_field_012a.l	; $038FCC
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $038FCC
 	bne.w L039148	; $038FD4
 	move.w ram_actor_index.l,d0	; $038FD8
 	muls.w #$34,d0	; $038FDE
@@ -53221,15 +53221,15 @@ L039116:
 L039138:
 	tst.w -$c(a6)	; $039138
 	bne.w L039056	; $03913C
-	addq.w #$1,ram_sys_field_012a.l	; $039140
+	addq.w #$1,ram_combat_effect_step_012a.l	; $039140
 	bra.b L03916E	; $039146
 L039148:
-	cmpi.w #$10,ram_sys_field_012a.l	; $039148
+	cmpi.w #$10,ram_combat_effect_step_012a.l	; $039148
 	bge.b L03915A	; $039150
-	addq.w #$1,ram_sys_field_012a.l	; $039152
+	addq.w #$1,ram_combat_effect_step_012a.l	; $039152
 	bra.b L03916E	; $039158
 L03915A:
-	clr.w ram_sys_field_012a.l	; $03915A
+	clr.w ram_combat_effect_step_012a.l	; $03915A
 	lea.l ram_combat_flags.l,a0	; $039160
 	andi.w #$dfff,(a0)	; $039166
 	ori.w #$2000,(a0)	; $03916A
@@ -53266,7 +53266,7 @@ spell_multihit_group:
 	movea.l (a0,d1.l),a1	; $0391CC
 	adda.l d0,a1	; $0391D0
 	move.l a1,-$2a(a6)	; $0391D2
-	cmpi.w #$18,ram_sys_field_012a.l	; $0391D6
+	cmpi.w #$18,ram_combat_effect_step_012a.l	; $0391D6
 	bgt.w L0393E2	; $0391DE
 	movea.l -$2a(a6),a0	; $0391E2
 	move.w (a0),d0	; $0391E6
@@ -53278,7 +53278,7 @@ spell_multihit_group:
 	move.b $27(a0),d0	; $0391F6
 	moveq #$34,d1	; $0391FA
 	jsr mul32.l	; $0391FC
-	move.w ram_sys_field_012a.l,d1	; $039202
+	move.w ram_combat_effect_step_012a.l,d1	; $039202
 	subq.w #$1,d1	; $039208
 	ext.l d1	; $03920A
 	divs.w #$2,d1	; $03920C
@@ -53303,7 +53303,7 @@ L03922C:
 	move.b (a0,d1.l),d0	; $039248
 	moveq #$34,d1	; $03924C
 	jsr mul32.l	; $03924E
-	move.w ram_sys_field_012a.l,d1	; $039254
+	move.w ram_combat_effect_step_012a.l,d1	; $039254
 	subq.w #$1,d1	; $03925A
 	ext.l d1	; $03925C
 	divs.w #$2,d1	; $03925E
@@ -53421,17 +53421,17 @@ L0393A8:
 L0393CA:
 	tst.w -$c(a6)	; $0393CA
 	bne.w L0392FC	; $0393CE
-	addq.w #$1,ram_sys_field_012a.l	; $0393D2
+	addq.w #$1,ram_combat_effect_step_012a.l	; $0393D2
 	bra.b L0393E0	; $0393D8
 L0393DA:
-	addq.w #$2,ram_sys_field_012a.l	; $0393DA
+	addq.w #$2,ram_combat_effect_step_012a.l	; $0393DA
 L0393E0:
 	bra.b L0393F6	; $0393E0
 L0393E2:
 	lea.l ram_combat_flags.l,a0	; $0393E2
 	andi.w #$dfff,(a0)	; $0393E8
 	ori.w #$2000,(a0)	; $0393EC
-	clr.w ram_sys_field_012a.l	; $0393F0
+	clr.w ram_combat_effect_step_012a.l	; $0393F0
 L0393F6:
 	unlk a6	; $0393F6
 	rts	; $0393F8
@@ -53447,7 +53447,7 @@ spell_group_flash:
 	lea.l ram_merchant_base.l,a0	; $039418
 	add.l a0,d0	; $03941E
 	move.l d0,-$1c(a6)	; $039420
-	cmpi.w #$1,ram_sys_field_012a.l	; $039424
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $039424
 	bne.w L0394C4	; $03942C
 	movea.l -$1c(a6),a0	; $039430
 	move.w $18(a0),d0	; $039434
@@ -53501,14 +53501,14 @@ L0394B2:
 	move.w L0394A4(pc,d0.w),d0	; $0394BC
 	jmp *+2(pc,d0.w)	; $0394C0
 L0394C4:
-	cmpi.w #$6,ram_sys_field_012a.l	; $0394C4
+	cmpi.w #$6,ram_combat_effect_step_012a.l	; $0394C4
 	bge.b L0394D8	; $0394CC
-	addq.w #$1,ram_sys_field_012a.l	; $0394CE
+	addq.w #$1,ram_combat_effect_step_012a.l	; $0394CE
 L0394D4:
 	unlk a6	; $0394D4
 	rts	; $0394D6
 L0394D8:
-	cmpi.w #$1e,ram_sys_field_012a.l	; $0394D8
+	cmpi.w #$1e,ram_combat_effect_step_012a.l	; $0394D8
 	bgt.w L03971A	; $0394E0
 	move.w #$6,-(a7)	; $0394E4
 	jsr rand_next.l	; $0394E8
@@ -53536,7 +53536,7 @@ L03951C:
 	move.b (a0,d1.l),d0	; $039538
 	moveq #$34,d1	; $03953C
 	jsr mul32.l	; $03953E
-	move.w ram_sys_field_012a.l,d1	; $039544
+	move.w ram_combat_effect_step_012a.l,d1	; $039544
 	subq.w #$6,d1	; $03954A
 	ext.l d1	; $03954C
 	divs.w #$2,d1	; $03954E
@@ -53613,7 +53613,7 @@ L039626:
 	move.w #$ffff,-$2(a6)	; $039626
 	move.w #$ffff,-$4(a6)	; $03962C
 L039632:
-	move.w ram_sys_field_012a.l,d0	; $039632
+	move.w ram_combat_effect_step_012a.l,d0	; $039632
 	ext.l d0	; $039638
 	divs.w #$6,d0	; $03963A
 	ext.l d0	; $03963E
@@ -53681,14 +53681,14 @@ L0396E0:
 L039702:
 	tst.w -$c(a6)	; $039702
 	bne.w L039632	; $039706
-	addq.w #$1,ram_sys_field_012a.l	; $03970A
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03970A
 	bra.b L039718	; $039710
 L039712:
-	addq.w #$2,ram_sys_field_012a.l	; $039712
+	addq.w #$2,ram_combat_effect_step_012a.l	; $039712
 L039718:
 	bra.b L03977C	; $039718
 L03971A:
-	cmpi.w #$1f,ram_sys_field_012a.l	; $03971A
+	cmpi.w #$1f,ram_combat_effect_step_012a.l	; $03971A
 	bne.b L039758	; $039722
 	movea.l -$1c(a6),a0	; $039724
 	move.w $18(a0),d0	; $039728
@@ -53712,13 +53712,13 @@ L039752:
 	beq.b L039738	; $039754
 	bra.b L039746	; $039756
 L039758:
-	addq.w #$1,ram_sys_field_012a.l	; $039758
-	cmpi.w #$29,ram_sys_field_012a.l	; $03975E
+	addq.w #$1,ram_combat_effect_step_012a.l	; $039758
+	cmpi.w #$29,ram_combat_effect_step_012a.l	; $03975E
 	bne.b L03977C	; $039766
 	lea.l ram_combat_flags.l,a0	; $039768
 	andi.w #$dfff,(a0)	; $03976E
 	ori.w #$2000,(a0)	; $039772
-	clr.w ram_sys_field_012a.l	; $039776
+	clr.w ram_combat_effect_step_012a.l	; $039776
 L03977C:
 	bra.w L0394D4	; $03977C
 	; code $039780-$0398DF
@@ -53944,21 +53944,21 @@ spell_phased_blast:
 	lea.l ram_merchant_base.l,a0	; $039A44
 	movea.l d0,a3	; $039A4A
 	adda.l a0,a3	; $039A4C
-	cmpi.w #$8,ram_sys_field_012a.l	; $039A4E
+	cmpi.w #$8,ram_combat_effect_step_012a.l	; $039A4E
 	bge.b L039A7E	; $039A56
 	move.w $e(a3),-(a7)	; $039A58
 	move.w $c(a3),-(a7)	; $039A5C
-	move.w ram_sys_field_012a.l,-(a7)	; $039A60
+	move.w ram_combat_effect_step_012a.l,-(a7)	; $039A60
 	move.w #$5,-(a7)	; $039A66
 	jsr world_pos_add_y.l	; $039A6A
 	addq.w #$8,a7	; $039A70
-	addq.w #$1,ram_sys_field_012a.l	; $039A72
+	addq.w #$1,ram_combat_effect_step_012a.l	; $039A72
 L039A78:
 	movea.l (a7)+,a3	; $039A78
 	unlk a6	; $039A7A
 	rts	; $039A7C
 L039A7E:
-	cmpi.w #$8,ram_sys_field_012a.l	; $039A7E
+	cmpi.w #$8,ram_combat_effect_step_012a.l	; $039A7E
 	bne.b L039AB4	; $039A86
 	move.w #$3,-(a7)	; $039A88
 	move.w #$ffff,-(a7)	; $039A8C
@@ -53969,15 +53969,15 @@ L039A7E:
 	move.w $4(a3),-(a7)	; $039A9E
 	jsr combat_effect_apply.l	; $039AA2
 	lea.l $e(a7),a7	; $039AA8
-	addq.w #$1,ram_sys_field_012a.l	; $039AAC
+	addq.w #$1,ram_combat_effect_step_012a.l	; $039AAC
 	bra.b L039A78	; $039AB2
 L039AB4:
-	cmpi.w #$9,ram_sys_field_012a.l	; $039AB4
+	cmpi.w #$9,ram_combat_effect_step_012a.l	; $039AB4
 	bne.b L039AD2	; $039ABC
 	move.w #$3,-(a7)	; $039ABE
 	jsr spell_effect_start.l	; $039AC2
 	addq.w #$2,a7	; $039AC8
-	addq.w #$1,ram_sys_field_012a.l	; $039ACA
+	addq.w #$1,ram_combat_effect_step_012a.l	; $039ACA
 	bra.b L039A78	; $039AD0
 L039AD2:
 	moveq #$0,d0	; $039AD2
@@ -53990,12 +53990,12 @@ L039AD2:
 	move.w d1,-(a7)	; $039AEC
 	jsr spell_apply_group(pc)	; $039AEE
 	addq.w #$2,a7	; $039AF2
-	cmpi.w #$32,ram_sys_field_012a.l	; $039AF4
+	cmpi.w #$32,ram_combat_effect_step_012a.l	; $039AF4
 	bge.b L039B08	; $039AFC
-	addq.w #$1,ram_sys_field_012a.l	; $039AFE
+	addq.w #$1,ram_combat_effect_step_012a.l	; $039AFE
 	bra.w L039A78	; $039B04
 L039B08:
-	cmpi.w #$32,ram_sys_field_012a.l	; $039B08
+	cmpi.w #$32,ram_combat_effect_step_012a.l	; $039B08
 	bne.b L039B6A	; $039B10
 	move.w ram_actor_index.l,-(a7)	; $039B12
 	jsr npc_struct_setup.l	; $039B18
@@ -54018,20 +54018,20 @@ L039B52:
 	move.w ram_actor_index.l,-(a7)	; $039B52
 	jsr combat_flag_clear.l	; $039B58
 	addq.w #$2,a7	; $039B5E
-	addq.w #$1,ram_sys_field_012a.l	; $039B60
+	addq.w #$1,ram_combat_effect_step_012a.l	; $039B60
 	bra.w L039A78	; $039B66
 L039B6A:
-	cmpi.w #$3a,ram_sys_field_012a.l	; $039B6A
+	cmpi.w #$3a,ram_combat_effect_step_012a.l	; $039B6A
 	bge.b L039B9C	; $039B72
 	move.w $e(a3),-(a7)	; $039B74
 	move.w $c(a3),-(a7)	; $039B78
 	moveq #$1c,d0	; $039B7C
-	sub.w ram_sys_field_012a.l,d0	; $039B7E
+	sub.w ram_combat_effect_step_012a.l,d0	; $039B7E
 	move.w d0,-(a7)	; $039B84
 	move.w #$5,-(a7)	; $039B86
 	jsr world_pos_add_y.l	; $039B8A
 	addq.w #$8,a7	; $039B90
-	addq.w #$1,ram_sys_field_012a.l	; $039B92
+	addq.w #$1,ram_combat_effect_step_012a.l	; $039B92
 	bra.w L039A78	; $039B98
 L039B9C:
 	move.w #$1,-(a7)	; $039B9C
@@ -54046,7 +54046,7 @@ L039B9C:
 	jsr spell_apply_target.l	; $039BBC
 	addq.w #$4,a7	; $039BC2
 	jsr combat_fill_grid(pc)	; $039BC4
-	clr.w ram_sys_field_012a.l	; $039BC8
+	clr.w ram_combat_effect_step_012a.l	; $039BC8
 	lea.l ram_combat_flags.l,a0	; $039BCE
 	andi.w #$dfff,(a0)	; $039BD4
 	ori.w #$2000,(a0)	; $039BD8
@@ -54060,13 +54060,13 @@ spell_travel_effect:
 	lea.l ram_merchant_base.l,a0	; $039BF0
 	movea.l d0,a3	; $039BF6
 	adda.l a0,a3	; $039BF8
-	cmpi.w #$1,ram_sys_field_012a.l	; $039BFA
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $039BFA
 	bne.b L039C10	; $039C02
 	move.w #$4,-(a7)	; $039C04
 	jsr spell_effect_start.l	; $039C08
 	addq.w #$2,a7	; $039C0E
 L039C10:
-	cmpi.w #$46,ram_sys_field_012a.l	; $039C10
+	cmpi.w #$46,ram_combat_effect_step_012a.l	; $039C10
 	bge.b L039C44	; $039C18
 	moveq #$0,d0	; $039C1A
 	move.b $27(a3),d0	; $039C1C
@@ -54078,7 +54078,7 @@ L039C10:
 	move.w d1,-(a7)	; $039C34
 	jsr spell_apply_group(pc)	; $039C36
 	addq.w #$2,a7	; $039C3A
-	addq.w #$1,ram_sys_field_012a.l	; $039C3C
+	addq.w #$1,ram_combat_effect_step_012a.l	; $039C3C
 	bra.b L039C84	; $039C42
 L039C44:
 	move.w #$1,-(a7)	; $039C44
@@ -54093,7 +54093,7 @@ L039C44:
 	jsr spell_apply_target.l	; $039C64
 	addq.w #$4,a7	; $039C6A
 	jsr combat_fill_grid(pc)	; $039C6C
-	clr.w ram_sys_field_012a.l	; $039C70
+	clr.w ram_combat_effect_step_012a.l	; $039C70
 	lea.l ram_combat_flags.l,a0	; $039C76
 	andi.w #$dfff,(a0)	; $039C7C
 	ori.w #$2000,(a0)	; $039C80
@@ -54110,13 +54110,13 @@ spell_step_effect_144:
 	lea.l ram_merchant_base.l,a0	; $039C9A
 	movea.l d0,a3	; $039CA0
 	adda.l a0,a3	; $039CA2
-	cmpi.w #$1,ram_sys_field_012a.l	; $039CA4
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $039CA4
 	bne.b L039CBA	; $039CAC
 	move.w #$5,-(a7)	; $039CAE
 	jsr spell_effect_start.l	; $039CB2
 	addq.w #$2,a7	; $039CB8
 L039CBA:
-	cmpi.w #$41,ram_sys_field_012a.l	; $039CBA
+	cmpi.w #$41,ram_combat_effect_step_012a.l	; $039CBA
 	bge.b L039CEE	; $039CC2
 	moveq #$0,d0	; $039CC4
 	move.b $27(a3),d0	; $039CC6
@@ -54128,7 +54128,7 @@ L039CBA:
 	move.w d1,-(a7)	; $039CDE
 	jsr spell_apply_group(pc)	; $039CE0
 	addq.w #$2,a7	; $039CE4
-	addq.w #$1,ram_sys_field_012a.l	; $039CE6
+	addq.w #$1,ram_combat_effect_step_012a.l	; $039CE6
 	bra.b L039D2E	; $039CEC
 L039CEE:
 	move.w #$1,-(a7)	; $039CEE
@@ -54143,7 +54143,7 @@ L039CEE:
 	jsr spell_apply_target.l	; $039D0E
 	addq.w #$4,a7	; $039D14
 	jsr combat_fill_grid(pc)	; $039D16
-	clr.w ram_sys_field_012a.l	; $039D1A
+	clr.w ram_combat_effect_step_012a.l	; $039D1A
 	lea.l ram_combat_flags.l,a0	; $039D20
 	andi.w #$dfff,(a0)	; $039D26
 	ori.w #$2000,(a0)	; $039D2A
@@ -54160,7 +54160,7 @@ spell_step_effect_145:
 	lea.l ram_merchant_base.l,a0	; $039D44
 	movea.l d0,a3	; $039D4A
 	adda.l a0,a3	; $039D4C
-	cmpi.w #$1,ram_sys_field_012a.l	; $039D4E
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $039D4E
 	bne.b L039D7A	; $039D56
 	cmpi.w #$6e,$2(a3)	; $039D58
 	bne.b L039D6E	; $039D5E
@@ -54173,7 +54173,7 @@ L039D6E:
 	jsr spell_effect_start.l	; $039D72
 	addq.w #$2,a7	; $039D78
 L039D7A:
-	cmpi.w #$41,ram_sys_field_012a.l	; $039D7A
+	cmpi.w #$41,ram_combat_effect_step_012a.l	; $039D7A
 	bge.b L039DAE	; $039D82
 	moveq #$0,d0	; $039D84
 	move.b $27(a3),d0	; $039D86
@@ -54185,7 +54185,7 @@ L039D7A:
 	move.w d1,-(a7)	; $039D9E
 	jsr spell_apply_group(pc)	; $039DA0
 	addq.w #$2,a7	; $039DA4
-	addq.w #$1,ram_sys_field_012a.l	; $039DA6
+	addq.w #$1,ram_combat_effect_step_012a.l	; $039DA6
 	bra.b L039DEE	; $039DAC
 L039DAE:
 	move.w #$1,-(a7)	; $039DAE
@@ -54200,7 +54200,7 @@ L039DAE:
 	jsr spell_apply_target.l	; $039DCE
 	addq.w #$4,a7	; $039DD4
 	jsr combat_fill_grid(pc)	; $039DD6
-	clr.w ram_sys_field_012a.l	; $039DDA
+	clr.w ram_combat_effect_step_012a.l	; $039DDA
 	lea.l ram_combat_flags.l,a0	; $039DE0
 	andi.w #$dfff,(a0)	; $039DE6
 	ori.w #$2000,(a0)	; $039DEA
@@ -54217,13 +54217,13 @@ spell_apply_actor_39df4:
 	lea.l ram_merchant_base.l,a0	; $039E04
 	movea.l d0,a3	; $039E0A
 	adda.l a0,a3	; $039E0C
-	cmpi.w #$1,ram_sys_field_012a.l	; $039E0E
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $039E0E
 	bne.b L039E24	; $039E16
 	move.w #$6,-(a7)	; $039E18
 	jsr spell_effect_start.l	; $039E1C
 	addq.w #$2,a7	; $039E22
 L039E24:
-	cmpi.w #$41,ram_sys_field_012a.l	; $039E24
+	cmpi.w #$41,ram_combat_effect_step_012a.l	; $039E24
 	bge.b L039E58	; $039E2C
 	moveq #$0,d0	; $039E2E
 	move.b $27(a3),d0	; $039E30
@@ -54235,7 +54235,7 @@ L039E24:
 	move.w d1,-(a7)	; $039E48
 	jsr spell_apply_group(pc)	; $039E4A
 	addq.w #$2,a7	; $039E4E
-	addq.w #$1,ram_sys_field_012a.l	; $039E50
+	addq.w #$1,ram_combat_effect_step_012a.l	; $039E50
 	bra.b L039E98	; $039E56
 L039E58:
 	move.w #$1,-(a7)	; $039E58
@@ -54250,7 +54250,7 @@ L039E58:
 	jsr spell_apply_target.l	; $039E78
 	addq.w #$4,a7	; $039E7E
 	jsr combat_fill_grid(pc)	; $039E80
-	clr.w ram_sys_field_012a.l	; $039E84
+	clr.w ram_combat_effect_step_012a.l	; $039E84
 	lea.l ram_combat_flags.l,a0	; $039E8A
 	andi.w #$dfff,(a0)	; $039E90
 	ori.w #$2000,(a0)	; $039E94
@@ -54267,13 +54267,13 @@ spell_step_effect_146:
 	lea.l ram_merchant_base.l,a0	; $039EAE
 	movea.l d0,a3	; $039EB4
 	adda.l a0,a3	; $039EB6
-	cmpi.w #$1,ram_sys_field_012a.l	; $039EB8
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $039EB8
 	bne.b L039ECE	; $039EC0
 	move.w #$7,-(a7)	; $039EC2
 	jsr spell_effect_start.l	; $039EC6
 	addq.w #$2,a7	; $039ECC
 L039ECE:
-	cmpi.w #$41,ram_sys_field_012a.l	; $039ECE
+	cmpi.w #$41,ram_combat_effect_step_012a.l	; $039ECE
 	bge.b L039F02	; $039ED6
 	moveq #$0,d0	; $039ED8
 	move.b $27(a3),d0	; $039EDA
@@ -54285,7 +54285,7 @@ L039ECE:
 	move.w d1,-(a7)	; $039EF2
 	jsr spell_apply_group(pc)	; $039EF4
 	addq.w #$2,a7	; $039EF8
-	addq.w #$1,ram_sys_field_012a.l	; $039EFA
+	addq.w #$1,ram_combat_effect_step_012a.l	; $039EFA
 	bra.b L039F42	; $039F00
 L039F02:
 	move.w #$1,-(a7)	; $039F02
@@ -54300,7 +54300,7 @@ L039F02:
 	jsr spell_apply_target.l	; $039F22
 	addq.w #$4,a7	; $039F28
 	jsr combat_fill_grid(pc)	; $039F2A
-	clr.w ram_sys_field_012a.l	; $039F2E
+	clr.w ram_combat_effect_step_012a.l	; $039F2E
 	lea.l ram_combat_flags.l,a0	; $039F34
 	andi.w #$dfff,(a0)	; $039F3A
 	ori.w #$2000,(a0)	; $039F3E
@@ -54985,7 +54985,7 @@ L03A65A:
 	move.w -$a(a6),ram_combat_field_c418.l	; $03A696
 	movea.l -$4(a6),a0	; $03A69E
 	move.w $22(a0),ram_sys_field_c41a.l	; $03A6A2
-	move.w #$1,ram_sys_field_012a.l	; $03A6AA
+	move.w #$1,ram_combat_effect_step_012a.l	; $03A6AA
 	bra.w L03A9CA	; $03A6B2
 L03A6B6:
 	move.w -$a(a6),d0	; $03A6B6
@@ -55024,7 +55024,7 @@ L03A6B6:
 	move.w -$a(a6),ram_combat_field_c418.l	; $03A73E
 	movea.l -$4(a6),a0	; $03A746
 	move.w $22(a0),ram_sys_field_c41a.l	; $03A74A
-	move.w #$1,ram_sys_field_012a.l	; $03A752
+	move.w #$1,ram_combat_effect_step_012a.l	; $03A752
 L03A75A:
 	movea.l -$8(a6),a0	; $03A75A
 	move.w $2c(a0),d0	; $03A75E
@@ -55038,7 +55038,7 @@ L03A75A:
 	jsr combat_attacker_check.l	; $03A778
 	addq.w #$2,a7	; $03A77E
 	move.w #$1,-$1a(a6)	; $03A780
-	clr.w ram_sys_field_012a.l	; $03A786
+	clr.w ram_combat_effect_step_012a.l	; $03A786
 	move.l -$8(a6),-(a7)	; $03A78C
 	jsr combat_target_check.l	; $03A790
 	addq.w #$4,a7	; $03A796
@@ -55355,7 +55355,7 @@ combat_lock_action:
 	move.w #$7,-(a7)	; $03AB90
 	jsr spell_record_value(pc)	; $03AB94
 	addq.w #$2,a7	; $03AB98
-	move.w #$1,ram_sys_field_012a.l	; $03AB9A
+	move.w #$1,ram_combat_effect_step_012a.l	; $03AB9A
 	unlk a6	; $03ABA2
 	rts	; $03ABA4
 	; code $03ABA6-$03AE3F
@@ -59813,19 +59813,19 @@ combat_action_main:
 	ext.l d0	; $03E2FE
 	bra.w L042CFE	; $03E300
 L03E304:
-	cmpi.w #$4,ram_sys_field_012a.l	; $03E304
+	cmpi.w #$4,ram_combat_effect_step_012a.l	; $03E304
 	bge.b L03E316	; $03E30C
-	addq.w #$1,ram_sys_field_012a.l	; $03E30E
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03E30E
 	bra.b L03E31C	; $03E314
 L03E316:
-	clr.w ram_sys_field_012a.l	; $03E316
+	clr.w ram_combat_effect_step_012a.l	; $03E316
 L03E31C:
 	bra.w L042E30	; $03E31C
 L03E320:
-	addq.w #$1,ram_sys_field_012a.l	; $03E320
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03E320
 	bra.w L042E30	; $03E326
 L03E32A:
-	clr.w ram_sys_field_012a.l	; $03E32A
+	clr.w ram_combat_effect_step_012a.l	; $03E32A
 	bra.w L042E30	; $03E330
 L03E334:
 	jsr spell_phased_blast.l	; $03E334
@@ -59865,7 +59865,7 @@ L03E398:
 	clr.w -(a7)	; $03E3AA
 	jsr sfx_request.l	; $03E3AC
 	addq.w #$4,a7	; $03E3B2
-	cmpi.w #$1,ram_sys_field_012a.l	; $03E3B4
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $03E3B4
 	bne.b L03E41C	; $03E3BC
 	move.w #$57,-(a7)	; $03E3BE
 	clr.w -(a7)	; $03E3C2
@@ -59889,12 +59889,12 @@ L03E398:
 	jsr npc_spawn_at_step.l	; $03E402
 	lea.l $12(a7),a7	; $03E408
 	move.w d0,ram_combat_field_0294.l	; $03E40C
-	addq.w #$1,ram_sys_field_012a.l	; $03E412
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03E412
 L03E418:
 	unlk a6	; $03E418
 	rts	; $03E41A
 L03E41C:
-	cmpi.w #$2,ram_sys_field_012a.l	; $03E41C
+	cmpi.w #$2,ram_combat_effect_step_012a.l	; $03E41C
 	blt.w L03E786	; $03E424
 	move.w ram_combat_field_0294.l,d0	; $03E428
 	muls.w #$34,d0	; $03E42E
@@ -60166,14 +60166,14 @@ L03E78A:
 	move.w d1,-(a7)	; $03E7B8
 	jsr spell_apply_target.l	; $03E7BA
 	addq.w #$4,a7	; $03E7C0
-	clr.w ram_sys_field_012a.l	; $03E7C2
+	clr.w ram_combat_effect_step_012a.l	; $03E7C2
 	bra.w L042E30	; $03E7C8
 L03E7CC:
 	move.w #$ffff,-(a7)	; $03E7CC
 	move.w #$f,-(a7)	; $03E7D0
 	jsr sfx_request.l	; $03E7D4
 	addq.w #$4,a7	; $03E7DA
-	cmpi.w #$1,ram_sys_field_012a.l	; $03E7DC
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $03E7DC
 	bne.w L03E896	; $03E7E4
 	movea.l -$1c(a6),a0	; $03E7E8
 	move.w $2c(a0),d0	; $03E7EC
@@ -60222,12 +60222,12 @@ L03E87E:
 	addq.w #$1,d0	; $03E884
 L03E886:
 	move.w d0,ram_combat_field_0294.l	; $03E886
-	addq.w #$1,ram_sys_field_012a.l	; $03E88C
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03E88C
 	bra.w L03E418	; $03E892
 L03E896:
-	cmpi.w #$1,ram_sys_field_012a.l	; $03E896
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $03E896
 	ble.b L03E8F0	; $03E89E
-	cmpi.w #$8,ram_sys_field_012a.l	; $03E8A0
+	cmpi.w #$8,ram_combat_effect_step_012a.l	; $03E8A0
 	bgt.b L03E8F0	; $03E8A8
 	jsr combat_fill_grid.l	; $03E8AA
 	move.w ram_combat_field_0296.l,d0	; $03E8B0
@@ -60236,16 +60236,16 @@ L03E896:
 	lea.l L01B560.l,a0	; $03E8BA
 	move.w (a0,d0.l),-(a7)	; $03E8C0
 	moveq #$8,d0	; $03E8C4
-	sub.w ram_sys_field_012a.l,d0	; $03E8C6
+	sub.w ram_combat_effect_step_012a.l,d0	; $03E8C6
 	move.w d0,-(a7)	; $03E8CC
 	move.w ram_combat_field_0294.l,-(a7)	; $03E8CE
 	move.w ram_combat_field_c416.l,-(a7)	; $03E8D4
 	move.w ram_combat_field_c414.l,-(a7)	; $03E8DA
 	jsr combat_paint_ring.l	; $03E8E0
 	lea.l $a(a7),a7	; $03E8E6
-	addq.w #$1,ram_sys_field_012a.l	; $03E8EA
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03E8EA
 L03E8F0:
-	cmpi.w #$9,ram_sys_field_012a.l	; $03E8F0
+	cmpi.w #$9,ram_combat_effect_step_012a.l	; $03E8F0
 	bne.b L03E964	; $03E8F8
 	move.w ram_combat_field_c416.l,-(a7)	; $03E8FA
 	move.w ram_combat_field_c414.l,-(a7)	; $03E900
@@ -60268,33 +60268,33 @@ L03E8F0:
 	move.w #$5,-(a7)	; $03E94E
 	jsr world_pos_add_y.l	; $03E952
 	addq.w #$8,a7	; $03E958
-	addq.w #$1,ram_sys_field_012a.l	; $03E95A
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03E95A
 	bra.w L03E418	; $03E960
 L03E964:
-	cmpi.w #$a,ram_sys_field_012a.l	; $03E964
+	cmpi.w #$a,ram_combat_effect_step_012a.l	; $03E964
 	bne.b L03E990	; $03E96C
 	move.w ram_combat_field_c416.l,-(a7)	; $03E96E
 	move.w ram_combat_field_c414.l,-(a7)	; $03E974
 	move.w #$1ef,-(a7)	; $03E97A
 	jsr world_pos_add_x.l	; $03E97E
 	addq.w #$6,a7	; $03E984
-	addq.w #$1,ram_sys_field_012a.l	; $03E986
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03E986
 	bra.w L03E418	; $03E98C
 L03E990:
-	cmpi.w #$a,ram_sys_field_012a.l	; $03E990
+	cmpi.w #$a,ram_combat_effect_step_012a.l	; $03E990
 	ble.b L03E9AE	; $03E998
-	cmpi.w #$c,ram_sys_field_012a.l	; $03E99A
+	cmpi.w #$c,ram_combat_effect_step_012a.l	; $03E99A
 	bgt.b L03E9AE	; $03E9A2
-	addq.w #$1,ram_sys_field_012a.l	; $03E9A4
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03E9A4
 	bra.w L03E418	; $03E9AA
 L03E9AE:
-	cmpi.w #$d,ram_sys_field_012a.l	; $03E9AE
+	cmpi.w #$d,ram_combat_effect_step_012a.l	; $03E9AE
 	bne.b L03E9C8	; $03E9B6
 	jsr combat_fill_grid.l	; $03E9B8
-	addq.w #$1,ram_sys_field_012a.l	; $03E9BE
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03E9BE
 	bra.w L03E418	; $03E9C4
 L03E9C8:
-	cmpi.w #$e,ram_sys_field_012a.l	; $03E9C8
+	cmpi.w #$e,ram_combat_effect_step_012a.l	; $03E9C8
 	blt.b L03EA0E	; $03E9D0
 	clr.w -(a7)	; $03E9D2
 	move.w ram_actor_index.l,d0	; $03E9D4
@@ -60308,7 +60308,7 @@ L03E9C8:
 	lea.l ram_combat_flags.l,a0	; $03E9F6
 	andi.w #$dfff,(a0)	; $03E9FC
 	ori.w #$2000,(a0)	; $03EA00
-	clr.w ram_sys_field_012a.l	; $03EA04
+	clr.w ram_combat_effect_step_012a.l	; $03EA04
 	bra.w L03E418	; $03EA0A
 L03EA0E:
 	bra.w L042E30	; $03EA0E
@@ -60317,7 +60317,7 @@ L03EA12:
 	move.w #$f,-(a7)	; $03EA16
 	jsr sfx_request.l	; $03EA1A
 	addq.w #$4,a7	; $03EA20
-	cmpi.w #$1,ram_sys_field_012a.l	; $03EA22
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $03EA22
 	bne.b L03EAA6	; $03EA2A
 	movea.l -$1c(a6),a0	; $03EA2C
 	move.w $2c(a0),d0	; $03EA30
@@ -60348,11 +60348,11 @@ L03EA12:
 	move.w $2(a1),d0	; $03EA92
 	and.w #$f,d0	; $03EA96
 	move.w d0,ram_combat_field_0294.l	; $03EA9A
-	addq.w #$1,ram_sys_field_012a.l	; $03EAA0
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03EAA0
 L03EAA6:
-	cmpi.w #$1,ram_sys_field_012a.l	; $03EAA6
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $03EAA6
 	ble.b L03EB16	; $03EAAE
-	cmpi.w #$8,ram_sys_field_012a.l	; $03EAB0
+	cmpi.w #$8,ram_combat_effect_step_012a.l	; $03EAB0
 	bgt.b L03EB16	; $03EAB8
 	move.w ram_combat_field_0294.l,d0	; $03EABA
 	ext.l d0	; $03EAC0
@@ -60360,28 +60360,28 @@ L03EAA6:
 	lea.l L01B560.l,a0	; $03EAC4
 	move.w (a0,d0.l),-(a7)	; $03EACA
 	moveq #$8,d0	; $03EACE
-	sub.w ram_sys_field_012a.l,d0	; $03EAD0
+	sub.w ram_combat_effect_step_012a.l,d0	; $03EAD0
 	move.w d0,-(a7)	; $03EAD6
-	cmpi.w #$6,ram_sys_field_012a.l	; $03EAD8
+	cmpi.w #$6,ram_combat_effect_step_012a.l	; $03EAD8
 	ble.b L03EAE6	; $03EAE0
 	moveq #$6,d0	; $03EAE2
 	bra.b L03EAF8	; $03EAE4
 L03EAE6:
-	tst.w ram_sys_field_012a.l	; $03EAE6
+	tst.w ram_combat_effect_step_012a.l	; $03EAE6
 	bge.b L03EAF2	; $03EAEC
 	moveq #$0,d0	; $03EAEE
 	bra.b L03EAF8	; $03EAF0
 L03EAF2:
-	move.w ram_sys_field_012a.l,d0	; $03EAF2
+	move.w ram_combat_effect_step_012a.l,d0	; $03EAF2
 L03EAF8:
 	move.w d0,-(a7)	; $03EAF8
 	move.w ram_combat_field_c416.l,-(a7)	; $03EAFA
 	move.w ram_combat_field_c414.l,-(a7)	; $03EB00
 	jsr combat_paint_ring.l	; $03EB06
 	lea.l $a(a7),a7	; $03EB0C
-	addq.w #$1,ram_sys_field_012a.l	; $03EB10
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03EB10
 L03EB16:
-	cmpi.w #$9,ram_sys_field_012a.l	; $03EB16
+	cmpi.w #$9,ram_combat_effect_step_012a.l	; $03EB16
 	bne.b L03EB8E	; $03EB1E
 	jsr combat_fill_grid.l	; $03EB20
 	move.w ram_combat_field_c416.l,-(a7)	; $03EB26
@@ -60405,9 +60405,9 @@ L03EB16:
 	move.w #$5,-(a7)	; $03EB7C
 	jsr world_pos_add_y.l	; $03EB80
 	addq.w #$8,a7	; $03EB86
-	addq.w #$1,ram_sys_field_012a.l	; $03EB88
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03EB88
 L03EB8E:
-	cmpi.w #$9,ram_sys_field_012a.l	; $03EB8E
+	cmpi.w #$9,ram_combat_effect_step_012a.l	; $03EB8E
 	ble.b L03EBD6	; $03EB96
 	jsr combat_fill_grid.l	; $03EB98
 	clr.w -(a7)	; $03EB9E
@@ -60419,7 +60419,7 @@ L03EB8E:
 	move.w d1,-(a7)	; $03EBB8
 	jsr spell_apply_target.l	; $03EBBA
 	addq.w #$4,a7	; $03EBC0
-	clr.w ram_sys_field_012a.l	; $03EBC2
+	clr.w ram_combat_effect_step_012a.l	; $03EBC2
 	lea.l ram_combat_flags.l,a0	; $03EBC8
 	andi.w #$dfff,(a0)	; $03EBCE
 	ori.w #$2000,(a0)	; $03EBD2
@@ -60439,9 +60439,9 @@ L03EBDA:
 	move.w -$a(a6),-(a7)	; $03EC04
 	jsr world_get_step_delta.l	; $03EC08
 	addq.w #$6,a7	; $03EC0E
-	cmpi.w #$1,ram_sys_field_012a.l	; $03EC10
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $03EC10
 	blt.w L03ED06	; $03EC18
-	cmpi.w #$2,ram_sys_field_012a.l	; $03EC1C
+	cmpi.w #$2,ram_combat_effect_step_012a.l	; $03EC1C
 	bgt.w L03ED06	; $03EC24
 	movea.l -$20(a6),a0	; $03EC28
 	move.w $c(a0),-$6(a6)	; $03EC2C
@@ -60494,14 +60494,14 @@ L03EBDA:
 	jsr combat_effect_apply.l	; $03ECEC
 	lea.l $e(a7),a7	; $03ECF2
 L03ECF6:
-	addq.w #$1,ram_sys_field_012a.l	; $03ECF6
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03ECF6
 	bra.b L03ED06	; $03ECFC
 L03ECFE:
-	move.w #$a,ram_sys_field_012a.l	; $03ECFE
+	move.w #$a,ram_combat_effect_step_012a.l	; $03ECFE
 L03ED06:
-	cmpi.w #$3,ram_sys_field_012a.l	; $03ED06
+	cmpi.w #$3,ram_combat_effect_step_012a.l	; $03ED06
 	blt.b L03ED16	; $03ED0E
-	clr.w ram_sys_field_012a.l	; $03ED10
+	clr.w ram_combat_effect_step_012a.l	; $03ED10
 L03ED16:
 	bra.w L042E30	; $03ED16
 L03ED1A:
@@ -60520,9 +60520,9 @@ L03ED1A:
 	move.w -$a(a6),-(a7)	; $03ED4A
 	jsr world_get_step_delta.l	; $03ED4E
 	addq.w #$6,a7	; $03ED54
-	cmpi.w #$1,ram_sys_field_012a.l	; $03ED56
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $03ED56
 	blt.w L03EE4C	; $03ED5E
-	cmpi.w #$6,ram_sys_field_012a.l	; $03ED62
+	cmpi.w #$6,ram_combat_effect_step_012a.l	; $03ED62
 	bge.w L03EE4C	; $03ED6A
 	movea.l -$20(a6),a0	; $03ED6E
 	move.w $c(a0),-$6(a6)	; $03ED72
@@ -60575,14 +60575,14 @@ L03ED1A:
 	jsr combat_effect_apply.l	; $03EE32
 	lea.l $e(a7),a7	; $03EE38
 L03EE3C:
-	addq.w #$1,ram_sys_field_012a.l	; $03EE3C
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03EE3C
 	bra.b L03EE4C	; $03EE42
 L03EE44:
-	move.w #$a,ram_sys_field_012a.l	; $03EE44
+	move.w #$a,ram_combat_effect_step_012a.l	; $03EE44
 L03EE4C:
-	cmpi.w #$6,ram_sys_field_012a.l	; $03EE4C
+	cmpi.w #$6,ram_combat_effect_step_012a.l	; $03EE4C
 	blt.b L03EE5C	; $03EE54
-	clr.w ram_sys_field_012a.l	; $03EE56
+	clr.w ram_combat_effect_step_012a.l	; $03EE56
 L03EE5C:
 	bra.w L042E30	; $03EE5C
 L03EE60:
@@ -60663,7 +60663,7 @@ L03EF5C:
 	andi.w #$fffd,(a0)	; $03EF70
 	ori.w #$2,(a0)	; $03EF74
 	move.w #$ffff,ram_redraw_message.l	; $03EF78
-	clr.w ram_sys_field_012a.l	; $03EF80
+	clr.w ram_combat_effect_step_012a.l	; $03EF80
 	bra.w L042E30	; $03EF86
 L03EF8A:
 	lea.l ram_combat_flags.l,a0	; $03EF8A
@@ -60743,7 +60743,7 @@ L03F086:
 	andi.w #$fffd,(a0)	; $03F09A
 	ori.w #$2,(a0)	; $03F09E
 	move.w #$ffff,ram_redraw_message.l	; $03F0A2
-	clr.w ram_sys_field_012a.l	; $03F0AA
+	clr.w ram_combat_effect_step_012a.l	; $03F0AA
 	bra.w L042E30	; $03F0B0
 L03F0B4:
 	lea.l ram_combat_flags.l,a0	; $03F0B4
@@ -60834,7 +60834,7 @@ L03F1E8:
 	andi.w #$dfff,(a0)	; $03F1EE
 	ori.w #$2000,(a0)	; $03F1F2
 	move.w #$ffff,ram_redraw_message.l	; $03F1F6
-	clr.w ram_sys_field_012a.l	; $03F1FE
+	clr.w ram_combat_effect_step_012a.l	; $03F1FE
 	bra.w L042E30	; $03F204
 L03F208:
 	lea.l ram_combat_flags.l,a0	; $03F208
@@ -60923,7 +60923,7 @@ L03F332:
 	andi.w #$dfff,(a0)	; $03F338
 	ori.w #$2000,(a0)	; $03F33C
 	move.w #$ffff,ram_redraw_message.l	; $03F340
-	clr.w ram_sys_field_012a.l	; $03F348
+	clr.w ram_combat_effect_step_012a.l	; $03F348
 	bra.w L042E30	; $03F34E
 L03F352:
 	lea.l ram_combat_flags.l,a0	; $03F352
@@ -61002,7 +61002,7 @@ L03F458:
 	cmpi.w #$6,-$2(a6)	; $03F45C
 	blt.b L03F3F8	; $03F462
 L03F464:
-	clr.w ram_sys_field_012a.l	; $03F464
+	clr.w ram_combat_effect_step_012a.l	; $03F464
 	lea.l ram_combat_flags.l,a0	; $03F46A
 	andi.w #$dfff,(a0)	; $03F470
 	ori.w #$2000,(a0)	; $03F474
@@ -61103,7 +61103,7 @@ L03F58C:
 	move.w ram_combat_field_c418.l,-(a7)	; $03F5AA
 	jsr combat_flag_clear.l	; $03F5B0
 	addq.w #$2,a7	; $03F5B6
-	clr.w ram_sys_field_012a.l	; $03F5B8
+	clr.w ram_combat_effect_step_012a.l	; $03F5B8
 	lea.l ram_combat_flags.l,a0	; $03F5BE
 	andi.w #$dfff,(a0)	; $03F5C4
 	ori.w #$2000,(a0)	; $03F5C8
@@ -61116,21 +61116,21 @@ L03F58C:
 	move.w #$ffff,ram_redraw_message.l	; $03F5E8
 	bra.w L042E30	; $03F5F0
 L03F5F4:
-	cmpi.w #$9,ram_sys_field_012a.l	; $03F5F4
+	cmpi.w #$9,ram_combat_effect_step_012a.l	; $03F5F4
 	bge.b L03F60A	; $03F5FC
 	clr.w -(a7)	; $03F5FE
 	jsr npc_wander_move.l	; $03F600
 	addq.w #$2,a7	; $03F606
 	bra.b L03F610	; $03F608
 L03F60A:
-	clr.w ram_sys_field_012a.l	; $03F60A
+	clr.w ram_combat_effect_step_012a.l	; $03F60A
 L03F610:
 	lea.l ram_combat_flags.l,a0	; $03F610
 	andi.w #$fffd,(a0)	; $03F616
 	ori.w #$2,(a0)	; $03F61A
 	bra.w L042E30	; $03F61E
 L03F622:
-	cmpi.w #$9,ram_sys_field_012a.l	; $03F622
+	cmpi.w #$9,ram_combat_effect_step_012a.l	; $03F622
 	bge.b L03F65E	; $03F62A
 	move.w #$3,-(a7)	; $03F62C
 	jsr rand_next.l	; $03F630
@@ -61153,14 +61153,14 @@ L03F650:
 	addq.w #$2,a7	; $03F65A
 	bra.b L03F664	; $03F65C
 L03F65E:
-	clr.w ram_sys_field_012a.l	; $03F65E
+	clr.w ram_combat_effect_step_012a.l	; $03F65E
 L03F664:
 	lea.l ram_combat_flags.l,a0	; $03F664
 	andi.w #$fffd,(a0)	; $03F66A
 	ori.w #$2,(a0)	; $03F66E
 	bra.w L042E30	; $03F672
 L03F676:
-	cmpi.w #$9,ram_sys_field_012a.l	; $03F676
+	cmpi.w #$9,ram_combat_effect_step_012a.l	; $03F676
 	bge.b L03F6CA	; $03F67E
 	move.w #$5,-(a7)	; $03F680
 	jsr rand_next.l	; $03F684
@@ -61193,7 +61193,7 @@ L03F6BC:
 	addq.w #$2,a7	; $03F6C6
 	bra.b L03F6D0	; $03F6C8
 L03F6CA:
-	clr.w ram_sys_field_012a.l	; $03F6CA
+	clr.w ram_combat_effect_step_012a.l	; $03F6CA
 L03F6D0:
 	lea.l ram_combat_flags.l,a0	; $03F6D0
 	andi.w #$fffd,(a0)	; $03F6D6
@@ -61208,7 +61208,7 @@ L03F6E2:
 	move.w #$15,-(a7)	; $03F6F6
 	jsr sfx_request.l	; $03F6FA
 	addq.w #$4,a7	; $03F700
-	cmpi.w #$1,ram_sys_field_012a.l	; $03F702
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $03F702
 	bne.w L03F826	; $03F70A
 	move.w #$5,-(a7)	; $03F70E
 	move.w #$5,-(a7)	; $03F712
@@ -61288,13 +61288,13 @@ L03F7E8:
 	addq.w #$1,-$2(a6)	; $03F80E
 	cmpi.w #$b,-$2(a6)	; $03F812
 	blt.w L03F776	; $03F818
-	addq.w #$1,ram_sys_field_012a.l	; $03F81C
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03F81C
 	bra.w L03E418	; $03F822
 L03F826:
-	cmpi.w #$14,ram_sys_field_012a.l	; $03F826
+	cmpi.w #$14,ram_combat_effect_step_012a.l	; $03F826
 	bge.b L03F840	; $03F82E
 	jsr map_animate_tiles.l	; $03F830
-	addq.w #$1,ram_sys_field_012a.l	; $03F836
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03F836
 	bra.w L03E418	; $03F83C
 L03F840:
 	jsr combat_fill_grid.l	; $03F840
@@ -61304,7 +61304,7 @@ L03F840:
 	lea.l ram_combat_flags.l,a0	; $03F854
 	andi.w #$fffd,(a0)	; $03F85A
 	ori.w #$2,(a0)	; $03F85E
-	clr.w ram_sys_field_012a.l	; $03F862
+	clr.w ram_combat_effect_step_012a.l	; $03F862
 	bra.w L042E30	; $03F868
 L03F86C:
 	move.w #$ffff,-(a7)	; $03F86C
@@ -61315,7 +61315,7 @@ L03F86C:
 	move.w #$15,-(a7)	; $03F880
 	jsr sfx_request.l	; $03F884
 	addq.w #$4,a7	; $03F88A
-	cmpi.w #$1,ram_sys_field_012a.l	; $03F88C
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $03F88C
 	bne.b L03F8D6	; $03F894
 	movea.l -$1c(a6),a0	; $03F896
 	move.w $18(a0),d0	; $03F89A
@@ -61336,9 +61336,9 @@ L03F86C:
 	and.w #$f,d0	; $03F8CC
 	move.w d0,ram_combat_field_0294.l	; $03F8D0
 L03F8D6:
-	cmpi.w #$4,ram_sys_field_012a.l	; $03F8D6
+	cmpi.w #$4,ram_combat_effect_step_012a.l	; $03F8D6
 	bge.b L03F910	; $03F8DE
-	move.w ram_sys_field_012a.l,-(a7)	; $03F8E0
+	move.w ram_combat_effect_step_012a.l,-(a7)	; $03F8E0
 	move.w ram_actor_index.l,d0	; $03F8E6
 	muls.w #$34,d0	; $03F8EC
 	lea.l ram_combat_field_02db.l,a0	; $03F8F0
@@ -61347,10 +61347,10 @@ L03F8D6:
 	move.w d1,-(a7)	; $03F8FC
 	jsr map_load_group_chunks.l	; $03F8FE
 	addq.w #$4,a7	; $03F904
-	addq.w #$1,ram_sys_field_012a.l	; $03F906
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03F906
 	bra.w L03E418	; $03F90C
 L03F910:
-	cmpi.w #$d,ram_sys_field_012a.l	; $03F910
+	cmpi.w #$d,ram_combat_effect_step_012a.l	; $03F910
 	bge.w L03FA9E	; $03F918
 	move.w ram_actor_index.l,d0	; $03F91C
 	muls.w #$34,d0	; $03F922
@@ -61384,7 +61384,7 @@ L03F964:
 	add.w d0,d1	; $03F98C
 	move.w d1,-(a7)	; $03F98E
 	moveq #$c,d0	; $03F990
-	sub.w ram_sys_field_012a.l,d0	; $03F992
+	sub.w ram_combat_effect_step_012a.l,d0	; $03F992
 	move.w d0,-(a7)	; $03F998
 	jsr math_calc_square.l	; $03F99A
 	addq.w #$2,a7	; $03F9A0
@@ -61451,13 +61451,13 @@ L03FA72:
 	cmpi.w #$b,-$2(a6)	; $03FA84
 	blt.w L03F95E	; $03FA8A
 	jsr map_animate_tiles.l	; $03FA8E
-	addq.w #$1,ram_sys_field_012a.l	; $03FA94
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03FA94
 	bra.w L03E418	; $03FA9A
 L03FA9E:
-	cmpi.w #$16,ram_sys_field_012a.l	; $03FA9E
+	cmpi.w #$16,ram_combat_effect_step_012a.l	; $03FA9E
 	ble.b L03FAD2	; $03FAA6
 	moveq #$18,d0	; $03FAA8
-	sub.w ram_sys_field_012a.l,d0	; $03FAAA
+	sub.w ram_combat_effect_step_012a.l,d0	; $03FAAA
 	move.w d0,-(a7)	; $03FAB0
 	move.w ram_actor_index.l,d0	; $03FAB2
 	muls.w #$34,d0	; $03FAB8
@@ -61468,7 +61468,7 @@ L03FA9E:
 	jsr map_load_group_chunks.l	; $03FACA
 	addq.w #$4,a7	; $03FAD0
 L03FAD2:
-	cmpi.w #$18,ram_sys_field_012a.l	; $03FAD2
+	cmpi.w #$18,ram_combat_effect_step_012a.l	; $03FAD2
 	bge.w L03FBEE	; $03FADA
 	move.w ram_actor_index.l,d0	; $03FADE
 	muls.w #$34,d0	; $03FAE4
@@ -61523,7 +61523,7 @@ L03FB6E:
 	add.w d0,d1	; $03FB96
 	move.w d1,-(a7)	; $03FB98
 	moveq #$17,d0	; $03FB9A
-	sub.w ram_sys_field_012a.l,d0	; $03FB9C
+	sub.w ram_combat_effect_step_012a.l,d0	; $03FB9C
 	move.w d0,-(a7)	; $03FBA2
 	jsr math_calc_square.l	; $03FBA4
 	addq.w #$2,a7	; $03FBAA
@@ -61543,7 +61543,7 @@ L03FBC6:
 	cmpi.w #$b,-$2(a6)	; $03FBD6
 	blt.b L03FB68	; $03FBDC
 	jsr map_animate_tiles.l	; $03FBDE
-	addq.w #$1,ram_sys_field_012a.l	; $03FBE4
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03FBE4
 	bra.w L03E418	; $03FBEA
 L03FBEE:
 	clr.w -(a7)	; $03FBEE
@@ -61559,7 +61559,7 @@ L03FBEE:
 	lea.l ram_combat_flags.l,a0	; $03FC18
 	andi.w #$dfff,(a0)	; $03FC1E
 	ori.w #$2000,(a0)	; $03FC22
-	clr.w ram_sys_field_012a.l	; $03FC26
+	clr.w ram_combat_effect_step_012a.l	; $03FC26
 	bra.w L042E30	; $03FC2C
 L03FC30:
 	move.w #$ffff,-(a7)	; $03FC30
@@ -61574,7 +61574,7 @@ L03FC30:
 	move.w $c(a0),-$6(a6)	; $03FC54
 	movea.l -$1c(a6),a0	; $03FC5A
 	move.w $e(a0),-$8(a6)	; $03FC5E
-	cmpi.w #$1,ram_sys_field_012a.l	; $03FC64
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $03FC64
 	bne.b L03FCB2	; $03FC6C
 	movea.l -$1c(a6),a0	; $03FC6E
 	move.w $18(a0),d0	; $03FC72
@@ -61597,7 +61597,7 @@ L03FC30:
 	addq.w #$3,d0	; $03FCAA
 	move.w d0,ram_combat_field_0294.l	; $03FCAC
 L03FCB2:
-	move.w ram_sys_field_012a.l,d0	; $03FCB2
+	move.w ram_combat_effect_step_012a.l,d0	; $03FCB2
 	cmp.w ram_combat_field_0294.l,d0	; $03FCB8
 	bge.w L03FDBC	; $03FCBE
 	move.w #$1,-$2(a6)	; $03FCC2
@@ -61618,7 +61618,7 @@ L03FCCE:
 	move.w (a7)+,d1	; $03FCF4
 	add.w d0,d1	; $03FCF6
 	move.w d1,-(a7)	; $03FCF8
-	move.w ram_sys_field_012a.l,-(a7)	; $03FCFA
+	move.w ram_combat_effect_step_012a.l,-(a7)	; $03FCFA
 	jsr math_calc_square.l	; $03FD00
 	addq.w #$2,a7	; $03FD06
 	move.w (a7)+,d1	; $03FD08
@@ -61668,10 +61668,10 @@ L03FD90:
 	cmpi.w #$b,-$2(a6)	; $03FDA2
 	blt.w L03FCC8	; $03FDA8
 	jsr map_animate_tiles.l	; $03FDAC
-	addq.w #$1,ram_sys_field_012a.l	; $03FDB2
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03FDB2
 	bra.w L03E418	; $03FDB8
 L03FDBC:
-	move.w ram_sys_field_012a.l,d0	; $03FDBC
+	move.w ram_combat_effect_step_012a.l,d0	; $03FDBC
 	cmp.w ram_combat_field_0294.l,d0	; $03FDC2
 	bne.w L03FEB2	; $03FDC8
 	move.w #$1,-$2(a6)	; $03FDCC
@@ -61692,7 +61692,7 @@ L03FDD8:
 	move.w (a7)+,d1	; $03FDFE
 	add.w d0,d1	; $03FE00
 	move.w d1,-(a7)	; $03FE02
-	move.w ram_sys_field_012a.l,-(a7)	; $03FE04
+	move.w ram_combat_effect_step_012a.l,-(a7)	; $03FE04
 	jsr math_calc_square.l	; $03FE0A
 	addq.w #$2,a7	; $03FE10
 	move.w (a7)+,d1	; $03FE12
@@ -61738,12 +61738,12 @@ L03FE86:
 	cmpi.w #$b,-$2(a6)	; $03FE98
 	blt.w L03FDD2	; $03FE9E
 	jsr map_animate_tiles.l	; $03FEA2
-	addq.w #$1,ram_sys_field_012a.l	; $03FEA8
+	addq.w #$1,ram_combat_effect_step_012a.l	; $03FEA8
 	bra.w L03E418	; $03FEAE
 L03FEB2:
 	move.w ram_combat_field_0294.l,d0	; $03FEB2
 	addq.w #$1,d0	; $03FEB8
-	cmp.w ram_sys_field_012a.l,d0	; $03FEBA
+	cmp.w ram_combat_effect_step_012a.l,d0	; $03FEBA
 	bne.w L04003C	; $03FEC0
 	movea.l -$1c(a6),a0	; $03FEC4
 	move.w $2c(a0),d0	; $03FEC8
@@ -61858,16 +61858,16 @@ L040008:
 	jsr spell_spawn_entity.l	; $040022
 	lea.l $14(a7),a7	; $040028
 	jsr map_animate_tiles.l	; $04002C
-	addq.w #$1,ram_sys_field_012a.l	; $040032
+	addq.w #$1,ram_combat_effect_step_012a.l	; $040032
 	bra.w L03E418	; $040038
 L04003C:
 	move.w ram_combat_field_0294.l,d0	; $04003C
 	addq.w #$7,d0	; $040042
-	move.w ram_sys_field_012a.l,d1	; $040044
+	move.w ram_combat_effect_step_012a.l,d1	; $040044
 	cmp.w d0,d1	; $04004A
 	bge.b L04005E	; $04004C
 	jsr map_animate_tiles.l	; $04004E
-	addq.w #$1,ram_sys_field_012a.l	; $040054
+	addq.w #$1,ram_combat_effect_step_012a.l	; $040054
 	bra.w L03E418	; $04005A
 L04005E:
 	clr.w -(a7)	; $04005E
@@ -61883,14 +61883,14 @@ L04005E:
 	lea.l ram_combat_flags.l,a0	; $040088
 	andi.w #$dfff,(a0)	; $04008E
 	ori.w #$2000,(a0)	; $040092
-	clr.w ram_sys_field_012a.l	; $040096
+	clr.w ram_combat_effect_step_012a.l	; $040096
 	bra.w L042E30	; $04009C
 L0400A0:
 	move.w #$ffff,-(a7)	; $0400A0
 	move.w #$21,-(a7)	; $0400A4
 	jsr sfx_request.l	; $0400A8
 	addq.w #$4,a7	; $0400AE
-	cmpi.w #$b,ram_sys_field_012a.l	; $0400B0
+	cmpi.w #$b,ram_combat_effect_step_012a.l	; $0400B0
 	bge.w L040334	; $0400B8
 	movea.l -$1c(a6),a0	; $0400BC
 	moveq #$0,d0	; $0400C0
@@ -61951,7 +61951,7 @@ L0400F0:
 	bra.w L040310	; $040196
 L04019A:
 	moveq #$b,d0	; $04019A
-	sub.w ram_sys_field_012a.l,d0	; $04019C
+	sub.w ram_combat_effect_step_012a.l,d0	; $04019C
 	cmp.w -$8(a6),d0	; $0401A2
 	bne.b L0401F0	; $0401A6
 	move.w -$8(a6),-(a7)	; $0401A8
@@ -61974,7 +61974,7 @@ L04019A:
 	bra.w L040310	; $0401EC
 L0401F0:
 	moveq #$a,d0	; $0401F0
-	sub.w ram_sys_field_012a.l,d0	; $0401F2
+	sub.w ram_combat_effect_step_012a.l,d0	; $0401F2
 	cmp.w -$8(a6),d0	; $0401F8
 	bne.b L040246	; $0401FC
 	move.w -$8(a6),-(a7)	; $0401FE
@@ -61997,7 +61997,7 @@ L0401F0:
 	bra.w L040310	; $040242
 L040246:
 	moveq #$9,d0	; $040246
-	sub.w ram_sys_field_012a.l,d0	; $040248
+	sub.w ram_combat_effect_step_012a.l,d0	; $040248
 	cmp.w -$8(a6),d0	; $04024E
 	bne.b L04028C	; $040252
 	cmpi.w #$a,-$6(a6)	; $040254
@@ -62017,7 +62017,7 @@ L040288:
 	bra.w L040310	; $040288
 L04028C:
 	moveq #$8,d0	; $04028C
-	sub.w ram_sys_field_012a.l,d0	; $04028E
+	sub.w ram_combat_effect_step_012a.l,d0	; $04028E
 	cmp.w -$8(a6),d0	; $040294
 	bne.b L0402E0	; $040298
 	move.w #$3,-(a7)	; $04029A
@@ -62060,10 +62060,10 @@ L040310:
 	addq.w #$1,-$6(a6)	; $04031E
 	cmpi.w #$b,-$6(a6)	; $040322
 	blt.w L0400EA	; $040328
-	addq.w #$1,ram_sys_field_012a.l	; $04032C
+	addq.w #$1,ram_combat_effect_step_012a.l	; $04032C
 	bra.b L04038A	; $040332
 L040334:
-	cmpi.w #$b,ram_sys_field_012a.l	; $040334
+	cmpi.w #$b,ram_combat_effect_step_012a.l	; $040334
 	bne.b L040346	; $04033C
 	jsr combat_scatter_grid.l	; $04033E
 	bra.b L04038A	; $040344
@@ -62084,7 +62084,7 @@ L040346:
 	jsr spell_apply_target.l	; $040376
 	addq.w #$4,a7	; $04037C
 	jsr combat_fill_grid.l	; $04037E
-	clr.w ram_sys_field_012a.l	; $040384
+	clr.w ram_combat_effect_step_012a.l	; $040384
 L04038A:
 	lea.l ram_combat_flags.l,a0	; $04038A
 	andi.w #$dfff,(a0)	; $040390
@@ -62155,9 +62155,9 @@ L040412:
 	jsr combat_effect_apply.l	; $040460
 	lea.l $e(a7),a7	; $040466
 L04046A:
-	cmpi.w #$1,ram_sys_field_012a.l	; $04046A
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $04046A
 	blt.w L040574	; $040472
-	cmpi.w #$7,ram_sys_field_012a.l	; $040476
+	cmpi.w #$7,ram_combat_effect_step_012a.l	; $040476
 	bgt.w L040574	; $04047E
 	movea.l -$1c(a6),a0	; $040482
 	move.w $c(a0),-$6(a6)	; $040486
@@ -62181,7 +62181,7 @@ L0404A2:
 	move.w (a7)+,d1	; $0404C8
 	add.w d0,d1	; $0404CA
 	move.w d1,-(a7)	; $0404CC
-	move.w ram_sys_field_012a.l,-(a7)	; $0404CE
+	move.w ram_combat_effect_step_012a.l,-(a7)	; $0404CE
 	jsr math_calc_square.l	; $0404D4
 	addq.w #$2,a7	; $0404DA
 	move.w (a7)+,d1	; $0404DC
@@ -62194,21 +62194,21 @@ L0404A2:
 	addq.w #$6,a7	; $0404F4
 	move.w -$4(a6),-(a7)	; $0404F6
 	move.w -$2(a6),-(a7)	; $0404FA
-	move.w ram_sys_field_012a.l,d0	; $0404FE
+	move.w ram_combat_effect_step_012a.l,d0	; $0404FE
 	subq.w #$2,d0	; $040504
 	cmp.w #$2,d0	; $040506
 	ble.b L040510	; $04050A
 	moveq #$2,d0	; $04050C
 	bra.b L040528	; $04050E
 L040510:
-	move.w ram_sys_field_012a.l,d0	; $040510
+	move.w ram_combat_effect_step_012a.l,d0	; $040510
 	subq.w #$2,d0	; $040516
 	tst.w d0	; $040518
 	bge.b L040520	; $04051A
 	moveq #$0,d0	; $04051C
 	bra.b L040528	; $04051E
 L040520:
-	move.w ram_sys_field_012a.l,d0	; $040520
+	move.w ram_combat_effect_step_012a.l,d0	; $040520
 	subq.w #$2,d0	; $040526
 L040528:
 	move.w d0,-(a7)	; $040528
@@ -62228,10 +62228,10 @@ L04054E:
 	addq.w #$1,-$2(a6)	; $04055C
 	cmpi.w #$b,-$2(a6)	; $040560
 	blt.w L04049C	; $040566
-	addq.w #$1,ram_sys_field_012a.l	; $04056A
+	addq.w #$1,ram_combat_effect_step_012a.l	; $04056A
 	bra.w L03E418	; $040570
 L040574:
-	cmpi.w #$8,ram_sys_field_012a.l	; $040574
+	cmpi.w #$8,ram_combat_effect_step_012a.l	; $040574
 	bne.b L0405F0	; $04057C
 	move.w #$1,-$6(a6)	; $04057E
 L040584:
@@ -62260,12 +62260,12 @@ L04058A:
 	addq.w #$1,-$6(a6)	; $0405DA
 	cmpi.w #$b,-$6(a6)	; $0405DE
 	blt.b L040584	; $0405E4
-	addq.w #$1,ram_sys_field_012a.l	; $0405E6
+	addq.w #$1,ram_combat_effect_step_012a.l	; $0405E6
 	bra.w L03E418	; $0405EC
 L0405F0:
-	cmpi.w #$9,ram_sys_field_012a.l	; $0405F0
+	cmpi.w #$9,ram_combat_effect_step_012a.l	; $0405F0
 	blt.w L0407BA	; $0405F8
-	cmpi.w #$d,ram_sys_field_012a.l	; $0405FC
+	cmpi.w #$d,ram_combat_effect_step_012a.l	; $0405FC
 	bgt.w L0407BA	; $040604
 	movea.l -$1c(a6),a0	; $040608
 	moveq #$0,d0	; $04060C
@@ -62287,7 +62287,7 @@ L04063C:
 	addq.w #$2,a7	; $040646
 	add.w -$6(a6),d0	; $040648
 	subq.w #$1,d0	; $04064C
-	move.w ram_sys_field_012a.l,d1	; $04064E
+	move.w ram_combat_effect_step_012a.l,d1	; $04064E
 	subq.w #$7,d1	; $040654
 	moveq #$7,d2	; $040656
 	sub.w d1,d2	; $040658
@@ -62298,7 +62298,7 @@ L04063C:
 	addq.w #$2,a7	; $04066A
 	add.w -$6(a6),d0	; $04066C
 	subq.w #$1,d0	; $040670
-	move.w ram_sys_field_012a.l,d1	; $040672
+	move.w ram_combat_effect_step_012a.l,d1	; $040672
 	subq.w #$3,d1	; $040678
 	cmp.w d1,d0	; $04067A
 	bgt.w L04071C	; $04067C
@@ -62367,7 +62367,7 @@ L040760:
 	addq.w #$1,-$6(a6)	; $04076E
 	cmpi.w #$b,-$6(a6)	; $040772
 	blt.w L040636	; $040778
-	cmpi.w #$d,ram_sys_field_012a.l	; $04077C
+	cmpi.w #$d,ram_combat_effect_step_012a.l	; $04077C
 	bne.b L0407B0	; $040784
 	clr.w -(a7)	; $040786
 	movea.l -$1c(a6),a0	; $040788
@@ -62382,12 +62382,12 @@ L040760:
 	jsr spell_apply_target.l	; $0407A8
 	addq.w #$4,a7	; $0407AE
 L0407B0:
-	addq.w #$1,ram_sys_field_012a.l	; $0407B0
+	addq.w #$1,ram_combat_effect_step_012a.l	; $0407B0
 	bra.w L03E418	; $0407B6
 L0407BA:
-	cmpi.w #$e,ram_sys_field_012a.l	; $0407BA
+	cmpi.w #$e,ram_combat_effect_step_012a.l	; $0407BA
 	blt.w L040852	; $0407C2
-	cmpi.w #$15,ram_sys_field_012a.l	; $0407C6
+	cmpi.w #$15,ram_combat_effect_step_012a.l	; $0407C6
 	bgt.w L040852	; $0407CE
 	move.w #$1,-$2(a6)	; $0407D2
 L0407D8:
@@ -62422,16 +62422,16 @@ L040830:
 	addq.w #$1,-$2(a6)	; $04083C
 	cmpi.w #$b,-$2(a6)	; $040840
 	blt.b L0407D8	; $040846
-	addq.w #$1,ram_sys_field_012a.l	; $040848
+	addq.w #$1,ram_combat_effect_step_012a.l	; $040848
 	bra.w L03E418	; $04084E
 L040852:
-	cmpi.w #$16,ram_sys_field_012a.l	; $040852
+	cmpi.w #$16,ram_combat_effect_step_012a.l	; $040852
 	blt.b L04087A	; $04085A
 	lea.l ram_combat_flags.l,a0	; $04085C
 	andi.w #$dfff,(a0)	; $040862
 	ori.w #$2000,(a0)	; $040866
 	jsr combat_fill_grid.l	; $04086A
-	clr.w ram_sys_field_012a.l	; $040870
+	clr.w ram_combat_effect_step_012a.l	; $040870
 	bra.w L03E418	; $040876
 L04087A:
 	bra.w L042E30	; $04087A
@@ -62555,7 +62555,7 @@ L0409D0:
 	andi.w #$fffd,(a0)	; $0409F4
 	ori.w #$2,(a0)	; $0409F8
 	move.w #$ffff,ram_redraw_message.l	; $0409FC
-	clr.w ram_sys_field_012a.l	; $040A04
+	clr.w ram_combat_effect_step_012a.l	; $040A04
 	bra.w L042E30	; $040A0A
 L040A0E:
 	move.w #$ffff,-(a7)	; $040A0E
@@ -62575,7 +62575,7 @@ L040A0E:
 	move.w ram_combat_field_c418.l,-(a7)	; $040A4C
 	jsr combat_flag_clear.l	; $040A52
 	addq.w #$2,a7	; $040A58
-	clr.w ram_sys_field_012a.l	; $040A5A
+	clr.w ram_combat_effect_step_012a.l	; $040A5A
 	lea.l ram_combat_flags.l,a0	; $040A60
 	andi.w #$dfff,(a0)	; $040A66
 	ori.w #$2000,(a0)	; $040A6A
@@ -62665,7 +62665,7 @@ L040B56:
 	andi.w #$fffd,(a0)	; $040B90
 	ori.w #$2,(a0)	; $040B94
 	move.w #$ffff,ram_redraw_message.l	; $040B98
-	clr.w ram_sys_field_012a.l	; $040BA0
+	clr.w ram_combat_effect_step_012a.l	; $040BA0
 	bra.w L042E30	; $040BA6
 L040BAA:
 	move.w #$ffff,-(a7)	; $040BAA
@@ -62750,7 +62750,7 @@ L040CC4:
 	lea.l ram_combat_flags.l,a0	; $040CC4
 	andi.w #$dfff,(a0)	; $040CCA
 	ori.w #$2000,(a0)	; $040CCE
-	clr.w ram_sys_field_012a.l	; $040CD2
+	clr.w ram_combat_effect_step_012a.l	; $040CD2
 	bra.w L042E30	; $040CD8
 L040CDC:
 	move.w #$ffff,-(a7)	; $040CDC
@@ -62775,7 +62775,7 @@ L040CDC:
 	move.w $2(a1),d0	; $040D1E
 	and.w #$f,d0	; $040D22
 	addq.w #$4,d0	; $040D26
-	move.w ram_sys_field_012a.l,d1	; $040D28
+	move.w ram_combat_effect_step_012a.l,d1	; $040D28
 	cmp.w d0,d1	; $040D2E
 	bcc.b L040D98	; $040D30
 	move.w ram_combat_field_c418.l,d0	; $040D32
@@ -62792,7 +62792,7 @@ L040CDC:
 	move.w #$ffff,-(a7)	; $040D5C
 	move.w #$ffff,-(a7)	; $040D60
 	move.w #$ffff,-(a7)	; $040D64
-	move.w ram_sys_field_012a.l,d0	; $040D68
+	move.w ram_combat_effect_step_012a.l,d0	; $040D68
 	ext.l d0	; $040D6E
 	divs.w #$2,d0	; $040D70
 	swap d0	; $040D74
@@ -62804,7 +62804,7 @@ L040CDC:
 	jsr combat_effect_apply.l	; $040D86
 	lea.l $e(a7),a7	; $040D8C
 L040D90:
-	addq.w #$1,ram_sys_field_012a.l	; $040D90
+	addq.w #$1,ram_combat_effect_step_012a.l	; $040D90
 	bra.b L040DD0	; $040D96
 L040D98:
 	clr.w -(a7)	; $040D98
@@ -62819,7 +62819,7 @@ L040D98:
 	lea.l ram_combat_flags.l,a0	; $040DBC
 	andi.w #$dfff,(a0)	; $040DC2
 	ori.w #$2000,(a0)	; $040DC6
-	clr.w ram_sys_field_012a.l	; $040DCA
+	clr.w ram_combat_effect_step_012a.l	; $040DCA
 L040DD0:
 	bra.w L042E30	; $040DD0
 L040DD4:
@@ -62837,7 +62837,7 @@ L040DD4:
 	move.w d0,-(a7)	; $040E0C
 	jsr spell_record_value.l	; $040E0E
 	addq.w #$2,a7	; $040E14
-	move.w #$1,ram_sys_field_012a.l	; $040E16
+	move.w #$1,ram_combat_effect_step_012a.l	; $040E16
 	bra.w L042E30	; $040E1E
 L040E22:
 	clr.w -(a7)	; $040E22
@@ -62894,14 +62894,14 @@ L040EB0:
 	move.w ram_actor_index.l,-(a7)	; $040EC2
 	jsr spell_effect_queue.l	; $040EC8
 	lea.l $12(a7),a7	; $040ECE
-	clr.w ram_sys_field_012a.l	; $040ED2
+	clr.w ram_combat_effect_step_012a.l	; $040ED2
 	bra.w L042E30	; $040ED8
 L040EDC:
 	move.w #$ffff,-(a7)	; $040EDC
 	move.w #$10,-(a7)	; $040EE0
 	jsr sfx_request.l	; $040EE4
 	addq.w #$4,a7	; $040EEA
-	cmpi.w #$6,ram_sys_field_012a.l	; $040EEC
+	cmpi.w #$6,ram_combat_effect_step_012a.l	; $040EEC
 	bgt.w L0410BA	; $040EF4
 	movea.l -$1c(a6),a0	; $040EF8
 	moveq #$0,d0	; $040EFC
@@ -62914,7 +62914,7 @@ L040EDC:
 	move.b (a0,d1.l),d0	; $040F14
 	moveq #$34,d1	; $040F18
 	jsr mul32.l	; $040F1A
-	move.w ram_sys_field_012a.l,d1	; $040F20
+	move.w ram_combat_effect_step_012a.l,d1	; $040F20
 	subq.w #$1,d1	; $040F26
 	ext.l d1	; $040F28
 	divs.w #$6,d1	; $040F2A
@@ -63032,28 +63032,28 @@ L04109A:
 	tst.w -$c(a6)	; $0410A2
 	bne.w L040FCC	; $0410A6
 L0410AA:
-	addq.w #$1,ram_sys_field_012a.l	; $0410AA
+	addq.w #$1,ram_combat_effect_step_012a.l	; $0410AA
 	bra.b L0410B8	; $0410B0
 L0410B2:
-	addq.w #$2,ram_sys_field_012a.l	; $0410B2
+	addq.w #$2,ram_combat_effect_step_012a.l	; $0410B2
 L0410B8:
 	bra.b L0410CE	; $0410B8
 L0410BA:
 	lea.l ram_combat_flags.l,a0	; $0410BA
 	andi.w #$dfff,(a0)	; $0410C0
 	ori.w #$2000,(a0)	; $0410C4
-	clr.w ram_sys_field_012a.l	; $0410C8
+	clr.w ram_combat_effect_step_012a.l	; $0410C8
 L0410CE:
 	bra.w L042E30	; $0410CE
 L0410D2:
-	cmpi.w #$5,ram_sys_field_012a.l	; $0410D2
+	cmpi.w #$5,ram_combat_effect_step_012a.l	; $0410D2
 	bge.b L0410E6	; $0410DA
-	addq.w #$1,ram_sys_field_012a.l	; $0410DC
+	addq.w #$1,ram_combat_effect_step_012a.l	; $0410DC
 	bra.w L03E418	; $0410E2
 L0410E6:
-	cmpi.w #$5,ram_sys_field_012a.l	; $0410E6
+	cmpi.w #$5,ram_combat_effect_step_012a.l	; $0410E6
 	blt.w L041182	; $0410EE
-	cmpi.w #$8,ram_sys_field_012a.l	; $0410F2
+	cmpi.w #$8,ram_combat_effect_step_012a.l	; $0410F2
 	bgt.w L041182	; $0410FA
 	clr.w -$2(a6)	; $0410FE
 L041102:
@@ -63071,7 +63071,7 @@ L041102:
 	move.w #$ffff,-(a7)	; $04112C
 	move.w #$ffff,-(a7)	; $041130
 	move.w #$ffff,-(a7)	; $041134
-	move.w ram_sys_field_012a.l,d0	; $041138
+	move.w ram_combat_effect_step_012a.l,d0	; $041138
 	subq.w #$4,d0	; $04113E
 	ext.l d0	; $041140
 	divs.w #$4,d0	; $041142
@@ -63089,10 +63089,10 @@ L04116C:
 	addq.w #$1,-$2(a6)	; $04116C
 	cmpi.w #$6,-$2(a6)	; $041170
 	blt.b L041102	; $041176
-	addq.w #$1,ram_sys_field_012a.l	; $041178
+	addq.w #$1,ram_combat_effect_step_012a.l	; $041178
 	bra.w L03E418	; $04117E
 L041182:
-	cmpi.w #$9,ram_sys_field_012a.l	; $041182
+	cmpi.w #$9,ram_combat_effect_step_012a.l	; $041182
 	bne.b L0411D8	; $04118A
 	clr.w -$2(a6)	; $04118C
 L041190:
@@ -63113,17 +63113,17 @@ L0411C2:
 	addq.w #$1,-$2(a6)	; $0411C2
 	cmpi.w #$6,-$2(a6)	; $0411C6
 	blt.b L041190	; $0411CC
-	addq.w #$1,ram_sys_field_012a.l	; $0411CE
+	addq.w #$1,ram_combat_effect_step_012a.l	; $0411CE
 	bra.w L03E418	; $0411D4
 L0411D8:
-	cmpi.w #$9,ram_sys_field_012a.l	; $0411D8
+	cmpi.w #$9,ram_combat_effect_step_012a.l	; $0411D8
 	ble.b L0411F6	; $0411E0
-	cmpi.w #$a,ram_sys_field_012a.l	; $0411E2
+	cmpi.w #$a,ram_combat_effect_step_012a.l	; $0411E2
 	bgt.b L0411F6	; $0411EA
-	addq.w #$1,ram_sys_field_012a.l	; $0411EC
+	addq.w #$1,ram_combat_effect_step_012a.l	; $0411EC
 	bra.w L03E418	; $0411F2
 L0411F6:
-	cmpi.w #$b,ram_sys_field_012a.l	; $0411F6
+	cmpi.w #$b,ram_combat_effect_step_012a.l	; $0411F6
 	blt.b L04122C	; $0411FE
 	move.w ram_party_leader.l,d0	; $041200
 	muls.w #$34,d0	; $041206
@@ -63134,7 +63134,7 @@ L0411F6:
 	move.w ram_party_leader.l,-(a7)	; $041218
 	jsr combat_battle_start.l	; $04121E
 	addq.w #$4,a7	; $041224
-	clr.w ram_sys_field_012a.l	; $041226
+	clr.w ram_combat_effect_step_012a.l	; $041226
 L04122C:
 	bra.w L042E30	; $04122C
 L041230:
@@ -63181,14 +63181,14 @@ L041230:
 	addq.w #$2,a7	; $0412D4
 	addq.w #$1,d0	; $0412D6
 	move.w d0,-$c(a6)	; $0412D8
-	move.w ram_sys_field_012a.l,d0	; $0412DC
+	move.w ram_combat_effect_step_012a.l,d0	; $0412DC
 	cmp.w -$c(a6),d0	; $0412E2
 	bge.w L0414AC	; $0412E6
 	move.w -$c(a6),d0	; $0412EA
 	ext.l d0	; $0412EE
 	divs.w #$2,d0	; $0412F0
 	move.w d0,-(a7)	; $0412F4
-	move.w ram_sys_field_012a.l,-(a7)	; $0412F6
+	move.w ram_combat_effect_step_012a.l,-(a7)	; $0412F6
 	jsr math_fold_range.l	; $0412FC
 	addq.w #$4,a7	; $041302
 	move.w d0,-$e(a6)	; $041304
@@ -63317,10 +63317,10 @@ L041486:
 	addq.w #$1,-$6(a6)	; $041494
 	cmpi.w #$b,-$6(a6)	; $041498
 	blt.w L04130E	; $04149E
-	addq.w #$1,ram_sys_field_012a.l	; $0414A2
+	addq.w #$1,ram_combat_effect_step_012a.l	; $0414A2
 	bra.w L03E418	; $0414A8
 L0414AC:
-	move.w ram_sys_field_012a.l,d0	; $0414AC
+	move.w ram_combat_effect_step_012a.l,d0	; $0414AC
 	cmp.w -$c(a6),d0	; $0414B2
 	bne.w L04156A	; $0414B6
 	move.w #$1,-$6(a6)	; $0414BA
@@ -63368,25 +63368,25 @@ L041548:
 	addq.w #$1,-$6(a6)	; $041556
 	cmpi.w #$b,-$6(a6)	; $04155A
 	blt.w L0414C0	; $041560
-	addq.w #$1,ram_sys_field_012a.l	; $041564
+	addq.w #$1,ram_combat_effect_step_012a.l	; $041564
 L04156A:
-	move.w ram_sys_field_012a.l,d0	; $04156A
+	move.w ram_combat_effect_step_012a.l,d0	; $04156A
 	cmp.w -$c(a6),d0	; $041570
 	ble.b L041590	; $041574
 	move.w -$c(a6),d0	; $041576
 	addq.w #$2,d0	; $04157A
-	move.w ram_sys_field_012a.l,d1	; $04157C
+	move.w ram_combat_effect_step_012a.l,d1	; $04157C
 	cmp.w d0,d1	; $041582
 	bgt.b L041590	; $041584
-	addq.w #$1,ram_sys_field_012a.l	; $041586
+	addq.w #$1,ram_combat_effect_step_012a.l	; $041586
 	bra.w L03E418	; $04158C
 L041590:
 	move.w -$c(a6),d0	; $041590
 	addq.w #$2,d0	; $041594
-	move.w ram_sys_field_012a.l,d1	; $041596
+	move.w ram_combat_effect_step_012a.l,d1	; $041596
 	cmp.w d0,d1	; $04159C
 	ble.b L0415DE	; $04159E
-	clr.w ram_sys_field_012a.l	; $0415A0
+	clr.w ram_combat_effect_step_012a.l	; $0415A0
 	lea.l ram_combat_flags.l,a0	; $0415A6
 	andi.w #$dfff,(a0)	; $0415AC
 	ori.w #$2000,(a0)	; $0415B0
@@ -63471,9 +63471,9 @@ L0416B0:
 	jsr combat_effect_apply.l	; $0416DE
 	lea.l $e(a7),a7	; $0416E4
 L0416E8:
-	cmpi.w #$c,ram_sys_field_012a.l	; $0416E8
+	cmpi.w #$c,ram_combat_effect_step_012a.l	; $0416E8
 	bgt.w L041970	; $0416F0
-	move.w ram_sys_field_012a.l,d0	; $0416F4
+	move.w ram_combat_effect_step_012a.l,d0	; $0416F4
 	ext.l d0	; $0416FA
 	divs.w #$2,d0	; $0416FC
 	swap d0	; $041700
@@ -63540,21 +63540,21 @@ L041768:
 	addq.w #$6,a7	; $0417E6
 	move.w -$4(a6),-(a7)	; $0417E8
 	move.w -$2(a6),-(a7)	; $0417EC
-	move.w ram_sys_field_012a.l,d0	; $0417F0
+	move.w ram_combat_effect_step_012a.l,d0	; $0417F0
 	subq.w #$1,d0	; $0417F6
 	cmp.w #$3,d0	; $0417F8
 	ble.b L041802	; $0417FC
 	moveq #$3,d0	; $0417FE
 	bra.b L04181A	; $041800
 L041802:
-	move.w ram_sys_field_012a.l,d0	; $041802
+	move.w ram_combat_effect_step_012a.l,d0	; $041802
 	subq.w #$1,d0	; $041808
 	tst.w d0	; $04180A
 	bge.b L041812	; $04180C
 	moveq #$0,d0	; $04180E
 	bra.b L04181A	; $041810
 L041812:
-	move.w ram_sys_field_012a.l,d0	; $041812
+	move.w ram_combat_effect_step_012a.l,d0	; $041812
 	subq.w #$1,d0	; $041818
 L04181A:
 	move.w d0,-(a7)	; $04181A
@@ -63583,7 +63583,7 @@ L041844:
 	move.w (a7)+,d1	; $04186A
 	add.w d0,d1	; $04186C
 	move.w d1,-(a7)	; $04186E
-	move.w ram_sys_field_012a.l,-(a7)	; $041870
+	move.w ram_combat_effect_step_012a.l,-(a7)	; $041870
 	jsr math_calc_square.l	; $041876
 	addq.w #$2,a7	; $04187C
 	move.w (a7)+,d1	; $04187E
@@ -63602,32 +63602,32 @@ L041844:
 	jsr rand_next.l	; $0418AA
 	addq.w #$2,a7	; $0418B0
 	move.w d0,-(a7)	; $0418B2
-	cmpi.w #$7,ram_sys_field_012a.l	; $0418B4
+	cmpi.w #$7,ram_combat_effect_step_012a.l	; $0418B4
 	ble.b L0418C2	; $0418BC
 	moveq #$7,d0	; $0418BE
 	bra.b L0418D4	; $0418C0
 L0418C2:
-	tst.w ram_sys_field_012a.l	; $0418C2
+	tst.w ram_combat_effect_step_012a.l	; $0418C2
 	bge.b L0418CE	; $0418C8
 	moveq #$0,d0	; $0418CA
 	bra.b L0418D4	; $0418CC
 L0418CE:
-	move.w ram_sys_field_012a.l,d0	; $0418CE
+	move.w ram_combat_effect_step_012a.l,d0	; $0418CE
 L0418D4:
 	move.w (a7)+,d1	; $0418D4
 	cmp.w d0,d1	; $0418D6
 	ble.b L0418FC	; $0418D8
-	cmpi.w #$7,ram_sys_field_012a.l	; $0418DA
+	cmpi.w #$7,ram_combat_effect_step_012a.l	; $0418DA
 	ble.b L0418E8	; $0418E2
 	moveq #$7,d0	; $0418E4
 	bra.b L0418FA	; $0418E6
 L0418E8:
-	tst.w ram_sys_field_012a.l	; $0418E8
+	tst.w ram_combat_effect_step_012a.l	; $0418E8
 	bge.b L0418F4	; $0418EE
 	moveq #$0,d0	; $0418F0
 	bra.b L0418FA	; $0418F2
 L0418F4:
-	move.w ram_sys_field_012a.l,d0	; $0418F4
+	move.w ram_combat_effect_step_012a.l,d0	; $0418F4
 L0418FA:
 	bra.b L041924	; $0418FA
 L0418FC:
@@ -63664,12 +63664,12 @@ L04194A:
 	addq.w #$1,-$2(a6)	; $041958
 	cmpi.w #$b,-$2(a6)	; $04195C
 	blt.w L041762	; $041962
-	addq.w #$1,ram_sys_field_012a.l	; $041966
+	addq.w #$1,ram_combat_effect_step_012a.l	; $041966
 	bra.w L03E418	; $04196C
 L041970:
-	cmpi.w #$c,ram_sys_field_012a.l	; $041970
+	cmpi.w #$c,ram_combat_effect_step_012a.l	; $041970
 	ble.w L041C0C	; $041978
-	cmpi.w #$12,ram_sys_field_012a.l	; $04197C
+	cmpi.w #$12,ram_combat_effect_step_012a.l	; $04197C
 	bge.w L041C0C	; $041984
 	movea.l -$1c(a6),a0	; $041988
 	moveq #$0,d0	; $04198C
@@ -63831,7 +63831,7 @@ L041BA6:
 	addq.w #$1,-$6(a6)	; $041BB4
 	cmpi.w #$b,-$6(a6)	; $041BB8
 	blt.w L0419B6	; $041BBE
-	addq.w #$1,ram_sys_field_012a.l	; $041BC2
+	addq.w #$1,ram_combat_effect_step_012a.l	; $041BC2
 	cmpi.w #$3,$8(a6)	; $041BC8
 	bne.b L041C08	; $041BCE
 	clr.w -(a7)	; $041BD0
@@ -63852,9 +63852,9 @@ L041BA6:
 L041C08:
 	bra.w L03E418	; $041C08
 L041C0C:
-	cmpi.w #$12,ram_sys_field_012a.l	; $041C0C
+	cmpi.w #$12,ram_combat_effect_step_012a.l	; $041C0C
 	blt.w L041D36	; $041C14
-	cmpi.w #$15,ram_sys_field_012a.l	; $041C18
+	cmpi.w #$15,ram_combat_effect_step_012a.l	; $041C18
 	bgt.w L041D36	; $041C20
 	move.w #$1,-$2(a6)	; $041C24
 L041C2A:
@@ -63887,7 +63887,7 @@ L041C30:
 	move.w -$4(a6),-(a7)	; $041C98
 	move.w -$2(a6),-(a7)	; $041C9C
 	moveq #$15,d0	; $041CA0
-	sub.w ram_sys_field_012a.l,d0	; $041CA2
+	sub.w ram_combat_effect_step_012a.l,d0	; $041CA2
 	move.w d0,-(a7)	; $041CA8
 	move.w #$5,-(a7)	; $041CAA
 	jsr world_pos_add_y.l	; $041CAE
@@ -63900,11 +63900,11 @@ L041CB8:
 	jsr rand_next.l	; $041CC4
 	addq.w #$2,a7	; $041CCA
 	moveq #$15,d1	; $041CCC
-	sub.w ram_sys_field_012a.l,d1	; $041CCE
+	sub.w ram_combat_effect_step_012a.l,d1	; $041CCE
 	cmp.w d1,d0	; $041CD4
 	ble.b L041CE2	; $041CD6
 	moveq #$15,d0	; $041CD8
-	sub.w ram_sys_field_012a.l,d0	; $041CDA
+	sub.w ram_combat_effect_step_012a.l,d0	; $041CDA
 	bra.b L041D02	; $041CE0
 L041CE2:
 	move.w #$4,-(a7)	; $041CE2
@@ -63930,10 +63930,10 @@ L041D10:
 	addq.w #$1,-$2(a6)	; $041D1E
 	cmpi.w #$b,-$2(a6)	; $041D22
 	blt.w L041C2A	; $041D28
-	addq.w #$1,ram_sys_field_012a.l	; $041D2C
+	addq.w #$1,ram_combat_effect_step_012a.l	; $041D2C
 	bra.w L03E418	; $041D32
 L041D36:
-	cmpi.w #$16,ram_sys_field_012a.l	; $041D36
+	cmpi.w #$16,ram_combat_effect_step_012a.l	; $041D36
 	bne.w L041E1E	; $041D3E
 	move.w #$1,-$2(a6)	; $041D42
 L041D48:
@@ -63998,12 +63998,12 @@ L041E04:
 	jsr pal_load_set.l	; $041E0C
 	addq.w #$6,a7	; $041E12
 L041E14:
-	addq.w #$1,ram_sys_field_012a.l	; $041E14
+	addq.w #$1,ram_combat_effect_step_012a.l	; $041E14
 	bra.w L03E418	; $041E1A
 L041E1E:
-	cmpi.w #$17,ram_sys_field_012a.l	; $041E1E
+	cmpi.w #$17,ram_combat_effect_step_012a.l	; $041E1E
 	blt.b L041E84	; $041E26
-	cmpi.w #$1e,ram_sys_field_012a.l	; $041E28
+	cmpi.w #$1e,ram_combat_effect_step_012a.l	; $041E28
 	bgt.b L041E84	; $041E30
 	move.w #$1,-$2(a6)	; $041E32
 L041E38:
@@ -64026,12 +64026,12 @@ L041E62:
 	addq.w #$1,-$2(a6)	; $041E6E
 	cmpi.w #$b,-$2(a6)	; $041E72
 	blt.b L041E38	; $041E78
-	addq.w #$1,ram_sys_field_012a.l	; $041E7A
+	addq.w #$1,ram_combat_effect_step_012a.l	; $041E7A
 	bra.w L03E418	; $041E80
 L041E84:
-	cmpi.w #$1e,ram_sys_field_012a.l	; $041E84
+	cmpi.w #$1e,ram_combat_effect_step_012a.l	; $041E84
 	ble.b L041EB0	; $041E8C
-	clr.w ram_sys_field_012a.l	; $041E8E
+	clr.w ram_combat_effect_step_012a.l	; $041E8E
 	jsr combat_fill_grid.l	; $041E94
 	move.w #$ffff,ram_world_field_0124.l	; $041E9A
 	lea.l ram_combat_flags.l,a0	; $041EA2
@@ -64044,7 +64044,7 @@ L041EB4:
 	blt.w L041FDA	; $041EBC
 	cmpi.w #$1000,ram_event_code.l	; $041EC0
 	bge.w L041FDA	; $041EC8
-	cmpi.w #$1,ram_sys_field_012a.l	; $041ECC
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $041ECC
 	bne.w L041FC2	; $041ED4
 	movea.l -$1c(a6),a0	; $041ED8
 	move.w $18(a0),d0	; $041EDC
@@ -64080,7 +64080,7 @@ L041EB4:
 	move.w d1,ram_sys_ffc368.l	; $041F60
 	cmpi.w #$800,ram_event_code.l	; $041F66
 	bne.b L041FA4	; $041F6E
-	clr.w ram_sys_field_012a.l	; $041F70
+	clr.w ram_combat_effect_step_012a.l	; $041F70
 	clr.w ram_sys_field_c378.l	; $041F76
 	movea.l -$2a(a6),a0	; $041F7C
 	move.w (a0),d0	; $041F80
@@ -64099,15 +64099,15 @@ L041FA4:
 	move.w ram_event_code.l,d0	; $041FAA
 	sub.w #$800,d0	; $041FB0
 	move.w d0,ram_sys_field_c378.l	; $041FB4
-	addq.w #$1,ram_sys_field_012a.l	; $041FBA
+	addq.w #$1,ram_combat_effect_step_012a.l	; $041FBA
 	bra.b L041FDA	; $041FC0
 L041FC2:
-	cmpi.w #$c,ram_sys_field_012a.l	; $041FC2
+	cmpi.w #$c,ram_combat_effect_step_012a.l	; $041FC2
 	bge.b L041FD4	; $041FCA
-	addq.w #$1,ram_sys_field_012a.l	; $041FCC
+	addq.w #$1,ram_combat_effect_step_012a.l	; $041FCC
 	bra.b L041FDA	; $041FD2
 L041FD4:
-	clr.w ram_sys_field_012a.l	; $041FD4
+	clr.w ram_combat_effect_step_012a.l	; $041FD4
 L041FDA:
 	cmpi.w #$8,ram_event_code.l	; $041FDA
 	blt.w L042102	; $041FE2
@@ -64117,7 +64117,7 @@ L041FDA:
 	move.w #$19,-(a7)	; $041FF6
 	jsr sfx_request.l	; $041FFA
 	addq.w #$4,a7	; $042000
-	cmpi.w #$1,ram_sys_field_012a.l	; $042002
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $042002
 	bne.b L042068	; $04200A
 	move.w #$1,ram_combat_field_0294.l	; $04200C
 	move.w ram_actor_index.l,d0	; $042014
@@ -64147,12 +64147,12 @@ L042068:
 	move.w ram_combat_field_c414.l,-(a7)	; $042086
 	jsr spell_blast_area.l	; $04208C
 	addq.w #$6,a7	; $042092
-	addq.w #$1,ram_sys_field_012a.l	; $042094
-	move.w ram_sys_field_012a.l,d0	; $04209A
+	addq.w #$1,ram_combat_effect_step_012a.l	; $042094
+	move.w ram_combat_effect_step_012a.l,d0	; $04209A
 	and.w #$1,d0	; $0420A0
 	asl.w #$1,d0	; $0420A4
 	add.w d0,ram_combat_field_0294.l	; $0420A6
-	move.w ram_sys_field_012a.l,d0	; $0420AC
+	move.w ram_combat_effect_step_012a.l,d0	; $0420AC
 	addq.w #$1,d0	; $0420B2
 	and.w #$1,d0	; $0420B4
 	sub.w d0,ram_combat_field_0294.l	; $0420B8
@@ -64161,7 +64161,7 @@ L0420C0:
 	lea.l ram_combat_flags.l,a0	; $0420C0
 	andi.w #$dfff,(a0)	; $0420C6
 	ori.w #$2000,(a0)	; $0420CA
-	clr.w ram_sys_field_012a.l	; $0420CE
+	clr.w ram_combat_effect_step_012a.l	; $0420CE
 	jsr combat_fill_grid.l	; $0420D4
 	clr.w -(a7)	; $0420DA
 	move.w ram_actor_index.l,d0	; $0420DC
@@ -64183,7 +64183,7 @@ L042102:
 	move.w #$14,-(a7)	; $04211E
 	jsr sfx_request.l	; $042122
 	addq.w #$4,a7	; $042128
-	move.w ram_sys_field_012a.l,d0	; $04212A
+	move.w ram_combat_effect_step_012a.l,d0	; $04212A
 	ext.l d0	; $042130
 	bra.b L0421AE	; $042132
 L042134:
@@ -64201,11 +64201,11 @@ L042134:
 	move.w #$5,-(a7)	; $042168
 	jsr world_pos_add_y.l	; $04216C
 	addq.w #$8,a7	; $042172
-	addq.w #$1,ram_sys_field_012a.l	; $042174
+	addq.w #$1,ram_combat_effect_step_012a.l	; $042174
 	bra.b L0421B6	; $04217A
 L04217C:
 	jsr combat_fill_grid.l	; $04217C
-	clr.w ram_sys_field_012a.l	; $042182
+	clr.w ram_combat_effect_step_012a.l	; $042182
 	clr.w -(a7)	; $042188
 	move.w ram_actor_index.l,d0	; $04218A
 	muls.w #$34,d0	; $042190
@@ -64226,17 +64226,17 @@ L0421B6:
 L0421BA:
 	cmpi.w #$20,ram_event_code.l	; $0421BA
 	bne.b L0421EA	; $0421C2
-	cmpi.w #$1,ram_sys_field_012a.l	; $0421C4
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $0421C4
 	bne.b L0421EA	; $0421CC
 	move.w ram_actor_index.l,ram_combat_field_0294.l	; $0421CE
-	addq.w #$1,ram_sys_field_012a.l	; $0421D8
+	addq.w #$1,ram_combat_effect_step_012a.l	; $0421D8
 	move.w #$22,-(a7)	; $0421DE
 	jsr spell_record_value.l	; $0421E2
 	addq.w #$2,a7	; $0421E8
 L0421EA:
 	cmpi.w #$21,ram_event_code.l	; $0421EA
 	bne.b L04223E	; $0421F2
-	cmpi.w #$1,ram_sys_field_012a.l	; $0421F4
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $0421F4
 	bne.b L04223E	; $0421FC
 	move.w ram_actor_index.l,d0	; $0421FE
 	muls.w #$34,d0	; $042204
@@ -64248,7 +64248,7 @@ L0421EA:
 	jsr mul32.l	; $042218
 	lea.l ram_npc_field_02c8.l,a0	; $04221E
 	move.w (a0,d0.l),ram_combat_field_0294.l	; $042224
-	addq.w #$1,ram_sys_field_012a.l	; $04222C
+	addq.w #$1,ram_combat_effect_step_012a.l	; $04222C
 	move.w #$22,-(a7)	; $042232
 	jsr spell_record_value.l	; $042236
 	addq.w #$2,a7	; $04223C
@@ -64265,7 +64265,7 @@ L04223E:
 	lea.l ram_merchant_base.l,a0	; $04226A
 	add.l a0,d0	; $042270
 	move.l d0,-$1c(a6)	; $042272
-	cmpi.w #$1,ram_sys_field_012a.l	; $042276
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $042276
 	bne.b L0422E0	; $04227E
 	move.w ram_actor_index.l,d0	; $042280
 	muls.w #$34,d0	; $042286
@@ -64288,11 +64288,11 @@ L04223E:
 	lea.l ram_merchant_base.l,a0	; $0422CE
 	add.l a0,d0	; $0422D4
 	move.l d0,-$1c(a6)	; $0422D6
-	addq.w #$1,ram_sys_field_012a.l	; $0422DA
+	addq.w #$1,ram_combat_effect_step_012a.l	; $0422DA
 L0422E0:
-	cmpi.w #$1,ram_sys_field_012a.l	; $0422E0
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $0422E0
 	ble.w L042390	; $0422E8
-	cmpi.w #$5,ram_sys_field_012a.l	; $0422EC
+	cmpi.w #$5,ram_combat_effect_step_012a.l	; $0422EC
 	bge.w L042390	; $0422F4
 	move.w #$ffff,-(a7)	; $0422F8
 	move.w #$1c,-(a7)	; $0422FC
@@ -64337,15 +64337,15 @@ L042362:
 	beq.b L04235A	; $04236C
 L04236E:
 	move.w -$e(a6),-(a7)	; $04236E
-	move.w ram_sys_field_012a.l,d0	; $042372
+	move.w ram_combat_effect_step_012a.l,d0	; $042372
 	subq.w #$1,d0	; $042378
 	move.w d0,-(a7)	; $04237A
 	move.w ram_combat_field_0294.l,-(a7)	; $04237C
 	jsr spell_set_effect.l	; $042382
 	addq.w #$6,a7	; $042388
-	addq.w #$1,ram_sys_field_012a.l	; $04238A
+	addq.w #$1,ram_combat_effect_step_012a.l	; $04238A
 L042390:
-	cmpi.w #$5,ram_sys_field_012a.l	; $042390
+	cmpi.w #$5,ram_combat_effect_step_012a.l	; $042390
 	bne.w L042424	; $042398
 	move.w ram_actor_index.l,d0	; $04239C
 	muls.w #$34,d0	; $0423A2
@@ -64374,11 +64374,11 @@ L042390:
 	move.w d0,-(a7)	; $042412
 	jsr world_decompose_direction.l	; $042414
 	lea.l $c(a7),a7	; $04241A
-	addq.w #$1,ram_sys_field_012a.l	; $04241E
+	addq.w #$1,ram_combat_effect_step_012a.l	; $04241E
 L042424:
-	cmpi.w #$6,ram_sys_field_012a.l	; $042424
+	cmpi.w #$6,ram_combat_effect_step_012a.l	; $042424
 	blt.b L042460	; $04242C
-	cmpi.w #$7,ram_sys_field_012a.l	; $04242E
+	cmpi.w #$7,ram_combat_effect_step_012a.l	; $04242E
 	bgt.b L042460	; $042436
 	movea.l -$20(a6),a0	; $042438
 	movea.l -$1c(a6),a1	; $04243C
@@ -64391,9 +64391,9 @@ L042424:
 	sub.w $e(a1),d0	; $042458
 	move.w d0,-$12(a6)	; $04245C
 L042460:
-	cmpi.w #$6,ram_sys_field_012a.l	; $042460
+	cmpi.w #$6,ram_combat_effect_step_012a.l	; $042460
 	blt.b L0424DC	; $042468
-	cmpi.w #$b,ram_sys_field_012a.l	; $04246A
+	cmpi.w #$b,ram_combat_effect_step_012a.l	; $04246A
 	bgt.b L0424DC	; $042472
 	clr.w -(a7)	; $042474
 	movea.l -$1c(a6),a0	; $042476
@@ -64423,14 +64423,14 @@ L042460:
 	jsr spell_apply_target.l	; $0424D4
 	addq.w #$4,a7	; $0424DA
 L0424DC:
-	cmpi.w #$6,ram_sys_field_012a.l	; $0424DC
+	cmpi.w #$6,ram_combat_effect_step_012a.l	; $0424DC
 	bne.b L04250E	; $0424E4
 	tst.w -$10(a6)	; $0424E6
 	beq.b L0424F2	; $0424EA
 	tst.w -$12(a6)	; $0424EC
 	bne.b L0424FA	; $0424F0
 L0424F2:
-	addq.w #$1,ram_sys_field_012a.l	; $0424F2
+	addq.w #$1,ram_combat_effect_step_012a.l	; $0424F2
 	bra.b L04250E	; $0424F8
 L0424FA:
 	move.w ram_combat_field_029a.l,-(a7)	; $0424FA
@@ -64438,13 +64438,13 @@ L0424FA:
 	jsr combat_move_unit.l	; $042506
 	addq.w #$4,a7	; $04250C
 L04250E:
-	cmpi.w #$7,ram_sys_field_012a.l	; $04250E
+	cmpi.w #$7,ram_combat_effect_step_012a.l	; $04250E
 	bne.b L042568	; $042516
 	tst.w -$10(a6)	; $042518
 	bne.b L042554	; $04251C
 	tst.w -$12(a6)	; $04251E
 	bne.b L042554	; $042522
-	addq.w #$1,ram_sys_field_012a.l	; $042524
+	addq.w #$1,ram_combat_effect_step_012a.l	; $042524
 	move.w ram_combat_field_0298.l,-(a7)	; $04252A
 	jsr world_reverse_dir.l	; $042530
 	addq.w #$2,a7	; $042536
@@ -64460,15 +64460,15 @@ L042554:
 	jsr combat_move_unit.l	; $042560
 	addq.w #$4,a7	; $042566
 L042568:
-	cmpi.w #$8,ram_sys_field_012a.l	; $042568
+	cmpi.w #$8,ram_combat_effect_step_012a.l	; $042568
 	bne.b L04258C	; $042570
 	move.w ram_combat_field_029a.l,-(a7)	; $042572
 	move.w ram_combat_field_0294.l,-(a7)	; $042578
 	jsr combat_move_unit.l	; $04257E
 	addq.w #$4,a7	; $042584
-	addq.w #$1,ram_sys_field_012a.l	; $042586
+	addq.w #$1,ram_combat_effect_step_012a.l	; $042586
 L04258C:
-	cmpi.w #$9,ram_sys_field_012a.l	; $04258C
+	cmpi.w #$9,ram_combat_effect_step_012a.l	; $04258C
 	bne.w L04264C	; $042594
 	move.w #$ffff,-(a7)	; $042598
 	move.w #$13,-(a7)	; $04259C
@@ -64512,9 +64512,9 @@ L04258C:
 	move.w d1,-(a7)	; $04263C
 	jsr spell_apply_target.l	; $04263E
 	addq.w #$4,a7	; $042644
-	addq.w #$1,ram_sys_field_012a.l	; $042646
+	addq.w #$1,ram_combat_effect_step_012a.l	; $042646
 L04264C:
-	cmpi.w #$a,ram_sys_field_012a.l	; $04264C
+	cmpi.w #$a,ram_combat_effect_step_012a.l	; $04264C
 	bne.b L042692	; $042654
 	movea.l -$1c(a6),a0	; $042656
 	move.w ram_combat_field_029c.l,d0	; $04265A
@@ -64525,7 +64525,7 @@ L04264C:
 	sub.w $e(a0),d0	; $042670
 	bne.b L04267E	; $042674
 L042676:
-	addq.w #$1,ram_sys_field_012a.l	; $042676
+	addq.w #$1,ram_combat_effect_step_012a.l	; $042676
 	bra.b L042692	; $04267C
 L04267E:
 	move.w ram_combat_field_029a.l,-(a7)	; $04267E
@@ -64533,7 +64533,7 @@ L04267E:
 	jsr combat_move_unit.l	; $04268A
 	addq.w #$4,a7	; $042690
 L042692:
-	cmpi.w #$b,ram_sys_field_012a.l	; $042692
+	cmpi.w #$b,ram_combat_effect_step_012a.l	; $042692
 	bne.b L0426D8	; $04269A
 	movea.l -$1c(a6),a0	; $04269C
 	move.w ram_combat_field_029c.l,d0	; $0426A0
@@ -64543,7 +64543,7 @@ L042692:
 	move.w ram_combat_field_029e.l,d0	; $0426B0
 	sub.w $e(a0),d0	; $0426B6
 	bne.b L0426C4	; $0426BA
-	addq.w #$1,ram_sys_field_012a.l	; $0426BC
+	addq.w #$1,ram_combat_effect_step_012a.l	; $0426BC
 	bra.b L0426D8	; $0426C2
 L0426C4:
 	move.w ram_combat_field_0298.l,-(a7)	; $0426C4
@@ -64551,7 +64551,7 @@ L0426C4:
 	jsr combat_move_unit.l	; $0426D0
 	addq.w #$4,a7	; $0426D6
 L0426D8:
-	cmpi.w #$b,ram_sys_field_012a.l	; $0426D8
+	cmpi.w #$b,ram_combat_effect_step_012a.l	; $0426D8
 	ble.w L04276A	; $0426E0
 	move.w #$ffff,-(a7)	; $0426E4
 	move.w #$1c,-(a7)	; $0426E8
@@ -64582,7 +64582,7 @@ L042748:
 	move.w ram_combat_field_0294.l,-(a7)	; $042748
 	jsr combat_flag_clear.l	; $04274E
 	addq.w #$2,a7	; $042754
-	clr.w ram_sys_field_012a.l	; $042756
+	clr.w ram_combat_effect_step_012a.l	; $042756
 	lea.l ram_combat_flags.l,a0	; $04275C
 	andi.w #$dfff,(a0)	; $042762
 	ori.w #$2000,(a0)	; $042766
@@ -64593,7 +64593,7 @@ L04276E:
 	blt.w L0428A0	; $042776
 	cmpi.w #$2f,ram_event_code.l	; $04277A
 	bgt.w L0428A0	; $042782
-	cmpi.w #$1,ram_sys_field_012a.l	; $042786
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $042786
 	bne.w L04284C	; $04278E
 	pea.l ram_combat_field_029e.l	; $042792
 	pea.l ram_combat_field_029c.l	; $042798
@@ -64629,19 +64629,19 @@ L04276E:
 	move.w (a0,d0.l),-(a7)	; $042828
 	jsr npc_struct_setup.l	; $04282C
 	addq.w #$2,a7	; $042832
-	addq.w #$1,ram_sys_field_012a.l	; $042834
+	addq.w #$1,ram_combat_effect_step_012a.l	; $042834
 	bra.b L04284C	; $04283A
 L04283C:
 	move.w #$8c,ram_event_code.l	; $04283C
-	move.w #$1,ram_sys_field_012a.l	; $042844
+	move.w #$1,ram_combat_effect_step_012a.l	; $042844
 L04284C:
-	cmpi.w #$1,ram_sys_field_012a.l	; $04284C
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $04284C
 	ble.b L042866	; $042854
-	cmpi.w #$f,ram_sys_field_012a.l	; $042856
+	cmpi.w #$f,ram_combat_effect_step_012a.l	; $042856
 	bge.b L042866	; $04285E
-	addq.w #$1,ram_sys_field_012a.l	; $042860
+	addq.w #$1,ram_combat_effect_step_012a.l	; $042860
 L042866:
-	cmpi.w #$f,ram_sys_field_012a.l	; $042866
+	cmpi.w #$f,ram_combat_effect_step_012a.l	; $042866
 	blt.b L0428A0	; $04286E
 	move.w ram_combat_field_0294.l,-(a7)	; $042870
 	jsr sys_struct52_nibble_read.l	; $042876
@@ -64652,13 +64652,13 @@ L042866:
 	lea.l ram_combat_flags.l,a0	; $04288C
 	andi.w #$dfff,(a0)	; $042892
 	ori.w #$2000,(a0)	; $042896
-	clr.w ram_sys_field_012a.l	; $04289A
+	clr.w ram_combat_effect_step_012a.l	; $04289A
 L0428A0:
 	cmpi.w #$30,ram_event_code.l	; $0428A0
 	blt.w L04299C	; $0428A8
 	cmpi.w #$40,ram_event_code.l	; $0428AC
 	bge.w L04299C	; $0428B4
-	cmpi.w #$1,ram_sys_field_012a.l	; $0428B8
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $0428B8
 	bne.w L04298E	; $0428C0
 	move.w ram_event_code.l,d0	; $0428C4
 	ext.l d0	; $0428CA
@@ -64719,7 +64719,7 @@ L04291E:
 	move.w ram_actor_index.l,-(a7)	; $04297A
 	jsr npc_struct_release.l	; $042980
 	addq.w #$2,a7	; $042986
-	addq.w #$1,ram_sys_field_012a.l	; $042988
+	addq.w #$1,ram_combat_effect_step_012a.l	; $042988
 L04298E:
 	lea.l ram_combat_flags.l,a0	; $04298E
 	andi.w #$dfff,(a0)	; $042994
@@ -64729,7 +64729,7 @@ L04299C:
 	blt.w L042A9A	; $0429A4
 	cmpi.w #$50,ram_event_code.l	; $0429A8
 	bge.w L042A9A	; $0429B0
-	cmpi.w #$1,ram_sys_field_012a.l	; $0429B4
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $0429B4
 	bne.w L042A86	; $0429BC
 	move.w ram_event_code.l,d0	; $0429C0
 	ext.l d0	; $0429C6
@@ -64791,10 +64791,10 @@ L042A1A:
 	move.w d0,-(a7)	; $042A74
 	jsr spell_apply_target.l	; $042A76
 	addq.w #$4,a7	; $042A7C
-	addq.w #$1,ram_sys_field_012a.l	; $042A7E
+	addq.w #$1,ram_combat_effect_step_012a.l	; $042A7E
 	bra.b L042A8C	; $042A84
 L042A86:
-	addq.w #$1,ram_sys_field_012a.l	; $042A86
+	addq.w #$1,ram_combat_effect_step_012a.l	; $042A86
 L042A8C:
 	lea.l ram_combat_flags.l,a0	; $042A8C
 	andi.w #$dfff,(a0)	; $042A92
@@ -64802,7 +64802,7 @@ L042A8C:
 L042A9A:
 	cmpi.w #$50,ram_event_code.l	; $042A9A
 	bne.b L042AF0	; $042AA2
-	tst.w ram_sys_field_012a.l	; $042AA4
+	tst.w ram_combat_effect_step_012a.l	; $042AA4
 	beq.b L042AEC	; $042AAA
 	move.w #$ffff,-(a7)	; $042AAC
 	move.w #$1c,-(a7)	; $042AB0
@@ -64814,7 +64814,7 @@ L042A9A:
 	move.w ram_actor_index.l,-(a7)	; $042ACA
 	jsr combat_flag_clear.l	; $042AD0
 	addq.w #$2,a7	; $042AD6
-	clr.w ram_sys_field_012a.l	; $042AD8
+	clr.w ram_combat_effect_step_012a.l	; $042AD8
 	lea.l ram_combat_flags.l,a0	; $042ADE
 	andi.w #$dfff,(a0)	; $042AE4
 	ori.w #$2000,(a0)	; $042AE8
@@ -64833,7 +64833,7 @@ L042AF0:
 	move.w #$15,-(a7)	; $042B1C
 	jsr sfx_request.l	; $042B20
 	addq.w #$4,a7	; $042B26
-	cmpi.w #$1,ram_sys_field_012a.l	; $042B28
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $042B28
 	bne.w L042C4A	; $042B30
 	movea.l -$1c(a6),a0	; $042B34
 	move.w $18(a0),d0	; $042B38
@@ -64913,18 +64913,18 @@ L042BFC:
 	muls.w #$34,d0	; $042C32
 	lea.l ram_char_y_pos.l,a0	; $042C36
 	move.w (a0,d0.l),ram_combat_field_c416.l	; $042C3C
-	addq.w #$1,ram_sys_field_012a.l	; $042C44
+	addq.w #$1,ram_combat_effect_step_012a.l	; $042C44
 L042C4A:
-	cmpi.w #$1,ram_sys_field_012a.l	; $042C4A
+	cmpi.w #$1,ram_combat_effect_step_012a.l	; $042C4A
 	ble.b L042CBE	; $042C52
-	move.w ram_sys_field_012a.l,d0	; $042C54
+	move.w ram_combat_effect_step_012a.l,d0	; $042C54
 	cmp.w ram_combat_field_0294.l,d0	; $042C5A
 	bge.b L042CBE	; $042C60
 	move.w ram_event_code.l,d0	; $042C62
 	ext.l d0	; $042C68
 	bra.b L042CAE	; $042C6A
 L042C6C:
-	move.w ram_sys_field_012a.l,d0	; $042C6C
+	move.w ram_combat_effect_step_012a.l,d0	; $042C6C
 	subq.w #$1,d0	; $042C72
 	move.w d0,-(a7)	; $042C74
 	move.w ram_combat_field_c416.l,-(a7)	; $042C76
@@ -64934,7 +64934,7 @@ L042C6C:
 	bra.b L042CB8	; $042C8A
 L042C8C:
 	move.w ram_event_code.l,-(a7)	; $042C8C
-	move.w ram_sys_field_012a.l,-(a7)	; $042C92
+	move.w ram_combat_effect_step_012a.l,-(a7)	; $042C92
 	move.w ram_combat_field_c416.l,-(a7)	; $042C98
 	move.w ram_combat_field_c414.l,-(a7)	; $042C9E
 	jsr combat_paint_circle.l	; $042CA4
@@ -64945,9 +64945,9 @@ L042CAE:
 	beq.b L042C6C	; $042CB4
 	bra.b L042C8C	; $042CB6
 L042CB8:
-	addq.w #$1,ram_sys_field_012a.l	; $042CB8
+	addq.w #$1,ram_combat_effect_step_012a.l	; $042CB8
 L042CBE:
-	move.w ram_sys_field_012a.l,d0	; $042CBE
+	move.w ram_combat_effect_step_012a.l,d0	; $042CBE
 	cmp.w ram_combat_field_0294.l,d0	; $042CC4
 	blt.b L042CF6	; $042CCA
 	jsr combat_fill_grid.l	; $042CCC
@@ -64955,7 +64955,7 @@ L042CBE:
 	move.w ram_combat_field_0296.l,-(a7)	; $042CD4
 	jsr spell_apply_target.l	; $042CDA
 	addq.w #$4,a7	; $042CE0
-	clr.w ram_sys_field_012a.l	; $042CE2
+	clr.w ram_combat_effect_step_012a.l	; $042CE2
 	lea.l ram_combat_flags.l,a0	; $042CE8
 	andi.w #$dfff,(a0)	; $042CEE
 	ori.w #$2000,(a0)	; $042CF2
