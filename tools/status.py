@@ -18,6 +18,7 @@ ROM_SIZE = 1048576
 INC = re.compile(r'incbin\s+"rop-original\.gen",\s*(\$[0-9A-Fa-f]+|\d+),\s*(\$[0-9A-Fa-f]+|\d+)')
 DCB = re.compile(r'dcb\.b\s+(\$[0-9A-Fa-f]+|\d+),\s*\$FF\s*;')  # all-$FF padding (#13)
 TBL = re.compile(r'^\tdc\.([wb])\s+(\S.*?)\s*;\s*table\s+\$([0-9A-Fa-f]+)\s*$')
+TER = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*terrain\s+\$([0-9A-Fa-f]+)\b')  # structured terrain record (#307)
 HDR = re.compile(r'^\tdc\.w HEADER_SUM\b')  # header checksum word, data (#16)
 VEC = re.compile(r'^\tdc\.l \S+\t; \$[0-9A-F]+ vector$')  # vector-table code pointer, 4 bytes (#16 item 1)
 RAW = re.compile(r'^\s*\.?(dc|fill|ds)\.[bwl]\b|^\s*\.fill\b')
@@ -47,12 +48,13 @@ def measure():
     names = [(a, n, t) for a, n, t in names if int(a, 16) in func_addrs]
     tier1 = sum(1 for _, _, t in names if str(t).strip() in ('1', '2'))
     tier0 = sum(1 for _, _, t in names if str(t).strip() == '0')
-    incbin = raw = 0
+    incbin = raw = struct = 0
     incbin_slices = []  # (start, len) of raw incbin slices, for the ptr-table line (#281)
     for l in Path('disasm/src/rop.s').read_text(errors='replace').splitlines():
         m = INC.search(l)
         d = DCB.search(l)
         t = TBL.match(l)
+        tr = TER.match(l)
         if m:
             incbin += num(m.group(2))
             incbin_slices.append((num(m.group(1)), num(m.group(2))))
@@ -64,10 +66,12 @@ def measure():
             incbin += 4
         elif t:  # structured table record (#14)
             incbin += (2 if t.group(1) == 'w' else 1) * len(re.findall(r'\$[0-9A-Fa-f]+', t.group(2)))
+        elif tr:  # structured terrain record (#307): structured data, not incbin
+            struct += len(re.findall(r'\$[0-9A-Fa-f]+', tr.group(1)))
         elif RAW.match(l):
             raw += 1
     size = ROM_SIZE
-    code = size - incbin
+    code = size - incbin - struct
     # M8 region join: regions.csv must cover exactly the incbin bytes.
     regions = None
     ptr_incbin = 0  # pointer-bearing bytes still emitted as raw incbin (#281)
@@ -88,8 +92,8 @@ def measure():
                     unknown += n
                 elif r['class'] == 'high-entropy':
                     high_entropy += n
-        if total != incbin:
-            sys.exit(f'status: regions.csv covers {total} bytes, incbin is {incbin}')
+        if total != incbin + struct:
+            sys.exit(f'status: regions.csv covers {total} bytes, incbin + struct is {incbin + struct}')
         for ps, pe in ptr_rows:
             for s, n in incbin_slices:
                 lo, hi = max(ps, s), min(pe, s + n - 1)
@@ -101,7 +105,7 @@ def measure():
         }
     return {
         'named': tier1, 'tier0': tier0, 'funcs': funcs,
-        'code': code, 'incbin': incbin, 'raw': raw, 'size': size,
+        'code': code, 'incbin': incbin, 'struct': struct, 'raw': raw, 'size': size,
         'regions': regions, 'ptr_incbin': ptr_incbin,
         'roundtrip': roundtrip_count(),
     }
@@ -140,6 +144,7 @@ def tables(m):
         f"| Routines at tier 0 (structural only) | {m['tier0']} | — | — |",
         f"| Bytes in code | {m['code']:,} | {m['size']:,} | {pct(m['code'], m['size'])} |",
         f"| Bytes in incbin data | {m['incbin']:,} | 0 | {pct(m['incbin'], m['size'])} |",
+        f"| Bytes in structured data | {m['struct']:,} | — | {pct(m['struct'], m['size'])} |",
         f"| Raw fallbacks in code | {m['raw']} | 0 | — |",
     ]
     if m['regions'] is not None:
@@ -186,7 +191,7 @@ def main():
     rt, rt_out = m['roundtrip']
     rt_extra = ('; round-trip no ROM' if rt is None
                 else f'; round-trip {rt}/4')
-    print(f"status: {m['named']} of {m['funcs']} named (tier>=1), {m['tier0']} tier 0; code {m['code']:,}; incbin {m['incbin']:,}; raw {m['raw']}; ptr-incbin {m['ptr_incbin']:,}{extra}{rt_extra}")
+    print(f"status: {m['named']} of {m['funcs']} named (tier>=1), {m['tier0']} tier 0; code {m['code']:,}; incbin {m['incbin']:,}; struct {m['struct']:,}; raw {m['raw']}; ptr-incbin {m['ptr_incbin']:,}{extra}{rt_extra}")
     if rt is not None and rt != 4:
         # STATUS.md / README already carry the failing count above;
         # surface the driver's output, then fail the gate.
