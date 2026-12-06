@@ -971,10 +971,13 @@ td_fadeout:	; hook at $01DA7C, the displaced clr.w $FF0142
 	moveq	#7,d1
 .s:	bsr.w	td_fdstep
 	dbra	d1,.s
-	lea	128(a7),a7
 	move.w	#1,TD_DK
 	move.w	FRAME,TD_DKC
-	move.w	#$8700,VDP_CTRL		; backdrop colour 0: black
+	move.w	#$8134,VDP_CTRL		; display off, black backdrop,
+	move.w	#$8700,VDP_CTRL
+	moveq	#8,d1			; and the palette back (the game only
+	bsr.w	td_fdstep		; reloads the lines a scene changes)
+	lea	128(a7),a7
 	movem.l	(a7)+,d0-d7/a0-a2
 .x:	rts
 
