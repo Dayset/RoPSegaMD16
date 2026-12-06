@@ -2,7 +2,7 @@
 
 **Milestone:** Research
 **Epic 6** (Research & history)
-**Status:** open
+**Status:** done
 
 ## Goal
 Search the web for more Rings of Power history, fansites, and
@@ -82,3 +82,5 @@ The user (Dayset) flagged that longplays and speedruns of the game exist, at lea
 ## Update 2026-12-02 — last leftover closed
 
 eeggs.com fetched directly: its "Eggs with Pictures" index (https://eeggs.com/perl-bin/withpics.cgi) lists "Rings of Power | R-Rated Logo Screen". The entry's existence — all this issue asked for — is now confirmed from eeggs itself, not just corroborated via MobyGames/DualShockers. **No leftovers remain in this issue.**
+
+**Closed 2026-12-05** on the owner's instruction ("merge and close what's already done"): every named source checked, eeggs.com confirmed 2026-12-02, no leftovers remain.

@@ -2,7 +2,7 @@
 
 **Milestone:** Research
 **Epic 6** (Research & history)
-**Status:** open
+**Status:** done
 
 ## Goal
 Document what the 2012 Russian fan translation ("Rings of Power
@@ -69,3 +69,5 @@ open
   - **Ero:** the intro (`0x123B0`) always uses the secret pad-2-code (`0xFA`) graphics variant — the five `beq` gates on the code-entered flag `-$E(a6)` are NOPed (`0x124E0`, `0x126C2`, `0x1282E`, `0x128E6`, `0x129E8`).
 - **Count reconciled:** the fourth modification vs the original game is the archer-randomness removal, baked into the base translation build all variants share (part of the §1 change list; no separate variant file; its byte site was not isolated). So "+ 3 мода" = the three optional hacks above, and "4 Mods Hack" counts all four gameplay changes. This reconciliation is an inference from the files; each mod's mechanism is diff-proven.
 - **Acceptance:** all four items now MET (change list §1, technical approach diff-verified §2, 3 mods described §3, both user comments §4 of the research doc). Remaining honest caveats, neither blocking: the romhacking.ru release page itself remains unread (its own wording of the mod list is unrecorded), and the archer-randomness removal's byte site and the Easy damage gate's in-combat behaviour are not pinned down.
+
+**Closed 2026-12-05** on the owner's instruction ("merge and close what's already done"): all four acceptance items met 2026-11-30 from the release's own builds (Money/Easy/Ero identified). Recorded caveat stands: the romhacking.ru release page itself was never found, so its own wording is unrecorded.
