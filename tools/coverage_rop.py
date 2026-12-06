@@ -8,7 +8,8 @@ Reads the single generated file and classifies every byte of the ROM:
   incbin   bytes pulled verbatim from rop-original.gen (data, issue #15/#13)
              split: known data (inside a classified row of disasm/regions.csv)
                     vs unclassified (class unknown or no row)
-  struct   bytes of labelled dc.w/dc.l/dc.b data lines (structured data, issue #6)
+  struct   bytes of structured dc data lines (issue #6; terrain streams
+           marked `; terrain $addr`, issue #307)
 
 The ROM size is taken from rop-original.gen when present, else 1048576.
 Usage: python3 tools/coverage_rop.py [disasm/src/rop.s] [--md]
@@ -22,6 +23,7 @@ ROM_SIZE = 1048576
 INC = re.compile(r'incbin\s+"rop-original\.gen",\s*(\$[0-9A-Fa-f]+|\d+),\s*(\$[0-9A-Fa-f]+|\d+)')
 DCB = re.compile(r'dcb\.b\s+(\$[0-9A-Fa-f]+|\d+),\s*\$FF\s*;\s*\$([0-9A-Fa-f]+)')
 TBL = re.compile(r'^\tdc\.([wb])\s+(\S.*?)\s*;\s*table\s+\$([0-9A-Fa-f]+)\s*$')
+TER = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*terrain\s+\$([0-9A-Fa-f]+)\b')
 VEC = re.compile(r'^\tdc\.l \S+\t; \$([0-9A-Fa-f]+) vector$')
 W = re.compile(r'^\tdc\.([wb])\s+\S+\s*;\s*\$([0-9A-Fa-f]+)$')
 RAW = re.compile(r'^\s*\.?(dc|fill|ds)\.[bwl]\b|^\s*\.fill\b')
@@ -94,21 +96,23 @@ def main():
             incbin += unit
             known += known_bytes(start, unit, regions)
             continue
+        tr = TER.match(line)
+        if tr:  # structured terrain record (#307): dc.b bytes, not incbin
+            struct += len(re.findall(r'\$[0-9A-Fa-f]+', tr.group(1)))
+            continue
         if RAW.match(line):
             raw += 1
             continue
-        if re.match(r'^[A-Za-z_][\w]*:\s*\.?dc\.[bwl]\b', line):
-            struct += 1
         if INSN.match(line):
             insns += 1
-    code = size - incbin
+    code = size - incbin - struct
     rows = [
         ('ROM bytes', size, '—'),
         ('code (instructions, remainder)', code, f'{insns} mnemonic lines'),
         ('incbin (data verbatim)', incbin, f'{sum(1 for l in src.read_text(errors="replace").splitlines() if INC.search(l))} incbin lines'),
         ('  incbin known data', known, 'inside a classified row of disasm/regions.csv'),
         ('  incbin unclassified', incbin - known, 'class unknown or no row (M8 target: 0)'),
-        ('struct (labelled dc data)', struct, 'structured data lines (#6)'),
+        ('struct (labelled dc data)', struct, 'structured data bytes (#6/#307)'),
         ('raw .dc/.fill lines', raw, 'instruction fallbacks — must reach 0 (#7)'),
     ]
     if '--rows' in sys.argv:
