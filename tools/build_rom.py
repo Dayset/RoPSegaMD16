@@ -581,14 +581,14 @@ def build(features, repo: Path, base_override: Path | None = None,
     base = build_base(repo, base_override)
     regions = parse_regions(repo)
     instr_starts = parse_instruction_starts(repo)
-    defines = ()
-    alloc_base = base
+    defines = ("ISOONLY=1",)    # the A+B+C cycle is original <-> iso (the
+    alloc_base = base            # top-down view's code is not assembled)
     if size != "1m":
         # 2 MB builds assemble with SIZE2M=1 (code that needs the second
         # megabyte's data) and may place blobs in its last 64 KB when
         # the first megabyte's padding is full; payloads start at
         # $100000 and must end below CODE2M_START.
-        defines = ("SIZE2M=1",) + (("SIZE8M=1",) if size in BIG else ())
+        defines += ("SIZE2M=1",) + (("SIZE8M=1",) if size in BIG else ())
         regions = regions + [{"start": CODE2M_START, "end": SIZES["2m"],
                               "fill": SECOND_MB_FILL,
                               "cls": "second-mb-code"}]

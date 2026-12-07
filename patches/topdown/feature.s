@@ -346,13 +346,14 @@ TD_DK		equ TD_HB2+32	; display dark (ta_dark): 1
 TD_DKC		equ TD_DK+2	; the backdrop colour it saved
 TD_PG		equ TD_DKC+2	; small room built whole: page 1..4 (0: not)
 TD_PGF		equ TD_DKC+4	; ... all four pages are on the plane
+TD_PWM1		equ TD_DKC+6	; pool probe window - 1 (23; a whole room: 95)
 	ifnd	SIZE8M
-TA_ON		equ TD_DKC+6	; (always 0: the pre-drawn view is 8M only)
-TA_LOST		equ TD_DKC+8
-TA_MSGT		equ TD_DKC+10
-TD_END		equ TD_DKC+12
+TA_ON		equ TD_DKC+8	; (always 0: the pre-drawn view is 8M only)
+TA_LOST		equ TD_DKC+10
+TA_MSGT		equ TD_DKC+12
+TD_END		equ TD_DKC+14
 	else
-TD_END		equ TD_DKC+6
+TD_END		equ TD_DKC+8
 	endif
 
 TI_NSLOT	equ 639		; iso tile pool slots (hash table, 24-slot probe)
@@ -423,8 +424,12 @@ td_tick:
 	move.w	#1,TD_OFF
 	subq.w	#1,TD_BUSY
 	bra.s	.noreq
-.toon:	clr.w	TD_OFF			; original -> top-down
+.toon:	clr.w	TD_OFF			; original -> top-down (ISOONLY: iso)
+	ifd	ISOONLY
+	move.w	#1,TD_ISOU
+	else
 	clr.w	TD_ISOU
+	endif
 	clr.w	TD_ISO
 	clr.w	TD_VALID		; reinstall from scratch
 	clr.w	TD_TILES
@@ -1516,6 +1521,7 @@ td_sync:
 .same:
 	tst.w	TD_ISO
 	bne.w	td_isync
+	ifnd	ISOONLY
 	bsr.w	td_tiles_check		; reload tiles if overwritten
 	tst.w	TD_TILES
 	bne.s	.tok
@@ -1545,6 +1551,7 @@ td_sync:
 	bsr.w	td_layers
 	bsr.w	td_scroll
 	move.w	#1,TD_VALID
+	endif
 .out:
 	rts
 
@@ -1625,6 +1632,7 @@ td_frame_go:
 .cx:
 	tst.w	TD_ISO
 	bne.w	td_iframe
+	ifnd	ISOONLY
 	move.w	d1,-(a7)
 	bsr.w	td_chars
 	bsr.w	td_camera
@@ -1661,6 +1669,7 @@ td_frame_go:
 	subq.w	#1,TD_BUSY		; streaming may load a chunk (~1 frame):
 	bsr.w	td_stream		; VBlank may update meanwhile (cell
 	addq.w	#1,TD_BUSY		; writes are masked)
+	endif
 .out:
 	rts
 
@@ -1794,6 +1803,7 @@ td_vctl:
 ; them unshadowed. Rows that enter the band lose the bit; rows that leave
 ; it get it back from the raised bitmap.
 ;=======================================================================
+	ifnd	ISOONLY
 td_bandtop:				; -> d0 = first band tile row (0-31)
 	move.w	TD_CAMY,d0
 	add.w	#TD_BANDL,d0
@@ -1833,6 +1843,7 @@ td_band:	; the band moved: redraw the rows that enter or leave it
 ;=======================================================================
 ; td_chr_reset — forget every char's slide state.
 ;=======================================================================
+	endif
 td_chr_reset:
 	lea	TD_CHR,a0
 	moveq	#56-1,d1
@@ -2371,6 +2382,7 @@ td_slidepos:
 ; Axis that fits on screen: centred. Else: follow the leader's figure
 ; (or the game's camera cell), clamped to the map.
 ;=======================================================================
+	ifnd	ISOONLY
 td_camera:
 	movem.l	d2-d3,-(a7)
 	tst.w	TD_LEADOK
@@ -2429,6 +2441,7 @@ td_camera:
 ; -> ours -> the game's first sprite. menu_format rewrites sprite 0
 ; every main-loop pass; td_menufmt re-links right after it.
 ;=======================================================================
+	endif
 td_sprites:
 	movem.l	d2-d7/a2-a3,-(a7)
 	move.w	SPRBASE,d0		; sprite 0's link: the game's first
@@ -2804,6 +2817,7 @@ td_anim:
 ;=======================================================================
 ; td_stream — bring the ring buffer up to the camera.
 ;=======================================================================
+	ifnd	ISOONLY
 td_stream:
 	movem.l	d2-d7,-(a7)
 	move.w	TD_CAMX,d4
@@ -2965,6 +2979,7 @@ td_inmap:				; Z set if (d6, d7) is on the map
 .no:	andi	#$FB,ccr
 	rts
 
+	endif
 td_ccadr:				; (d6, d7) -> a0 = its cache word (uses d1)
 	move.w	d7,d1
 	andi.w	#31,d1
@@ -2976,6 +2991,7 @@ td_ccadr:				; (d6, d7) -> a0 = its cache word (uses d1)
 	add.w	d1,d1
 	adda.w	d1,a0
 	rts
+	ifnd	ISOONLY
 
 td_tput:				; plane tiles of cell column d6, tile row d4
 	movem.l	d2-d3/d7,-(a7)
@@ -3108,6 +3124,7 @@ td_cellq:	; d2 = cell word -> d0 = TL:TR, d1 = BL:BR (uses d2-d3, a0)
 ; td_plane_check -> d0 != 0 if the plane was overwritten (three cells of
 ; the visible area must hold one of our tiles).
 ;=======================================================================
+	endif
 td_plane_check:
 	tst.w	TD_ISO
 	bne.w	td_iso_pcheck
@@ -3350,6 +3367,7 @@ td_hseg:	; src row, src col, len, dest row (0 = blank only), dest col, pad
 ; Tiles. VRAM layout from TD_BASE: 256 map quadrant tiles (tile t ->
 ; t*4 + TL,TR,BL,BR), 1 void (solid), 4 blob variants x 4 (TL,BL,TR,BR).
 ;=======================================================================
+	ifnd	ISOONLY
 td_tiles_check:				; clears TD_TILES if overwritten
 	tst.w	TD_TILES
 	beq.s	.out
@@ -3495,6 +3513,7 @@ td_tiles_load:
 ;=======================================================================
 
 ; td_iso_off — leave iso: frame off, top-down reinstalls from scratch.
+	endif
 td_iso_off:
 	bsr.w	td_iso_cancel
 	move.w	#1,TD_UNFR
@@ -5655,7 +5674,7 @@ ti_pool:	; d0.w = hash, TD_TT = tile -> d0.w = name word. 24-slot window
 	move.w	d1,d0
 	add.w	d0,d0
 	lea	(a1,d0.w),a0
-	moveq	#24-1,d2
+	move.w	TD_PWM1,d2
 .f:	cmp.w	(a0)+,d4
 	dbeq	d2,.f
 	bne.s	.miss
@@ -5674,7 +5693,7 @@ ti_pool:	; d0.w = hash, TD_TT = tile -> d0.w = name word. 24-slot window
 	mulu.w	TD_PSL24,d1
 	swap	d1
 	lea	(a2,d1.w),a0
-	moveq	#24-1,d2
+	move.w	TD_PWM1,d2
 .q:	move.b	d3,d6
 	sub.b	(a0)+,d6
 	cmpi.b	#2,d6
@@ -5686,7 +5705,7 @@ ti_pool:	; d0.w = hash, TD_TT = tile -> d0.w = name word. 24-slot window
 	bra.s	.got
 .old:	moveq	#-1,d5			; all recent: the oldest of them
 	moveq	#0,d0			; its age
-	moveq	#24-1,d2
+	move.w	TD_PWM1,d2
 	moveq	#0,d1
 	move.w	d4,d1
 	mulu.w	TD_PSL24,d1
@@ -5857,16 +5876,31 @@ ti_cend:
 ti_cfg:
 	move.w	#TI_NSLOT,d0
 	moveq	#TI_NFC,d1
+	ifd	PAGES
+	tst.w	TD_PG			; a room built whole needs the whole pool
+	bne.s	.c
+	endif
 	cmpi.w	#2,MODE
 	bne.s	.c
 	move.w	#TI_NSLOTR,d0
 	moveq	#TI_NFCR,d1
-.c:	cmp.w	TD_PSLOT,d0
+.c:	moveq	#24-1,d2
+	ifd	PAGES
+	tst.w	TD_PG
+	beq.s	.c1
+	moveq	#96-1,d2
+.c1:
+	endif
+	cmp.w	TD_PSLOT,d0
+	bne.s	.cn
+	cmp.w	TD_PWM1,d2
 	beq.s	.x
-	move.w	d0,TD_PSLOT
+.cn:	move.w	d0,TD_PSLOT
+	move.w	d2,TD_PWM1
 	move.w	d1,TD_NFCV
 	move.w	d0,d1
-	sub.w	#24,d1
+	sub.w	d2,d1
+	subq.w	#1,d1
 	move.w	d1,TD_PSL24
 	add.w	#TI_POOLB-256,d0
 	move.w	d0,TD_PEND
