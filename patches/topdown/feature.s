@@ -344,13 +344,15 @@ TD_HB1		equ TD_RPER+2	; 32 B: a half-width tile doubled (ta_up)
 TD_HB2		equ TD_HB1+32	; 32 B: the same for ta_occ
 TD_DK		equ TD_HB2+32	; display dark (ta_dark): 1
 TD_DKC		equ TD_DK+2	; the backdrop colour it saved
+TD_PG		equ TD_DKC+2	; small room built whole: page 1..4 (0: not)
+TD_PGF		equ TD_DKC+4	; ... all four pages are on the plane
 	ifnd	SIZE8M
-TA_ON		equ TD_DKC+2	; (always 0: the pre-drawn view is 8M only)
-TA_LOST		equ TD_DKC+4
-TA_MSGT		equ TD_DKC+6
-TD_END		equ TD_DKC+8
+TA_ON		equ TD_DKC+6	; (always 0: the pre-drawn view is 8M only)
+TA_LOST		equ TD_DKC+8
+TA_MSGT		equ TD_DKC+10
+TD_END		equ TD_DKC+12
 	else
-TD_END		equ TD_DKC+2
+TD_END		equ TD_DKC+6
 	endif
 
 TI_NSLOT	equ 639		; iso tile pool slots (hash table, 24-slot probe)
@@ -1015,6 +1017,13 @@ td_fdin_poll:	; main loop head
 	bcs.s	.no
 	tst.w	TD_VALID
 	beq.s	.no
+	ifd	PAGES
+	tst.w	TD_PG			; a room built whole: all four pages
+	beq.s	.pg0
+	tst.w	TD_PGF
+	beq.s	.no
+.pg0:
+	endif
 	ifd	SIZE8M
 	cmpi.w	#$5A71,TA_ON		; pre-drawn view: its fill is done
 	bne.s	.go
@@ -3558,6 +3567,26 @@ td_isync:
 .mv:	move.w	#1,TD_IREQ
 .out:	rts
 .full:	bsr.w	td_iso_cancel		; (re)install: camera on the cell,
+	ifd	PAGES
+	clr.w	TD_PG
+	clr.w	TD_PGF
+	cmpi.w	#2,MODE			; an 11 x 11 room: built whole, in the
+	bne.s	.npg			; dark (td_fdin_poll waits for it)
+	movea.l	GRIDPTR,a0
+	cmpi.w	#11,(a0)
+	bne.s	.npg
+	cmpi.w	#11,2(a0)
+	bne.s	.npg
+	move.w	#1,TD_PG
+	clr.w	TD_PSLOT		; (the pool starts empty: ti_cfg)
+	tst.w	TD_DK
+	bne.s	.npg
+	move.w	#1,TD_DK
+	move.w	FRAME,TD_DKC
+	move.w	#$8134,VDP_CTRL
+	move.w	#$8700,VDP_CTRL
+.npg:
+	endif
 	bsr.w	ti_cfg
 	clr.w	TD_VALID		; picture by td_tick's render
 	move.w	#$8000,TD_PCX		; no prediction yet
@@ -3709,11 +3738,23 @@ td_iso_cam:
 	endif
 	move.w	TD_CGX,d0
 	move.w	TD_ICX,d1
+	ifd	PAGES
+	tst.w	TD_PGF			; a room built whole: no picture to
+	beq.s	.pc1			; stay within a cell of
+	move.w	d0,d1
+.pc1:
+	endif
 	move.w	TD_CFX,d5
 	lea	TD_CMX,a0
 	bsr.s	.ax
 	move.w	TD_CGY,d0
 	move.w	TD_ICY,d1
+	ifd	PAGES
+	tst.w	TD_PGF
+	beq.s	.pc2
+	move.w	d0,d1
+.pc2:
+	endif
 	move.w	TD_CFY,d5
 	lea	TD_CMY,a0
 	bsr.s	.ax
@@ -4106,7 +4147,12 @@ td_iso_render:
 	bsr.w	ti_xshift
 	move.w	#2,TD_IRS
 	clr.w	TD_IROW
+	ifd	PAGES
+	tst.w	TD_PG			; (pages share one generation: no
+	bne.s	.sg			; slot of an earlier page is taken)
+	endif
 	addq.w	#1,TD_IGEN
+.sg:
 .com:	tst.w	TD_IROW			; before the first plane row: a
 	bne.s	.cm			; picture ahead of the game camera
 	bsr.w	ti_hold			; waits for it (ti_hold)
@@ -4130,6 +4176,19 @@ td_iso_render:
 	move.w	FRAME,d0		; how long it took (lookahead)
 	sub.w	TD_IST,d0
 	move.w	d0,TD_ILAT
+	ifd	PAGES
+	tst.w	TD_PG
+	beq.s	.npg
+	tst.w	TD_PGF
+	bne.s	.npg
+	cmpi.w	#4,TD_PG
+	bcc.s	.pgl
+	addq.w	#1,TD_PG		; the room's next picture
+	move.w	#1,TD_IREQ
+	bra.w	.go
+.pgl:	move.w	#1,TD_PGF		; the last: show them all
+.npg:
+	endif
 	tst.w	TD_VALID
 	bne.s	.gl
 	addq.w	#1,TD_BUSY		; first picture: show it
@@ -4157,6 +4216,10 @@ ti_hold:	; -> d0 != 0: keep the finished render off the plane. A picture
 	; steps ahead (lookahead, ti_target) shown when the leader stopped
 	; pulled the view a cell forward and back (#289). Hold time does
 	; not count as render latency (TD_ILAT).
+	ifd	PAGES
+	tst.w	TD_PG
+	bne.s	.go
+	endif
 	tst.w	TD_VALID
 	beq.s	.go
 	move.w	TD_IRX,d0
@@ -4185,6 +4248,21 @@ ti_hold:	; -> d0 != 0: keep the finished render off the plane. A picture
 	rts
 
 ti_target:	; -> d6/d7 = the cell the next picture shows: the game camera
+	ifd	PAGES
+	tst.w	TD_PG			; a room built whole: its pages' cells
+	beq.s	.np
+	tst.w	TD_PGF
+	bne.s	.np
+	move.w	TD_PG,d0
+	add.w	d0,d0
+	lea	ti_pgt-2(pc),a0
+	moveq	#0,d6
+	moveq	#0,d7
+	move.b	(a0,d0.w),d6
+	move.b	1(a0,d0.w),d7
+	rts
+.np:
+	endif
 	; cell, one step further in the direction of its last step while it
 	; keeps stepping (last step < 2 tick periods ago), so a picture is
 	; ready when the camera gets there. Tracks the camera's steps.
@@ -4229,6 +4307,9 @@ ti_target:	; -> d6/d7 = the cell the next picture shows: the game camera
 	add.w	TD_DY,d7
 .x:	rts
 
+	ifd	PAGES
+ti_pgt:	dc.b	4,4, 6,4, 4,6, 6,6	; 11 x 11 room: 4 pictures of 9 x 9 cells
+	endif
 ti_xshift:	; add d5 to the 100 X-table words
 	lea	XTAB,a0
 	moveq	#100-1,d0
@@ -5427,8 +5508,13 @@ td_iso_commit:
 	move.b	1(a0,d0.w),d5
 	sub.w	d4,d5
 	addq.w	#1,d5			; count (0: none)
-	ble.w	.vrow
-	bsr.w	ti_oldrow		; a6 -> the plane's name at column 1
+	bgt.s	.hv
+	ifd	PAGES
+	cmpi.w	#2,TD_PG		; (a later page leaves such a row)
+	bcc.w	.vnx
+	endif
+	bra.w	.vrow
+.hv:	bsr.w	ti_oldrow		; a6 -> the plane's name at column 1
 	move.w	d7,d0			; a3 = tile (row, first column)
 	tst.w	TD_ILIN
 	bne.s	.lin
@@ -5460,6 +5546,11 @@ td_iso_commit:
 	bne.s	.nb
 	move.w	TD_BASE,d0		; blank: void (parchment)
 	add.w	#256+$2000,d0
+	ifd	PAGES
+	cmpi.w	#2,TD_PG		; (a later page keeps what is there)
+	bcs.s	.put
+	move.w	(a6),d0
+	endif
 	bra.s	.put
 .nb:	move.l	d0,d1			; fold to 16 bits
 	swap	d1
@@ -5472,9 +5563,16 @@ td_iso_commit:
 	adda.w	d2,a3
 	dbra	d6,.til
 .vrow:	bsr.w	ti_rowput
-	addq.w	#1,d7
+.vnx:	addq.w	#1,d7
 	cmpi.w	#23,d7			; picture done: the 9 plane rows below it
 	bcs.w	.row			; void too (under the HUD's text)
+	ifd	PAGES
+	cmpi.w	#2,TD_PG		; (not with a room's later pages)
+	bcs.s	.v1
+	moveq	#23,d7
+	bra.w	.done
+.v1:
+	endif
 	moveq	#0,d5
 .vr:	bsr.w	ti_rowput
 	addq.w	#1,d7
@@ -5679,6 +5777,16 @@ ti_rowput:	; plane row (INY + d7) & 31: void, with the d5 words built at
 	move.l	d2,(a0)+
 	dbra	d0,.v
 	lea	-128(a0),a0
+	ifd	PAGES
+	cmpi.w	#2,TD_PG		; a later page of a room: the row as it
+	bcs.s	.nov			; is, not void
+	lea	TD_OLD,a1
+	moveq	#32-1,d0
+.co:	move.l	(a1)+,(a0)+
+	dbra	d0,.co
+	lea	-128(a0),a0
+.nov:
+	endif
 	lea	TD_NBUF,a1		; the names (TD_NBUF)
 	move.w	TD_INX,d1
 	add.w	d4,d1
