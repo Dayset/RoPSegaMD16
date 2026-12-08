@@ -20,5 +20,5 @@ make -C vasm-src CPU=z80 SYNTAX=oldstyle -j"$JOBS" >/dev/null
 mkdir vasm
 cp vasm-src/vasmm68k_mot vasm-src/vasmz80_oldstyle vasm/
 rm -rf vasm-src
-vasm/vasmm68k_mot </dev/null 2>&1 | head -1   # no stdin: vasm would wait on it
+vasm/vasmm68k_mot -Fbin -o /dev/null </dev/null 2>&1 | head -1   # version only: no stdin, no a.out
 echo "installed: tools/vasm/vasmm68k_mot, tools/vasm/vasmz80_oldstyle"
