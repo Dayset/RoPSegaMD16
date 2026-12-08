@@ -1,0 +1,100 @@
+# Ground-up grid: the game's own art on a tile-aligned lattice (#320)
+
+Measured 2026-12-08 with `tools/grid_atlas.py` (renders with the `$E358`
+port, `tools/e358_atlas.py`; phase 0). Video: `tools/grid_video.py`.
+Comparison page with ten scenes: claude.ai artifact "Ground-up grid
+comparison" (Dayset's account).
+
+## Short answers
+
+- **What blocks the pre-drawn view is the 14-px step.** Cells step
+  (14,8)/(-14,8) and one height level is 7 px, so the same cell image
+  lands at 4 horizontal and 8 vertical tile phases and every overlap
+  makes new 8x8 tiles. On a 16-px step with 8-px levels every cell
+  starts on a tile boundary.
+- **Nothing is redrawn.** Each `$E358` call is rendered once at window
+  (4,4) and resampled: grid column c <- old column 97 + floor(c*7/8),
+  one row up (old lattice point 14k -> 16k exactly; x0 = 97 is the best
+  of the 8 phases). Flat ground is the original picture with every 7th
+  column doubled. Stack layers below the top are drawn at lift 8l and
+  8l+1, a raised top again at 8h-1, a top with its own one-level side
+  (`$5EDC4` bit 7) at 8h and 8h+1; drawing every layer twice upward
+  left 1-px seams instead (124 seam pixels in one desert window -> 5).
+- **Two ROMs from the same data** (`grid_atlas.py pack`, both checked
+  against the render):
+
+| | Pack A: every tile stored | Pack B: CPU builds tiles |
+|---|---|---|
+| Data | 50,894 tiles (1,590 KB) + 28,071 distinct 4x4-tile blocks (877 KB) + 169 KB tables = **2.58 MB** | 6,470 kit tiles x 64 B (pixels + nibble mask, 404 KB) + 990 piece records (40 KB) + index (7 KB) = **0.44 MB** |
+| ROM | ~3.6 MB: a 4 MB cart | ~1.45 MB: the 2 MB board |
+| Runtime | streams tiles from ROM as the pre-drawn view does now | lays each new tile from its pieces (2.85 on average, 20 at most; ~520 cycles each), ~1 frame per cell walked, ~6 frames for a new screen |
+| Tile ids | u16 (the old geometry needs u24: 135,636) | kit ids u16 |
+
+  Map blocks: 4x4 tiles give the smallest maps (1,045 KB with tables;
+  8x8: 1,167 KB; 16x16: 1,449 KB).
+
+## Numbers
+
+| | Old geometry (pre-drawn view) | Grid |
+|---|---|---|
+| Overworld distinct tiles | 75,309 | 29,767 |
+| Big rooms (22) | 33,014 (per room 1,753 mean / 2,833 max) | 13,404 (836 / 1,625) |
+| Small rooms (153) | 38,830 (384 / 639) | 15,859 (212 / 424) |
+| Whole world, global union (with blank) | 135,636 | 50,894 |
+| Per overworld screen, 2,000 random: mean / p99 / max | 727 / 1,076 / 1,092 | 462 / 815 / 868 |
+| Screens over 800 | 48.4% | 1.6% (368-px window, same world area: 8.6%) |
+
+Match after undoing the stretch: 86.2% of all overworld pixels
+identical; per scene, letting each 16x16 block shift for height: forest
+95.7%, lake 94.7%, mountains 89.0%, desert 88.3%, opening road 86.1%,
+swamp 79.7%, town 75.1% (tall stacks shift 1 px per level).
+
+## World animation budget (`grid_atlas.py anim`)
+
+- 172 animated top streams. Those whose phase change is only among the
+  blues (0, 1, 2, 4) are covered by the decided palette swap. Shore foam
+  (`shore`, mostly-blue pieces) and the rest (`tile`: fire, flags,
+  fountains, braziers, sea creatures; 37 streams) need tile frames.
+- `tile` pieces touch 10.8 tiles on a mean overworld screen, 105 at p99,
+  176 at most (34% of screens have any). Big rooms 85 mean / 461 max,
+  small rooms 13 / 183.
+- Frames swapped in place (one VRAM copy, the next frame uploaded when it
+  changes): no extra VRAM, at most 176 x 32 = 5.6 KB of DMA per change,
+  inside one VBlank.
+- Frames kept resident: 4 frames -> screens 494 mean / 1,025 p99 / 1,238
+  max (8.3% over 800, 0.1% over 1,150); 8 frames -> 537 / 1,443 / 1,838.
+- With shore foam as tile frames too: 115 mean / 345 p99 / 419 max per
+  screen; 13.4 KB of DMA at most per change (two VBlanks).
+- ROM: Pack B adds about 10 kit tiles (640 B) per animated piece per
+  extra frame; Pack A adds every stored tile that holds an animated piece.
+- The art for frames 3+ does not exist: the game has two phases.
+
+## Tried and rejected
+
+- Ground and objects on two planes (B terrain, A the object pixels of
+  each top stream over its best-matching flat ground stream; later
+  terrain clears A): exact, but A+B per screen 568 mean / 1,215 p99
+  against 462 / 815 on one plane. The streams have no layers inside a
+  cell (215 top streams in the overworld, one image each).
+- Re-cutting cells to exact 2:1 diamonds with resampled textures:
+  32,345 overworld tiles, 30% of pixels changed.
+- Pixel-exact occlusion layer on Plane A: +212 tiles per screen mean,
+  p99 696; 36% of screens over 800. Per-tile priority is free.
+
+## Costs
+
+- 10 cells across a 320-px screen instead of 11.4.
+- Cliffs and walls +1 px per level.
+- Figures (Buc is streams `$180`-`$18F`, the base `world_vessel_grid_value`
+  returns on foot; walk templates 36-39) were drawn for the 14-px grid;
+  the video doubles their columns too.
+- The view's camera, figure positions, lifts, path correction and
+  occlusion code use the 14 and 7 constants (about 30 sites in
+  `patches/topdown/feature.s`); `ow_atlas.py` changes with them.
+
+## Contradiction kept
+
+The stream images show terrain class 19 as cactus desert (`$6C`/`$6D`),
+class 4 as rocky peaks (`$2F`) and class 8 as conifers (`$54`/`$55`);
+`docs/logic.md` names 19 mountains, 4 forest, 8 swamp (from walkability
+and cost). Not checked in play.
