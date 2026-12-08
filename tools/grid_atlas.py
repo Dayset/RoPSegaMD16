@@ -45,6 +45,7 @@ import render_tiles  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 X0, FW, FH = 98, 96, 128            # old call frame: x 98..193, rows 0..127
 NW = 120                            # grid frame width
+OWN0 = 4096                         # owner depth offset (cells at negative depth)
 SRC = np.array([min(max(97 + (c * 7) // 8 - X0, 0), FW - 1) for c in range(NW)])
 
 
@@ -92,9 +93,11 @@ class Grid:
             out.append((wx, wy, (t >> 13) & 7, parts))
         return out
 
-    def render(self, cells, phase=0):
+    def render(self, cells, phase=0, own=False, dy0=0):
         """-> (index image, (ox, oy)); cell (wx,wy) frame origin at
-        (16(wx-wy) - ox, 8(wx+wy) - oy), diamond centre +(56, 96)"""
+        (16(wx-wy) - ox, 8(wx+wy) - oy + dy0), diamond centre +(56, 96).
+        own: self.own = per pixel the depth wx + wy of the cell that
+        painted it last (the game's paint order) + OWN0, -1 where none did"""
         cl = self.cells(cells, phase)
         xs = [16 * (wx - wy) for wx, wy, *_ in cl]
         ys = [8 * (wx + wy) for wx, wy, *_ in cl]
@@ -102,14 +105,39 @@ class Grid:
         W = (max(xs) - ox + NW + 15) // 8 * 8
         H = (max(ys) - oy + FH + 15) // 8 * 8
         C = np.zeros((H, W), np.uint8)
+        O = np.full((H, W), -1, np.int16) if own else None
         for wx, wy, h, parts in cl:
-            X, Y = 16 * (wx - wy) - ox, 8 * (wx + wy) - oy
+            X, Y = 16 * (wx - wy) - ox, 8 * (wx + wy) - oy + dy0
             for i, (s, d3, lev) in enumerate(parts):
                 img, m = self.call(s, d3)
                 for dy in self.lifts(s, lev, i == len(parts) - 1, h):
                     sl = (slice(Y - dy, Y - dy + FH), slice(X, X + NW))
                     C[sl][m] = img[m]
+                    if own:
+                        O[sl][m] = wx + wy + OWN0
+        self.own = O
         return C, (ox, oy)
+
+
+class GridAB(Grid, AtlasBuilder):
+    """AtlasBuilder's interface on the 16-px lattice (tools/ow_atlas.py):
+    canvases are drawn one pixel lower, so a cell's diamond centre is at
+    8 (wx + wy) + 97 in cell space, as in the old geometry (+ 9 below
+    the cell origin at global y = Y - 88)"""
+
+    def __init__(self, rom):
+        AtlasBuilder.__init__(self, rom)
+        self._p = {}
+        self.ab = self
+
+    def render_canvas(self, cells, phase=0):
+        C, (ox, oy) = self.render(cells, 0, own=True, dy0=1)
+        r, c = np.flatnonzero((self.own >= 0).any(1)), np.flatnonzero((self.own >= 0).any(0))
+        y0, y1 = r[0] // 8 * 8, (r[-1] + 8) // 8 * 8    # the painted tiles
+        x0, x1 = c[0] // 8 * 8, (c[-1] + 8) // 8 * 8
+        C, self.own = C[y0:y1, x0:x1], self.own[y0:y1, x0:x1]
+        return (bytearray((C[:, 0::2] << 4 | C[:, 1::2]).tobytes()),
+                (ox + x0, oy + y0), x1 - x0, y1 - y0)
 
 
 def old_render(ab, cells):

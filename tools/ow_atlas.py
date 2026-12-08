@@ -46,6 +46,11 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from e358_atlas import (AtlasBuilder, overworld_cells, room_cells,  # noqa: E402
                         EAST, SOUTH)
+from grid_atlas import GridAB, OWN0  # noqa: E402
+
+GRID = os.environ.get("ROP_GRID", "1") == "1"   # the 16-px lattice (#320):
+CW = 16 if GRID else 14     # cells 16 px across, 8 down, 8 px a level
+PW = np.lcm(2 * CW, 8)      # the filler's period in whole tiles: 4 x 8 px
 
 OFFSET = 0x210000            # past the save RAM window
 BS = 16                     # block edge, tiles
@@ -56,12 +61,14 @@ HUD = SIZE - 0x10000        # records 16-17: VRAM 1834-2037, lent to the
                             # tile slots and restored from here
 # measured on the live iso picture (overworld, origin (-2992, 88)):
 # canvas x = global x + 3124, y = plane line; i.e. 132 - ox0, 88 - oy0
-KX0, KY0 = 132, 88
+KX0, KY0 = (42, 88) if GRID else (132, 88)
 
 
 def owners(ab, cells, ox0, oy0, w, h):
     """-> per pixel: depth (wx + wy) of the cell that painted it last
     (the game's paint order), -1 where none did"""
+    if GRID:
+        return ab.own
     own = np.full((h, w), -1, np.int16)
     for wx, wy, tile in sorted(cells):
         fp = ab.footprint(tile, 0)
@@ -113,19 +120,19 @@ def filler(ab, cells):
 
 
 def lattice(ab, tile, p):
-    """-> period image F (16 x 28 px) of the cell repeated everywhere, and
-    its global origin: pixel (gx, gy) = F[(gy - y0) % 16, (gx - x0) % 28]"""
+    """-> period image F (16 x 2 CW px) of the cell repeated everywhere, and
+    its global origin: pixel (gx, gy) = F[(gy - y0) % 16, (gx - x0) % 2 CW]"""
     cv, (ox, oy), w, h = ab.render_canvas(
         [(x, y, tile) for x in range(9) for y in range(9)], p)
     b = np.frombuffer(bytes(cv), np.uint8).reshape(h, w // 2)
     px = np.stack([b >> 4, b & 15], axis=2).reshape(h, w)
-    x0, y0 = ox + w // 2 - 14, oy + h // 2 - 8   # mid-lattice: covered
-    return px[y0 - oy:y0 - oy + 16, x0 - ox:x0 - ox + 28], x0, y0
+    x0, y0 = ox + w // 2 - CW, oy + h // 2 - 8   # mid-lattice: covered
+    return px[y0 - oy:y0 - oy + 16, x0 - ox:x0 - ox + 2 * CW], x0, y0
 
 
 TP = 12                     # torus period (cells): an 11x11 zone + a
-TH, TW = 24, 42             # filler row and column; in tiles (0,192 px
-                            # and 336,0 px: tile-aligned)
+TH, TW = 24, 6 * CW // 2    # filler row and column; in tiles (0,192 px
+                            # and 24 CW,0 px: tile-aligned)
 
 PR, PC = 7, 13              # filler pattern past a building's canvas:
                             # PR x PC tiles (row % PR, column % PC)
@@ -187,15 +194,16 @@ def torus(ab, cells, fill, p):
     _, (oxa, oya), wa, ha = ab.render_canvas(cells, p)
     assert wa <= TW * 8, wa
     ww, hh = TW * 8, max(ha, TH * 8)        # exactly one period across,
-    xs = oxa - ((ww - wa) // 2) // 8 * 8 - 4  # on the global tile grid
+    xs = oxa - ((ww - wa) // 2) // 8 * 8      # on the global tile grid
+    xs -= (xs - KX0) % 8
     ys = oya - ((hh - ha) // 2) // 8 * 8    # (no pad columns: they would
     #                                         show a seam where it repeats)
     tc = []
     for i in range(-2, 3):
         for j in range(-2, 3):
-            cx = (i - j) * TP * 14
+            cx = (i - j) * TP * CW
             cy = (i + j) * TP * 8
-            if abs(cx) > 600 or abs(cy) > 420:
+            if abs(cx) > 43 * CW or abs(cy) > 420:
                 continue
             for y in range(TP):
                 for x in range(TP):
@@ -203,8 +211,10 @@ def torus(ab, cells, fill, p):
     cv, (ox, oy), w, h = ab.render_canvas(tc, p)
     b = np.frombuffer(bytes(cv), np.uint8).reshape(h, w // 2)
     x0, y0 = xs - ox, ys - oy
-    assert x0 % 2 == 0 and y0 % 8 == 0 and x0 >= 0 and y0 >= 0
+    assert x0 % 2 == 0 and y0 % 8 == 0 and x0 >= 0 and y0 >= 0, (x0, y0, xs, ys, ox, oy, ww, hh, w, h)
     b = b[y0:y0 + hh, x0 // 2:(x0 + ww) // 2]
+    if GRID:
+        ab.own = ab.own[y0:y0 + hh, x0:x0 + ww]
     assert b.shape == (hh, ww // 2), (b.shape, hh, ww)
     return bytearray(b.tobytes()), (xs, ys), ww, hh, tc
 
@@ -222,7 +232,7 @@ def render(ab, cells, tor=False, sky=None):
     dep = None
     fill = filler(ab, cells)
     tor = tor and fill is not None and sky is None
-    for p in (0, 1):
+    for p in ((0,) if GRID else (0, 1)):    # (the lattice: no second phase)
         if tor:
             canvas, (ox, oy), w, h, ocells = torus(ab, cells, fill, p)
         else:
@@ -237,7 +247,7 @@ def render(ab, cells, tor=False, sky=None):
         if p == 0:
             own = np.pad(owners(ab, ocells, ox, oy, w, h),
                          ((0, 0), (pad, rpad)), constant_values=-1)
-            dep = depths(own)
+            dep = depths(np.where(own >= 0, own - OWN0, own) if GRID else own)
         b = np.frombuffer(bytes(canvas), np.uint8).reshape(h, w // 2)
         px = np.stack([b >> 4, b & 15], axis=2).reshape(h, w)
         px = np.pad(px, ((0, 0), (pad, rpad)))
@@ -249,22 +259,25 @@ def render(ab, cells, tor=False, sky=None):
         elif fill is not None:
             F, x0, y0 = lattice(ab, fill, p)
             gy = (np.arange(H)[:, None] + oy - y0) % 16
-            gx = (np.arange(Wp)[None, :] - pad + ox - x0) % 28
+            gx = (np.arange(Wp)[None, :] - pad + ox - x0) % (2 * CW)
             px = np.where(own < 0, F[gy, gx], px)
             ys = (np.arange(16)[:, None] + oy - y0) % 16
-            xs = (np.arange(56)[None, :] - pad + ox - x0) % 28
-            pat = F[ys, xs].reshape(2, 8, 7, 8).transpose(0, 2, 1, 3)
-            pat = (pat[..., 0::2] << 4 | pat[..., 1::2]).reshape(14, 32)
+            xs = (np.arange(PW)[None, :] - pad + ox - x0) % (2 * CW)
+            pc = PW // 8
+            pat = F[ys, xs].reshape(2, 8, pc, 8).transpose(0, 2, 1, 3)
+            pat = (pat[..., 0::2] << 4 | pat[..., 1::2]).reshape(2 * pc, 32)
         else:
-            pat = np.zeros((14, 32), np.uint8)
+            pat = np.zeros((2 * (PW // 8), 32), np.uint8)
         rows = (px[:, 0::2] << 4 | px[:, 1::2]).astype(np.uint8)
         uniq, tmap, _ = ab.cut_tiles(bytearray(rows.tobytes()), w + pad + rpad, h)
         assert ky % 8 == 0
         ph.append((uniq, tmap, ((kx + pad) // 8, ky // 8), pat.astype(np.uint8)))
+    if GRID:
+        ph.append(ph[0])
     (u0, t0, k0, p0), (u1, t1, k1, p1) = ph
     assert k0 == k1 and t0.shape == t1.shape
     return (u0, t0, u1, t1, k0, dep, (p0, p1), ((TH, TW) if tor else (0, 0)),
-            (PR, PC) if sky is not None else (2, 7))
+            (PR, PC) if sky is not None else (2, PW // 8))
 
 
 CLAMP = [0, 0]
@@ -461,7 +474,7 @@ def wrapped(cells, m=3, w=352, h=224):
 
 
 def areas(rom):
-    ab = AtlasBuilder(rom)
+    ab = (GridAB if GRID else AtlasBuilder)(rom)
     ocells = overworld_cells(ab)
     ow = render(ab, wrapped(ocells))
     use = collections.Counter(t & 0x1FF for _x, _y, t in ocells)
@@ -836,10 +849,10 @@ def hud_copy(rom):
 
 def build(rom: bytes) -> bytes:
     cache = (Path(__file__).resolve().parent.parent / "build" /
-             ("ow-atlas29-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK)))
+             ("ow-atlas29-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID)))
     if cache.is_file():
         return cache.read_bytes()
-    acache = cache.with_name("ow-areas12-%s-k%d.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK))
+    acache = cache.with_name("ow-areas12-%s-k%d-g%d.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID))
     import pickle
     if acache.is_file():
         ar = pickle.loads(acache.read_bytes())

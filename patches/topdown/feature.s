@@ -184,7 +184,11 @@ TD_IBAIL	equ TD_ISOU+12	; map_chunk_pos stopped early (tick time up)
 TD_INOB		equ TD_ISOU+14	; no time limit (first picture)
 TD_WFC		equ TD_ISOU+16	; iso tick counter (window scan cadence)
 TD_CMX		equ TD_ISOU+18	; iso camera (1/TI_CU cell)
-TI_CU		equ 112		; camera units per cell (8 = 1 px across)
+	ifd	SIZE8M
+TI_CU		equ 128		; camera units per cell (8 = 1 px across): the
+	else			; pre-drawn view's 16-px lattice (#320), 8 px a level
+TI_CU		equ 112		; (the game's own render: 14 px, 7 a level)
+	endif
 TI_CMAX		equ 8		; camera move cap per frame and axis (<= 2 px)
 TD_CMY		equ TD_ISOU+20
 TD_ICFR		equ TD_ISOU+22	; frame of its last update
@@ -3782,7 +3786,7 @@ td_iso_cam:
 	moveq	#0,d1			; east of the map jumped 585 cells
 	move.w	TD_CMY,d1		; west, into nothing, #308)
 	sub.l	d1,d0
-	asr.l	#3,d0			; 14 (x - y) / 112
+	asr.l	#3,d0			; CW (x - y) / TI_CU
 	sub.w	#148,d0
 	move.w	d0,TD_IGX
 	moveq	#0,d0
@@ -3790,7 +3794,7 @@ td_iso_cam:
 	moveq	#0,d1
 	move.w	TD_CMY,d1
 	add.l	d1,d0
-	divu.w	#14,d0			; 8 (x + y) / 112
+	divu.w	#TI_CU/8,d0		; 8 (x + y) / TI_CU
 	sub.w	#98,d0
 	move.w	d0,TD_IGY
 	ifd	SIZE8M
@@ -3927,7 +3931,7 @@ td_ilift:
 	andi.w	#1,d0
 	add.w	d0,d2
 	addq.w	#1,d2			; the game draws its figures 7 px higher
-	mulu.w	#7,d2			; than this formula gave (#300)
+	mulu.w	#TI_CU/16,d2		; than this formula gave (#300)
 	lsr.w	#8,d1
 	andi.w	#1,d1
 	lsl.w	#2,d1
@@ -3986,8 +3990,8 @@ ti_spr_xform:
 	bra.w	.n
 .t3:	move.w	d0,d2
 	sub.w	d1,d2
-	muls.w	#7,d2
-	asr.l	#3,d2			; global x = 14 (x - y)
+	muls.w	#TI_CU/16,d2
+	asr.l	#3,d2			; global x = CW (x - y)
 	add.w	d1,d0
 	asr.w	#1,d0			; global y = 8 (x + y)
 	move.w	d0,2(a2)
@@ -4983,7 +4987,7 @@ ti_olift:	; d0 = cell word -> d0 = its lift (uses d1, a0)
 	btst	#7,d1
 	beq.s	.a
 	addq.w	#1,d0
-.a:	mulu.w	#7,d0
+.a:	mulu.w	#TI_CU/16,d0
 	btst	#8,d1
 	beq.s	.b
 	addq.w	#4,d0
@@ -6921,7 +6925,7 @@ ta_occ:
 	move.w	TD_LEADY,d1
 	move.w	d0,d2			; c0 = (left + 4) / 8
 	sub.w	d1,d2
-	muls.w	#7,d2
+	muls.w	#TI_CU/16,d2
 	asr.l	#3,d2
 	addq.w	#4,d2
 	asr.w	#3,d2
@@ -7246,7 +7250,7 @@ ta_cellift:	; d2/d3 = cell -> d0 = the figure lift there (as td_ilift)
 	andi.w	#1,d0
 	add.w	d0,d2
 	addq.w	#1,d2
-	mulu.w	#7,d2
+	mulu.w	#TI_CU/16,d2
 	lsr.w	#8,d1
 	andi.w	#1,d1
 	lsl.w	#2,d1
@@ -8614,11 +8618,11 @@ ta_look:	; d5 = row, d4 = column -> d0.l = tile id, -1 blank
 	cmpi.w	#1,TA_AR		; the world (area 0) wraps both ways,
 	bne.s	ta_look0		; 352 x 224 cells: cell (x, y) is at
 	movem.l	d4-d5,-(a7)		; row x + y, column 14 (x - y) / 8, so
-	move.w	d4,d0			; a lap is (352, 616) or (224, -392)
+	move.w	d4,d0			; a lap is (352, 44 CU/8) or (224, -28 CU/8)
 	lsl.w	#3,d0			; tiles: a tile past an edge is the
 	addq.w	#4,d0			; one that many laps back (#308)
 	ext.l	d0
-	divs.w	#14,d0			; x - y (the tile's middle)
+	divs.w	#TI_CU/8,d0		; x - y (the tile's middle)
 	move.w	d5,d1
 	add.w	d0,d1			; 2x
 	ext.l	d1
@@ -8644,10 +8648,10 @@ ta_look:	; d5 = row, d4 = column -> d0.l = tile id, -1 blank
 	muls.w	#224,d0
 	sub.w	d0,d5
 	move.w	d1,d0
-	muls.w	#616,d0
+	muls.w	#44*TI_CU/8,d0
 	sub.w	d0,d4
 	move.w	d2,d0
-	muls.w	#392,d0
+	muls.w	#28*TI_CU/8,d0
 	add.w	d0,d4
 	bsr.s	ta_look0
 	movem.l	(a7)+,d4-d5
