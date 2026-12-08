@@ -129,3 +129,41 @@ Not done (needs the composer in 68000 inside `ta_*`, then the 1 MB squeeze):
 3. Ring wider/taller than the screen (jobs take 2-7 frames, no margin at TA_H = 28).
 4. 1 MB layout: #337 recode, packed kit with a block cache (RAM for the cache is the open problem), `ta_*` code
    is ~13 KB against the ~8 KB slack in the budget above.
+
+## 1 MB build (KIT1M)
+
+`ROP_DEFINES=KIT1M=1 python3 tools/build_rom.py FEATURES=topdown --size 1m`
+
+The room for the kit comes from three places:
+
+| Source | Bytes |
+|---|---|
+| Graphics records as raw DEFLATE, with a 68000 inflate (#337) | 72,758 |
+| 341 world terrain streams removed, only the pre-drawn view uses the kit (`tools/stream_trim.py`, ti_e358 skips them) | 65,910 |
+| Padding regions | about 11,700 |
+
+The kit itself takes 119,820 bytes.
+
+How the kit is stored (`tools/kit_blob.py` `kit1m`):
+
+- Tiles that differ by 8 pixels or fewer are merged, and the more-used tile is kept.
+- Tiles with 4 colours or fewer are stored as 2 planes plus a palette, 18 bytes each.
+- Masks are computed rather than stored.
+
+The composer keeps 62 decoded tiles in the LZSS ring buffer. The buffer is cleared after each graphics decode.
+
+The A+B+C view switch is off, because the other views need the removed streams.
+
+Measured on a 1,450-frame walk, same route length:
+
+| Build | Still while walking | Lag of 2 px or more | Longest stall |
+|---|---|---|---|
+| 1 MB | 597 frames | 163 frames | 23 frames |
+| 2 MB | 417 frames | 209 frames | 32 frames |
+
+Known costs of the 1 MB build:
+
+- Loads are about 2.2 times slower.
+- A full refill on area entry takes about 160 frames.
+- The tile merge is lossy.
+- Water does not animate.

@@ -389,11 +389,23 @@ XTAB		equ $FFFFAE7A	; map_chunk_pos X table (10 x 10 words)
 CLEARBUF	equ $011DE8	; clear_decode_buffer
 CHUNKPOS	equ $01BA4E	; map_chunk_pos(cx, cy): the 10 x 10 iso render
 DESC2		equ $05EDC4	; iso cell descriptors (word per tile)
-KITA		equ $199720	; KIT: the art kit (2 MB ROM, tools/kit_blob.py)
+	ifnd	KITA
+KITA		equ $199720	; KIT: the art kit (2 MB ROM, tools/kit_blob.py;
+	endif			; KIT1M: where tools/kit_blob.py place1m put it)
+	ifd	KIT1M
+KH_MAG		equ $474B4931	; 'GKI1'
+KH_NC		equ KITA+4
+KH_NR		equ KITA+6
+KH_IDX		equ KITA+60	; longs: piece -> record
+	else
+KH_MAG		equ $474B4954	; 'GKIT'
+KH_NC		equ KITA+14
+KH_NR		equ KITA+16
+	endif
 KRW		equ TA_W+2	; KIT: a row composed ahead (1 spare column a side)
 KB		equ $FF7F00	; KIT: a composed strip, up to KRW tiles
 KIDS		equ KB+32*KRW	; its tile ids (KRW longs)
-KV		equ KIDS+4*KRW	; composer state (82 B, below $FF8640)
+KV		equ KIDS+4*KRW	; composer state (84 B, below $FF8640)
 RR_ON		equ $FF7E10	; KIT: a row composed ahead: on, row, first column,
 RR_R		equ RR_ON+2	; KRW x (slot + 1, 0 blank), the slots pinned
 RR_C0		equ RR_ON+4	; (TA_RC + 1) until used or dropped
@@ -402,6 +414,7 @@ RC_ON		equ $FF7E80	; a column ahead: on, column, first row, 30 slots
 RC_C		equ RC_ON+2
 RC_R0		equ RC_ON+4
 RC_S		equ RC_ON+6
+GZW		equ $FF0EAC	; the LZSS ring buffer (4,116 B): inflate, KIT1M
 ISOFAST		equ $100000	; fast terrain streams (2 MB ROM, tools/iso_fast_streams.py)
 TI_LMAX		equ 160		; linear render: lines drawn (rows 20-22 are never
 				; committed; their 3,456 B hold td_extract's save)
@@ -428,6 +441,9 @@ td_tick:
 	tst.w	TD_REQ			; A+B+C: original -> top-down ->
 	beq.w	.noreq			; smooth iso -> original
 	clr.w	TD_REQ
+	ifd	STRIM
+	bra.w	.noreq			; (STRIM: the world art the other views
+	endif				; draw from is gone, so no switching)
 	tst.w	TD_ARN			; (not in the arena)
 	bne.w	.noreq
 	ifd	TAENG
@@ -4434,9 +4450,26 @@ ti_e358:
 	bset	d0,(a0,d1.w)
 	movem.l	(a7)+,d0-d1/a0
 	endif
+	ifd	STRIM			; KIT1M: a world stream left the ROM
+	move.w	d0,-(a7)		; (the kit draws the world): not drawn
+	move.w	6(a7),d0
+	andi.w	#$3FF,d0
+	move.w	d1,-(a7)
+	move.w	d0,d1
+	lsr.w	#3,d1
+	not.b	d0
+	btst	d0,strim_b(pc,d1.w)
+	movem.w	(a7)+,d0-d1
+	bne.s	.skip
+	endif
 	moveq	#0,d2			; the two instructions the hook replaced
 	move.w	4(a7),d2
 	jmp	(E358+6).l
+	ifd	STRIM
+.skip:	rts
+strim_b:	incbin	"strim.bin"
+	even
+	endif
 
 	ifd	SIZE2M
 ti_fast:
@@ -6969,10 +7002,11 @@ ta_ovl:
 ; in front if S < smin, those pixels if smin <= S < sup. Redone when
 ; the tiles, his cell, the water phase or the area change.
 ;=======================================================================
-ta_occ:
 	ifd	KIT
-	bra.w	.off			; (no depth: the figures stay in front)
-	endif
+ta_occ:	clr.w	TA_OVOK			; (no depth: the figures stay in front)
+	rts
+	else
+ta_occ:
 	tst.w	TA_CTL
 	beq.w	.off
 	tst.w	TD_LEADOK
@@ -7160,6 +7194,7 @@ ta_nib:	; mask byte -> 8 nibbles ($F where the bit is set)
 	dc.l	$FFFF0000,$FFFF000F,$FFFF00F0,$FFFF00FF,$FFFF0F00,$FFFF0F0F,$FFFF0FF0,$FFFF0FFF
 	dc.l	$FFFFF000,$FFFFF00F,$FFFFF0F0,$FFFFF0FF,$FFFFFF00,$FFFFFF0F,$FFFFFFF0,$FFFFFFFF
 
+	endif
 ta_who:	; -> d0 = the char the pad moves: the party leader, or in a room
 	; (his cell off this map: the party splits) the first party member
 	movem.l	a0-a1,-(a7)
@@ -7637,7 +7672,7 @@ td_hud_map:
 	even
 ta_want:	; -> d0 = 1 + the area to show (0 none), a0 = its header
 	ifd	KIT
-	cmpi.l	#$474B4954,KITA		; 'GKIT': the kit, the game's map
+	cmpi.l	#KH_MAG,KITA		; the kit, the game's map
 	bne.s	.n
 	cmpi.l	#$FFB0BC,GRIDPTR
 	beq.s	.n
@@ -8444,13 +8479,13 @@ ta_stream:	; main loop, every frame: the window follows the camera
 .nw:	movem.l	(a7)+,d2-d7/a2-a6
 .x:	rts
 
+	ifd	KIT
+ta_shim:	rts
+	else
 ta_shim:	; main loop: every 20 frames the shallow water (tile ids from
 	; ATL+746: colours 2 / 4 of the blue tiles) turns to its other
 	; phase, TA_SW; the slots in use follow, a sweep of up to 160 slots
 	; and 6 uploads a frame (the swap is a wave, not a jump; #330)
-	ifd	KIT
-	rts
-	endif
 	movem.l	d0-d6/a0-a2,-(a7)
 	move.w	FRAME,d0
 	sub.w	TA_SWT,d0
@@ -8488,13 +8523,14 @@ ta_shim:	; main loop: every 20 frames the shallow water (tile ids from
 .o:	movem.l	(a7)+,d0-d6/a0-a2
 	rts
 
+	endif
+	ifd	KIT
+ta_vstream:	bra.w	kc_vb
+	else
 ta_vstream:	; VBlank, the main thread busy in game logic (a long tick
 	; in a big room) and the camera held at the window's edge: the
 	; window catches up here, not when the tick ends (the stop and go
 	; of the scroll, #308). Only in routines that leave DECBUF alone.
-	ifd	KIT
-	bra.w	kc_vb
-	endif
 	cmpi.w	#$5A71,TA_ON
 	bne.s	.x
 	tst.w	TA_HELD
@@ -8516,6 +8552,7 @@ ta_vstream:	; VBlank, the main thread busy in game logic (a long tick
 	bsr.w	ta_stream
 	clr.w	TA_INV
 .x:	rts
+	endif
 ta_vsl:	dc.l	$02155E,$021FE6		; world_tick
 	dc.l	$0226BC,$0231D8		; combat_turn_run
 	dc.l	$024676,$024916		; map_grid_place_chars
@@ -8524,12 +8561,12 @@ ta_vsl:	dc.l	$02155E,$021FE6		; world_tick
 	dc.l	mg_find,mg_fend		; the grid search
 	dc.l	0
 
+	ifd	KIT
+ta_pfetch:	bra.w	kc_pfetch
+	else
 ta_pfetch:	; idle frames: the 3 lines of tiles past the window ahead of
 	; the camera into the slot cache (no plane words): a column or row
 	; the walk brings in then needs no uploads that frame (#308)
-	ifd	KIT
-	bra.w	kc_pfetch
-	endif
 	cmpi.w	#$5A71,TA_ON
 	bne.w	.x
 	cmpi.w	#$8000,TA_L
@@ -8626,6 +8663,7 @@ ta_pfetch:	; idle frames: the 3 lines of tiles past the window ahead of
 .o:	movem.l	(a7)+,d2-d7
 .x:	rts
 
+	endif
 ta_phnow:	; -> d0 = the game's terrain phase (0/1)
 	moveq	#0,d0
 	tst.w	$FF0092
@@ -8633,10 +8671,10 @@ ta_phnow:	; -> d0 = the game's terrain phase (0/1)
 	moveq	#1,d0
 .o:	rts
 
-ta_rerow:	; d5 = row: its cells again (the phase changed)
 	ifd	KIT
-	rts
-	endif
+ta_rerow:	rts
+	else
+ta_rerow:	; d5 = row: its cells again (the phase changed)
 	movem.l	d3-d4,-(a7)
 	move.w	TA_L,d4
 	moveq	#TA_W-1,d3
@@ -8647,6 +8685,7 @@ ta_rerow:	; d5 = row: its cells again (the phase changed)
 	movem.l	(a7)+,d3-d4
 	rts
 
+	endif
 ta_mid:	; .full row order (indexed by the count down): the middle out
 	dc.b	0,27,1,26,2,25,3,24,4,23,5,22,6,21,7,20,8,19,9,18,10,17,11,16,12,15,13,14
 	even
@@ -8880,11 +8919,11 @@ ta_vt:	; d0 = slot -> d0 = its VRAM tile: bank 64-272 (0-63: the game
 	add.w	TD_BASE,d0
 	rts
 
-ta_look:	; d5 = row, d4 = column -> d0.l = tile id, -1 blank
 	ifd	KIT
-	moveq	#-1,d0			; (KIT: kc_strip makes the ids)
+ta_look:	moveq	#-1,d0			; (KIT: kc_strip makes the ids)
 	rts
-	endif
+	else
+ta_look:	; d5 = row, d4 = column -> d0.l = tile id, -1 blank
 	; (uses d1-d2/a0-a1; TA_LDB = depth byte, TA_LROW = atlas row)
 	cmpi.w	#1,TA_AR		; the world (area 0) wraps both ways,
 	bne.s	ta_look0		; 352 x 224 cells: cell (x, y) is at
@@ -9056,6 +9095,7 @@ ta_map6:	; d0 = ROM address -> a0 = where the CPU sees it (slot 6)
 .d:	movea.l	d0,a0
 	rts
 
+	endif
 ta_get:	; d0.l = tile id -> d0.w = its slot (uploaded), -1 none free
 	movem.l	d2-d4/a2,-(a7)
 	move.l	d0,d4
@@ -9156,6 +9196,10 @@ ta_unlink:	; d0 = slot: out of its bucket (keeps d0, d2, d4)
 .o:	movem.l	(a7)+,d0/d2/d4
 	rts
 
+	ifd	KIT
+ta_tget:	movea.l	KV_CUR,a0		; KIT: the tile just composed
+	rts
+	else
 ta_shal:	; d1.l = shallow tile id, a2 = buffer -> a0 = its 32 bytes with
 	; colours 2 and 4 swapped (the water's second phase: no palette
 	; line is free, so the tile data itself changes, in the slot)
@@ -9197,10 +9241,6 @@ ta_tget:	; d1.l = tile id, a2 = 32-byte buffer -> a0 = its 32 bytes
 	; (uses d1-d2): ids from ATL+714 on are half-width, 16 bytes at
 	; ATL+718 on, each pixel doubled here; from ATL+722 on: material
 	; noise, made here from the one field all materials share (#308)
-	ifd	KIT
-	movea.l	KV_CUR,a0		; KIT: the tile just composed
-	rts
-	endif
 	cmp.l	ATL+734,d1		; a composite: ground + overlay
 	bcc.w	ta_comp
 	cmp.l	ATL+722,d1
@@ -9364,6 +9404,7 @@ ta_t7:	move.l	d1,d2			; d1 = ROM address -> a0 (slot 7)
 	movea.l	d1,a0
 	rts
 
+	endif
 ta_up:	; slot d0 <- the 32 bytes of tile d4 (keeps d0)
 	movem.l	d0/d2/a2,-(a7)
 	move.l	d4,d1
@@ -9387,6 +9428,7 @@ ta_up:	; slot d0 <- the 32 bytes of tile d4 (keeps d0)
 	movem.l	(a7)+,d0/d2/a2
 	rts
 
+	ifnd	KIT
 ta_pop:	; bits set per byte
 	dc.b	0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4
 	dc.b	1,2,2,3,2,3,3,4,2,3,3,4,3,4,4,5
@@ -9439,6 +9481,7 @@ ta_dbl2:	; odd rows: p q p q
 	dc.w	$D0D0,$D1D1,$D2D2,$D3D3,$D4D4,$D5D5,$D6D6,$D7D7,$D8D8,$D9D9,$DADA,$DBDB,$DCDC,$DDDD,$DEDE,$DFDF
 	dc.w	$E0E0,$E1E1,$E2E2,$E3E3,$E4E4,$E5E5,$E6E6,$E7E7,$E8E8,$E9E9,$EAEA,$EBEB,$ECEC,$EDED,$EEEE,$EFEF
 	dc.w	$F0F0,$F1F1,$F2F2,$F3F3,$F4F4,$F5F5,$F6F6,$F7F7,$F8F8,$F9F9,$FAFA,$FBFB,$FCFC,$FDFD,$FEFE,$FFFF
+	endif
 	ifd	KIT
 ;=======================================================================
 ; kc_* — KIT builds (#339): the pre-drawn view's tiles composed from the
@@ -9506,16 +9549,21 @@ kc_begin:	; kc_strip's set-up (keeps all)
 	add.w	#$4D,d0
 	move.w	d0,KV+24
 	clr.w	KV+26
-.ow:	move.w	KITA+12,KV+44		; NT
+.ow:
+	ifd	KIT1M
+	move.w	KITA+8,KV+44		; N2: the 2-plane tiles first
+	else
+	move.w	KITA+12,KV+44		; NT
 	move.l	#KITA-32,d0
 	add.l	KITA+4,d0
 	move.l	d0,KV+50		; pixels - 32 (by kit id + 1)
 	move.l	#KITA-32,d0
 	add.l	KITA+8,d0
 	move.l	d0,KV+54		; masks - 32
+	endif
 	move.w	d4,d0			; u from (C0 + 8 - NC) / 2
 	addq.w	#8,d0
-	sub.w	KITA+14,d0
+	sub.w	KH_NC,d0
 	asr.w	#1,d0
 	move.w	d0,KV+8
 	move.w	d4,d0			; to (C0 + NW + 5) / 2
@@ -9525,7 +9573,7 @@ kc_begin:	; kc_strip's set-up (keeps all)
 	move.w	d0,KV+10
 	move.w	d5,d0			; v from R0 + 12 - NR
 	add.w	#12,d0
-	sub.w	KITA+16,d0
+	sub.w	KH_NR,d0
 	move.w	d0,KV+12
 	move.w	d5,d0			; to R0 + NH + 17
 	add.w	d6,d0
@@ -9559,6 +9607,12 @@ kc_run:	; d0 = budget (0 none, 1 until the next frame, 2 VBlank: until
 	movea.l	KV+54,a4
 	move.w	#-1,KV+28		; (the game may have moved its chunk
 	move.w	KV+60,d2		; buffers since the last slice)
+	ifd	KIT1M
+	tst.w	KV+82			; (and decoded into GZW)
+	beq.s	.gz
+	bsr.w	kc_gzw
+.gz:
+	endif
 .wx:	cmp.w	KV+38,d2
 	bgt.w	.done
 	move.w	KV+64,d0		; out of time? (checked a column of
@@ -9672,9 +9726,16 @@ kc_run:	; d0 = budget (0 none, 1 until the next frame, 2 VBlank: until
 	beq.s	.f0
 	addq.w	#1,d1
 .f0:	add.w	d1,d1
+	ifd	KIT1M
+	add.w	d1,d1
+	move.l	60(a6,d1.w),d1
+	beq.s	.fn
+	movea.l	d1,a1
+	else
 	move.w	32(a6,d1.w),d1
 	beq.s	.fn
 	lea	(a6,d1.w),a1
+	endif
 	tst.w	KV+80
 	bne.s	.fcm
 	move.w	d4,d1			; a row: piece row -RP0 in its box?
@@ -9922,12 +9983,25 @@ kc_chunk:	; d5 = chunk key (row << 8 | column) -> KV+30 = its words,
 	move.l	d0,KV+30
 	movem.l	(a7)+,d0-d7/a0-a6
 	move.w	d5,KV+28
+	ifd	KIT1M
+	tst.w	KV+82
+	beq.s	.o
+	bsr.w	kc_gzw
+.o:
+	endif
 	rts
 
 kc_layer:	; d0 = 4 stream + 2 d3, d1 = level (as kc_lay1)
+	ifd	KIT1M
+	add.w	d0,d0
+	move.l	60(a6,d0.w),d0
+	beq.s	.o
+	movea.l	d0,a1
+	else
 	move.w	32(a6,d0.w),d0
 	beq.s	.o
 	lea	(a6,d0.w),a1
+	endif
 	bra.s	kc_lay1
 .o:	rts
 
@@ -10040,6 +10114,142 @@ kc_lay1:	; a1 = a piece's record (r0, nr, c0, nc, grid), d1 = level: its
 	dbra	d4,.cl
 	bra.s	.x
 
+	ifd	KIT1M
+KC_NE		equ 62		; decoded tiles kept in GZW (the LZSS ring
+				; buffer: tags, then 64 B each, pixels + keep)
+kc_blit:	; kit id + 1 = d0 onto (a2), kept (uses d1, a1, a3): from the
+	; cache, else decoded into it first (its run: KITA+10 runs of first
+	; id, address; 2 planes + palette, or 4 bpp, see-through where 0)
+	ifd	KTIME
+	addq.l	#1,$FF7EFC
+	endif
+	movem.l	d2-d7/a4-a5,-(a7)
+	moveq	#0,d1
+	move.w	d0,d1
+	divu.w	#KC_NE,d1
+	swap	d1			; its entry
+	move.w	d1,d2
+	add.w	d2,d2
+	lea	GZW,a1
+	lsl.w	#6,d1
+	lea	2*KC_NE(a1,d1.w),a4	; (its 64 bytes)
+	cmp.w	(a1,d2.w),d0
+	beq.w	.hit
+	move.w	d0,(a1,d2.w)
+	lea	32(a4),a5
+	moveq	#0,d1
+	move.w	d0,d1
+	subq.w	#1,d1			; kit id
+	move.w	KITA+10,d2		; its run: the last one starting at or
+	lsl.w	#3,d2			; before it
+	lea	KITA+12-8,a1
+	adda.w	d2,a1
+.sg:	cmp.w	(a1),d1
+	bcc.s	.sf
+	subq.l	#8,a1
+	bra.s	.sg
+.sf:	movea.l	4(a1),a3
+	move.w	d1,d2
+	sub.w	(a1),d2			; place in the run
+	cmp.w	KV+44,d1
+	bcc.w	.f4
+	mulu.w	#18,d2
+	adda.l	d2,a3
+	lea	kc_rep(pc),a1		; the 4 colours, each in all 8 nibbles
+	moveq	#0,d1
+	move.b	(a3)+,d1
+	move.w	d1,d7
+	lsr.w	#4,d7			; c0
+	andi.w	#15,d1
+	lsl.w	#2,d1
+	move.l	(a1,d1.w),d4		; c1
+	moveq	#0,d1
+	move.b	(a3)+,d1
+	move.w	d1,d2
+	lsr.w	#4,d2
+	lsl.w	#2,d2
+	move.l	(a1,d2.w),d5		; c2
+	andi.w	#15,d1
+	lsl.w	#2,d1
+	move.l	(a1,d1.w),d6		; c3
+	lsl.w	#2,d7
+	move.l	(a1,d7.w),-(a7)		; c0 (0: see-through)
+	lea	kc_exp,a1		; byte -> its bits as nibbles $F
+	moveq	#8-1,d7
+.r2:	moveq	#0,d3
+	move.b	(a3)+,d3
+	lsl.w	#2,d3
+	move.l	(a1,d3.w),d0		; plane 0
+	moveq	#0,d3
+	move.b	7(a3),d3
+	lsl.w	#2,d3
+	move.l	(a1,d3.w),d1		; plane 1
+	move.l	d0,d3
+	or.l	d1,d3
+	not.l	d3			; colour 0
+	move.l	d0,d2
+	and.l	d1,d2			; 3
+	eor.l	d2,d0			; 1
+	eor.l	d2,d1			; 2
+	and.l	d4,d0
+	and.l	d5,d1
+	and.l	d6,d2
+	or.l	d1,d0
+	or.l	d2,d0
+	move.l	(a7),d1
+	beq.s	.tr
+	and.l	d1,d3			; opaque: colour 0 drawn, nothing kept
+	or.l	d3,d0
+	moveq	#0,d3
+.tr:	move.l	d0,(a4)+
+	move.l	d3,(a5)+
+	dbra	d7,.r2
+	addq.l	#4,a7
+	lea	-32(a4),a4
+	bra.s	.hit
+.f4:	lsl.l	#5,d2			; 4 bpp: kept where 0
+	adda.l	d2,a3
+	move.l	#$11111111,d4
+	moveq	#8-1,d7
+.r4:	move.l	(a3)+,d0
+	move.l	d0,d1
+	lsr.l	#1,d1
+	or.l	d0,d1
+	move.l	d1,d2
+	lsr.l	#2,d2
+	or.l	d2,d1
+	and.l	d4,d1
+	move.l	d1,d2
+	lsl.l	#4,d2
+	sub.l	d1,d2
+	not.l	d2
+	move.l	d0,(a4)+
+	move.l	d2,(a5)+
+	dbra	d7,.r4
+	lea	-32(a4),a4
+.hit:	rept	8			; the entry onto the strip
+	move.l	32(a4),d1
+	and.l	d1,(a2)
+	move.l	(a4)+,d1
+	or.l	d1,(a2)+
+	endr
+	lea	-32(a2),a2
+	movem.l	(a7)+,d2-d7/a4-a5
+	rts
+
+kc_gzw:	; the decoded tiles in GZW no longer valid (a decode used it)
+	movem.l	d0/a0,-(a7)
+	clr.w	KV+82
+	lea	GZW,a0
+	moveq	#KC_NE-1,d0
+.c:	clr.w	(a0)+
+	dbra	d0,.c
+	movem.l	(a7)+,d0/a0
+	rts
+kc_rep:	dc.l	0,$11111111,$22222222,$33333333,$44444444,$55555555,$66666666,$77777777
+	dc.l	$88888888,$99999999,$AAAAAAAA,$BBBBBBBB,$CCCCCCCC,$DDDDDDDD,$EEEEEEEE,$FFFFFFFF
+kc_exp:	include	"kc_exp.inc"
+	else
 kc_blit:	; kit id + 1 = d0 onto (a2), kept (uses d1, a1, a3)
 	ifd	KTIME
 	addq.l	#1,$FF7EFC
@@ -10064,6 +10274,8 @@ kc_blit:	; kit id + 1 = d0 onto (a2), kept (uses d1, a1, a3)
 	endr
 	lea	-32(a2),a2
 	rts
+
+	endif
 
 kc_vb:	; ta_vstream (VBlank): the main thread in a long game routine that
 	; leaves the map buffers and DECBUF alone (ta_vsl): the window takes
@@ -10333,6 +10545,9 @@ ta_end:
 ; type 2 (tools/gfx_recode.py, #337). Other types go on as before.
 ;=======================================================================
 gz_disp:
+	ifd	KIT1M
+	move.w	#1,KV+82		; (GZW: the composer's tiles go)
+	endif
 	ifd	GFXZ
 	cmpi.l	#2,d0
 	beq.s	.inf
@@ -10350,7 +10565,6 @@ gz_disp:
 	movea.l	$12(a6),a1
 	bsr.w	gz_inflate
 	jmp	($0136F4).l
-GZW		equ $FF0EAC		; the LZSS ring buffer (4,116 B)
 	include	"inflate.s"
 	endif
 

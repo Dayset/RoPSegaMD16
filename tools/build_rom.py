@@ -236,6 +236,8 @@ class Allocator:
                         f"${ptr:05X}-${ptr + size - 1:05X} is past the "
                         f"end of the {len(self.base)}-byte base ROM")
                 chunk = self.base[ptr:ptr + size]
+                if region["cls"] == "padding-used":
+                    continue
                 if any(b != region["fill"] for b in chunk):
                     raise BuildError(
                         f"feature {feature}: free space at "
@@ -327,6 +329,7 @@ def assemble(vasm: Path, src: Path, org: int, workdir: Path,
     opt = [] if (src.parent / "vasm-opt").is_file() else ["-no-opt"]
     r = subprocess.run(
         [str(vasm), "-Fbin", "-m68000", *opt, "-I", str(src.parent),
+         "-I", str(src.parent.parent.parent / "build"),
          f"-DORGVAL=${org:X}", *[f"-D{d}" for d in defines],
          "-L", str(lstp), "-o", str(binp), str(src)],
         capture_output=True, text=True)
@@ -583,7 +586,12 @@ def build(features, repo: Path, base_override: Path | None = None,
     if transform is not None:            # a re-coded base (e.g. #337):
         base, freed = transform(base)     # its freed bytes are 0xFF
         extra_regions = tuple(extra_regions) + tuple(freed)
-    regions = parse_regions(repo) + [
+    regions = parse_regions(repo)
+    if transform is not None:            # padding the transform filled
+        for r in regions:
+            if any(x != r["fill"] for x in base[r["start"]:r["end"]]):
+                r["cls"] = "padding-used"
+    regions = regions + [
         {"start": a, "end": b, "fill": 0xFF, "cls": "freed"}
         for a, b in extra_regions]   # space a base transform freed
     regions.sort(key=lambda r: r["start"])
@@ -838,7 +846,11 @@ def main(argv=None) -> int:
     repo = Path(args.repo) if args.repo else Path(__file__).resolve().parent.parent
     try:
         transform = None
-        if "GFXZ=1" in os.environ.get("ROP_DEFINES", "").split():
+        dfs = os.environ.get("ROP_DEFINES", "").split()
+        if "KIT1M=1" in dfs:                    # the kit in 1 MB (#339)
+            sys.path.insert(0, str(repo / "tools"))
+            from kit1m import transform
+        elif "GFXZ=1" in dfs:
             sys.path.insert(0, str(repo / "tools"))
             from gfx_recode import recode as transform   # #337
         manifest = build(features, repo, transform=transform,

@@ -124,3 +124,123 @@ if __name__ == '__main__':
     b = blob()
     print('kit blob', len(b), 'B')
     (kit_data.REPO / 'build' / 'kit_blob.bin').write_bytes(b)
+
+
+# ---------------------------------------------------------------------------
+# KIT1M (1 MB builds): near-identical tiles merged (same opaque pixels, at
+# most TWIN pixels different, the more used one kept), tiles of up to 4
+# colours as 2 bit planes + palette (18 B: c0 c1, c2 c3 nibbles, plane 0
+# rows, plane 1 rows; c0 = 0 when the tile has see-through pixels), the
+# rest 4 bpp (32 B, the mask made from the pixels). Everything is placed by
+# the caller, piece by piece, wherever there is room:
+#   header (KITA): 'GKI1', +4 NC.w NR.w, +8 N2.w (2-plane tiles first),
+#   +10 NSEG.w, +12 NSEG x (first id.w, pad.w, address.l), +60: index,
+#   2 x 600 longs: piece -> record address (0 none)
+TWIN = 8
+
+
+def kit1m():
+    K, pieces = kit_data.data()
+    n = len(K)
+    op = K > 0
+    uses = np.zeros(n, int)
+    for e in pieces.values():
+        for r, c, k in e:
+            uses[k] += 1
+    rep = np.arange(n)
+    groups = {}
+    for i in np.argsort(-uses, kind='stable'):
+        cand = groups.setdefault(op[i].tobytes(), [])
+        if cand:
+            diff = (K[cand] != K[i]).sum(1)
+            j = int(np.argmin(diff))
+            if diff[j] <= TWIN:
+                rep[i] = cand[j]
+                continue
+        cand.append(i)
+    keep = sorted(set(rep.tolist()))
+    ncol = {i: len(set(K[i].tolist())) for i in keep}
+    two = [i for i in keep if ncol[i] <= 4]
+    four = [i for i in keep if ncol[i] > 4]
+    new = {o: k for k, o in enumerate(two + four)}
+    tiles = []
+    for i in two:
+        t = K[i].reshape(8, 8)
+        cols = sorted(set(t.ravel().tolist()))
+        if 0 not in cols:
+            cols = cols
+        cols = ([0] if 0 in cols else []) + [c for c in cols if c != 0]
+        cols += [cols[-1]] * (4 - len(cols))
+        idx = np.vectorize(cols.index)(t)
+        p0 = bytes(int(''.join(str(b & 1) for b in row), 2) for row in idx)
+        p1 = bytes(int(''.join(str(b >> 1) for b in row), 2) for row in idx)
+        tiles.append(bytes([cols[0] << 4 | cols[1], cols[2] << 4 | cols[3]]) + p0 + p1)
+    for i in four:
+        tiles.append((K[i][0::2] << 4 | K[i][1::2]).astype(np.uint8).tobytes())
+    recs = {}
+    nc = nr = 0
+    for (s, d3), ents in sorted(pieces.items()):
+        if not ents:
+            continue
+        r0, c0 = min(r for r, c, k in ents), min(c for r, c, k in ents)
+        pr = max(r for r, c, k in ents) - r0 + 1
+        ncl = max(c for r, c, k in ents) - c0 + 1
+        nc, nr = max(nc, c0 + ncl), max(nr, r0 + pr)
+        grid = [0] * (pr * ncl)
+        for r, c, k in ents:
+            grid[(r - r0) * ncl + c - c0] = new[int(rep[k])] + 1
+        recs[(s, d3)] = bytes([r0, pr, c0, ncl]) + struct.pack('>%dH' % len(grid), *grid)
+    return tiles, len(two), recs, nc, nr
+
+
+def place1m(rom, regions, code=26624):
+    """Put the KIT1M kit into the free regions [(start, end)]: -> (rom,
+    remaining regions, header address). `code` bytes at the start of the
+    largest region stay free for the code (the caller's allocator)."""
+    tiles, n2, recs, nc, nr = kit1m()
+    rom = bytearray(rom)
+    regs = sorted([list(r) for r in regions], key=lambda r: r[1] - r[0])
+    big = regs.pop()
+    code = (big[0], big[0] + code)
+    regs.append([code[1], big[1]])
+    regs.sort(key=lambda r: r[1] - r[0])
+
+    def take(size, align=2):
+        for r in regs:
+            a = (r[0] + align - 1) & -align
+            if a + size <= r[1]:
+                r[0] = a + size
+                return a
+        raise RuntimeError('KIT1M: no room for %d B' % size)
+    hdr = take(60 + 8 * NS)
+    idx = [0] * (2 * NS)
+    for key, b in sorted(recs.items(), key=lambda kv: -len(kv[1])):
+        a = take(len(b))
+        rom[a:a + len(b)] = b
+        idx[2 * key[0] + key[1]] = a
+    segs = []
+    k = 0
+    while k < len(tiles):                   # tiles in runs, a run per room
+        size = 18 if k < n2 else 32
+        lim = n2 if k < n2 else len(tiles)
+        best = max(regs, key=lambda r: r[1] - r[0])
+        a = (best[0] + 1) & -2
+        m = min(lim - k, (best[1] - a) // size)
+        if m <= 0:
+            raise RuntimeError('KIT1M: no room for the tiles')
+        rom[a:a + m * size] = b''.join(tiles[k:k + m])
+        best[0] = a + m * size
+        segs.append((k, a))
+        k += m
+    assert len(segs) <= 6, segs
+    h = bytearray(b'GKI1' + struct.pack('>HHHH', nc, nr, n2, len(segs)))
+    for first, a in segs:
+        h += struct.pack('>HHL', first, 0, a)
+    h += b'\0' * (60 - len(h))
+    h += struct.pack('>%dL' % (2 * NS), *idx)
+    rom[hdr:hdr + len(h)] = h
+    left = [(code[0], code[1])] + [(r[0] + (r[0] & 1), r[1]) for r in regs if r[1] - r[0] > 16]
+    used = sum(len(b) for b in recs.values()) + sum(len(t) for t in tiles) + len(h)
+    print('KIT1M: %d tiles (%d 2-plane), %d pieces, %d B placed in %d tile runs, header $%X'
+          % (len(tiles), n2, len(recs), used, len(segs), hdr))
+    return bytes(rom), left, hdr
