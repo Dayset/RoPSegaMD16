@@ -10,13 +10,15 @@ set -eu
 cd "$(dirname "$0")"
 REF=${VASM_REF:-a13e7e728a3dd5a9ba468bf479119e0bc23e70fd}
 rm -rf vasm-src vasm
-git clone -q https://github.com/mbitsnbites/vasm-mirror vasm-src
-git -C vasm-src checkout -q "$REF"
+# The mirror's master was purged (#321): fetch the pinned commit by SHA.
+git init -q vasm-src
+git -C vasm-src fetch -q --depth 1 https://github.com/mbitsnbites/vasm-mirror "$REF"
+git -C vasm-src checkout -q FETCH_HEAD
 JOBS=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)
 make -C vasm-src CPU=m68k SYNTAX=mot -j"$JOBS" >/dev/null
 make -C vasm-src CPU=z80 SYNTAX=oldstyle -j"$JOBS" >/dev/null
 mkdir vasm
 cp vasm-src/vasmm68k_mot vasm-src/vasmz80_oldstyle vasm/
 rm -rf vasm-src
-vasm/vasmm68k_mot 2>&1 | head -1
+vasm/vasmm68k_mot </dev/null 2>&1 | head -1   # no stdin: vasm would wait on it
 echo "installed: tools/vasm/vasmm68k_mot, tools/vasm/vasmz80_oldstyle"
