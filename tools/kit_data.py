@@ -19,7 +19,7 @@ from grid_kit import kit, variants  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 CACHE = REPO / 'build' / 'kit2.pkl'
-PAD = (0, 0)
+PAD = (1, 6)
 COL0, ROW0 = -6, -11
 
 

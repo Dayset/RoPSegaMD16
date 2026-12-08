@@ -79,7 +79,11 @@ TD_NFIG		equ 10		; figure sprites max
 TD_BOXT		equ 802		; HUD box: 12 solid parchment tiles (bank offset)
 TD_VC		equ 84		; screen line the leader is centred on
 TD_NFC		equ 25		; figure images cached in VRAM (4x4 tiles each)
+	ifd	KIT
+TA_W		equ 46		; window columns (KIT: 2 more each side, time
+	else			; for the composer; composed tiles share
 TA_W		equ 42		; window columns (wider ran out of VRAM slots: pink holes)
+	endif
 TA_H		equ 28		; window rows: 26 shown + 2 (TA_W x TA_H <= TA_N)
 				; camera runs ahead of the loading, #308)
 TD_SHL		equ 3		; extra cell columns left (shear: 42 px at line 0)
@@ -385,6 +389,19 @@ XTAB		equ $FFFFAE7A	; map_chunk_pos X table (10 x 10 words)
 CLEARBUF	equ $011DE8	; clear_decode_buffer
 CHUNKPOS	equ $01BA4E	; map_chunk_pos(cx, cy): the 10 x 10 iso render
 DESC2		equ $05EDC4	; iso cell descriptors (word per tile)
+KITA		equ $199720	; KIT: the art kit (2 MB ROM, tools/kit_blob.py)
+KRW		equ TA_W+2	; KIT: a row composed ahead (1 spare column a side)
+KB		equ $FF7F00	; KIT: a composed strip, up to KRW tiles
+KIDS		equ KB+32*KRW	; its tile ids (KRW longs)
+KV		equ KIDS+4*KRW	; composer state (82 B, below $FF8640)
+RR_ON		equ $FF7E10	; KIT: a row composed ahead: on, row, first column,
+RR_R		equ RR_ON+2	; KRW x (slot + 1, 0 blank), the slots pinned
+RR_C0		equ RR_ON+4	; (TA_RC + 1) until used or dropped
+RR_S		equ RR_ON+6
+RC_ON		equ $FF7E80	; a column ahead: on, column, first row, 30 slots
+RC_C		equ RC_ON+2
+RC_R0		equ RC_ON+4
+RC_S		equ RC_ON+6
 ISOFAST		equ $100000	; fast terrain streams (2 MB ROM, tools/iso_fast_streams.py)
 TI_LMAX		equ 160		; linear render: lines drawn (rows 20-22 are never
 				; committed; their 3,456 B hold td_extract's save)
@@ -1192,6 +1209,9 @@ td_vint:
 	bne.s	tdv_nd
 	move.w	#$8134,VDP_CTRL
 tdv_nd:
+	ifd	KPROF			; debug (KIT): the interrupted PC
+	move.l	6(a7),($FF8620).l
+	endif
 	ifd	HELDPC			; debug: where VBlank found the main
 	move.l	6(a7),($FF7EC0).l	; thread (tools/md_held.py)
 	move.w	$FF0012,($FF7EC4).l
@@ -1294,6 +1314,9 @@ td_vwl:	; [start, end) of game routines with no VDP access of their own
 	dc.l	$011DE8,$011E06		; clear_decode_buffer
 	dc.l	$00D98A,$00D996		; main_loop's 10,000-count delay loop
 	dc.l	$01BA4E,$01C0EC		; map_chunk_pos
+	ifd	KIT
+	dc.l	kc_run,kc_unpin		; the kit composer (no VDP, #339)
+	endif
 	dc.l	$0232AC,$02343A		; map_tile_at_offset, map_animated_tile
 	dc.l	ti_cstart,ti_cend	; td_iso_commit (VDP writes masked)
 	dc.l	td_iso_winfix,ti_wend	; its window scan (likewise)
@@ -1325,6 +1348,11 @@ td_poll_vb:
 ; the original `bne` falls through to `unlk; rts`.
 ;=======================================================================
 td_wv:
+	ifd	KIT
+	tst.w	$FF0016			; (the wait: the composer's time too)
+	beq.s	.w
+	bsr.w	kc_wv
+	endif
 .w:	tst.w	$FF0016
 	bne.s	.w
 	movem.l	d0-d7/a0-a6,-(a7)
@@ -6556,6 +6584,9 @@ ta_dbuf:				; tile_record_load: 36 tiles (1.2 KB)
 ta_dbuf2:				; map_decode: a text record (small:
 	bra.s	ta_dbuf			; the heads too)
 ta_dbuf0:
+	ifd	KIT
+	clr.w	KV+68			; (a strip being composed: lost)
+	endif
 	movea.l	(a7)+,a0
 	pea	($FF1EC0).l
 	jmp	(a0)
@@ -6925,6 +6956,9 @@ ta_ovl:
 ; the tiles, his cell, the water phase or the area change.
 ;=======================================================================
 ta_occ:
+	ifd	KIT
+	bra.w	.off			; (no depth: the figures stay in front)
+	endif
 	tst.w	TA_CTL
 	beq.w	.off
 	tst.w	TD_LEADOK
@@ -7588,6 +7622,22 @@ td_hud_map:
 	ifd	TAENG
 	even
 ta_want:	; -> d0 = 1 + the area to show (0 none), a0 = its header
+	ifd	KIT
+	cmpi.l	#$474B4954,KITA		; 'GKIT': the kit, the game's map
+	bne.s	.n
+	cmpi.l	#$FFB0BC,GRIDPTR
+	beq.s	.n
+	moveq	#1,d0
+	move.w	LOC,d1
+	cmpi.w	#$FFFF,d1
+	beq.s	.ka
+	cmpi.w	#175,d1
+	bcc.s	.n
+	move.w	d1,d0
+	addq.w	#2,d0
+.ka:	lea	KITA,a0
+	rts
+	endif
 	cmpi.l	#$4F574138,ATL		; 'OWA8'
 	bne.s	.n
 	cmpi.l	#$FFB0BC,GRIDPTR	; a combat arena: none (its own art
@@ -8054,6 +8104,11 @@ ta_reset:
 	rts
 
 ta_norc:	; no cell uses any slot
+	ifd	KIT
+	clr.w	RR_ON			; (strips ahead: their pins too)
+	clr.w	RC_ON
+	clr.w	KV+68
+	endif
 	lea	TA_RC,a0
 	move.w	#TA_N-1,d0
 .r:	clr.w	(a0)+
@@ -8194,18 +8249,18 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	bne.w	.x
 	movem.l	d2-d7/a2-a6,-(a7)
 	tst.w	TA_LOST			; the game decoded into DECBUF: a short
-	beq.s	.nlo			; decode (a portrait) only hit the hash
+	beq.w	.nlo			; decode (a portrait) only hit the hash
 	cmpi.w	#1,TA_LOST		; heads (TA_LOST 1): them again from the
-	bne.s	.lo			; slots; else all from scratch
+	bne.w	.lo			; slots; else all from scratch
 	clr.w	TA_LOST
 	bsr.w	ta_rehash
-	bra.s	.g
+	bra.w	.g
 .lo:	clr.w	TA_LOST
 	bsr.w	ta_reset
 	move.w	#$8000,TA_L
-	bra.s	.g
+	bra.w	.g
 .nlo:	tst.w	TA_BAD
-	beq.s	.g
+	beq.w	.g
 	clr.w	TA_BAD
 	move.w	#$8000,TA_L
 	lea	TA_SH,a0		; (nothing on the plane is known)
@@ -8226,49 +8281,73 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	beq.w	.full
 	moveq	#8,d1			; (in VBlank: one line at most)
 	tst.w	TA_INV
-	beq.s	.mx
+	beq.w	.mx
 	moveq	#1,d1
 .mx:	move.w	d6,d0
 	sub.w	TA_L,d0
-	bpl.s	.a
+	bpl.w	.a
 	neg.w	d0
 .a:	cmp.w	d1,d0			; a jump: all of it again
 	bhi.w	.full
 	move.w	d7,d0
 	sub.w	TA_T,d0
-	bpl.s	.b
+	bpl.w	.b
 	neg.w	d0
 .b:	cmp.w	d1,d0
 	bhi.w	.full
 .lp:	move.w	TA_L,d0
 	cmp.w	d6,d0
-	blt.s	.right
-	bgt.s	.left
+	blt.w	.right
+	bgt.w	.left
 	move.w	TA_T,d0
 	cmp.w	d7,d0
-	blt.s	.down
-	bgt.s	.up
+	blt.w	.down
+	bgt.w	.up
 	bra.w	.done
-.right:	move.w	TA_L,d4
+.right:	ifd	KIT
+	move.w	TA_L,d4
+	add.w	#TA_W,d4
+	bsr.w	kc_rdyc
+	bne.w	.done
+	endif
+	move.w	TA_L,d4
 	bsr.w	ta_dcol
 	add.w	#TA_W,d4
 	bsr.w	ta_fcol
 	addq.w	#1,TA_L
-	bra.s	.lp
-.left:	move.w	TA_L,d4
+	bra.w	.lp
+.left:	ifd	KIT
+	move.w	TA_L,d4
+	subq.w	#1,d4
+	bsr.w	kc_rdyc
+	bne.w	.done
+	endif
+	move.w	TA_L,d4
 	add.w	#TA_W-1,d4
 	bsr.w	ta_dcol
 	sub.w	#TA_W,d4
 	bsr.w	ta_fcol
 	subq.w	#1,TA_L
-	bra.s	.lp
-.down:	move.w	TA_T,d5
+	bra.w	.lp
+.down:	ifd	KIT
+	move.w	TA_T,d5
+	add.w	#TA_H,d5
+	bsr.w	kc_rdyr
+	bne.w	.done
+	endif
+	move.w	TA_T,d5
 	bsr.w	ta_drow
 	add.w	#TA_H,d5
 	bsr.w	ta_frow
 	addq.w	#1,TA_T
-	bra.s	.lp
-.up:	move.w	TA_T,d5
+	bra.w	.lp
+.up:	ifd	KIT
+	move.w	TA_T,d5
+	subq.w	#1,d5
+	bsr.w	kc_rdyr
+	bne.w	.done
+	endif
+	move.w	TA_T,d5
 	add.w	#TA_H-1,d5
 	bsr.w	ta_drow
 	sub.w	#TA_H,d5
@@ -8293,9 +8372,9 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	add.w	TA_T,d5
 	bsr.w	ta_frow
 	cmpi.w	#10,d3			; the game's picture in the window
-	beq.s	.fw			; (drawn meanwhile): off, twice
+	beq.w	.fw			; (drawn meanwhile): off, twice
 	cmpi.w	#20,d3
-	bne.s	.fn
+	bne.w	.fn
 .fw:	move.w	#1,TD_UNFR
 	bsr.w	td_iso_winfix
 	clr.w	TD_UNFR
@@ -8310,13 +8389,13 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	bsr.w	ta_want			; which the main thread is inside;
 					; the scans take a frame; #308)
 	cmp.w	TA_AR,d0
-	bne.s	.end
+	bne.w	.end
 	tst.w	TA_PR			; terrain phase (water): a changed
-	bpl.s	.sw			; phase is swept in, 3 rows a frame
-	bra.s	.end			; no tile animation in the pre-drawn
+	bpl.w	.sw			; phase is swept in, 3 rows a frame
+	bra.w	.end			; no tile animation in the pre-drawn
 	bsr.w	ta_phnow		; view: the row sweep showed (#308)
 	cmp.w	TA_PH,d0
-	beq.s	.end
+	beq.w	.end
 	move.w	d0,TA_PH
 	clr.w	TA_PR
 .sw:	moveq	#3-1,d3
@@ -8325,24 +8404,24 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	bsr.w	ta_rerow
 	addq.w	#1,TA_PR
 	cmpi.w	#TA_H,TA_PR
-	bcs.s	.sn
+	bcs.w	.sn
 	move.w	#-1,TA_PR
-	bra.s	.end
+	bra.w	.end
 .sn:	dbra	d3,.sr
 .end:	bsr.w	ta_pref			; the leader's images ready
 	bsr.w	ta_shim			; shallow water
 	tst.w	TA_CTL			; his neighbours' lifts
-	beq.s	.nl
+	beq.w	.nl
 	bsr.w	ta_lifts
 .nl:	bsr.w	ta_hud			; no HUD words, every frame
 	bsr.w	ta_bar			; the bars and their numbers
 	bsr.w	ta_occ			; terrain in front of the leader
 	tst.w	TA_WFF			; the window, often after a change
-	beq.s	.nw
+	beq.w	.nw
 	subq.w	#1,TA_WFF
 	move.w	TA_WFF,d0
 	andi.w	#7,d0			; (every 8th frame: a scan is ~1 frame)
-	bne.s	.nw
+	bne.w	.nw
 	bsr.w	td_winfix
 	move.w	#1,TD_UNFR
 	bsr.w	td_iso_winfix
@@ -8355,6 +8434,9 @@ ta_shim:	; main loop: every 20 frames the shallow water (tile ids from
 	; ATL+746: colours 2 / 4 of the blue tiles) turns to its other
 	; phase, TA_SW; the slots in use follow, a sweep of up to 160 slots
 	; and 6 uploads a frame (the swap is a wave, not a jump; #330)
+	ifd	KIT
+	rts
+	endif
 	movem.l	d0-d6/a0-a2,-(a7)
 	move.w	FRAME,d0
 	sub.w	TA_SWT,d0
@@ -8396,6 +8478,9 @@ ta_vstream:	; VBlank, the main thread busy in game logic (a long tick
 	; in a big room) and the camera held at the window's edge: the
 	; window catches up here, not when the tick ends (the stop and go
 	; of the scroll, #308). Only in routines that leave DECBUF alone.
+	ifd	KIT
+	bra.w	kc_vb
+	endif
 	cmpi.w	#$5A71,TA_ON
 	bne.s	.x
 	tst.w	TA_HELD
@@ -8428,6 +8513,9 @@ ta_vsl:	dc.l	$02155E,$021FE6		; world_tick
 ta_pfetch:	; idle frames: the 3 lines of tiles past the window ahead of
 	; the camera into the slot cache (no plane words): a column or row
 	; the walk brings in then needs no uploads that frame (#308)
+	ifd	KIT
+	bra.w	kc_pfetch
+	endif
 	cmpi.w	#$5A71,TA_ON
 	bne.w	.x
 	cmpi.w	#$8000,TA_L
@@ -8532,6 +8620,9 @@ ta_phnow:	; -> d0 = the game's terrain phase (0/1)
 .o:	rts
 
 ta_rerow:	; d5 = row: its cells again (the phase changed)
+	ifd	KIT
+	rts
+	endif
 	movem.l	d3-d4,-(a7)
 	move.w	TA_L,d4
 	moveq	#TA_W-1,d3
@@ -8547,6 +8638,52 @@ ta_mid:	; .full row order (indexed by the count down): the middle out
 	even
 
 ta_frow:	; d5 = row: its 42 cells from TA_L
+	ifd	KIT
+	movem.l	d3-d7,-(a7)
+.try:	tst.w	RR_ON			; composed ahead: its slots
+	beq.w	.k
+	cmp.w	RR_R,d5
+	bne.w	.k
+	move.w	TA_L,d6
+	sub.w	RR_C0,d6
+	cmpi.w	#KRW-TA_W,d6
+	bhi.w	.k
+	add.w	d6,d6
+	move.w	TA_L,d4
+	moveq	#TA_W-1,d3
+.r:	lea	RR_S,a0
+	move.w	(a0,d6.w),d0
+	bsr.w	ta_fillsl
+	addq.w	#2,d6
+	addq.w	#1,d4
+	dbra	d3,.r
+	lea	RR_ON,a0
+	moveq	#KRW-1,d3
+	bsr.w	kc_unpin
+	movem.l	(a7)+,d3-d7
+	rts
+.k:	cmpi.w	#1,KV+68		; that row in the making: finished now
+	bne.w	.k2
+	cmp.w	KV+2,d5
+	bne.w	.k2
+	move.w	TA_L,d0
+	sub.w	KV,d0
+	cmpi.w	#KRW-TA_W,d0
+	bhi.w	.k2
+	moveq	#0,d0
+	bsr.w	kc_run
+	bsr.w	kc_done
+	bra.w	.try
+.k2:	clr.w	KV+68			; (now, here: a strip ahead is lost)
+	ifd	KTIME
+	addq.w	#1,$FF7EF4		; rows made on the spot
+	endif
+	move.w	TA_L,d4
+	moveq	#1,d6
+	moveq	#TA_W,d7
+	bsr.w	kc_strip
+	bra.w	kc_put
+	endif
 	movem.l	d3-d4,-(a7)
 	move.w	TA_L,d4
 	moveq	#TA_W-1,d3
@@ -8557,6 +8694,52 @@ ta_frow:	; d5 = row: its 42 cells from TA_L
 	rts
 
 ta_fcol:	; d4 = column: its TA_H cells from TA_T
+	ifd	KIT
+	movem.l	d3-d7,-(a7)
+.try:	tst.w	RC_ON
+	beq.w	.k
+	cmp.w	RC_C,d4
+	bne.w	.k
+	move.w	TA_T,d6
+	sub.w	RC_R0,d6
+	cmpi.w	#30-TA_H,d6
+	bhi.w	.k
+	add.w	d6,d6
+	move.w	TA_T,d5
+	moveq	#TA_H-1,d3
+.r:	lea	RC_S,a0
+	move.w	(a0,d6.w),d0
+	bsr.w	ta_fillsl
+	addq.w	#2,d6
+	addq.w	#1,d5
+	dbra	d3,.r
+	lea	RC_ON,a0
+	moveq	#30-1,d3
+	bsr.w	kc_unpin
+	movem.l	(a7)+,d3-d7
+	rts
+.k:	cmpi.w	#2,KV+68		; that column in the making: finished
+	bne.w	.k2
+	cmp.w	KV,d4
+	bne.w	.k2
+	move.w	TA_T,d0
+	sub.w	KV+2,d0
+	cmpi.w	#30-TA_H,d0
+	bhi.w	.k2
+	moveq	#0,d0
+	bsr.w	kc_run
+	bsr.w	kc_done
+	bra.w	.try
+.k2:	clr.w	KV+68
+	ifd	KTIME
+	addq.w	#1,$FF7EF6		; columns
+	endif
+	move.w	TA_T,d5
+	moveq	#TA_H,d6
+	moveq	#1,d7
+	bsr.w	kc_strip
+	bra.w	kc_put
+	endif
 	movem.l	d3/d5,-(a7)
 	move.w	TA_T,d5
 	moveq	#TA_H-1,d3
@@ -8610,8 +8793,11 @@ ta_drop:	; the cell (d5, d4) stops using its slot
 .o:	rts
 
 ta_fill:	; the cell (d5, d4) <- its atlas tile (keeps d2-d7)
+	; (KIT: d0.l = its tile id, KV_CUR its 32 bytes)
 	movem.l	d2-d3/a2,-(a7)
+	ifnd	KIT
 	bsr.w	ta_look
+	endif
 	tst.l	d0
 	bmi.s	.blank
 	bsr.w	ta_get
@@ -8622,9 +8808,10 @@ ta_fill:	; the cell (d5, d4) <- its atlas tile (keeps d2-d7)
 	addq.w	#1,(a0,d0.w)
 	lsr.w	#1,d0
 	addq.w	#1,d0
-	bra.s	.put
+	bra.s	ta_put
 .blank:	move.w	#$FFFF,d0
-.put:	move.w	d0,d3
+ta_put:	; (ta_fill, saved d2-d3/a2) d0 = slot + 1, $FFFF blank -> cell
+	move.w	d0,d3
 	bsr.s	ta_cell
 	lea	TA_SH,a2
 	cmp.w	(a2,d0.w),d3
@@ -8647,6 +8834,21 @@ ta_fill:	; the cell (d5, d4) <- its atlas tile (keeps d2-d7)
 .o:	movem.l	(a7)+,d2-d3/a2
 	rts
 
+	ifd	KIT
+ta_fillsl:	; the cell (d5, d4) <- slot d0 - 1 (0: blank), as ta_fill
+	movem.l	d2-d3/a2,-(a7)
+	tst.w	d0
+	beq.s	.b
+	lea	TA_RC,a0
+	move.w	d0,d1
+	subq.w	#1,d1
+	add.w	d1,d1
+	addq.w	#1,(a0,d1.w)
+	bra.w	ta_put
+.b:	move.w	#$FFFF,d0
+	bra.w	ta_put
+	endif
+
 ta_vt:	; d0 = slot -> d0 = its VRAM tile: bank 64-272 (0-63: the game
 	; writes its message there), 401-827, rec 6's 436-873
 	cmpi.w	#209,d0
@@ -8665,6 +8867,10 @@ ta_vt:	; d0 = slot -> d0 = its VRAM tile: bank 64-272 (0-63: the game
 	rts
 
 ta_look:	; d5 = row, d4 = column -> d0.l = tile id, -1 blank
+	ifd	KIT
+	moveq	#-1,d0			; (KIT: kc_strip makes the ids)
+	rts
+	endif
 	; (uses d1-d2/a0-a1; TA_LDB = depth byte, TA_LROW = atlas row)
 	cmpi.w	#1,TA_AR		; the world (area 0) wraps both ways,
 	bne.s	ta_look0		; 352 x 224 cells: cell (x, y) is at
@@ -8977,6 +9183,10 @@ ta_tget:	; d1.l = tile id, a2 = 32-byte buffer -> a0 = its 32 bytes
 	; (uses d1-d2): ids from ATL+714 on are half-width, 16 bytes at
 	; ATL+718 on, each pixel doubled here; from ATL+722 on: material
 	; noise, made here from the one field all materials share (#308)
+	ifd	KIT
+	movea.l	KV_CUR,a0		; KIT: the tile just composed
+	rts
+	endif
 	cmp.l	ATL+734,d1		; a composite: ground + overlay
 	bcc.w	ta_comp
 	cmp.l	ATL+722,d1
@@ -9215,5 +9425,890 @@ ta_dbl2:	; odd rows: p q p q
 	dc.w	$D0D0,$D1D1,$D2D2,$D3D3,$D4D4,$D5D5,$D6D6,$D7D7,$D8D8,$D9D9,$DADA,$DBDB,$DCDC,$DDDD,$DEDE,$DFDF
 	dc.w	$E0E0,$E1E1,$E2E2,$E3E3,$E4E4,$E5E5,$E6E6,$E7E7,$E8E8,$E9E9,$EAEA,$EBEB,$ECEC,$EDED,$EEEE,$EFEF
 	dc.w	$F0F0,$F1F1,$F2F2,$F3F3,$F4F4,$F5F5,$F6F6,$F7F7,$F8F8,$F9F9,$FAFA,$FBFB,$FCFC,$FDFD,$FEFE,$FFFF
+	ifd	KIT
+;=======================================================================
+; kc_* — KIT builds (#339): the pre-drawn view's tiles composed from the
+; art kit (tools/kit_blob.py, at KITA) over the game's map, a strip of
+; the window at a time (a row of 42 or a column of 28 plane tiles), in
+; the painter's order (cell x, then y; each cell's layers bottom up).
+; A tile's id is a hash of its pixels: equal tiles share a slot.
+; Kit tile (r, c) of a layer at level lev of cell (x, y) is plane tile
+; row x + y - 11 - lev + r, column 2 (x - y) - 6 + c.
+;=======================================================================
+KV_CUR		equ KV+40	; long: the tile ta_tget hands out
+KV_VL		equ 100		; VBlank slices end at this picture line
+
+kc_put:	; ta_frow / ta_fcol after kc_strip (d3-d7 saved): the ids
+	move.w	d6,d3
+	add.w	d7,d3
+	subq.w	#2,d3			; tiles - 1 (one side is 1)
+	move.l	#KB,KV_CUR
+	moveq	#0,d6
+.l:	lea	KIDS,a0
+	move.l	(a0,d6.w),d0
+	bsr.w	ta_fill
+	addi.l	#32,KV_CUR
+	addq.w	#4,d6
+	cmpi.w	#1,d7
+	beq.w	.c
+	addq.w	#1,d4
+	bra.w	.n
+.c:	addq.w	#1,d5
+.n:	dbra	d3,.l
+	movem.l	(a7)+,d3-d7
+	rts
+
+kc_strip:	; d5 = row R0, d4 = column C0, d6 = rows, d7 = columns (one
+	; of them 1) -> KB = those tiles, KIDS = their ids (-1 blank)
+	bsr.w	kc_begin
+	moveq	#0,d0
+	bra.w	kc_run
+
+kc_begin:	; kc_strip's set-up (keeps all)
+	movem.l	d0-d7/a0-a6,-(a7)
+	ifd	KTIME
+	move.w	FRAME,KV+58
+	endif
+	movem.w	d4-d7,KV		; C0, R0, NH, NW
+	move.w	d6,d0
+	mulu.w	d7,d0
+	lsl.w	#3,d0
+	subq.w	#1,d0
+	lea	KB,a0
+	moveq	#0,d1			; (a location: black past its cells,
+	cmpi.w	#$FFFF,LOC		; colour 13, as ROP_BLACK atlases)
+	beq.s	.cl
+	move.l	#$DDDDDDDD,d1
+.cl:	move.l	d1,(a0)+
+	dbra	d0,.cl
+	movea.l	GRIDPTR,a0
+	move.l	(a0),KV+16		; map width, height
+	move.l	4(a0),KV+20		; chunk edge, chunks a row
+	clr.w	KV+24			; first chunk: 0 overworld (it wraps),
+	move.w	#1,KV+26		; 77 + n location n
+	move.w	LOC,d0
+	cmpi.w	#$FFFF,d0
+	beq.s	.ow
+	add.w	#$4D,d0
+	move.w	d0,KV+24
+	clr.w	KV+26
+.ow:	move.w	KITA+12,KV+44		; NT
+	move.l	#KITA-32,d0
+	add.l	KITA+4,d0
+	move.l	d0,KV+50		; pixels - 32 (by kit id + 1)
+	move.l	#KITA-32,d0
+	add.l	KITA+8,d0
+	move.l	d0,KV+54		; masks - 32
+	move.w	d4,d0			; u from (C0 + 8 - NC) / 2
+	addq.w	#8,d0
+	sub.w	KITA+14,d0
+	asr.w	#1,d0
+	move.w	d0,KV+8
+	move.w	d4,d0			; to (C0 + NW + 5) / 2
+	add.w	d7,d0
+	addq.w	#5,d0
+	asr.w	#1,d0
+	move.w	d0,KV+10
+	move.w	d5,d0			; v from R0 + 12 - NR
+	add.w	#12,d0
+	sub.w	KITA+16,d0
+	move.w	d0,KV+12
+	move.w	d5,d0			; to R0 + NH + 17
+	add.w	d6,d0
+	add.w	#17,d0
+	move.w	d0,KV+14
+	add.w	KV+10,d0
+	asr.w	#1,d0
+	move.w	d0,KV+38		; last x
+	move.w	KV+8,d0
+	add.w	KV+12,d0
+	addq.w	#1,d0
+	asr.w	#1,d0
+	move.w	d0,KV+60		; x
+	clr.w	KV+80			; 0: a row, 1: a column
+	cmpi.w	#1,d6
+	beq.s	.rw
+	move.w	#1,KV+80
+.rw:
+	movem.l	(a7)+,d0-d7/a0-a6
+	rts
+
+kc_run:	; d0 = budget (0 none, 1 until the next frame, 2 VBlank: until
+	; line KV_VL, 3 until the game's VBlank wait ends) -> d0 = 0: call
+	; again, 1: done, KB and KIDS made. Through the cells: a6 the kit,
+	; a5 / a4 its pixels / masks - 32 (by kit id + 1)
+	movem.l	d1-d7/a0-a6,-(a7)
+	move.w	d0,KV+64
+	move.w	FRAME,KV+66
+	lea	KITA,a6
+	movea.l	KV+50,a5
+	movea.l	KV+54,a4
+	move.w	#-1,KV+28		; (the game may have moved its chunk
+	move.w	KV+60,d2		; buffers since the last slice)
+.wx:	cmp.w	KV+38,d2
+	bgt.w	.done
+	move.w	KV+64,d0		; out of time? (checked a column of
+	beq.s	.go			; cells at a time)
+	subq.w	#1,d0
+	bne.s	.vl
+	move.w	FRAME,d0
+	cmp.w	KV+66,d0
+	bne.w	.yd
+	bra.s	.go
+.vl:	subq.w	#1,d0
+	beq.s	.vv
+	tst.w	$FF0016
+	beq.w	.yd
+	bra.s	.go
+.vv:	move.b	VDP_CTRL+4,d0		; (V counter, $C00008)
+	cmpi.b	#$E0,d0
+	bcc.s	.go
+	cmpi.b	#KV_VL,d0
+	bcc.w	.yd
+.go:	move.w	d2,d3			; y from max(x - uhi, vlo - x)
+	sub.w	KV+10,d3
+	move.w	KV+12,d0
+	sub.w	d2,d0
+	cmp.w	d0,d3
+	bge.s	.y0
+	move.w	d0,d3
+.y0:	move.w	d2,d1			; to min(x - ulo, vhi - x)
+	sub.w	KV+8,d1
+	move.w	KV+14,d0
+	sub.w	d2,d0
+	cmp.w	d0,d1
+	ble.s	.y1
+	move.w	d0,d1
+.y1:	move.w	d1,KV+46
+	cmpi.w	#32,KV+20		; 32-cell chunks: down the column
+	beq.w	.fast			; by pointer
+.wy:	cmp.w	KV+46,d3
+	bgt.s	.nx
+	bsr.w	kc_cell
+	addq.w	#1,d3
+	bra.s	.wy
+.nx:	addq.w	#1,d2
+	bra.w	.wx
+.yd:	move.w	d2,KV+60		; out of time: from this x next call
+	moveq	#0,d0
+	bra.w	.x
+.fast:	move.w	d2,d6			; d6 = x on the map
+	move.w	KV+16,d1
+	tst.w	KV+26
+	beq.s	.frm
+.fx0:	tst.w	d6
+	bpl.s	.fx1
+	add.w	d1,d6
+	bra.s	.fx0
+.fx1:	cmp.w	d1,d6
+	blt.s	.fy
+	sub.w	d1,d6
+	bra.s	.fx1
+.frm:	tst.w	d6			; a location: its columns, its rows
+	bmi.s	.nx
+	cmp.w	d1,d6
+	bge.s	.nx
+	tst.w	d3
+	bpl.s	.fr1
+	moveq	#0,d3
+.fr1:	move.w	KV+18,d0
+	subq.w	#1,d0
+	cmp.w	KV+46,d0
+	bge.s	.fy
+	move.w	d0,KV+46
+.fy:	move.w	KV+46,d0
+	sub.w	d3,d0
+	bmi.s	.nx
+	move.w	d0,KV+78		; cells - 1
+	move.w	d2,d4			; d4 = KB row of piece row 0, level 0
+	add.w	d3,d4
+	sub.w	#11,d4
+	sub.w	KV+2,d4
+	move.w	d2,d5			; d5 = KB column of piece column 0
+	sub.w	d3,d5
+	add.w	d5,d5
+	subq.w	#6,d5
+	sub.w	KV,d5
+	move.w	d3,d0			; y on the map
+	move.w	KV+18,d1
+	tst.w	KV+26
+	beq.s	.fy2
+.fw0:	tst.w	d0
+	bpl.s	.fw1
+	add.w	d1,d0
+	bra.s	.fw0
+.fw1:	cmp.w	d1,d0
+	blt.s	.fy2
+	sub.w	d1,d0
+	bra.s	.fw1
+.fy2:	move.w	d0,d7
+	lsr.w	#5,d0
+	move.w	d0,KV+76		; chunk row
+	andi.w	#31,d7			; d7 = y in the chunk
+	bsr.w	kc_fptr
+	move.w	KV+78,d3
+.fc:	move.w	(a0),d0			; the cell word
+	move.w	d0,d1
+	andi.w	#$E000,d1
+	bne.s	.ft
+	move.w	d0,d1			; flat: (stream, bit 12) at level 0
+	andi.w	#$1FF,d1
+	add.w	d1,d1
+	btst	#12,d0
+	beq.s	.f0
+	addq.w	#1,d1
+.f0:	add.w	d1,d1
+	move.w	32(a6,d1.w),d1
+	beq.s	.fn
+	lea	(a6,d1.w),a1
+	tst.w	KV+80
+	bne.s	.fcm
+	move.w	d4,d1			; a row: piece row -RP0 in its box?
+	neg.w	d1
+	moveq	#0,d0
+	move.b	(a1),d0
+	sub.w	d0,d1
+	bmi.s	.fn
+	move.b	1(a1),d0
+	cmp.w	d0,d1
+	bge.s	.fn
+	bra.s	.fl
+.fcm:	move.w	d5,d1			; a column: piece column -CP?
+	neg.w	d1
+	moveq	#0,d0
+	move.b	2(a1),d0
+	sub.w	d0,d1
+	bmi.s	.fn
+	move.b	3(a1),d0
+	cmp.w	d0,d1
+	bge.s	.fn
+.fl:	move.w	d4,KV+34
+	move.w	d5,KV+36
+	moveq	#0,d1
+	bsr.w	kc_lay1
+	bra.s	.fn
+.ft:	move.w	d4,KV+34		; a stack: all its layers
+	move.w	d5,KV+36
+	bsr.w	kc_tall
+.fn:	addq.w	#1,d4
+	subq.w	#2,d5
+	lea	64(a0),a0
+	addq.w	#1,d7
+	cmpi.w	#32,d7
+	bne.s	.fd
+	moveq	#0,d7			; the next chunk down (the overworld
+	addq.w	#1,KV+76		; wraps)
+	move.w	KV+76,d0
+	lsl.w	#5,d0
+	cmp.w	KV+18,d0
+	blt.s	.fp
+	clr.w	KV+76
+.fp:	bsr.w	kc_fptr
+.fd:	dbra	d3,.fc
+	bra.w	.nx
+.done:	move.w	KV+4,d7			; the ids: a hash of the pixels
+	mulu.w	KV+6,d7
+	subq.w	#1,d7
+	lea	KB,a0
+	lea	KIDS,a1
+.h:	moveq	#0,d0
+	moveq	#0,d2
+	rept	8
+	move.l	(a0)+,d1
+	or.l	d1,d2
+	rol.l	#5,d0
+	add.l	d1,d0
+	endr
+	tst.l	d2
+	bne.s	.hk
+	moveq	#-1,d0			; nothing there: blank
+	bra.s	.hp
+.hk:	bclr	#31,d0
+.hp:	move.l	d0,(a1)+
+	dbra	d7,.h
+	ifd	KTIME			; frames a strip took (from its start):
+	move.w	FRAME,d0		; rows at $FF7ED0, columns at $FF7EE0
+	sub.w	KV+58,d0
+	cmpi.w	#7,d0
+	bls.s	.t0
+	moveq	#7,d0
+.t0:	add.w	d0,d0
+	lea	$FF7ED0,a0
+	tst.w	KV+80
+	beq.s	.t1
+	lea	$FF7EE0,a0
+.t1:	addq.w	#1,(a0,d0.w)
+	endif
+	moveq	#1,d0
+.x:	movem.l	(a7)+,d1-d7/a0-a6
+	rts
+
+kc_fptr:	; a0 = the word of map cell (d6, chunk row KV+76 * 32 + d7)
+	; (32-cell chunks; keeps d0-d7)
+	movem.l	d0/d5,-(a7)
+	move.w	KV+76,d5
+	lsl.w	#8,d5
+	move.w	d6,d0
+	lsr.w	#5,d0
+	or.w	d0,d5
+	cmp.w	KV+28,d5
+	beq.s	.k
+	bsr.w	kc_chunk
+.k:	movea.l	KV+30,a0
+	move.w	d7,d0
+	lsl.w	#5,d0
+	move.w	d6,d5
+	andi.w	#31,d5
+	add.w	d5,d0
+	add.w	d0,d0
+	adda.w	d0,a0
+	movem.l	(a7)+,d0/d5
+	rts
+
+kc_cell:	; d2 = x, d3 = y (kept): the cell's layers into KB (chunks
+	; that are not 32 cells: a small location). Uses d0-d1, d4-d5, a0-a3
+	move.w	d2,d0
+	move.w	d3,d1
+	tst.w	KV+26
+	beq.s	.rm
+	move.w	KV+16,d4		; the overworld wraps
+.x0:	tst.w	d0
+	bpl.s	.x1
+	add.w	d4,d0
+	bra.s	.x0
+.x1:	cmp.w	d4,d0
+	blt.s	.y0
+	sub.w	d4,d0
+	bra.s	.x1
+.y0:	move.w	KV+18,d4
+.y1:	tst.w	d1
+	bpl.s	.y2
+	add.w	d4,d1
+	bra.s	.y1
+.y2:	cmp.w	d4,d1
+	blt.s	.in
+	sub.w	d4,d1
+	bra.s	.y2
+.rm:	tst.w	d0			; a location: nothing past its edge
+	bmi.w	.o
+	cmp.w	KV+16,d0
+	bge.w	.o
+	tst.w	d1
+	bmi.w	.o
+	cmp.w	KV+18,d1
+	bge.w	.o
+.in:	move.w	KV+20,d4		; chunk edge
+	andi.l	#$FFFF,d0
+	divu.w	d4,d0
+	andi.l	#$FFFF,d1
+	divu.w	d4,d1
+	move.w	d1,d5
+	lsl.w	#8,d5
+	or.w	d0,d5			; chunk key
+	swap	d0
+	swap	d1
+	mulu.w	d4,d1
+	add.w	d0,d1			; cell in the chunk
+	cmp.w	KV+28,d5
+	beq.s	.rd
+	bsr.w	kc_chunk
+.rd:	movea.l	KV+30,a0
+	add.w	d1,d1
+	move.w	(a0,d1.w),d0		; the cell word
+	move.w	d2,d1
+	add.w	d3,d1
+	sub.w	KV+2,d1
+	sub.w	#11,d1
+	move.w	d1,KV+34		; KB row of piece row 0, level 0
+	move.w	d2,d1
+	sub.w	d3,d1
+	add.w	d1,d1
+	subq.w	#6,d1
+	sub.w	KV,d1
+	move.w	d1,KV+36		; KB column of piece column 0
+	bra.w	kc_tall
+.o:	rts
+
+kc_tall:	; d0 = a cell word, KV+34 / KV+36 its place: its layers into KB,
+	; as tools/e358_atlas.py cell_calls (complete). Keeps d2-d7, a0
+	movem.l	d2-d7/a0,-(a7)
+	move.w	d0,d3			; d3 = the word
+	move.w	d0,d4
+	andi.w	#$1FF,d4		; d4 = stream
+	move.w	d0,d5
+	rol.w	#3,d5
+	andi.w	#7,d5			; d5 = height
+	beq.s	.top
+	move.w	d4,d0
+	add.w	d0,d0
+	lea	$05EDC4,a0		; the game's stream properties
+	move.w	(a0,d0.w),d0
+	btst	#5,d0
+	beq.s	.oth
+	andi.w	#31,d0			; the stack is the stream itself
+	move.w	d5,d2
+	sub.w	d0,d2			; ee
+	move.w	d4,d0
+	add.w	d0,d0
+	btst	#12,d3
+	beq.s	.s0
+	addq.w	#1,d0
+.s0:	add.w	d0,d0
+	bra.s	.stk
+.oth:	andi.w	#31,d0			; or its stack stream $22F + n
+	add.w	#$22F,d0
+	move.w	d0,d1
+	add.w	d1,d1
+	move.w	(a0,d1.w),d1
+	add.w	d0,d0
+	btst	#5,d1
+	beq.s	.o0
+	btst	#12,d3
+	beq.s	.o0
+	addq.w	#1,d0
+.o0:	add.w	d0,d0
+	andi.w	#31,d1
+	move.w	d5,d2
+	sub.w	d1,d2			; ee
+.stk:	move.w	d0,d6			; d6 = its index
+	moveq	#0,d7			; levels below ee: the plain stack
+.sl:	cmp.w	d5,d7
+	bge.s	.top
+	move.w	#4*$230,d0
+	cmp.w	d2,d7
+	blt.s	.sp
+	move.w	d6,d0
+.sp:	move.w	d7,d1
+	bsr.s	kc_layer
+	addq.w	#1,d7
+	bra.s	.sl
+.top:	move.w	d4,d0			; the top: (stream, bit 12) at height
+	add.w	d0,d0
+	btst	#12,d3
+	beq.s	.t0
+	addq.w	#1,d0
+.t0:	add.w	d0,d0
+	move.w	d5,d1
+	bsr.s	kc_layer
+	movem.l	(a7)+,d2-d7/a0
+	rts
+
+kc_chunk:	; d5 = chunk key (row << 8 | column) -> KV+30 = its words,
+	; KV+28 = d5 (keeps all)
+	movem.l	d0-d7/a0-a6,-(a7)
+	move.w	d5,d0
+	lsr.w	#8,d0
+	mulu.w	KV+22,d0
+	andi.w	#$FF,d5
+	add.w	d5,d0
+	add.w	KV+24,d0
+	move.w	d0,-(a7)
+	jsr	$01C802			; map_chunk_load_buf: decoded if not
+	addq.w	#2,a7			; in its 4 buffers
+	move.l	d0,KV+30
+	movem.l	(a7)+,d0-d7/a0-a6
+	move.w	d5,KV+28
+	rts
+
+kc_layer:	; d0 = 4 stream + 2 d3, d1 = level (as kc_lay1)
+	move.w	32(a6,d0.w),d0
+	beq.s	.o
+	lea	(a6,d0.w),a1
+	bra.s	kc_lay1
+.o:	rts
+
+kc_lay1:	; a1 = a piece's record (r0, nr, c0, nc, grid), d1 = level: its
+	; tiles that fall in the strip, onto KB (keeps d2-d7, a0, a4-a6)
+	move.w	KV+34,d0
+	sub.w	d1,d0			; Rp: KB row of piece row 0
+	tst.w	KV+80
+	bne.w	.col
+	neg.w	d0			; a row: piece row -Rp
+	moveq	#0,d1
+	move.b	(a1),d1
+	sub.w	d1,d0
+	bmi.w	.o
+	move.b	1(a1),d1
+	cmp.w	d1,d0
+	bge.w	.o
+	movem.l	d2-d5/a0,-(a7)
+	lea	2(a1),a0
+	moveq	#0,d2
+	move.b	(a0)+,d2		; c0
+	moveq	#0,d3
+	move.b	(a0)+,d3		; nc
+	mulu.w	d3,d0
+	add.w	d0,d0
+	adda.w	d0,a0			; its row in the grid
+	move.w	KV+36,d4		; Cp
+	move.w	d4,d0
+	neg.w	d0
+	move.w	d2,d1			; columns max(c0, -Cp)
+	cmp.w	d0,d1
+	bge.s	.a
+	move.w	d0,d1
+.a:	move.w	d2,d5			; to min(c0 + nc - 1, NW - 1 - Cp)
+	add.w	d3,d5
+	subq.w	#1,d5
+	move.w	KV+6,d0
+	subq.w	#1,d0
+	sub.w	d4,d0
+	cmp.w	d0,d5
+	ble.s	.b
+	move.w	d0,d5
+.b:	sub.w	d1,d5
+	bmi.s	.x
+	move.w	d1,d0
+	sub.w	d2,d0
+	add.w	d0,d0
+	adda.w	d0,a0
+	add.w	d4,d1
+	lsl.w	#5,d1
+	lea	KB,a2
+	adda.w	d1,a2
+.l:	move.w	(a0)+,d0
+	beq.s	.n
+	bsr.w	kc_blit
+.n:	lea	32(a2),a2
+	dbra	d5,.l
+.x:	movem.l	(a7)+,d2-d5/a0
+.o:	rts
+.col:	movem.l	d2-d5/a0,-(a7)		; a column: piece column -Cp
+	movea.l	a1,a0
+	moveq	#0,d2
+	move.b	(a0)+,d2		; r0
+	moveq	#0,d3
+	move.b	(a0)+,d3		; nr
+	moveq	#0,d4
+	move.b	(a0)+,d4		; c0
+	moveq	#0,d5
+	move.b	(a0)+,d5		; nc
+	move.w	KV+36,d1
+	neg.w	d1
+	sub.w	d4,d1
+	bmi.s	.x
+	cmp.w	d5,d1
+	bge.s	.x
+	add.w	d1,d1
+	adda.w	d1,a0			; its column in the grid
+	move.w	d0,d4			; Rp
+	neg.w	d0
+	move.w	d2,d1			; rows max(r0, -Rp)
+	cmp.w	d0,d1
+	bge.s	.c1
+	move.w	d0,d1
+.c1:	add.w	d2,d3			; to min(r0 + nr - 1, NH - 1 - Rp)
+	subq.w	#1,d3
+	move.w	KV+4,d0
+	subq.w	#1,d0
+	sub.w	d4,d0
+	cmp.w	d0,d3
+	ble.s	.c2
+	move.w	d0,d3
+.c2:	sub.w	d1,d3
+	bmi.s	.x
+	move.w	d1,d0
+	sub.w	d2,d0
+	mulu.w	d5,d0
+	add.w	d0,d0
+	adda.w	d0,a0
+	add.w	d5,d5			; grid row (bytes)
+	add.w	d4,d1
+	lsl.w	#5,d1
+	lea	KB,a2
+	adda.w	d1,a2
+	move.w	d3,d4
+.cl:	move.w	(a0),d0
+	adda.w	d5,a0
+	beq.s	.cn
+	bsr.s	kc_blit
+.cn:	lea	32(a2),a2
+	dbra	d4,.cl
+	bra.s	.x
+
+kc_blit:	; kit id + 1 = d0 onto (a2), kept (uses d1, a1, a3)
+	ifd	KTIME
+	addq.l	#1,$FF7EFC
+	endif
+	moveq	#0,d1
+	move.w	d0,d1
+	lsl.l	#5,d1
+	lea	(a5,d1.l),a3
+	cmp.w	KV+44,d0
+	bhi.s	.op
+	lea	(a4,d1.l),a1
+	rept	8
+	move.l	(a1)+,d1
+	and.l	d1,(a2)
+	move.l	(a3)+,d1
+	or.l	d1,(a2)+
+	endr
+	lea	-32(a2),a2
+	rts
+.op:	rept	8
+	move.l	(a3)+,(a2)+
+	endr
+	lea	-32(a2),a2
+	rts
+
+kc_vb:	; ta_vstream (VBlank): the main thread in a long game routine that
+	; leaves the map buffers and DECBUF alone (ta_vsl): the window takes
+	; the lines composed ahead (ta_stream, TA_INV), and the next one is
+	; composed on, until line KV_VL (a share of the game's time; #339)
+	cmpi.w	#$5A71,TA_ON
+	bne.s	.x
+	cmpi.w	#$8000,TA_L
+	beq.s	.x
+	tst.w	TA_LOST
+	bne.s	.x
+	tst.w	TA_BAD
+	bne.s	.x
+	move.l	66+4(a7),d0		; interrupted PC (our caller's frame)
+	lea	ta_vsl(pc),a0
+.l:	move.l	(a0)+,d1
+	beq.s	.x
+	move.l	(a0)+,d2
+	cmp.l	d1,d0
+	bcs.s	.l
+	cmp.l	d2,d0
+	bcc.s	.l
+	move.w	#1,TA_INV
+	bsr.w	ta_stream
+	clr.w	TA_INV
+	move.w	#2,KV+74
+	bra.w	kc_ahead
+.x:	rts
+
+kc_wv:	; td_wv: the game waits for VBlank; the composer meanwhile (not
+	; inside our own code, the slot tables there)
+	cmpi.w	#$5A71,TA_ON
+	bne.s	.x
+	cmpi.w	#$8000,TA_L
+	beq.s	.x
+	tst.w	TD_BUSY
+	bne.s	.x
+	tst.w	TA_LOST
+	bne.s	.x
+	tst.w	TA_BAD
+	bne.s	.x
+	move.w	#3,KV+74
+	bra.w	kc_ahead
+.x:	rts
+
+kc_fdir:	dc.w	1,-1, 1,1, -1,1, -1,-1
+
+kc_done:	; the strip made (KV+68: 1 row, 2 column): its tiles uploaded,
+	; their slots pinned, kept as RR / RC
+	movem.l	d0-d3/a0-a3,-(a7)
+	ifd	KTIME
+	addq.w	#1,$FF7EF8		; strips made ahead
+	endif
+	lea	RR_ON,a2
+	moveq	#KRW-1,d3
+	move.w	KV+2,d0			; row, first column
+	move.w	KV,d1
+	cmpi.w	#1,KV+68
+	beq.s	.k
+	lea	RC_ON,a2
+	moveq	#30-1,d3
+	exg	d0,d1			; column, first row
+.k:	clr.w	KV+68
+	move.w	#1,(a2)+
+	move.w	d0,(a2)+
+	move.w	d1,(a2)+
+	move.l	#KB,KV_CUR
+	lea	KIDS,a3
+.u:	move.l	(a3)+,d0
+	bmi.s	.ub
+	bsr.w	ta_get
+	tst.w	d0
+	bmi.s	.ub
+	lea	TA_RC,a0
+	move.w	d0,d1
+	add.w	d1,d1
+	addq.w	#1,(a0,d1.w)
+	addq.w	#1,d0
+	bra.s	.us
+.ub:	moveq	#0,d0
+.us:	move.w	d0,(a2)+
+	addi.l	#32,KV_CUR
+	dbra	d3,.u
+	movem.l	(a7)+,d0-d3/a0-a3
+	rts
+
+kc_rdyc:	; d4 = the column ta_fcol is to make -> Z: go on (not from
+	; VBlank, or composed ahead)
+	tst.w	TA_INV
+	beq.s	.o
+	tst.w	RC_ON
+	beq.s	.n
+	cmp.w	RC_C,d4
+	bne.s	.n
+	move.l	d0,-(a7)
+	move.w	TA_T,d0
+	sub.w	RC_R0,d0
+	cmpi.w	#30-TA_H,d0
+	movem.l	(a7)+,d0
+	bhi.s	.n
+	cmp.w	d0,d0
+.o:	rts
+.n:	andi.b	#$FB,ccr
+	rts
+
+kc_rdyr:	; d5 = the row ta_frow is to make -> Z: go on
+	tst.w	TA_INV
+	beq.s	.o
+	tst.w	RR_ON
+	beq.s	.n
+	cmp.w	RR_R,d5
+	bne.s	.n
+	move.l	d0,-(a7)
+	move.w	TA_L,d0
+	sub.w	RR_C0,d0
+	cmpi.w	#KRW-TA_W,d0
+	movem.l	(a7)+,d0
+	bhi.s	.n
+	cmp.w	d0,d0
+.o:	rts
+.n:	andi.b	#$FB,ccr
+	rts
+
+kc_unpin:	; a0 = RR_ON / RC_ON, d3 = slots - 1: their pins off, the
+	; strip dropped
+	clr.w	(a0)
+	addq.w	#6,a0
+	lea	TA_RC,a1
+.l:	move.w	(a0)+,d0
+	beq.s	.n
+	subq.w	#1,d0
+	add.w	d0,d0
+	subq.w	#1,(a1,d0.w)
+.n:	dbra	d3,.l
+	rts
+
+kc_pfetch:	; ta_pfetch: the next column / row the walk brings in, composed
+	; in the time left over (a slice a frame, until the next frame
+	; starts; not when a world tick is due), uploaded, its slots pinned
+	cmpi.w	#$5A71,TA_ON
+	bne.w	kc_rts
+	cmpi.w	#$8000,TA_L
+	beq.w	kc_rts
+	move.w	FRAME,d0
+	sub.w	TD_TICKFR,d0
+	cmp.w	TD_PERIOD,d0
+	bcc.w	kc_rts
+	move.w	#1,KV+74		; (main loop: until the next frame)
+kc_ahead:	; (kc_vb: KV+74 = 2, until line KV_VL)
+	movem.l	d0-d7/a0-a6,-(a7)
+	move.w	TA_DFACE,d0		; the way he walks (N E S W): the
+	andi.w	#3,d0			; picture goes (+1 right / -1 left,
+	add.w	d0,d0			; +1 down / -1 up)
+	add.w	d0,d0
+	lea	kc_fdir(pc),a0
+	move.l	(a0,d0.w),KV+70
+.y0:	move.w	TA_L,d4			; the column wanted next
+	subq.w	#1,d4
+	tst.w	KV+70
+	bmi.w	.c1
+	add.w	#TA_W+1,d4
+.c1:	move.w	TA_T,d5			; the row
+	subq.w	#1,d5
+	tst.w	KV+72
+	bmi.w	.r1
+	add.w	#TA_H+1,d5
+.r1:	tst.w	RC_ON			; strips ahead no longer next: dropped
+	beq.w	.d1
+	cmp.w	RC_C,d4
+	bne.w	.dc
+	move.w	TA_T,d0
+	sub.w	RC_R0,d0
+	cmpi.w	#30-TA_H,d0
+	bls.w	.d1
+.dc:	lea	RC_ON,a0
+	moveq	#30-1,d3
+	bsr.w	kc_unpin
+.d1:	tst.w	RR_ON
+	beq.w	.d2
+	cmp.w	RR_R,d5
+	bne.w	.dr
+	move.w	TA_L,d0
+	sub.w	RR_C0,d0
+	cmpi.w	#KRW-TA_W,d0
+	bls.w	.d2
+.dr:	lea	RR_ON,a0
+	moveq	#KRW-1,d3
+	bsr.w	kc_unpin
+.d2:	move.w	KV+68,d0		; a strip in the making: still wanted?
+	beq.w	.new
+	cmpi.w	#1,d0
+	bne.w	.jc
+	cmp.w	KV+2,d5			; a row: R0, its columns from TA_L - 2
+	bne.w	.new
+	move.w	TA_L,d0
+	sub.w	KV,d0
+	cmpi.w	#KRW-TA_W,d0
+	bhi.w	.new
+	bra.w	.run
+.jc:	cmp.w	KV,d4			; a column: C0, its rows from TA_T - 1
+	bne.w	.new
+	move.w	TA_T,d0
+	sub.w	KV+2,d0
+	cmpi.w	#30-TA_H,d0
+	bhi.w	.new
+	bra.w	.run
+.new:	clr.w	KV+68
+	tst.w	RC_ON			; one missing: that one; both: the
+	bne.w	.nr			; edge the camera reaches first (it goes
+	tst.w	RR_ON			; 2 px across a line down)
+	bne.w	.nc
+	move.w	TA_L,d0			; px to the column edge
+	lsl.w	#3,d0
+	tst.w	KV+70
+	bmi.w	.pl
+	add.w	#24,d0
+	sub.w	TA_GX,d0
+	bra.w	.pc
+.pl:	neg.w	d0
+	add.w	TA_GX,d0
+	sub.w	#15,d0
+.pc:	move.w	TA_T,d1			; to the row edge
+	lsl.w	#3,d1
+	tst.w	KV+72
+	bmi.w	.pu
+	addq.w	#6,d1
+	sub.w	TA_GY,d1
+	bra.w	.pr
+.pu:	neg.w	d1
+	add.w	TA_GY,d1
+	addq.w	#3,d1
+.pr:	add.w	d1,d1
+	cmp.w	d1,d0
+	bgt.w	.nr
+.nc:	tst.w	RC_ON
+	bne.w	.x
+	move.w	TA_T,d5
+	subq.w	#1,d5
+	moveq	#30,d6
+	moveq	#1,d7
+	bsr.w	kc_begin
+	move.w	#2,KV+68
+	bra.w	.run
+.nr:	tst.w	RR_ON
+	bne.w	.x
+	move.w	TA_L,d4
+	subq.w	#1,d4
+	moveq	#1,d6
+	moveq	#KRW,d7
+	bsr.w	kc_begin
+	move.w	#1,KV+68
+.run:	move.w	KV+74,d0
+	bsr.w	kc_run
+	tst.w	d0
+	beq.w	.x
+	bsr.w	kc_done
+.x:	movem.l	(a7)+,d0-d7/a0-a6
+kc_rts:	rts
+
+	endif
 ta_end:
 	endif
