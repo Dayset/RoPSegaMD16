@@ -2,7 +2,7 @@
 
 Branch `gh-336-1mb-grid-engine`; measured 2026-12-08 with `tools/grid_kit.py`
 (data) and `tools/grid_atlas.py` (the grid render it is checked against).
-Not built into a ROM: the 68000 side is cards #337-#339.
+The engine runs as a stand-alone demo ROM (below); the game's 1 MB build with it is cards #337-#339.
 
 ## Idea
 
@@ -72,3 +72,35 @@ existing pool (hash a tile, reuse its VRAM slot, upload new ones) does the rest.
 - Tile animation frames and the shallow-water swap (#330) on composed tiles.
 - Kit block order for cache locality (ids are in first-use order now).
 - A 2 MB board needs none of the re-code: raw kit, 185 KB, fits at once.
+
+## Demo ROM: the engine running (`tools/kit_demo.py build`, `tools/kit_demo.s`)
+
+`build/kit-demo.rom`, 218,568 B (kit 158,624, records 33,996, cell table 4,958,
+map 8,192, Buc 8,192, code ~3 KB). Not the game: a 64x64-cell region of the
+overworld, a scripted walk (Buc through the harbour town, 24 frames a cell,
+camera glide 1 px a frame), Buc as a 4x4 sprite without occlusion. Everything
+else is the design: a 44 x 31-tile ring on Plane A, one VRAM tile per ring cell,
+a new column or row composed from the kit in painter order (`dst & ~mask |
+pixels`, mask from the pixels) and sent to VRAM when the camera crosses a tile.
+Records are sorted by column with a 16-byte column index, so a column job reads
+only the entries of its column.
+
+Measured in the emulator (Genesis Plus GX, `tools/md_run.py`), 240 frames of the walk:
+
+- Terrain **pixel-exact** against the numpy composer on 240 of 240 frames
+  (Buc's sprite box excluded); the screen changes on 239 of 239 frame pairs;
+  the camera moves at most 1 px a frame on either axis.
+- 28 jobs in 240 frames (one column or row each), longest 9 frames, 141 frames
+  of the 240 spent composing (59% of the CPU). The model above (0.3-0.5 frame a
+  job) was too low by ~10x: the scan over cells and entries, not the blits,
+  costs the time (the rows scan every entry of every piece in their band). The
+  ring's margin (1-2 tiles = 12-24 frames of walking) absorbs it; at the path's
+  closing jump (cell (122,111) back to the start) 20 frames are stale, which
+  is the demo's loop, not the engine.
+- Frame budget left for game logic: about 40%. The game's own decoder keeps the
+  render busy 233 of 240 frames (97%) on the 1 MB build.
+- The column index costs 9.4 KB: the 1 MB budget with the packed kit and the
+  graphics re-code drops from +18 KB to about +8 KB slack.
+- Not done in the demo: occlusion of Buc by terrain in front, tile sharing
+  (a hash pool), animation frames, the game's own cell lookup (the demo
+  reads a flat map), the graphics re-code, the packed kit.
