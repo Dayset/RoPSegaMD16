@@ -88,9 +88,18 @@ swamp 79.7%, town 75.1% (tall stacks shift 1 px per level).
 - Figures (Buc is streams `$180`-`$18F`, the base `world_vessel_grid_value`
   returns on foot; walk templates 36-39) were drawn for the 14-px grid;
   the video doubles their columns too.
-- The view's camera, figure positions, lifts, path correction and
-  occlusion code use the 14 and 7 constants (about 30 sites in
-  `patches/topdown/feature.s`); `ow_atlas.py` changes with them.
+- Done (#324): the pre-drawn view (SIZE 8m/10m builds) runs on the grid.
+  `ow_atlas.py` builds with `GridAB` (`tools/grid_atlas.py`, `ROP_GRID=0`
+  gives the old 14-px atlas); `feature.s` takes its geometry from
+  `TI_CU` (128 on big builds, 112 otherwise): camera, figure x, lifts
+  (`TI_CU/16` px a level) and the world-wrap lap in `ta_look`. Same
+  routes on the old and new ROM: updates per second 35.8 -> 36.1
+  (leader walk), 10.9 -> 11.3 (explore); room 156 and the overworld
+  screens match the old picture. World data (static, no noise) 7.05 MB
+  -> 4.61 MB in the existing record format; pack A's 4x4-block format
+  (2.6 MB) is not wired in.
+- Lead: the camera's signed word compares in `td_iso_cam` wrap at 32768
+  units: cell 256 now (292 before).
 
 ## Contradiction kept
 
