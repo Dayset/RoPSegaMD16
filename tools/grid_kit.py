@@ -43,14 +43,19 @@ def merged(g, s, d3, offs):
     return img
 
 
-def kit(g, v):
-    """-> (kit tiles, {piece: [(row, col, kit id)]})"""
+def kit(g, v, pad=(0, 0)):
+    """-> (kit tiles, {piece: [(row, col, kit id)]}); pad = (rows above, columns
+    left) added to the frame before it is cut into tiles: the game's plane grid
+    sits 1 row / 6 columns off the frame (P_x = 16 u - 42 + fx, P_y = 8 v - 87 + fy)"""
     ids, tiles, pieces = {}, [], {}
     for (s, d3), offs in sorted(v.items()):
-        t = merged(g, s, d3, set().union(*offs)).reshape(FH // 8, 8, NW // 8, 8).transpose(0, 2, 1, 3)
+        t = merged(g, s, d3, set().union(*offs))
+        t = np.pad(t, ((pad[0], -(FH + pad[0]) % 8), (pad[1], -(NW + pad[1]) % 8)))
+        nr, nc = t.shape[0] // 8, t.shape[1] // 8
+        t = t.reshape(nr, 8, nc, 8).transpose(0, 2, 1, 3)
         ents = []
-        for r in range(FH // 8):
-            for c in range(NW // 8):
+        for r in range(nr):
+            for c in range(nc):
                 tt = t[r, c].reshape(64)
                 if tt.any():
                     b = tt.tobytes()

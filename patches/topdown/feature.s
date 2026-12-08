@@ -52,7 +52,13 @@
 	org ORGVAL
 
 ; ---- tuning ----------------------------------------------------------
-	ifd	SIZE8M			; pre-drawn view: a quicker walk (#308)
+	ifd	SIZE8M			; TAENG: the pre-drawn view engine (ta_*) is
+TAENG		equ 1		; assembled (8 MB atlas, or KIT: composed from
+	endif			; the art kit, #339)
+	ifd	KIT
+TAENG		equ 1
+	endif
+	ifd	TAENG			; pre-drawn view: a quicker walk (#308)
 TD_T1		equ 10		; frames per world tick, overworld (orig avg 26.5)
 TD_T2		equ 8		; frames per world tick, rooms (orig 17.0)
 	else
@@ -62,7 +68,7 @@ TD_T2		equ 17		; frames per world tick, rooms (orig 17.0)
 TD_TC		equ 2		; combat arena tick period (frames)
 TD_TF		equ 22		; overworld on the dragon (orig attract flight 22.0)
 TD_TS		equ 10		; boat / ship (orig over open sea 17-19)
-	ifd	SIZE8M
+	ifd	TAENG
 TD_TB		equ 8		; big rooms: no render to wait for in the
 	else			; pre-drawn view (and the grid search is fast)
 TD_TB		equ 22		; big (32x32) rooms (orig room 156: 22)
@@ -184,7 +190,7 @@ TD_IBAIL	equ TD_ISOU+12	; map_chunk_pos stopped early (tick time up)
 TD_INOB		equ TD_ISOU+14	; no time limit (first picture)
 TD_WFC		equ TD_ISOU+16	; iso tick counter (window scan cadence)
 TD_CMX		equ TD_ISOU+18	; iso camera (1/TI_CU cell)
-	ifd	SIZE8M
+	ifd	TAENG
 TI_CU		equ 128		; camera units per cell (8 = 1 px across): the
 	else			; pre-drawn view's 16-px lattice (#320), 8 px a level
 TI_CU		equ 112		; (the game's own render: 14 px, 7 a level)
@@ -243,7 +249,7 @@ TD_OVPK		equ TD_OVPL+2	; (0 = none)
 TD_OLOC		equ TD_OVPK+2	; location the cached overlays belong to
 TD_OVDN		equ TD_OLOC+2	; an occlusion decided this update (one per)
 TD_ARTOK	equ TD_OVDN+2	; rec 6's tiles are in VRAM: frame art on (#306)
-	ifd	SIZE8M
+	ifd	TAENG
 TA_ON		equ TD_ARTOK+2	; $5A71: pre-drawn overworld in effect (#307)
 TA_L		equ TA_ON+2	; loaded window: left column (global px / 8), $8000 none
 TA_T		equ TA_L+2	; its top row (plane line / 8)
@@ -351,7 +357,7 @@ TD_DKC		equ TD_DK+2	; the backdrop colour it saved
 TD_PG		equ TD_DKC+2	; small room built whole: page 1..4 (0: not)
 TD_PGF		equ TD_DKC+4	; ... all four pages are on the plane
 TD_PWM1		equ TD_DKC+6	; pool probe window - 1 (23; a whole room: 95)
-	ifnd	SIZE8M
+	ifnd	TAENG
 TA_ON		equ TD_DKC+8	; (always 0: the pre-drawn view is 8M only)
 TA_LOST		equ TD_DKC+10
 TA_MSGT		equ TD_DKC+12
@@ -407,7 +413,7 @@ td_tick:
 	clr.w	TD_REQ
 	tst.w	TD_ARN			; (not in the arena)
 	bne.w	.noreq
-	ifd	SIZE8M
+	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON		; leaving the pre-drawn view: its plane
 	bne.s	.na			; words off (they would show the next
 	addq.w	#1,TD_BUSY		; view's tiles), records 16-17 and 6
@@ -445,7 +451,7 @@ td_tick:
 	tst.w	TD_OFF
 	bne.s	.arn1
 	addq.w	#1,TD_BUSY
-	ifd	SIZE8M
+	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON
 	bne.s	.a1
 	bsr.w	ta_pblank
@@ -480,7 +486,7 @@ td_tick:
 	addq.w	#1,TD_BUSY
 	tst.w	d0
 	bne.s	.ion
-	ifd	SIZE8M
+	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON		; (combat: the pre-drawn view off; it
 	bne.s	.nc			; comes back from scratch after)
 	bsr.w	ta_out
@@ -545,7 +551,7 @@ ti_tw0:
 	bra.s	.upd
 .late:	move.w	d0,TD_LASTFR		; past VBlank: skip (no tearing)
 .upd:
-	ifd	SIZE8M
+	ifd	TAENG
 	bsr.w	ta_stream		; pre-drawn overworld: every frame
 	bsr.w	ta_pfetch		; (and tiles ahead, while it waits)
 	endif
@@ -563,7 +569,7 @@ ti_tw0:
 	sub.w	TD_TICKFR,d1		; frames since the last tick ended
 	cmp.w	TD_PERIOD,d1
 	bcc.s	.tk
-	ifd	SIZE8M
+	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON		; pre-drawn view: a step handed over
 	bne.w	.wait			; is taken once half the period is
 	tst.w	TA_CMT			; over (a tick the game's own work made
@@ -1036,7 +1042,7 @@ td_fdin_poll:	; main loop head
 	beq.s	.no
 .pg0:
 	endif
-	ifd	SIZE8M
+	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON		; pre-drawn view: its fill is done
 	bne.s	.go
 	cmpi.w	#$8000,TA_L
@@ -1244,7 +1250,7 @@ tdv_nd:
 	endif
 	bra.s	.out
 .ns:	bsr.w	td_frame_ns
-	ifd	SIZE8M
+	ifd	TAENG
 	bsr.w	ta_vstream
 	endif
 .out:	movem.l	(a7)+,d0-d7/a0-a6
@@ -1291,7 +1297,7 @@ td_vwl:	; [start, end) of game routines with no VDP access of their own
 	dc.l	$0232AC,$02343A		; map_tile_at_offset, map_animated_tile
 	dc.l	ti_cstart,ti_cend	; td_iso_commit (VDP writes masked)
 	dc.l	td_iso_winfix,ti_wend	; its window scan (likewise)
-	ifd	SIZE8M
+	ifd	TAENG
 	dc.l	ta_start,ta_end		; pre-drawn overworld (likewise)
 	endif
 	dc.l	$03A062,$03A4A2		; spell target / effect arithmetic
@@ -1367,7 +1373,7 @@ td_filt:				; d0 = word -> d0 = word to write
 	move.w	FONTBLK,d0
 	tst.w	TD_ISO			; iso: the frame word of that window
 	beq.s	.k1			; cell (identity map: col 2 + t mod 36,
-	ifd	SIZE8M
+	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON		; (pre-drawn overworld: no frame)
 	beq.s	.k1
 	endif
@@ -1413,7 +1419,7 @@ td_pad:
 	bra.s	.got
 .empty:	move.b	$FF002C,d0
 .got:	move.w	#$2000,sr
-	ifd	SIZE8M
+	ifd	TAENG
 	bsr.w	ta_padf			; the controller hands out the steps
 	endif
 	move.b	d0,d1
@@ -1604,7 +1610,7 @@ td_frame_go:
 	; blobs are taken off so they never sit on top of a panel
 	tst.w	$FF00AC
 	beq.s	.world
-	ifd	SIZE8M
+	ifd	TAENG
 	addq.w	#1,TA_NMENU
 	cmpi.w	#$5A71,TA_ON		; pre-drawn view: the figures stay (an
 	bne.s	.mclr			; encounter's party showed nothing
@@ -1625,7 +1631,7 @@ td_frame_go:
 	bsr.w	td_scroll
 	rts
 .bad:
-	ifd	SIZE8M
+	ifd	TAENG
 	addq.w	#1,TA_NBAD
 	endif
 	bra.w	td_unlay
@@ -1947,7 +1953,7 @@ td_chars:
 	move.w	d3,2(a4)
 	move.w	FRAME,8(a4)
 .pos:	bsr.w	td_slidepos		; d5/d6 = position, d4 = elapsed
-	ifd	SIZE8M
+	ifd	TAENG
 	bsr.w	ta_isldr		; the leader: where the controller has
 	bne.s	.np			; him (cell + offset)
 	move.w	d2,d5
@@ -2009,7 +2015,7 @@ td_chars:
 	move.w	d0,(a2)+
 	addq.w	#1,TD_NB
 .lchk:	; the leader's figure: char == leader, or a type-4 redirect to it
-	ifd	SIZE8M
+	ifd	TAENG
 	tst.w	TA_CTL			; (the controller's figure)
 	beq.s	.lc0
 	bsr.w	ta_isldr
@@ -2030,7 +2036,7 @@ td_chars:
 .isl:	move.w	d5,TD_LEADX
 	move.w	d6,TD_LEADY
 	move.w	#1,TD_LEADOK
-	ifd	SIZE8M
+	ifd	TAENG
 	move.w	TD_TLIFT,TA_BLIFT
 	endif
 	bra.s	.next
@@ -2042,7 +2048,7 @@ td_chars:
 	addq.w	#1,d7
 	cmpi.w	#56,d7
 	bcs.w	.loop
-	ifd	SIZE8M
+	ifd	TAENG
 	bsr.w	ta_ovl			; the terrain in front of the leader
 	endif
 	movem.l	(a7)+,d2-d7/a2-a4
@@ -2070,7 +2076,7 @@ td_figure:
 	moveq	#0,d3			; image, no template (a key, a scroll
 	bra.w	.key			; showed a sack and a knife, #308)
 .tp:	move.w	2(a1),d0		; template
-	ifd	SIZE8M
+	ifd	TAENG
 	bsr.w	ta_isldr		; (the leader: the controller's facing)
 	bne.s	.nf
 	move.w	TA_DFACE,d0
@@ -2082,7 +2088,7 @@ td_figure:
 	mulu.w	#36,d0
 	movea.l	GRIDPTR,a0
 	move.w	$A(a0),d1		; phase 0..3
-	ifd	SIZE8M
+	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON		; pre-drawn view: only the leader
 	bne.s	.ph1			; animates; everyone else holds the
 	bsr.w	ta_isldr		; first frame of his pose and only
@@ -2106,7 +2112,7 @@ td_figure:
 	bne.w	.key
 	cmp.w	24(a2),d0
 	bne.w	.key
-	ifd	SIZE8M
+	ifd	TAENG
 	bsr.w	ta_isldr		; the leader walks while he moves
 	bne.s	.nw
 	tst.w	TA_MOV
@@ -2161,7 +2167,7 @@ td_figure:
 	move.w	d6,(a0)			; cached: remember it
 	bra.s	.out
 .old:
-	ifd	SIZE8M
+	ifd	TAENG
 	bsr.w	ta_isldr
 	bne.s	.nm
 	addq.w	#1,TA_MISS
@@ -3533,7 +3539,7 @@ td_iso_off:
 
 ; td_isync — td_sync's tail in iso (td_sync branches here).
 td_isync:
-	ifd	SIZE8M
+	ifd	TAENG
 	bsr.w	ta_sync
 	cmpi.w	#$5A71,TA_ON
 	beq.w	ti_rts
@@ -3624,14 +3630,14 @@ td_isync:
 
 ; td_iframe — td_frame_go's world update in iso.
 td_iframe:
-	ifd	SIZE8M
+	ifd	TAENG
 	bsr.w	ta_ctl
 	endif
 	bsr.w	td_chars
 	bsr.w	td_iso_cam
 	bsr.w	td_layers
 	bsr.s	td_iso_scroll		; vblank-critical first
-	ifd	SIZE8M
+	ifd	TAENG
 	bsr.w	td_sprites
 	cmpi.w	#$5A71,TA_ON		; (the game rewrites its pad sprites
 	bne.s	.ni			; and its HUD words: off again in
@@ -3648,7 +3654,7 @@ td_ilayers:
 	clr.w	TD_BAND
 	clr.w	TD_BOX
 	move.w	#TI_CY+TI_HH,TD_YMAX
-	ifd	SIZE8M
+	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON		; pre-drawn overworld: whole screen
 	bne.s	.nl
 	move.w	#224,TD_YMAX
@@ -3681,7 +3687,7 @@ td_iso_scroll:
 ; td_iso_pcheck -> d0 != 0 if the plane no longer holds our picture
 ; (two cells of the last render: pool, void or edge tiles only).
 td_iso_pcheck:
-	ifd	SIZE8M
+	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON
 	beq.w	ta_pcheck
 	endif
@@ -3733,7 +3739,7 @@ td_iso_cam:
 	cmp.w	TD_CGY,d1
 	beq.s	.el
 .ns:
-	ifd	SIZE8M
+	ifd	TAENG
 	move.w	d0,d2			; the step's direction (rubber band)
 	sub.w	TD_CGX,d2
 	bsr.w	ta_sgn
@@ -3755,7 +3761,7 @@ td_iso_cam:
 	bls.s	.e1
 .full:	move.w	TD_PERIOD,d4
 .e1:
-	ifd	SIZE8M
+	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON		; pre-drawn view: rubber band
 	bne.s	.nr
 	bsr.w	ta_rub
@@ -3800,7 +3806,7 @@ td_iso_cam:
 	divu.w	#TI_CU/8,d0		; 8 (x + y) / TI_CU
 	sub.w	#98,d0
 	move.w	d0,TD_IGY
-	ifd	SIZE8M
+	ifd	TAENG
 	bsr.w	ta_clamp
 	endif
 	movem.l	(a7)+,d2-d5
@@ -3858,7 +3864,7 @@ td_iso_snap:				; camera on the picture's cell now
 ; Top-down (#297): 8 px per height level, from the cell cache.
 td_ilift:
 	movem.l	d0-d3/a0-a2,-(a7)
-	ifd	SIZE8M
+	ifd	TAENG
 	bsr.w	ta_isldr		; the leader (controller): his cell's
 	bne.s	.nl			; lift at once, read ahead by ta_lifts
 	move.w	d5,d2			; the cell nearest his drawn place
@@ -4000,7 +4006,7 @@ ti_spr_xform:
 	move.w	d0,2(a2)
 	sub.w	TD_IGX,d2
 	move.w	d2,(a2)
-	ifd	SIZE8M
+	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON		; the pre-drawn view: the whole screen
 	bne.w	.hole			; (not the old view's hole: far
 	cmpi.w	#-40,d2			; figures showed only close by, #308)
@@ -4058,7 +4064,7 @@ ti_rts:	rts
 ; game's composite runs (td_vwl).
 ;=======================================================================
 td_iso_render:
-	ifd	SIZE8M
+	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON		; pre-drawn overworld: no render
 	beq.w	ti_rts
 	endif
@@ -4796,7 +4802,7 @@ ti_loop:
 ; the picture shows of later cells there.
 ;=======================================================================
 ti_occl:	; td_chars: d7 = char, a4 = its slide (target cell), a2 = list
-	ifd	SIZE8M
+	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON		; (no picture of ours to cut)
 	beq.w	ti_rts
 	endif
@@ -6044,7 +6050,7 @@ ti_blankish:	; d0 = window word -> Z set if it is ours to (re)write
 	sub.w	FONTBLK,d1
 	andi.w	#$7FF,d1
 	beq.w	.y
-	ifd	SIZE8M
+	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON		; pre-drawn: nothing of the game's own
 	bne.s	.nt			; picture stays in the window, only
 	move.w	d0,d1			; text (the font) and the portrait
@@ -6090,7 +6096,7 @@ ti_blankish:	; d0 = window word -> Z set if it is ours to (re)write
 	bcs.w	.y
 	bra.s	.n
 .room:
-	ifd	SIZE8M
+	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON		; pre-drawn: a word on one of our
 	bne.s	.rm			; slot tiles is the game's picture
 	andi.w	#$7FF,d0		; (shows our tiles, not its own); on
@@ -6572,7 +6578,7 @@ ta_gread:
 
 ta_sprw:
 	move.w	$C(a6),d0
-	ifd	SIZE8M
+	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON
 	bne.s	.w
 	move.w	$14(a6),d1
@@ -6595,7 +6601,7 @@ ta_sprw:
 ; refused step, or a release before half way, slides back; a release
 ; past half way finishes the step. A tap turns and nudges.
 ;=======================================================================
-	ifd	SIZE8M
+	ifd	TAENG
 ta_ctl:
 	cmpi.w	#$5A71,TA_ON
 	bne.w	.off
@@ -7384,7 +7390,7 @@ ta_pathc:
 	jsr	($01C892).l		; move_cost_calc
 	addq.w	#4,a7
 	move.w	d0,d4
-	ifd	SIZE8M
+	ifd	TAENG
 	bne.w	.o
 	cmpi.w	#$5A71,TA_ON
 	bne.w	.o
@@ -7450,7 +7456,7 @@ ta_pathc:
 	moveq	#0,d4
 	endif
 .o:	rts
-	ifd	SIZE8M
+	ifd	TAENG
 .free:	; d1 = direction: record deltas and blocked flag, then the test
 	; -> d0 = steps (Z if none)
 	bsr.s	.dxy
@@ -7579,7 +7585,7 @@ td_hud_map:
 ; no cell of the window uses it). The atlas is read through the Sega
 ; mapper: records in slot 6 ($300000), tiles in slot 7 ($380000).
 ;=======================================================================
-	ifd	SIZE8M
+	ifd	TAENG
 	even
 ta_want:	; -> d0 = 1 + the area to show (0 none), a0 = its header
 	cmpi.l	#$4F574138,ATL		; 'OWA8'

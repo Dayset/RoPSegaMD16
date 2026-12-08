@@ -104,3 +104,28 @@ Measured in the emulator (Genesis Plus GX, `tools/md_run.py`), 240 frames of the
 - Not done in the demo: occlusion of Buc by terrain in front, tile sharing
   (a hash pool), animation frames, the game's own cell lookup (the demo
   reads a flat map), the graphics re-code, the packed kit.
+
+## In-game integration (#339): what is settled, what is not
+
+Settled (measured against the 8 MB atlas engine as oracle, `tools/kit_oracle.py`, `tools/kit_data.py`):
+
+- Plane-grid geometry: with the scroll registers moved by 6 px (H: `-IGX + 6`) and 1 px (V: `IGY - 7`),
+  the kit needs no padding. A piece tile (r, c) of a layer at level `lev` of cell (wx, wy) is ring tile
+  column `2(wx-wy) - 6 + c`, row `(wx+wy) - 11 - lev + r`. Kit stays 4,957 tiles / 5,848 uses.
+  Kit composition vs the atlas picture: 98.0% equal pixels (kit vs the grid render 98.5% in a house-heavy
+  window; the atlas itself is lossy).
+- `feature.s`: `TAENG` is now the flag for the pre-drawn engine (`ta_*`), set by `SIZE8M` or `KIT`; the 1 MB
+  build is byte-identical (md5 588b87e4...). `FIGIMG` stays 8 MB only.
+- Cell word -> parts needs no table: `cell_calls` is a pure function of the word and `DESC2[stream]`.
+- Map reads: `CELLREAD` costs ~2.5 kcycles (4 divides + chunk lookup). The composer needs its own reader:
+  geometry at `ram_map_grid_base` (+0 W, +2 H, +4 chunk edge, +6 chunks per row), chunk pointers at
+  `$FFA896 + 4*id` (`map_chunk_load_buf` loads on a miss), cell = `ptr[(y%CS)*CS + x%CS]`.
+
+Not done (needs the composer in 68000 inside `ta_*`, then the 1 MB squeeze):
+
+1. Swap `ta_fcol`/`ta_frow`/`ta_fill` for composer jobs (tiles hashed into the existing slot pool, 32-bit pixel
+   hash as id), `ta_want` without the atlas header, `ta_occ`/`ta_vstream`/`ta_shim` off, walk pace 24 frames.
+2. Scroll/window shift (6, 1) in `td_iso_scroll`, `ta_stream`, `ta_clamp`.
+3. Ring wider/taller than the screen (jobs take 2-7 frames, no margin at TA_H = 28).
+4. 1 MB layout: #337 recode, packed kit with a block cache (RAM for the cache is the open problem), `ta_*` code
+   is ~13 KB against the ~8 KB slack in the budget above.
