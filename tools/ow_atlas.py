@@ -56,7 +56,7 @@ OFFSET = 0x210000            # past the save RAM window
 BS = 16                     # block edge, tiles
 BANK = 0x80000
 NLOC = 175                  # locations 0-174: chunks 77-251
-SIZE = 0xA00000             # 10 MB ROM (Genesis Plus GX: 10 MB max)
+SIZE = 0x800000             # 8 MB ROM (the grid data ends near $680000)
 HUD = SIZE - 0x10000        # records 16-17: VRAM 1834-2037, lent to the
                             # tile slots and restored from here
 # measured on the live iso picture (overworld, origin (-2992, 88)):
@@ -849,7 +849,7 @@ def hud_copy(rom):
 
 def build(rom: bytes) -> bytes:
     cache = (Path(__file__).resolve().parent.parent / "build" /
-             ("ow-atlas29-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID)))
+             ("ow-atlas29-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16)))
     if cache.is_file():
         return cache.read_bytes()
     acache = cache.with_name("ow-areas12-%s-k%d-g%d.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID))
@@ -867,7 +867,7 @@ def build(rom: bytes) -> bytes:
     return data
 
 
-FIG = 0x8E0000              # every $E358 image pre-drawn as td_extract
+FIG = 0x6A0000              # every $E358 image pre-drawn as td_extract
                             # would (#308): 944 streams x 2 variants x
                             # 16 tiles, column by column, 512 bytes each
 

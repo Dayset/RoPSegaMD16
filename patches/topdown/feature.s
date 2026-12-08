@@ -331,14 +331,14 @@ TA_TURN		equ 3		; frames a new facing is held before a step
 TA_N		equ 1182	; tile slots (42 x 28 = 1176 cells: never short): bank 64-272, 401-827, rec 6's 436-873,
 				; records 16-17's 1834-1973 (pad, gauges); 1974-2037:
 				; figure images 8-11 (the leader's other facings)
-TA_HUD		equ $9F0000	; their copy (restored on leaving)
+TA_HUD		equ $7F0000	; their copy (restored on leaving)
 TA_HEAD		equ DECBUF	; 512 words: hash bucket -> slot + 1
 TA_SH		equ DECBUF+7552	; 2048 words: plane cell -> slot + 1, $FFFF blank
 TA_ID		equ TA_SH+4096	; TA_N longs: slot -> tile id, -1 free
 TA_NX		equ TA_ID+4*TA_N	; next slot + 1 in the bucket
 TA_RC		equ TA_NX+2*TA_N	; cells of the loaded window using the slot
 ATL		equ $210000	; tools/ow_atlas.py
-FIGIMG		equ $8E0000	; tools/ow_atlas.py FIG
+FIGIMG		equ $6A0000	; tools/ow_atlas.py FIG
 	endif
 TD_END2		equ TD_VDIF+8
 TD_ARN		equ TD_END2	; combat arena shown by the game itself

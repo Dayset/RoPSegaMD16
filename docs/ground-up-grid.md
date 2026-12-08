@@ -98,6 +98,11 @@ swamp 79.7%, town 75.1% (tall stacks shift 1 px per level).
   screens match the old picture. World data (static, no noise) 7.05 MB
   -> 4.61 MB in the existing record format; pack A's 4x4-block format
   (2.6 MB) is not wired in.
+- Big build now 8 MB (#326): figure images at `$6A0000`, HUD copy at
+  `$7F0000`; `make rom FEATURES=topdown SIZE=8m` boots to the same
+  picture as the 10 MB one. A 4 MB cart needs pack A's block format and
+  fewer figure images (data 4.61 MB: tiles 1.70, records 2.91; figures
+  0.97).
 - Lead: the camera's signed word compares in `td_iso_cam` wrap at 32768
   units: cell 256 now (292 before).
 
