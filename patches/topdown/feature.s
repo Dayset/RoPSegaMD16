@@ -4420,7 +4420,21 @@ ti_e358:
 	tst.w	TD_ILIN
 	bne.s	ti_fast
 	endif
-.orig:	moveq	#0,d2			; the two instructions the hook replaced
+.orig:
+	ifd	SLOG			; debug: the streams drawn, arena or not
+	movem.l	d0-d1/a0,-(a7)
+	move.w	16(a7),d0
+	andi.w	#$3FF,d0
+	lea	$FF7E10,a0
+	cmpi.l	#$FFB0BC,GRIDPTR
+	bne.s	.sl
+	lea	$FF7E90,a0
+.sl:	move.w	d0,d1
+	lsr.w	#3,d1
+	bset	d0,(a0,d1.w)
+	movem.l	(a7)+,d0-d1/a0
+	endif
+	moveq	#0,d2			; the two instructions the hook replaced
 	move.w	4(a7),d2
 	jmp	(E358+6).l
 
@@ -10312,3 +10326,31 @@ kc_rts:	rts
 	endif
 ta_end:
 	endif
+
+;=======================================================================
+; gz_disp — text_record_dispatch's type switch ($0136E8, d0 = the record
+; type): GFXZ builds re-code the three graphics tables as raw DEFLATE,
+; type 2 (tools/gfx_recode.py, #337). Other types go on as before.
+;=======================================================================
+gz_disp:
+	ifd	GFXZ
+	cmpi.l	#2,d0
+	beq.s	.inf
+	endif
+	tst.l	d0
+	beq.s	.copy
+	subq.l	#1,d0
+	jmp	($0136EE).l		; (beq: type 1 LZSS; then type 5)
+.copy:	jmp	($0136C4).l
+	ifd	GFXZ
+.inf:	movea.l	-4(a6),a0		; the record: its offset + the data,
+	movea.l	(a0),a0			; past its 4-byte length
+	adda.l	8(a6),a0
+	addq.l	#4,a0
+	movea.l	$12(a6),a1
+	bsr.w	gz_inflate
+	jmp	($0136F4).l
+GZW		equ $FF0EAC		; the LZSS ring buffer (4,116 B)
+	include	"inflate.s"
+	endif
+

@@ -326,7 +326,7 @@ def assemble(vasm: Path, src: Path, org: int, workdir: Path,
     # patches/<name>/vasm-opt: the feature takes vasm's optimisations
     opt = [] if (src.parent / "vasm-opt").is_file() else ["-no-opt"]
     r = subprocess.run(
-        [str(vasm), "-Fbin", "-m68000", *opt,
+        [str(vasm), "-Fbin", "-m68000", *opt, "-I", str(src.parent),
          f"-DORGVAL=${org:X}", *[f"-D{d}" for d in defines],
          "-L", str(lstp), "-o", str(binp), str(src)],
         capture_output=True, text=True)
@@ -558,7 +558,8 @@ def parse_data_spec(spec: str) -> tuple:
 
 def build(features, repo: Path, base_override: Path | None = None,
           out_dir: Path | None = None, size: str = "1m",
-          data: tuple = (), eeprom: bool = False) -> dict:
+          data: tuple = (), eeprom: bool = False,
+          extra_regions: tuple = (), transform=None) -> dict:
     """Build the feature ROM. Returns the manifest dict. Raises
     BuildError on any failure (including all collision checks).
 
@@ -579,7 +580,13 @@ def build(features, repo: Path, base_override: Path | None = None,
     out_dir.mkdir(parents=True, exist_ok=True)
     vasm = find_vasm(repo)
     base = build_base(repo, base_override)
-    regions = parse_regions(repo)
+    if transform is not None:            # a re-coded base (e.g. #337):
+        base, freed = transform(base)     # its freed bytes are 0xFF
+        extra_regions = tuple(extra_regions) + tuple(freed)
+    regions = parse_regions(repo) + [
+        {"start": a, "end": b, "fill": 0xFF, "cls": "freed"}
+        for a, b in extra_regions]   # space a base transform freed
+    regions.sort(key=lambda r: r["start"])
     instr_starts = parse_instruction_starts(repo)
     defines = ("ISOONLY=1",)    # the A+B+C cycle is original <-> iso (the
     alloc_base = base            # top-down view's code is not assembled)
@@ -830,7 +837,11 @@ def main(argv=None) -> int:
         features += [f for f in raw.split(",") if f]
     repo = Path(args.repo) if args.repo else Path(__file__).resolve().parent.parent
     try:
-        manifest = build(features, repo,
+        transform = None
+        if "GFXZ=1" in os.environ.get("ROP_DEFINES", "").split():
+            sys.path.insert(0, str(repo / "tools"))
+            from gfx_recode import recode as transform   # #337
+        manifest = build(features, repo, transform=transform,
                          base_override=Path(args.base) if args.base else None,
                          out_dir=Path(args.out_dir) if args.out_dir else None,
                          size=args.size, eeprom=args.eeprom,

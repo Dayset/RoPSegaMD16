@@ -44,3 +44,4 @@ addr,len,kind,target
 0x02EDC6,6,jsr,hp_gauge
 0x0275B0,8,jmp,cb_msg
 0x01DA7C,6,jsr,td_fadeout
+0x0136E8,6,jmp,gz_disp
