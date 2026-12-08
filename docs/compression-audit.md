@@ -271,3 +271,33 @@ $DD5C everywhere (text, $96120/$B86AE graphics+maps, and
 this 252-record map archive), the $E358 threaded codec for
 the $0603E4 bitmap streams, and no Nemesis/Kosinski/Enigma
 anywhere in the ROM.
+
+## 1 MB budget for the smooth iso view (2026-12-08)
+
+Measured on `rop-original.gen` with `tools/dd5c.py` (Okumura) and xz/zlib
+as stand-ins for a stronger 68000 codec. Question: can the smooth iso view
+of the 2 MB build (v2, #266) live in the original 1 MB?
+
+| Data | Now | Recompressed | Notes |
+|---|---|---|---|
+| `$96120` records (62) | 140,066 | zlib/record 107,389; xz solid 90,144 | `$DD5C` recompress = identical: the game's encoder is already optimal |
+| `$B86AE` portraits (90) | 81,830 | zlib/record 64,503; xz solid 57,704 | 8 identical records |
+| `$43850` map chunks (252) | 109,468 | zlib/record 88,165; xz solid 64,376 | 7 identical; streamed at run time |
+| terrain streams `$0603E4`-`$09611F` | 220,476 | zlib 112,767; xz 93,084 | decoded on every render, so a slower codec costs speed |
+| songs + song 11 | 76,726 | zlib 26,321 | the Z80 reads them from ROM; not compressible without RAM |
+| padding | 12,083 | | the 1 MB build's blob (11,870) already uses it |
+
+- Load-time graphics (331 KB) shrink by about 71 KB with a per-record
+  zlib-class decoder (xz solid: 119 KB, not decodable on the 68000 in
+  practice). Dropping rare screens adds tens of KB, not hundreds: the
+  whole `$B86AE` set is 82 KB, the largest single tileset (37) ~19 KB raw.
+- v2 needs the fast streams: 628,506 B for 220,476 B of originals, i.e.
+  **+408 KB** if they replace the originals. Reachable lossless now:
+  ~83 KB (padding + codec), so v2 as built does not fit 1 MB.
+- The fast streams are redundant: zlib 263,798, xz 194,400 (2.4x-3.2x).
+  A leaner fast format (shared runs, hot streams fast and the rest in the
+  original form) is the open route; not measured.
+- The 1 MB build today: overworld trail 78 %, rooms 70 % (render ~31
+  frames against a 26-frame tick). Code-only gains (own cell loop in place
+  of `map_chunk_pos`, 11 % of a picture) would be ~2-3 frames; unmeasured
+  beyond that.
