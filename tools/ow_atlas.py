@@ -414,6 +414,19 @@ def id_masks(n, maps, deps):
     return out.view(np.uint8).reshape(n, 8)
 
 
+SHIMMER = os.environ.get("ROP_SHIMMER", "1") == "1"   # shallow water tiles last (#330)
+SHAL = [0]                  # first shallow tile id (written at MBASE + 36)
+
+
+def shallow(allu):
+    """-> per tile: blue water that shimmers by swapping colours 2 and 4:
+    any blue (1, 2, 4), at least one 4, no more 1s than 4s (deep sea is
+    mostly 1 and stays still; docs claude/water-palette-cycling)"""
+    px = np.stack([allu >> 4, allu & 15], axis=2).reshape(len(allu), 64)
+    c = [(px == k).sum(axis=1) for k in (1, 4)]
+    return (c[1] >= 1) & (c[1] >= c[0])
+
+
 def store(tile_sets, gen=None):
     """[(u0, t0, u1, t1)] -> (tiles, [(g0, g1)], blank id)"""
     allu, inv = np.unique(np.concatenate(
@@ -460,8 +473,18 @@ def store(tile_sets, gen=None):
         for b, k in gen.items():
             out[nf + nh + k] = np.frombuffer(b, np.uint8)
     out[nf:nf + nh] = halfx(out[nf:nf + nh])
-    return (out, [(new[g0], new[g1]) for g0, g1 in maps],
-            int(new[blank]) if blank >= 0 else -1, (nf, nh))
+    maps = [(new[g0], new[g1]) for g0, g1 in maps]
+    blank = int(new[blank]) if blank >= 0 else -1
+    SHAL[0] = nf
+    if SHIMMER and not nh and not isg.any():
+        sh = shallow(out)           # the shallow tiles last: id >= SHAL
+        perm = np.concatenate([np.flatnonzero(~sh), np.flatnonzero(sh)])
+        inv = np.empty(len(perm), np.int64)
+        inv[perm] = np.arange(len(perm))
+        out, SHAL[0] = out[perm], int((~sh).sum())
+        maps = [(inv[g0], inv[g1]) for g0, g1 in maps]
+        blank = int(inv[blank]) if blank >= 0 else -1
+    return out, maps, blank, (nf, nh)
 
 
 def wrapped(cells, m=3, w=352, h=224):
@@ -730,7 +753,7 @@ def layout(ow, rooms):
             gen.setdefault(t.tobytes(), m * NVAR + v)
     print("materials: %d (noise made at load, one shared field)" % len(mats))
     out = bytearray(b"OWA8" + struct.pack(">H", 1 + NLOC)
-                    + bytes(4 * (1 + NLOC)) + bytes(36))
+                    + bytes(4 * (1 + NLOC)) + bytes(40))
     MBASE = 6 + 4 * (1 + NLOC)  # u32: the tile masks (8 bytes per id)
     groups = [([ow] + list(rooms.values()), [0] + [1 + n for n in rooms])]
     pending = []                # (header offset, area blocks, store index)
@@ -810,6 +833,7 @@ def layout(ow, rooms):
         h = (h[..., 0::2] & 0xF0) | (h[..., 1::2] >> 4)  # 0, 2, 4, 6
         out += h.astype(np.uint8).tobytes()
         struct.pack_into(">I", out, MBASE, OFFSET + len(out))
+        struct.pack_into(">I", out, MBASE + 36, SHAL[0] if SHIMMER else nf)
         out += masks.tobytes()
         if cinfo:                       # composites: their base id, the
             cb, olist, omask = cinfo    # overlays' masks, offsets, data
@@ -849,7 +873,7 @@ def hud_copy(rom):
 
 def build(rom: bytes) -> bytes:
     cache = (Path(__file__).resolve().parent.parent / "build" /
-             ("ow-atlas29-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16)))
+             ("ow-atlas29-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X-w%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16, SHIMMER)))
     if cache.is_file():
         return cache.read_bytes()
     acache = cache.with_name("ow-areas12-%s-k%d-g%d.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID))

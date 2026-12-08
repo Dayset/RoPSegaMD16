@@ -103,6 +103,7 @@ swamp 79.7%, town 75.1% (tall stacks shift 1 px per level).
   picture as the 10 MB one. A 4 MB cart needs pack A's block format and
   fewer figure images (data 4.61 MB: tiles 1.70, records 2.91; figures
   0.97).
+- Water shimmer (#330): shallow-water tiles (any blue, at least one 4, no more 1s than 4s) are the last tile ids (`SHAL`, header `MBASE+36`); every 20 frames `ta_shim` flips `TA_SW` and re-uploads the slots in use with colours 2/4 swapped (`ta_shal` in `ta_tget`), up to 6 a frame, so it ripples in. No palette line is free (line 0 world, 1 frame/HUD, 2 menus, 3 portraits), so the tile data changes, not the palette; no extra VRAM. Deep sea stays still. Checked: a static screen differs between phases only in 2,140 lake pixels, colours (0,100,200) <-> (0,168,232), period 40 frames. `ROP_SHIMMER=0` turns it off.
 - Lead: the camera's signed word compares in `td_iso_cam` wrap at 32768
   units: cell 256 now (292 before).
 
