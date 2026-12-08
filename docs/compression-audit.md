@@ -301,3 +301,24 @@ of the 2 MB build (v2, #266) live in the original 1 MB?
   frames against a 26-frame tick). Code-only gains (own cell loop in place
   of `map_chunk_pos`, 11 % of a picture) would be ~2-3 frames; unmeasured
   beyond that.
+
+### Different approach in 1 MB: CPU tile composer (pack B), measured 2026-12-08
+
+- World terrain uses 342 of the 944 `$E358` streams (ids 0-588; 589 of 1,888
+  stream/path pairs): **65,912 of 220,476 B**. The other 154,564 B hold
+  figures (Buc `$180`-`$18F` is not a terrain stream) and must stay.
+- Pack B kit (`build/grid_pack_b.bin`, 463,740 B): 6,470 tiles x 64 B. The
+  mask is exactly (pixel != 0) in all 414,080 pixels, so the kit is 32 B a
+  tile = **207,040 B**. With the game's own `$DD5C` in 64-tile blocks:
+  **124,141 B** (16 tiles 139,489; 128 tiles 117,407; xz solid 56,756).
+  Piece records + index 49,660 B.
+- Composer data 174-257 KB against 66 KB freed: net +108 to +191 KB. Free
+  without cutting content: 71 KB (new graphics codec; padding is taken by
+  the 1 MB blob). So a retrofit of the existing art fits 1 MB only with
+  roughly 40-120 KB of art cut or a tighter kit (flip merge, better codec).
+- Art made for a tile-aligned grid from the start needs each cell piece once:
+  about the 66 KB the world streams already hold, so it fits with room.
+- CPU (op-count estimate, not run in the emulator): ~1 frame per cell
+  walked, ~6 per new screen, against 26 frames per picture for the game's
+  decoder. Not covered: occlusion without the 0.2-0.7 MB depth tables of the
+  pre-drawn view, tile animation frames.
