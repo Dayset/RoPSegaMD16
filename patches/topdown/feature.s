@@ -357,7 +357,10 @@ TA_LOST		equ TD_DKC+10
 TA_MSGT		equ TD_DKC+12
 TD_END		equ TD_DKC+14
 	else
-TD_END		equ TD_DKC+8
+TA_SW		equ TD_DKC+8	; shallow water: colours 2 / 4 swapped (0/1)
+TA_SWT		equ TD_DKC+10	; frame of the last swap
+TA_SWC		equ TD_DKC+12	; sweep: next slot to bring to the phase
+TD_END		equ TD_DKC+14
 	endif
 
 TI_NSLOT	equ 639		; iso tile pool slots (hash table, 24-slot probe)
@@ -8321,6 +8324,7 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	bra.s	.end
 .sn:	dbra	d3,.sr
 .end:	bsr.w	ta_pref			; the leader's images ready
+	bsr.w	ta_shim			; shallow water
 	tst.w	TA_CTL			; his neighbours' lifts
 	beq.s	.nl
 	bsr.w	ta_lifts
@@ -8340,6 +8344,47 @@ ta_stream:	; main loop, every frame: the window follows the camera
 .vx:
 .nw:	movem.l	(a7)+,d2-d7/a2-a6
 .x:	rts
+
+ta_shim:	; main loop: every 20 frames the shallow water (tile ids from
+	; ATL+746: colours 2 / 4 of the blue tiles) turns to its other
+	; phase, TA_SW; the slots in use follow, a sweep of up to 160 slots
+	; and 6 uploads a frame (the swap is a wave, not a jump; #330)
+	movem.l	d0-d6/a0-a2,-(a7)
+	move.w	FRAME,d0
+	sub.w	TA_SWT,d0
+	cmpi.w	#20,d0
+	bcs.s	.sw
+	move.w	FRAME,TA_SWT
+	eori.w	#1,TA_SW
+	clr.w	TA_SWC
+.sw:	move.w	TA_SWC,d3
+	moveq	#6-1,d5
+	move.w	#160-1,d6
+.n:	cmpi.w	#TA_N,d3
+	bcc.s	.s
+	move.w	d3,d1
+	lsl.w	#2,d1
+	lea	TA_ID,a1
+	move.l	(a1,d1.w),d4
+	bmi.s	.k
+	cmp.l	ATL+746,d4
+	bcs.s	.k
+	move.w	d3,d1
+	add.w	d1,d1
+	lea	TA_RC,a1
+	tst.w	(a1,d1.w)
+	beq.s	.k
+	move.w	d3,d0
+	bsr.w	ta_up
+	subq.w	#1,d5
+	bmi.s	.nx
+.k:	addq.w	#1,d3
+	dbra	d6,.n
+	bra.s	.s
+.nx:	addq.w	#1,d3
+.s:	move.w	d3,TA_SWC
+.o:	movem.l	(a7)+,d0-d6/a0-a2
+	rts
 
 ta_vstream:	; VBlank, the main thread busy in game logic (a long tick
 	; in a big room) and the camera held at the window's edge: the
@@ -8885,6 +8930,43 @@ ta_unlink:	; d0 = slot: out of its bucket (keeps d0, d2, d4)
 .o:	movem.l	(a7)+,d0/d2/d4
 	rts
 
+ta_shal:	; d1.l = shallow tile id, a2 = buffer -> a0 = its 32 bytes with
+	; colours 2 and 4 swapped (the water's second phase: no palette
+	; line is free, so the tile data itself changes, in the slot)
+	lsl.l	#5,d1
+	movea.l	TA_A,a0
+	add.l	12(a0),d1
+	bsr.w	ta_t7
+	move.l	a1,-(a7)
+	move.l	a2,-(a7)
+	lea	ta_n24(pc),a1
+	moveq	#32-1,d2
+.l:	moveq	#0,d1
+	move.b	(a0)+,d1
+	move.b	(a1,d1.w),(a2)+
+	dbra	d2,.l
+	movea.l	(a7)+,a0
+	movea.l	(a7)+,a1
+	rts
+
+ta_n24:	; byte -> byte with pixel values 2 and 4 swapped
+	dc.b	0,1,4,3,2,5,6,7,8,9,10,11,12,13,14,15
+	dc.b	16,17,20,19,18,21,22,23,24,25,26,27,28,29,30,31
+	dc.b	64,65,68,67,66,69,70,71,72,73,74,75,76,77,78,79
+	dc.b	48,49,52,51,50,53,54,55,56,57,58,59,60,61,62,63
+	dc.b	32,33,36,35,34,37,38,39,40,41,42,43,44,45,46,47
+	dc.b	80,81,84,83,82,85,86,87,88,89,90,91,92,93,94,95
+	dc.b	96,97,100,99,98,101,102,103,104,105,106,107,108,109,110,111
+	dc.b	112,113,116,115,114,117,118,119,120,121,122,123,124,125,126,127
+	dc.b	128,129,132,131,130,133,134,135,136,137,138,139,140,141,142,143
+	dc.b	144,145,148,147,146,149,150,151,152,153,154,155,156,157,158,159
+	dc.b	160,161,164,163,162,165,166,167,168,169,170,171,172,173,174,175
+	dc.b	176,177,180,179,178,181,182,183,184,185,186,187,188,189,190,191
+	dc.b	192,193,196,195,194,197,198,199,200,201,202,203,204,205,206,207
+	dc.b	208,209,212,211,210,213,214,215,216,217,218,219,220,221,222,223
+	dc.b	224,225,228,227,226,229,230,231,232,233,234,235,236,237,238,239
+	dc.b	240,241,244,243,242,245,246,247,248,249,250,251,252,253,254,255
+
 ta_tget:	; d1.l = tile id, a2 = 32-byte buffer -> a0 = its 32 bytes
 	; (uses d1-d2): ids from ATL+714 on are half-width, 16 bytes at
 	; ATL+718 on, each pixel doubled here; from ATL+722 on: material
@@ -8895,7 +8977,11 @@ ta_tget:	; d1.l = tile id, a2 = 32-byte buffer -> a0 = its 32 bytes
 	bcc.s	.g
 	cmp.l	ATL+714,d1
 	bcc.s	.h
-	lsl.l	#5,d1
+	tst.w	TA_SW
+	beq.s	.f
+	cmp.l	ATL+746,d1		; shallow water, second phase (#330)
+	bcc.w	ta_shal
+.f:	lsl.l	#5,d1
 	movea.l	TA_A,a0
 	add.l	12(a0),d1		; ROM address, in slot 7's window
 	bra.w	ta_t7
