@@ -1210,3 +1210,31 @@ record is strong evidence, and it covers the whole `lzss-stream` span.
 the static decode, 404/404, 0 mismatches — validating `tools/dd5c.py`
 and `tools/lzss_check.py` live. (A single record-0 call had already
 matched the static decode on its first 256 bytes, checksum `0x3CA`.)
+
+## Structured source (#307 phase 2)
+
+The 148 graphics streams are no longer an `incbin` slice.
+`tools/gen_src.py` emits them as labelled source: one label per stream
+(`lzss_96120_000` … `lzss_b86ae_089`, record indices in the two tables),
+one `dc.b` line per `$DD5C` token — the mask byte, then each literal and
+each back-reference (`match off $xxx len n`) on its own line, with the
+u32 LE decompressed-length prefix as its own line. Each line carries a
+`; lzss $addr` marker, which `tools/coverage_rop.py` / `tools/status.py`
+count as struct bytes (217,510 B; incbin dropped by the same amount, so
+the M8 join is now regions total == incbin + struct).
+`tools/lzss_struct_check.py` re-parses the emitted source and proves it
+tiles the graphics spans, matches the ROM byte for byte, that its line
+boundaries are exactly the `$DD5C` token boundaries for all 148 streams
+(154,872 tokens), and that each stream decodes to its table-declared
+length.
+
+Two corrections landed with the phase. First, the `$96120` table's
+62 records are not all graphics: records 32, 55, 59 and 61 are text
+streams — they decode to the Book of Nexus, the Book of Buc, the title
+credits and the bestiary, start exactly at the `text-dd5c-stream` rows
+in `regions.csv`, and stay `incbin` for the text phase. So the graphics
+count is 58 + 90 = 148 streams, not 150. Second, the last `$B86AE`
+stream's final byte `$0CC9D7` was classified `zero-fill` in
+`regions.csv`; it is stream data (the stream's parse consumes through
+`$0CC9D8`), so that byte moved into the `lzss-stream` row and the
+zero-fill row is gone — `regions.csv` total is unchanged.
