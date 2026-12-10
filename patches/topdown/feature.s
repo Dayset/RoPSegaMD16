@@ -338,7 +338,7 @@ TA_ID		equ TA_SH+4096	; TA_N longs: slot -> tile id, -1 free
 TA_NX		equ TA_ID+4*TA_N	; next slot + 1 in the bucket
 TA_RC		equ TA_NX+2*TA_N	; cells of the loaded window using the slot
 ATL		equ $210000	; tools/ow_atlas.py
-FIGIMG		equ $6A0000	; tools/ow_atlas.py FIG
+FIGIMG		equ $6D0000	; tools/ow_atlas.py FIG
 	endif
 TD_END2		equ TD_VDIF+8
 TD_ARN		equ TD_END2	; combat arena shown by the game itself
@@ -360,7 +360,13 @@ TD_END		equ TD_DKC+14
 TA_SW		equ TD_DKC+8	; shallow water: colours 2 / 4 swapped (0/1)
 TA_SWT		equ TD_DKC+10	; frame of the last swap
 TA_SWC		equ TD_DKC+12	; sweep: next slot to bring to the phase
-TD_END		equ TD_DKC+14
+TA_CHD		equ TD_DKC+14	; chests the game has the other way round
+TA_CHI		equ TD_DKC+16	; than the picture (ta_chest): how many; poll:
+TA_CHN		equ TD_DKC+18	; next chest, entries of the area's block
+TA_CHA		equ TD_DKC+20	; long: the area's chest block, 0 none
+TA_CHE		equ TD_DKC+24	; long: its entries
+TA_CHS		equ TD_DKC+28	; 80 B: per chest 1 = the other way round
+TD_END		equ TD_DKC+108
 	endif
 
 TI_NSLOT	equ 639		; iso tile pool slots (hash table, 24-slot probe)
@@ -2081,15 +2087,7 @@ td_figure:
 	bcc.w	.none
 	mulu.w	#36,d0
 	movea.l	GRIDPTR,a0
-	move.w	$A(a0),d1		; phase 0..3
-	ifd	SIZE8M
-	cmpi.w	#$5A71,TA_ON		; pre-drawn view: only the leader
-	bne.s	.ph1			; animates; everyone else holds the
-	bsr.w	ta_isldr		; first frame of his pose and only
-	beq.s	.ph1			; turns (fountains and fires too, #308)
-	moveq	#0,d1
-.ph1:
-	endif
+	move.w	$A(a0),d1		; phase 0..3 (all characters, #347)
 	andi.w	#3,d1
 	lsl.w	#3,d1
 	add.w	d1,d0
@@ -2119,8 +2117,7 @@ td_figure:
 .lw:	move.w	TA_WPH,d0		; 4 frames a cell
 	lsr.w	#6,d0
 	bra.s	.wf
-.nw:	cmpi.w	#$5A71,TA_ON		; (no walk poses for the others)
-	beq.w	.key
+.nw:
 	endif
 	cmp.w	TD_PERIOD,d4		; sliding?
 	bcc.s	.key
@@ -7615,6 +7612,7 @@ ta_sync:	; td_isync, once per tick: enter, change area or leave
 	beq.w	.leave
 	move.l	a0,TA_A			; another area: all of it again
 	move.w	d0,TA_AR
+	bsr.w	ta_chsel
 	move.w	#1,TD_VALID		; (a new map cleared it)
 	bsr.w	ta_reset
 	bsr.w	ta_pblank		; (no old area at the new scroll)
@@ -7632,6 +7630,7 @@ ta_sync:	; td_isync, once per tick: enter, change area or leave
 	beq.w	.o
 	move.l	a0,TA_A
 	move.w	d0,TA_AR
+	bsr.w	ta_chsel
 	bsr.w	td_iso_cancel
 	move.w	#TI_NFC+4,TD_NFCV	; 12 figure images: 8 + 4 in
 	move.w	#1974,d1		; VRAM 1974-2037
@@ -8325,6 +8324,7 @@ ta_stream:	; main loop, every frame: the window follows the camera
 .sn:	dbra	d3,.sr
 .end:	bsr.w	ta_pref			; the leader's images ready
 	bsr.w	ta_shim			; shallow water
+	bsr.w	ta_chest		; chests the game opened
 	tst.w	TA_CTL			; his neighbours' lifts
 	beq.s	.nl
 	bsr.w	ta_lifts
@@ -8345,10 +8345,123 @@ ta_stream:	; main loop, every frame: the window follows the camera
 .nw:	movem.l	(a7)+,d2-d7/a2-a6
 .x:	rts
 
+ta_chsel:	; TA_AR = the area to show: its chest block (ATL+758: a table
+	; by area; the chests shown as the ROM's picture has them)
+	movem.l	d0-d1/a0,-(a7)
+	clr.l	TA_CHA
+	clr.w	TA_CHD
+	clr.w	TA_CHI
+	clr.w	TA_CHN
+	lea	TA_CHS,a0
+	moveq	#80/2-1,d1
+.z:	clr.w	(a0)+
+	dbra	d1,.z
+	move.l	ATL+758,d0
+	beq.s	.o
+	movea.l	d0,a0
+	move.w	TA_AR,d1
+	subq.w	#1,d1
+	lsl.w	#2,d1
+	move.l	(a0,d1.w),d0
+	beq.s	.o
+	move.l	d0,TA_CHA
+	movea.l	d0,a0
+	move.w	2(a0),TA_CHN
+	move.w	(a0),d1
+	mulu.w	#6,d1
+	lea	4(a0,d1.w),a0
+	move.l	a0,TA_CHE
+.o:	movem.l	(a7)+,d0-d1/a0
+	rts
+
+ta_chest:	; main loop: 4 chests a call: the game's cell (tile 0x107 closed,
+	; 0x108 open) against the way the atlas draws it; a change: that
+	; chest's tiles in the window again (the game opens it in a room)
+	tst.l	TA_CHA
+	beq.s	.r
+	movem.l	d0-d7/a0-a3,-(a7)
+	movea.l	TA_CHA,a2
+	move.w	(a2),d6
+	move.w	TA_CHI,d5
+	moveq	#4-1,d7
+.l:	cmp.w	d6,d5
+	bcs.s	.i
+	moveq	#0,d5
+.i:	move.w	d5,d0
+	mulu.w	#6,d0
+	lea	4(a2,d0.w),a3		; (x, y, open in the atlas)
+	move.w	2(a3),-(a7)
+	move.w	(a3),-(a7)
+	jsr	(CELLREAD).l
+	addq.w	#4,a7
+	movea.l	d0,a0
+	move.w	(a0),d0
+	andi.w	#$1FF,d0
+	subi.w	#$107,d0		; 0 closed, 1 open
+	cmpi.w	#1,d0
+	bhi.s	.n			; (neither: as it was)
+	move.w	4(a3),d1
+	eor.w	d1,d0			; 1 = the other way round
+	lea	TA_CHS,a0
+	cmp.b	(a0,d5.w),d0
+	beq.s	.n
+	move.b	d0,(a0,d5.w)
+	tst.b	d0
+	beq.s	.d
+	addq.w	#1,TA_CHD
+	bra.s	.u
+.d:	subq.w	#1,TA_CHD
+.u:	move.w	d5,d3
+	bsr.s	ta_chdraw
+.n:	addq.w	#1,d5
+	dbra	d7,.l
+	move.w	d5,TA_CHI
+	movem.l	(a7)+,d0-d7/a0-a3
+.r:	rts
+
+ta_chdraw:	; d3 = chest, a2 = the block: its cells in the window again
+	movem.l	d2-d7/a0-a3,-(a7)
+	movea.l	TA_CHE,a3
+	move.w	TA_CHN,d6
+	beq.s	.x
+	subq.w	#1,d6
+.l:	move.l	4(a3),d0		; chest << 24 | tile id
+	rol.l	#8,d0
+	cmp.b	d3,d0
+	bne.s	.n
+	movea.l	TA_A,a1
+	move.l	(a3),d0			; atlas row << 16 | column
+	move.w	d0,d4
+	sub.w	10(a1),d4
+	swap	d0
+	move.w	d0,d5
+	sub.w	8(a1),d5
+	move.w	d4,d0
+	sub.w	TA_L,d0
+	bmi.s	.n
+	cmpi.w	#TA_W,d0
+	bge.s	.n
+	move.w	d5,d0
+	sub.w	TA_T,d0
+	bmi.s	.n
+	cmpi.w	#TA_H,d0
+	bge.s	.n
+	move.l	a3,-(a7)
+	move.w	d6,-(a7)
+	bsr.w	ta_drop
+	bsr.w	ta_fill
+	move.w	(a7)+,d6
+	movea.l	(a7)+,a3
+.n:	addq.l	#8,a3
+	dbra	d6,.l
+.x:	movem.l	(a7)+,d2-d7/a0-a3
+	rts
+
 ta_shim:	; main loop: every 20 frames the shallow water (tile ids from
-	; ATL+746: colours 2 / 4 of the blue tiles) turns to its other
-	; phase, TA_SW; the slots in use follow, a sweep of up to 160 slots
-	; and 6 uploads a frame (the swap is a wave, not a jump; #330)
+	; ATL+746: colours 2 / 4 of the blue tiles, and from ATL+750 the
+	; fire, flag and fountain tiles) turns to its other phase, TA_SW;
+	; the slots in use follow, a sweep of up to 240 slots and 20
+	; uploads a frame (the swap is a wave, not a jump; #330)
 	movem.l	d0-d6/a0-a2,-(a7)
 	move.w	FRAME,d0
 	sub.w	TA_SWT,d0
@@ -8358,8 +8471,8 @@ ta_shim:	; main loop: every 20 frames the shallow water (tile ids from
 	eori.w	#1,TA_SW
 	clr.w	TA_SWC
 .sw:	move.w	TA_SWC,d3
-	moveq	#6-1,d5
-	move.w	#160-1,d6
+	moveq	#20-1,d5
+	move.w	#240-1,d6
 .n:	cmpi.w	#TA_N,d3
 	bcc.s	.s
 	move.w	d3,d1
@@ -8660,6 +8773,60 @@ ta_vt:	; d0 = slot -> d0 = its VRAM tile: bank 64-272 (0-63: the game
 
 ta_look:	; d5 = row, d4 = column -> d0.l = tile id, -1 blank
 	; (uses d1-d2/a0-a1; TA_LDB = depth byte, TA_LROW = atlas row)
+	tst.w	TA_CHD			; a chest the other way round than the
+	beq.w	ta_look1		; atlas has it: the tile of that way
+	bsr.w	ta_look1
+	tst.l	d0
+	bmi.w	.o
+	movem.l	d3/d6/a2,-(a7)
+	movea.l	TA_A,a1
+	move.w	d5,d1
+	add.w	8(a1),d1		; key: atlas row << 16 | column
+	swap	d1
+	move.w	d4,d1
+	add.w	10(a1),d1
+	movea.l	TA_CHE,a2
+	moveq	#0,d2			; entries lo .. hi (byte offsets)
+	move.w	TA_CHN,d3
+	lsl.w	#3,d3
+.b:	cmp.w	d3,d2
+	bcc.s	.n
+	move.w	d2,d6
+	add.w	d3,d6
+	lsr.w	#1,d6
+	andi.w	#$FFF8,d6		; the middle one
+	cmp.l	(a2,d6.w),d1
+	beq.s	.h
+	bcs.s	.l
+	addq.w	#8,d6
+	move.w	d6,d2
+	bra.s	.b
+.l:	move.w	d6,d3
+	bra.s	.b
+.h:	tst.w	d6			; a tile of several chests: the run of
+	beq.s	.f			; entries with this key, the last chest
+	cmp.l	-8(a2,d6.w),d1		; that is the other way round wins
+	bne.s	.f
+	subq.w	#8,d6
+	bra.s	.h
+.f:	move.w	TA_CHN,d3
+	lsl.w	#3,d3
+	lea	TA_CHS,a0
+.r:	move.l	4(a2,d6.w),d2		; chest << 24 | tile id
+	rol.l	#8,d2
+	andi.w	#$FF,d2
+	tst.b	(a0,d2.w)
+	beq.s	.x
+	move.l	4(a2,d6.w),d0
+	andi.l	#$FFFFFF,d0
+.x:	addq.w	#8,d6
+	cmp.w	d3,d6
+	bcc.s	.n
+	cmp.l	(a2,d6.w),d1
+	beq.s	.r
+.n:	movem.l	(a7)+,d3/d6/a2
+.o:	rts
+ta_look1:
 	cmpi.w	#1,TA_AR		; the world (area 0) wraps both ways,
 	bne.s	ta_look0		; 352 x 224 cells: cell (x, y) is at
 	movem.l	d4-d5,-(a7)		; row x + y, column 14 (x - y) / 8, so
@@ -8974,13 +9141,19 @@ ta_tget:	; d1.l = tile id, a2 = 32-byte buffer -> a0 = its 32 bytes
 	cmp.l	ATL+734,d1		; a composite: ground + overlay
 	bcc.w	ta_comp
 	cmp.l	ATL+722,d1
-	bcc.s	.g
+	bcc.w	.g
 	cmp.l	ATL+714,d1
 	bcc.s	.h
 	tst.w	TA_SW
 	beq.s	.f
 	cmp.l	ATL+746,d1		; shallow water, second phase (#330)
-	bcc.w	ta_shal
+	bcs.s	.f
+	cmp.l	ATL+750,d1		; fire, flags, fountains: an id of its own
+	bcs.w	ta_shal			; (frame 0's pixels) and the other
+	sub.l	ATL+750,d1		; frame's tile id in the partner table
+	lsl.l	#2,d1
+	movea.l	ATL+754,a0
+	move.l	(a0,d1.l),d1
 .f:	lsl.l	#5,d1
 	movea.l	TA_A,a0
 	add.l	12(a0),d1		; ROM address, in slot 7's window

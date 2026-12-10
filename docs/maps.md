@@ -1035,3 +1035,28 @@ dispatch mapping itself is live-verified (tier 2).
 **Open.** Which caller produces index 42 (`$43850 + 42×10 = $439F0`) is not settled statically. It depends on the live `$FFB08C` fields and the player position. The next step is to log `location_divide` results for the `map_animate_tiles` and `world_pos_add_*` calls on one map.
 
 **Live trace (2026-11-11).** A 60 s hook on `location_divide` entry (`$01C83E`), Buc save state: 17,260 calls, divisor (grid+4) = **32**, multiplier (grid+6) = **1**, `$FF0E98` = **156** — constant across the 11 individually logged records (first 11 calls, frames 2461–2463; the other 17,249 counted but dropped when the per-caller slot filled). Only one caller fired: **`$01C1BA`** (`map_chunk_cache_read`), 17,260/17,260; the other eight call sites fired 0 times each, including `map_animate_tiles` and `world_pos_add_*`. All 11 records recompute to **233** (x, y < 32, so both division terms are 0; result = `$FF0E98` + 77). **Index 42 was not produced by any logged call** — which caller produces it is NOT settled by this log (it needs a different `$FF0E98` and/or larger x, y, i.e. a different map state than the Buc cutscene room). Limitation: the divisor/multiplier/`$FF0E98` values come from the first 11 calls only; the header proves only that slot 0 fired for the full 60 s. Raw log: `locdiv_log.json` (delivered to Dayset).
+
+## Structured source (#307 phase 3)
+
+The 252 chunk streams are no longer an `incbin` slice.
+`tools/gen_src.py` emits them as labelled source: one label per stream
+(`map_chunk_000` … `map_chunk_251`, record indices in the `$43850`
+table), one `dc.b` line per `$DD5C` token — the mask byte, then each
+literal and each back-reference (`match off $xxx len n`) on its own
+line, with the u32 LE decompressed-length prefix (annotated with the
+chunk dimensions) as its own line. Each line carries a `; chunk $addr`
+marker, which `tools/coverage_rop.py` / `tools/status.py` count as
+struct bytes (109,468 B; incbin dropped by the same amount, so the M8
+join is regions total == incbin + struct).
+`tools/chunk_struct_check.py` re-parses the emitted source and proves
+it tiles `$044228–$05EDC3`, matches the ROM byte for byte, that its
+line boundaries are exactly the `$DD5C` token boundaries for all 252
+streams (67,386 tokens), and that each stream decodes to its
+table-declared length (99 × 2048 B, 153 × 242 B).
+
+Scope: the `map-chunk-data` class (4,286 B, 35 rows) is not part of
+this phase. Its largest row, the `$43850` descriptor table itself, is
+already structured source (`chunk_rec_` records via
+`disasm/tables.csv`); the other 34 rows are heterogeneous tables
+classified by their consumer (`map_chunk_load` / `map_chunk_pos`), not
+streams, and belong with the small-tables phase.

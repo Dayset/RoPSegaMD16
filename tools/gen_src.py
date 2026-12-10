@@ -80,6 +80,46 @@ SONGS = [
     (16, 0x0F075E, 1280, True), (17, 0x0FBC7C, 3840, False),
     (20, 0x0ED4F4, 256, True),
 ]
+# LZSS graphics streams (#307 phase 2): $DD5C records in the two graphics
+# record tables (10-byte entries: u32 big-endian data offset, u32
+# big-endian decompressed length, u16 type 1; offsets relative to the data
+# base; a record's compressed length is implicit from the next record's
+# offset). A stream is a u32 little-endian decompressed length, then mask
+# bytes, bits LSB-first: bit=1 literal (1 byte), bit=0 match (2 bytes:
+# offset = b1 | ((b2 & 0xF0) << 4), length = (b2 & 0x0F) + 3). The $96120
+# table's records 32, 55, 59, 61 are text streams (Book of Nexus, Book of
+# Buc, title credits, bestiary — they decode to real text and their starts
+# are exactly the text-dd5c-stream rows in regions.csv), left as incbin
+# for the text phase; the other 58 records + all 90 $B86AE records are
+# graphics. (record table, record count, data base, data end exclusive,
+# text record indices, tag)
+LZSS = [
+    (0x096120, 62, 0x09638C, 0x0B86AE, (32, 55, 59, 61), "96120"),
+    (0x0B86AE, 90, 0x0B8A32, 0x0CC9D8, (), "b86ae"),
+]
+# Map-chunk streams (#307 phase 3): the 252 chunk tilemaps in the $DD5C
+# record table at $43850 (10-byte entries: u32 big-endian data offset, u32
+# big-endian decompressed length, u16 type 1; offsets relative to the data
+# base $44228; a record's compressed length is implicit from the next
+# record's offset). A stream is a u32 little-endian decompressed length,
+# then mask bytes, bits LSB-first: bit=1 literal (1 byte), bit=0 match
+# (2 bytes: offset = b1 | ((b2 & 0xF0) << 4), length = (b2 & 0x0F) + 3).
+# Decompressed: 99 x 2048 B (32x32 tiles, recs 0-76 and 230-251) and
+# 153 x 242 B (11x11 tiles, recs 77-229) packed tile-type + flags words
+# (docs/maps.md; tools/decode_chunks.py verifies all 252).
+# (record table, record count, data base, data end exclusive)
+CHUNK = (0x043850, 252, 0x044228, 0x05EDC4)
+# Terrain streams (#307 phase 1): the two $E358 stream families. A stream is
+# a run of records — opcode byte + hi(opcode) payload bytes — closed by a $00
+# terminator (the reader's skip-walk; docs/terrain-stream-decoding.md, verified
+# by tools/terrain_stream_check.py). Stream spans come from the u32 big-endian
+# offset tables, whose entries are relative to $603E4 for both families.
+# (region start, region end exclusive, offset table, stream count, family)
+TERRAIN = [
+    (0x603E4, 0x68352, 0x5F524, 176, 1),
+    (0x68352, 0x96120, 0x5F7E4, 768, 2),
+]
+TERRAIN_BASE = 0x603E4
 # Confirmed pointer tables (#281): 4-byte absolute longs in disasm/regions.csv
 # rows of class `ptr-table` (the 19 song end-pointer prefixes). Each row's
 # long is read from the ROM and its target added to label_addrs, so the
@@ -661,6 +701,147 @@ def main():
                 emit_pieces(kind, s, e,
                             f"end tail verbatim ({e - s} B dead, past $FC end)",
                             verbatim=True)
+    def lzss_groups(s, e, declen):
+        """Parse one $DD5C stream [s, e) into mask groups. Returns a list of
+        (mask_addr, mask, [(kind, addr, ...), ...]) with kind 'lit' (byte)
+        or 'match' (offset, length, raw b1, b2). Asserts the parse produces
+        exactly declen bytes and consumes exactly the record span — the
+        same walk the decoder (tools/extract_text.py dd5c_decompress)
+        performs, so a bad stream fails here instead of emitting garbage."""
+        groups = []
+        i = s + 4
+        out = 0
+        while out < declen:
+            mask_at, mask = i, rom[i]
+            i += 1
+            toks = []
+            for bit in range(8):
+                if out >= declen:
+                    break
+                if mask & (1 << bit):
+                    toks.append(("lit", i, rom[i]))
+                    i += 1
+                    out += 1
+                else:
+                    b1, b2 = rom[i], rom[i + 1]
+                    off = b1 | ((b2 & 0xF0) << 4)
+                    n = (b2 & 0x0F) + 3
+                    toks.append(("match", i, off, n, b1, b2))
+                    i += 2
+                    out += n
+                    assert out <= declen, f"lzss stream ${s:06X}: match overshoots declared length"
+            groups.append((mask_at, mask, toks))
+        assert out == declen, f"lzss stream ${s:06X}: decoded {out} bytes, declared {declen}"
+        assert i == e, f"lzss stream ${s:06X}: parse ended ${i:06X}, span ends ${e:06X}"
+        return groups
+
+    def emit_lzss(table_at, count, base, dend, text_idx, tag):
+        """LZSS graphics streams (#307 phase 2): one label per graphics
+        stream, one dc.b line per token — the mask byte, then each literal
+        (`lit $xx`) and back-reference (`match off $xxx len n`) on its own
+        line, with the u32 LE length prefix as its own line. The `; lzss
+        $addr` comment is the accounting marker: coverage_rop.py /
+        status.py count these bytes as struct, not incbin. Text records
+        stay incbin slices (the text phase's job). Record spans come from
+        the record table and are asserted to tile the family exactly."""
+        recs = []
+        for k in range(count):
+            off = int.from_bytes(rom[table_at + 10 * k: table_at + 10 * k + 4], "big")
+            declen = int.from_bytes(rom[table_at + 10 * k + 4: table_at + 10 * k + 8], "big")
+            typ = int.from_bytes(rom[table_at + 10 * k + 8: table_at + 10 * k + 10], "big")
+            assert typ == 1, f"lzss record {tag}/{k}: type {typ}, not $DD5C"
+            recs.append((off, declen))
+        spans = [(base + recs[k][0],
+                  base + recs[k + 1][0] if k + 1 < count else dend)
+                 for k in range(count)]
+        assert spans[0][0] == base and spans[-1][1] == dend, \
+            f"lzss family {tag} spans do not tile ${base:06X}-${dend:06X}"
+        assert all(spans[k][1] == spans[k + 1][0] for k in range(count - 1)), \
+            f"lzss family {tag} spans are not contiguous"
+        inner = [t for t in label_addrs if base < t < dend]
+        assert not inner, \
+            f"labels inside lzss family {tag}: {[hex(t) for t in inner]}"
+        text_names = {32: "Book of Nexus", 55: "Book of Buc",
+                      59: "title credits", 61: "bestiary"}
+        out.append(f"\t; lzss streams ${tag}: {count} records, data base ${base:06X}, "
+                   f"{count - len(text_idx)} graphics streams structured here"
+                   + (f"; records {', '.join(str(k) for k in text_idx)} are text streams, "
+                      f"left as incbin for the text phase (#307)" if text_idx else ""))
+        if base in label_addrs and base not in labelled:
+            out.append(f"{lab(base)}:")
+            labelled.add(base)
+        for k, (s, e) in enumerate(spans):
+            declen = recs[k][1]
+            if k in text_idx:
+                out.append(f"\t; text stream record {k} (${s:06X}-${e - 1:06X}, "
+                           f"{declen} bytes decompressed: {text_names.get(k, 'text')}) — "
+                           f"incbin, text phase (#307)")
+                emit_bytes(s, e)
+                continue
+            out.append(f"lzss_{tag}_{k:03d}:")
+            vals = ",".join(f"${x:02X}" for x in rom[s:s + 4])
+            assert int.from_bytes(rom[s:s + 4], "little") == declen, \
+                f"lzss stream {tag}/{k}: length prefix != table length"
+            out.append(f"\tdc.b {vals}\t; lzss ${s:06X} len {declen} (u32 LE)")
+            for mask_at, mask, toks in lzss_groups(s, e, declen):
+                out.append(f"\tdc.b ${mask:02X}\t; lzss ${mask_at:06X} mask ${mask:02X} ({len(toks)} tokens)")
+                for tok in toks:
+                    if tok[0] == "lit":
+                        _, at, b = tok
+                        out.append(f"\tdc.b ${b:02X}\t; lzss ${at:06X} lit ${b:02X}")
+                    else:
+                        _, at, off, n, b1, b2 = tok
+                        out.append(f"\tdc.b ${b1:02X},${b2:02X}\t; lzss ${at:06X} match off ${off:03X} len {n}")
+
+    def emit_chunk(table_at, count, base, dend):
+        """Map-chunk streams (#307 phase 3): one label per chunk stream
+        (map_chunk_NNN, record index in the $43850 table), one dc.b line
+        per token — the mask byte, then each literal (`lit $xx`) and
+        back-reference (`match off $xxx len n`) on its own line, with the
+        u32 LE length prefix as its own line. The `; chunk $addr` comment
+        is the accounting marker: coverage_rop.py / status.py count these
+        bytes as struct, not incbin. Record spans come from the record
+        table and are asserted to tile the region exactly."""
+        recs = []
+        for k in range(count):
+            off = int.from_bytes(rom[table_at + 10 * k: table_at + 10 * k + 4], "big")
+            declen = int.from_bytes(rom[table_at + 10 * k + 4: table_at + 10 * k + 8], "big")
+            typ = int.from_bytes(rom[table_at + 10 * k + 8: table_at + 10 * k + 10], "big")
+            assert typ == 1, f"chunk record {k}: type {typ}, not $DD5C"
+            assert declen in (2048, 242), f"chunk record {k}: decompressed length {declen}"
+            recs.append((off, declen))
+        spans = [(base + recs[k][0],
+                  base + recs[k + 1][0] if k + 1 < count else dend)
+                 for k in range(count)]
+        assert spans[0][0] == base and spans[-1][1] == dend, \
+            f"chunk spans do not tile ${base:06X}-${dend:06X}"
+        assert all(spans[k][1] == spans[k + 1][0] for k in range(count - 1)), \
+            "chunk spans are not contiguous"
+        inner = [t for t in label_addrs if base < t < dend]
+        assert not inner, f"labels inside chunk streams: {[hex(t) for t in inner]}"
+        out.append(f"\t; map-chunk streams: {count} records, table ${table_at:06X}, "
+                   f"data base ${base:06X} (#307 phase 3; docs/maps.md)")
+        if base in label_addrs and base not in labelled:
+            out.append(f"{lab(base)}:")
+            labelled.add(base)
+        for k, (s, e) in enumerate(spans):
+            declen = recs[k][1]
+            dims = "32x32" if declen == 2048 else "11x11"
+            out.append(f"map_chunk_{k:03d}:")
+            vals = ",".join(f"${x:02X}" for x in rom[s:s + 4])
+            assert int.from_bytes(rom[s:s + 4], "little") == declen, \
+                f"chunk stream {k}: length prefix != table length"
+            out.append(f"\tdc.b {vals}\t; chunk ${s:06X} len {declen} (u32 LE) {dims} tiles")
+            for mask_at, mask, toks in lzss_groups(s, e, declen):
+                out.append(f"\tdc.b ${mask:02X}\t; chunk ${mask_at:06X} mask ${mask:02X} ({len(toks)} tokens)")
+                for tok in toks:
+                    if tok[0] == "lit":
+                        _, at, b = tok
+                        out.append(f"\tdc.b ${b:02X}\t; chunk ${at:06X} lit ${b:02X}")
+                    else:
+                        _, at, off, n, b1, b2 = tok
+                        out.append(f"\tdc.b ${b1:02X},${b2:02X}\t; chunk ${at:06X} match off ${off:03X} len {n}")
+
 
     def emit_table(ts, te, prefix, wpr):
         """Structured table: one labelled record per wpr words. Lines are dc.w, or dc.b for
@@ -710,6 +891,42 @@ def main():
                     addr += 2
             flush()
             vals = []
+
+    def emit_terrain(ts, te, table_at, count, fam):
+        """Terrain streams (#307): one labelled stream per offset-table entry,
+        one dc.b line per record (opcode byte + its hi-nibble payload bytes),
+        then the $00 terminator. The `; terrain $addr` comment is the accounting
+        marker: coverage_rop.py / status.py count these bytes as struct, not
+        incbin. The parse is asserted to tile the region exactly."""
+        offs = [int.from_bytes(rom[table_at + 4 * k: table_at + 4 * k + 4], "big") for k in range(count)]
+        spans = [(TERRAIN_BASE + offs[k], TERRAIN_BASE + offs[k + 1] if k + 1 < count else te) for k in range(count)]
+        assert spans[0][0] == ts and spans[-1][1] == te, \
+            f"terrain family {fam} spans do not tile ${ts:06X}-${te:06X}"
+        assert all(spans[k][1] == spans[k + 1][0] for k in range(count - 1)), \
+            f"terrain family {fam} spans are not contiguous"
+        starts = {s for s, _ in spans}
+        inner = [t for t in label_addrs if ts < t < te]
+        assert all(t in starts for t in inner), \
+            f"labels inside terrain streams: {[hex(t) for t in inner]}"
+        out.append(f"\t; terrain streams family {fam}: {count} streams ${ts:06X}-${te - 1:06X},"
+                   f" offset table ${table_at:06X} (#307; docs/terrain-stream-decoding.md)")
+        for k, (s, e) in enumerate(spans):
+            if s in label_addrs and s not in labelled:
+                out.append(f"{lab(s)}:")
+                labelled.add(s)
+            out.append(f"terrain_stream{fam}_{k:03d}:")
+            i = s
+            while True:
+                b = rom[i]
+                if b == 0:
+                    out.append(f"\tdc.b $00\t; terrain ${i:06X} terminator")
+                    i += 1
+                    break
+                hi, lo = b >> 4, b & 0xF
+                vals = ",".join(f"${x:02X}" for x in rom[i:i + 1 + hi])
+                out.append(f"\tdc.b {vals}\t; terrain ${i:06X} op ${b:02X} payload {hi} lo {lo}")
+                i += 1 + hi
+            assert i == e, f"terrain stream {fam}/{k} parse ended ${i:06X}, span ends ${e:06X}"
 
     def emit_raw(ts, te, prefix, note):
         """Raw byte blob (words_per_record 0): dc.b lines, cut at code labels; one name label at ts."""
@@ -795,6 +1012,33 @@ def main():
             out.append(f"\tdc.w HEADER_SUM\t; ${HDR_SUM:06X}")
             emit_data(HDR_SUM + 2, b)
             return
+        for table_at, count, base, dend, text_idx, tag in LZSS:
+            if a < dend and b > base:
+                if a < base:
+                    emit_data(a, base)
+                assert a <= base and dend <= b, f"lzss family {tag} straddles a data piece"
+                emit_lzss(table_at, count, base, dend, text_idx, tag)
+                if dend < b:
+                    emit_data(dend, b)
+                return
+        table_at, count, base, dend = CHUNK
+        if a < dend and b > base:
+            if a < base:
+                emit_data(a, base)
+            assert a <= base and dend <= b, "chunk streams straddle a data piece"
+            emit_chunk(table_at, count, base, dend)
+            if dend < b:
+                emit_data(dend, b)
+            return
+        for ts, te, table_at, count, fam in TERRAIN:
+            if a < te and b > ts:
+                if a < ts:
+                    emit_data(a, ts)
+                assert a <= ts and te <= b, f"terrain family {fam} straddles a data piece"
+                emit_terrain(ts, te, table_at, count, fam)
+                if te < b:
+                    emit_data(te, b)
+                return
         for ts, te, prefix, wpr, note in tables:
             if a < te and b > ts:
                 if a < ts:
