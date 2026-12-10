@@ -17,6 +17,7 @@ from pathlib import Path
 ROM_SIZE = 1048576
 INC = re.compile(r'incbin\s+"rop-original\.gen",\s*(\$[0-9A-Fa-f]+|\d+),\s*(\$[0-9A-Fa-f]+|\d+)')
 DCB = re.compile(r'dcb\.b\s+(\$[0-9A-Fa-f]+|\d+),\s*\$FF\s*;')  # all-$FF padding (#13)
+SNG = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*song\s+\$([0-9A-Fa-f]+)\b')  # structured song record (#307)
 CHK = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*chunk\s+\$([0-9A-Fa-f]+)\b')  # structured map-chunk record (#307)
 TBL = re.compile(r'^\tdc\.([wb])\s+(\S.*?)\s*;\s*table\s+\$([0-9A-Fa-f]+)\s*$')
 LZS = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*lzss\s+\$([0-9A-Fa-f]+)\b')  # structured LZSS record (#307)
@@ -56,6 +57,7 @@ def measure():
         m = INC.search(l)
         d = DCB.search(l)
         t = TBL.match(l)
+        sg = SNG.match(l)
         ck = CHK.match(l)
         lz = LZS.match(l)
         tr = TER.match(l)
@@ -70,6 +72,8 @@ def measure():
             incbin += 4
         elif t:  # structured table record (#14)
             incbin += (2 if t.group(1) == 'w' else 1) * len(re.findall(r'\$[0-9A-Fa-f]+', t.group(2)))
+        elif sg:  # structured song record (#307): structured data, not incbin
+            struct += len(re.findall(r'\$[0-9A-Fa-f]+', sg.group(1)))
         elif ck:  # structured map-chunk record (#307): structured data, not incbin
             struct += len(re.findall(r'\$[0-9A-Fa-f]+', ck.group(1)))
         elif lz:  # structured LZSS record (#307): structured data, not incbin
