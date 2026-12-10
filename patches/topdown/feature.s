@@ -339,9 +339,10 @@ TA_VMAX		equ 16
 TA_CMTP		equ 16		; progress (1/256 cell) the step goes to the game
 TA_TURN		equ 3		; frames a new facing is held before a step
 	ifd	ORIGV
-TA_N		equ 508		; ORIGV: the room bank's 64-272, 401-661, 790-827
-TA_PT		equ $C000	; (662-789: Plane A's table, the island; rec 6 = the
-				; frame on Plane B, records 16-17 = pad, gauges stay)
+TA_N		equ 508		; ORIGV: the room bank's 64-272 and 401-827 bar TA_PT's
+TA_PT		equ $C000	; (662-789: Plane B's table, the island; rec 6 = the
+				; frame, copied into the window; records 16-17 =
+				; pad, gauges stay)
 	else
 TA_PT		equ 0
 TA_N		equ 1182	; tile slots (42 x 28 = 1176 cells: never short): bank 64-272, 401-827, rec 6's 436-873,
@@ -350,8 +351,8 @@ TA_N		equ 1182	; tile slots (42 x 28 = 1176 cells: never short): bank 64-272, 40
 	endif
 TA_HUD		equ $7F0000	; their copy (restored on leaving)
 	ifd	ORIGV
-TA_OXC		equ 148		; the leader's place on screen (ORIGV: the
-TA_OYC		equ 98		; island in the frame's hole)
+TA_OXC		equ 144		; the camera cell's place on screen (ORIGV:
+TA_OYC		equ 103		; the island in the frame's hole)
 	else
 TA_OXC		equ 148
 TA_OYC		equ 98
@@ -361,6 +362,11 @@ TA_SH		equ DECBUF+7552	; 2048 words: plane cell -> slot + 1, $FFFF blank
 TA_ID		equ TA_SH+4096	; TA_N longs: slot -> tile id, -1 free
 TA_NX		equ TA_ID+4*TA_N	; next slot + 1 in the bucket
 TA_RC		equ TA_NX+2*TA_N	; cells of the loaded window using the slot
+	ifd	ORIGV
+KDIRT		equ TA_RC+2*TA_N	; 32 x 8 B: plane cells to compose again
+KP1		equ 160		; marked tiles: the walk at half its pace,
+KP2		equ 320		; a quarter
+	endif
 ATL		equ $210000	; tools/ow_atlas.py
 FIGIMG		equ $6A0000	; tools/ow_atlas.py FIG
 	endif
@@ -1253,7 +1259,7 @@ td_vint:
 	move.w	#$8134,VDP_CTRL
 tdv_nd:
 	ifd	KPROF			; debug (KIT): the interrupted PC
-	move.l	6(a7),($FF8620).l
+	move.l	6(a7),($FF7EC0).l
 	endif
 	ifd	HELDPC			; debug: where VBlank found the main
 	move.l	6(a7),($FF7EC0).l	; thread (tools/md_held.py)
@@ -2681,6 +2687,9 @@ td_sprites:
 	addq.w	#8,d3
 	movea.w	#$0500,a3
 .ik:
+	ifd	ORIGV
+	ori.w	#$8000,d4		; (ORIGV: over the island's tiles)
+	endif
 	ifd	SIZE2M
 	cmpi.b	#2,d1			; occlusion overlay: only wholly inside
 	bne.s	.ik2			; the hole (it is terrain)
@@ -3277,6 +3286,10 @@ td_winfix:
 .rd:	move.w	VDP_DATA,(a2)+
 	dbra	d1,.rd
 	move.w	(a7)+,sr
+	ifd	ORIGV
+	bsr.w	ti_erow			; (ORIGV: the frame's words, TD_EROW)
+	lea	TD_EROW,a0
+	endif
 	lea	TD_WROW,a2
 	moveq	#0,d4			; column 0..39
 	move.w	FONTBLK,d3		; the word most cells hold: nothing to do
@@ -3284,6 +3297,29 @@ td_winfix:
 	bcs.s	.col
 	ori.w	#$8000,d3
 .col:	move.w	(a2)+,d0
+	ifd	ORIGV
+	lea	TD_EROW,a0
+	move.w	d4,d1			; (ORIGV: the frame's word there:
+	add.w	d1,d1			; nothing to do; a room-bitmap word
+	cmp.w	(a0,d1.w),d0		; gets it)
+	beq.w	.nx
+	cmpi.w	#$5A71,TA_ON
+	bne.s	.c0
+	move.w	d0,d1
+	andi.w	#$F800,d1
+	bne.s	.c0
+	move.w	d0,d1
+	sub.w	BANKBASE,d1
+	cmpi.w	#36,d1			; (bar the portrait's)
+	bcs.s	.c0
+	cmpi.w	#828,d1
+	bcc.s	.c0
+	move.w	d4,d1
+	add.w	d1,d1
+	move.w	(a0,d1.w),d1
+	bra.w	.fix
+.c0:
+	endif
 	cmp.w	d3,d0
 	beq.w	.nx
 	move.w	d0,d1
@@ -3746,36 +3782,29 @@ td_ilayers:
 	move.w	#$9180,VDP_CTRL		; screen, picture on Plane B
 	move.w	#$9200,VDP_CTRL
 	ifd	ORIGV
-	move.w	#$8200,VDP_CTRL		; ORIGV: the island on Plane A at TA_PT,
-	cmpi.w	#$5A71,TA_ON		; the game's frame stays on Plane B
+	cmpi.w	#$5A71,TA_ON		; ORIGV: the island on Plane B at TA_PT
+	bne.s	.na			; (priority tiles, over the frame the
+	move.w	#$8400+TA_PT/$2000,VDP_CTRL ; window copies), the game's
+	tst.w	$FF00AC			; sprites over it with no menu and no
+	bne.s	.na			; upper text up (td_gsp)
+	tst.w	TD_UPTXT
 	bne.s	.na
-	move.w	#$8200+TA_PT/$400,VDP_CTRL
+	move.w	#1,TD_GSPON
 .na:
 	endif
 	rts
 
 td_iso_scroll:
-	moveq	#0,d1			; ORIGV: Plane B (the frame) still
 	move.l	#$40000010,VDP_CTRL	; VSRAM 0: A, B
 	move.w	TD_IGY,d0
 	subq.w	#6,d0			; global row 6 = plane line 0
 	move.w	d0,VDP_DATA
-	ifd	ORIGV
-	cmpi.w	#$5A71,TA_ON
-	beq.s	.b1
-	endif
-	move.w	d0,d1
-.b1:	move.w	d1,VDP_DATA
+	move.w	d0,VDP_DATA
 	move.l	#$60000000,VDP_CTRL	; H-scroll $2000: A, B
 	move.w	TD_IGX,d0
 	neg.w	d0
 	move.w	d0,VDP_DATA
-	ifd	ORIGV
-	cmpi.w	#$5A71,TA_ON
-	beq.s	.b2
-	endif
-	move.w	d0,d1
-.b2:	move.w	d1,VDP_DATA
+	move.w	d0,VDP_DATA
 	rts
 
 ; td_iso_pcheck -> d0 != 0 if the plane no longer holds our picture
@@ -3858,7 +3887,20 @@ td_iso_cam:
 	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON		; pre-drawn view: rubber band
 	bne.s	.nr
+	ifd	ORIGV
+	move.w	TD_CGX,d0		; (ORIGV: a glide to the game's window,
+	move.w	d0,d1			; the island in the frame's hole)
+	move.w	TD_CFX,d5
+	lea	TD_CMX,a0
+	bsr.w	.ax
+	move.w	TD_CGY,d0
+	move.w	d0,d1
+	move.w	TD_CFY,d5
+	lea	TD_CMY,a0
+	bsr.w	.ax
+	else
 	bsr.w	ta_rub
+	endif
 	bra.s	.xy
 .nr:
 	endif
@@ -6148,8 +6190,19 @@ td_iso_winfix:
 	move.w	(a3)+,d3		; one compare; per-cell table walks
 	cmp.w	d3,d0			; made the scan 6-9 frames, #289)
 	beq.s	.nx
-	bsr.s	ti_blankish
+	bsr.w	ti_blankish
+	ifd	ORIGV
+	beq.s	.wr
+	tst.w	d0			; (ORIGV: the game's own words over
+	bmi.s	.nx			; the island: priority)
+	cmpi.w	#$5A71,TA_ON
 	bne.s	.nx
+	move.w	d0,d3
+	ori.w	#$8000,d3
+.wr:
+	else
+	bne.s	.nx
+	endif
 	move.w	d4,d0
 	add.w	d0,d0
 	add.w	d5,d0
@@ -6163,7 +6216,7 @@ td_iso_winfix:
 	bcs.s	.col
 .nr:	addq.w	#1,d6
 	cmpi.w	#28,d6
-	bcs.s	.row
+	bcs.w	.row
 	clr.w	TD_INWF
 	movem.l	(a7)+,d2-d6/a2-a3
 	rts
@@ -6178,6 +6231,21 @@ ti_blankish:	; d0 = window word -> Z set if it is ours to (re)write
 	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON		; pre-drawn: nothing of the game's own
 	bne.s	.nt			; picture stays in the window, only
+	ifd	ORIGV
+	move.w	d0,d1			; (ORIGV: ours are the room bitmap's
+	andi.w	#$7FF,d1		; words bar the portrait's 36, the
+	beq.w	.y			; frame's (rec 6) and tile 0; the
+	cmpi.w	#436,d1			; game's text, portrait and HUD stay)
+	bcs.s	.kn
+	cmpi.w	#874,d1
+	bcs.w	.y
+	sub.w	TD_BASE,d1
+	cmpi.w	#36,d1
+	bcs.s	.kn
+	cmpi.w	#828,d1
+	bcs.w	.y
+	bra.s	.kn
+	endif
 	move.w	d0,d1			; text (the font) and the portrait
 	andi.w	#$7FF,d1		; (874-909)
 	sub.w	FONTBLK,d1
@@ -6259,6 +6327,22 @@ ti_erow:	; d6 = window row -> TD_EROW = its 40 frame words (ti_frameword's
 	; for every column; all transparent while the frame comes off)
 	movem.l	d1-d3/a0-a1,-(a7)
 	lea	TD_EROW,a1
+	ifd	ORIGV
+	cmpi.w	#$5A71,TA_ON		; ORIGV: the game's own frame, its
+	bne.s	.nf			; table at $0000 (Plane B's off it)
+	move.w	d6,d0
+	lsl.w	#7,d0
+	bsr.w	td_vcmd
+	moveq	#40-1,d1
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	move.l	d0,VDP_CTRL
+.fr:	move.w	VDP_DATA,(a1)+
+	dbra	d1,.fr
+	move.w	(a7)+,sr
+	bra.w	.o
+.nf:
+	endif
 	move.w	TD_BASE,d0		; parchment
 	add.w	#256+$2000,d0
 	tst.w	TD_UNFR
@@ -6902,6 +6986,19 @@ ta_ctl:
 .sp:	divu.w	TD_PERIOD,d6
 	addq.w	#1,d6
 .sp1:
+	ifd	ORIGV
+	move.w	KV+120,d1		; (ORIGV: the island's tiles still to
+	cmpi.w	#KP1,d1			; compose: KP1 or more, half the pace,
+	bcs.s	.pc1			; KP2 or more, a quarter: the walk keeps
+	lsr.w	#1,d6			; to the composer's, as the original's
+	cmpi.w	#KP2,d1			; kept to its render)
+	bcs.s	.pc1
+	lsr.w	#1,d6
+.pc1:	tst.w	d6
+	bne.s	.pc2
+	moveq	#1,d6
+.pc2:
+	endif
 	clr.w	TA_MOV
 	tst.w	d2			; moving along x: y back to 0 first
 	beq.s	.ny
@@ -7866,7 +7963,7 @@ ta_out:	; the pre-drawn view off: records 16-17 and 6 back
 	clr.w	TD_VALID		; plane come back (td_iso_load)
 	clr.w	TD_TILES
 	ifd	ORIGV
-	move.w	#$8200,VDP_CTRL		; (Plane A: the game's table again)
+	move.w	#$8400,VDP_CTRL		; (Plane B: the game's table again)
 	else
 	move.w	#TA_HUD>>19,d0		; records 16-17 back from their copy
 	move.w	d0,TA_B7
@@ -8955,6 +9052,9 @@ ta_put:	; (ta_fill, saved d2-d3/a2) d0 = slot + 1, $FFFF blank -> cell
 	subq.w	#1,d0
 	bsr.w	ta_vt
 	move.w	d0,d1
+	ifd	ORIGV
+	ori.w	#$8000,d1		; (over the window's frame)
+	endif
 .w:	move.w	d2,d0
 	move.w	sr,-(a7)
 	move.w	#$2700,sr
@@ -8982,13 +9082,17 @@ ta_fillsl:	; the cell (d5, d4) <- slot d0 - 1 (0: blank), as ta_fill
 ta_vt:	; d0 = slot -> d0 = its VRAM tile: bank 64-272 (0-63: the game
 	; writes its message there), 401-827, rec 6's 436-873
 	ifd	ORIGV
-	cmpi.w	#209,d0
-	bcs.s	.ob
-	add.w	#192,d0
-	cmpi.w	#662,d0
+	cmpi.w	#209,d0			; (ORIGV: 401-827 bar the island's
+	bcs.s	.ob			; table, 128 tiles at TA_PT: bank
+	add.w	#192,d0			; 662-789 with the bank at 874, 626-753
+	move.w	d1,-(a7)		; at 910)
+	move.w	#TA_PT/32,d1
+	sub.w	TD_BASE,d1
+	cmp.w	d1,d0
 	bcs.s	.oc
 	add.w	#128,d0
-.oc:	sub.w	#64,d0
+.oc:	move.w	(a7)+,d1
+	sub.w	#64,d0
 .ob:	add.w	#64,d0
 	add.w	TD_BASE,d0
 	rts
@@ -9616,6 +9720,7 @@ kc_begin:	; kc_strip's set-up (keeps all)
 	move.w	FRAME,KV+58
 	endif
 	movem.w	d4-d7,KV		; C0, R0, NH, NW
+
 	move.w	d6,d0
 	mulu.w	d7,d0
 	lsl.w	#3,d0
@@ -10131,6 +10236,10 @@ kc_layer:	; d0 = 4 stream + 2 d3, d1 = level (as kc_lay1)
 
 kc_lay1:	; a1 = a piece's record (r0, nr, c0, nc, grid), d1 = level: its
 	; tiles that fall in the strip, onto KB (keeps d2-d7, a0, a4-a6)
+	ifd	ORIGV
+	tst.w	KV+96			; (kc_isl: marks; 4 / 5 drawn at once)
+	bne.w	kc_lbox
+	endif
 	move.w	KV+34,d0
 	sub.w	d1,d0			; Rp: KB row of piece row 0
 	tst.w	KV+80
@@ -10588,28 +10697,17 @@ kc_ahead:	; (kc_vb: KV+74 = 2, until line KV_VL)
 .dr:	lea	RR_ON,a0
 	moveq	#KRW-1,d3
 	bsr.w	kc_unpin
+.d2:
 	ifd	ORIGV
-	bsr.w	kc_isl			; the island moved: its rows again
-	move.w	KV+88,d5		; first (within the window)
-	cmp.w	TA_T,d5
-	bge.s	.rf1
-	move.w	TA_T,d5
-.rf1:	move.w	TA_T,d0
-	add.w	#TA_H,d0
-	cmp.w	KV+90,d0
-	bge.s	.rf2
-	move.w	d0,KV+90
-.rf2:	move.w	d5,KV+88
-	cmp.w	KV+90,d5
-	bge.s	.d2
-	cmpi.w	#3,KV+68		; that row in the making?
-	bne.s	.rf3
-	cmp.w	KV+2,d5
+	bsr.w	kc_isl			; the island moved: its edges again
+	cmpi.w	#3,KV+68		; (a run in the making)
 	beq.s	.rf4
-.rf3:	move.w	TA_L,d4
-	subq.w	#1,d4
-	moveq	#1,d6
-	moveq	#KRW,d7
+.rf0:	movem.l	d4-d7,-(a7)
+	bsr.w	kc_drun			; the next run of cells to redo, if any
+	beq.s	.rg
+	movem.l	(a7)+,d4-d7
+	bra.s	.d2b
+.rg:	lea	16(a7),a7
 	bsr.w	kc_begin
 	move.w	#3,KV+68
 .rf4:	move.w	KV+74,d0
@@ -10618,10 +10716,14 @@ kc_ahead:	; (kc_vb: KV+74 = 2, until line KV_VL)
 	beq.w	.x
 	bsr.w	kc_refput
 	clr.w	KV+68
-	addq.w	#1,KV+88
-	bra.w	.x
+	ifd	KRUN
+	addq.w	#1,KV+114		; (runs made, their cells)
+	move.w	KV+6,d0
+	add.w	d0,KV+116
 	endif
-.d2:	move.w	KV+68,d0		; a strip in the making: still wanted?
+	bra.s	.rf0			; (the next, while time is left)
+	endif
+.d2b:	move.w	KV+68,d0		; a strip in the making: still wanted?
 	beq.w	.new
 	cmpi.w	#1,d0
 	bne.w	.jc
@@ -10701,19 +10803,21 @@ kc_rts:	rts
 ; world (hardware scroll); when the game's window steps, the window's
 ; rows are composed again (kc_ahead, a row at a time in spare time).
 ;=======================================================================
-kc_isl:	; the game's window moved? -> the island anew: the rows again
-	; from the top, strips made for the old one dropped
-	move.w	$FF0E8E,d0
-	subq.w	#5,d0
-	move.w	$FF0E90,d1
-	subq.w	#5,d1
-	cmp.w	KV+84,d0
+kc_isl:	; the game's window moved? -> the island anew: the cells that
+	; came drawn onto the plane's tiles at once, over or under what is
+	; there (kc_tinc; the front ones over, the back ones under), those
+	; and the ones that left marked for the exact pass (KDIRT, kc_drun);
+	; more than 3 cells at once: all marked
+	movem.l	d0-d7/a0-a1,-(a7)
+	move.w	$FF0E8E,d2
+	subq.w	#5,d2
+	move.w	$FF0E90,d3
+	subq.w	#5,d3
+	cmp.w	KV+84,d2
 	bne.s	.n
-	cmp.w	KV+86,d1
-	beq.s	.o
-.n:	move.w	d0,KV+84
-	move.w	d1,KV+86
-	clr.w	KV+68
+	cmp.w	KV+86,d3
+	beq.w	.o
+.n:	clr.w	KV+68
 	tst.w	RR_ON
 	beq.s	.r
 	lea	RR_ON,a0
@@ -10724,25 +10828,432 @@ kc_isl:	; the game's window moved? -> the island anew: the rows again
 	lea	RC_ON,a0
 	moveq	#30-1,d3
 	bsr.w	kc_unpin
-.c:	move.w	TA_T,d0
-	move.w	d0,KV+88
-	add.w	#TA_H,d0
-	move.w	d0,KV+90
+.c:	move.w	$FF0E8E,d2		; (d3 went to kc_unpin)
+	subq.w	#5,d2
+	move.w	$FF0E90,d3
+	subq.w	#5,d3
+	movea.l	GRIDPTR,a0
+	move.w	d2,d4			; dx, dy (the overworld: the short way)
+	sub.w	KV+84,d4
+	move.w	(a0),d1
+	bsr.w	kc_short
+	move.w	d4,d6
+	move.w	d3,d4
+	sub.w	KV+86,d4
+	move.w	2(a0),d1
+	bsr.w	kc_short
+	move.w	d4,d7
+	move.w	KV+84,d4		; old corner
+	move.w	KV+86,d5
+	move.w	d2,KV+84
+	move.w	d3,KV+86
+	move.w	d6,d0			; more than 3 cells: all marked
+	addq.w	#3,d0
+	cmpi.w	#6,d0
+	bhi.w	.all
+	move.w	d7,d0
+	addq.w	#3,d0
+	cmpi.w	#6,d0
+	bhi.w	.all
+	bsr.w	kc_bset
+	ifd	KIT1M
+	tst.w	KV+82
+	beq.s	.gz
+	bsr.w	kc_gzw
+.gz:
+	endif
+	move.w	d6,d0			; a: the last (max(0, dx) + 9) to the
+	bpl.s	.u0			; first (min(0, dx)): the back cells
+	moveq	#0,d0			; that came, under (back to front)
+.u0:	add.w	#9,d0
+.ua:	move.w	d7,d1
+	bpl.s	.u1
+	moveq	#0,d1
+.u1:	add.w	#9,d1
+.ub:	bsr.w	kc_cls
+	cmpi.w	#5,d2
+	bne.s	.un
+	bsr.w	kc_cbox
+.un:	subq.w	#1,d1
+	move.w	d7,d2
+	bmi.s	.u2
+	moveq	#0,d2
+.u2:	cmp.w	d2,d1
+	bge.s	.ub
+	subq.w	#1,d0
+	move.w	d6,d2
+	bmi.s	.u3
+	moveq	#0,d2
+.u3:	cmp.w	d2,d0
+	bge.s	.ua
+	move.w	d6,d0			; then front to back the others: the
+	bmi.s	.ax			; front cells that came over, the ones
+	moveq	#0,d0			; that left marked
+.ax:	move.w	d7,d1
+	bmi.s	.by
+	moveq	#0,d1
+.by:	bsr.w	kc_cls
+	cmpi.w	#5,d2
+	beq.s	.nb
+	tst.w	d2
+	beq.s	.nb
+	bsr.w	kc_cbox
+.nb:	addq.w	#1,d1
+	move.w	d7,d2
+	bpl.s	.b2
+	moveq	#0,d2
+.b2:	add.w	#9,d2
+	cmp.w	d2,d1
+	ble.s	.by
+	addq.w	#1,d0
+	move.w	d6,d2
+	bpl.s	.a2
+	moveq	#0,d2
+.a2:	add.w	#9,d2
+	cmp.w	d2,d0
+	ble.s	.ax
+	bra.s	.o
+.all:	lea	KDIRT,a0		; everything
+	moveq	#64-1,d0
+.f:	move.l	#-1,(a0)+
+	dbra	d0,.f
+	move.l	#-1,KV+92
+	move.w	#TA_H*TA_W,KV+120
+.o:	movem.l	(a7)+,d0-d7/a0-a1
+	rts
+
+kc_cls:	; (kc_isl) a = d0, b = d1 from the old corner, dx d6, dy d7 -> d2:
+	; 0 no change, 1 left, 4 came in front, 5 came at the back
+	moveq	#0,d2			; in the old square
+	cmpi.w	#9,d0
+	bhi.s	.o1
+	cmpi.w	#9,d1
+	bhi.s	.o1
+	moveq	#1,d2
+.o1:	move.w	d0,-(a7)		; in the new one
+	sub.w	d6,d0
+	cmpi.w	#9,d0
+	bhi.s	.n0
+	move.w	d1,d0
+	sub.w	d7,d0
+	cmpi.w	#9,d0
+	bhi.s	.n0
+	move.w	(a7)+,d0
+	tst.w	d2
+	bne.s	.both
+	moveq	#4,d2			; came: in front past the last x (or,
+	tst.w	d0			; in the x range, past the last y)
+	bmi.s	.bk
+	cmpi.w	#9,d0
+	bgt.s	.x
+	tst.w	d1
+	bpl.s	.x
+.bk:	moveq	#5,d2
+	rts
+.both:	moveq	#0,d2
+.x:	rts
+.n0:	move.w	(a7)+,d0
+	rts
+
+kc_cbox:	; (kc_isl) cell a d0, b d1 from the old corner (d4, d5), mode d2
+	movem.l	d0-d3,-(a7)
+	move.w	d2,KV+96
+	move.w	d4,d2
+	add.w	d0,d2
+	move.w	d5,d3
+	add.w	d1,d3
+	bsr.w	kc_box
+	movem.l	(a7)+,d0-d3
+	rts
+
+kc_short:	; d4 = a difference, d1 = the map's size -> the short way in
+	; the overworld (LOC $FFFF)
+	cmpi.w	#$FFFF,LOC
+	bne.s	.o
+	move.w	d1,d0
+	lsr.w	#1,d0
+	cmp.w	d0,d4
+	ble.s	.a
+	sub.w	d1,d4
+.a:	neg.w	d0
+	cmp.w	d0,d4
+	bge.s	.o
+	add.w	d1,d4
 .o:	rts
 
+kc_bset:	; kc_box's set-up: the map known (kc_begin with C0 = R0 = 0)
+	movem.l	d4-d7,-(a7)
+	moveq	#0,d4
+	moveq	#0,d5
+	moveq	#1,d6
+	moveq	#1,d7
+	bsr.w	kc_begin
+	movem.l	(a7)+,d4-d7
+	clr.w	KV+68
+	rts
+
 kc_isl0:	; a whole new window: the island as it is, nothing to redo
+	movem.l	d0/a0,-(a7)
 	move.w	$FF0E8E,d0
 	subq.w	#5,d0
 	move.w	d0,KV+84
 	move.w	$FF0E90,d0
 	subq.w	#5,d0
 	move.w	d0,KV+86
-	clr.w	KV+88
-	clr.w	KV+90
+	bsr.w	kc_drst
+	movem.l	(a7)+,d0/a0
 	rts
 
-kc_refput:	; the island row made (from kc_ahead): onto the plane where
-	; the window holds it, each cell's old slot let go first
+kc_box:	; cell (d2, d3), KV+96 its mode: 1 the tiles its layers draw marked
+	; (KDIRT, KV+92), 4 / 5 drawn at once too (kc_tinc)
+	movem.l	d0-d7/a0-a6,-(a7)
+	lea	KITA,a6
+	bsr.w	kc_cell
+	clr.w	KV+96
+	movem.l	(a7)+,d0-d7/a0-a6
+	rts
+
+kc_lbox:	; kc_lay1 in mark mode: the piece's drawn tiles (a1, level d1)
+	; (keeps d2-d7, a0, a4-a6)
+	movem.l	d2-d7/a0/a2-a3,-(a7)
+	move.w	KV+34,d2
+	sub.w	d1,d2			; Rp
+	moveq	#0,d0
+	move.b	(a1),d0
+	add.w	d0,d2			; row of the grid's first
+	moveq	#0,d4
+	move.b	1(a1),d4		; nr
+	moveq	#0,d3
+	move.b	2(a1),d3
+	add.w	KV+36,d3		; column of its first
+	moveq	#0,d5
+	move.b	3(a1),d5		; nc
+	lea	4(a1),a3
+	subq.w	#1,d4
+	bmi.s	.o
+.r:	move.w	d3,d1			; the columns
+	move.w	d5,d6
+	subq.w	#1,d6
+	bmi.s	.nr
+.c:	move.w	(a3)+,d0
+	beq.s	.nc
+	bsr.s	kc_tinc
+.nc:	addq.w	#1,d1
+	dbra	d6,.c
+.nr:	addq.w	#1,d2
+	dbra	d4,.r
+.o:	movem.l	(a7)+,d2-d7/a0/a2-a3
+	rts
+
+kc_tinc:	; tile (row d2, column d1) <- kit id + 1 d0: marked; modes 4 / 5:
+	; drawn now over / under the plane's tile there (in the window)
+	movem.l	d0-d7/a0-a3,-(a7)
+	move.w	d0,d7
+	move.w	d2,d5			; row, column for ta_drop / ta_fill
+	move.w	d1,d4
+	andi.w	#31,d2			; the mark: bit column & 7 of byte
+	move.w	d2,d0			; row * 8 + column / 8 (and the row's
+	move.l	KV+92,d3		; bit in KV+92)
+	bset	d2,d3
+	move.l	d3,KV+92
+	lsl.w	#3,d0
+	andi.w	#63,d1
+	move.w	d1,d3
+	lsr.w	#3,d3
+	add.w	d3,d0
+	lea	KDIRT,a2
+	bset	d1,(a2,d0.w)
+	bne.s	.m1
+	addq.w	#1,KV+120		; (marked tiles)
+.m1:	cmpi.w	#4,KV+96
+	bcs.w	.o
+	move.w	d5,d0			; in the window? (modulo the plane: the
+	sub.w	TA_T,d0			; map's laps are whole planes)
+	andi.w	#31,d0
+	cmpi.w	#TA_H,d0
+	bcc.w	.o
+	move.w	d4,d0
+	sub.w	TA_L,d0
+	andi.w	#63,d0
+	cmpi.w	#TA_W,d0
+	bcc.w	.o
+	lea	KB,a2			; its tile now into KB
+	bsr.w	ta_cell
+	lea	TA_SH,a0
+	move.w	(a0,d0.w),d0
+	beq.s	.z
+	cmpi.w	#$FFFF,d0
+	beq.s	.z
+	subq.w	#1,d0
+	bsr.w	ta_vt
+	lsl.w	#5,d0
+	bsr.w	td_vcmd
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	move.l	d0,VDP_CTRL
+	moveq	#16-1,d1
+.rd:	move.w	VDP_DATA,(a2)+
+	dbra	d1,.rd
+	move.w	(a7)+,sr
+	bra.s	.p
+.z:	moveq	#8-1,d1
+.zl:	clr.l	(a2)+
+	dbra	d1,.zl
+.p:	lea	KB,a2
+	move.w	d7,d0
+	cmpi.w	#5,KV+96
+	beq.s	.u
+	bsr.w	kc_blit			; over
+	bra.s	.h
+.u:	lea	32(a2),a2		; under: the piece on nothing, then
+	moveq	#8-1,d1			; what was there over it
+.uz:	clr.l	(a2)+
+	dbra	d1,.uz
+	lea	-32(a2),a2
+	bsr.w	kc_blit
+	lea	KB,a0
+	moveq	#8-1,d6
+.ul:	move.l	(a0),d0			; d1: the nibbles drawn there
+	move.l	d0,d1
+	lsr.l	#1,d1
+	or.l	d0,d1
+	move.l	d1,d2
+	lsr.l	#2,d2
+	or.l	d2,d1
+	andi.l	#$11111111,d1
+	move.l	d1,d2
+	lsl.l	#4,d2
+	sub.l	d1,d2
+	not.l	d2
+	and.l	32(a0),d2
+	or.l	d2,(a0)+
+	dbra	d6,.ul
+.h:	lea	KB,a0			; its id (as kc_run's)
+	moveq	#0,d0
+	moveq	#0,d2
+	rept	8
+	move.l	(a0)+,d1
+	or.l	d1,d2
+	rol.l	#5,d0
+	add.l	d1,d0
+	endr
+	tst.l	d2
+	bne.s	.hk
+	moveq	#-1,d0
+	bra.s	.hp
+.hk:	bclr	#31,d0
+.hp:	move.l	d0,-(a7)
+	bsr.w	ta_drop
+	move.l	(a7)+,d0
+	move.l	#KB,KV_CUR
+	bsr.w	ta_fill
+.o:	movem.l	(a7)+,d0-d7/a0-a3
+	rts
+
+kc_drun:	; the next run of marked cells in the window -> d4 = C0, d5 =
+	; R0, d6 = 1, d7 = NW, Z set; none: Z clear (marks outside it gone)
+	movem.l	d0-d3/a0,-(a7)
+	tst.l	KV+92
+	beq.s	.none
+	moveq	#0,d3			; window row
+.r:	move.w	TA_T,d5
+	add.w	d3,d5
+	move.w	d5,d1
+	andi.w	#31,d1
+	move.l	KV+92,d0
+	btst	d1,d0
+	beq.s	.nr
+	lsl.w	#3,d1
+	lea	KDIRT,a0
+	adda.w	d1,a0
+	move.w	TA_L,d4			; first marked column
+	moveq	#TA_W-1,d2
+.c:	bsr.w	kc_dtst
+	bne.s	.got
+	addq.w	#1,d4
+	dbra	d2,.c
+	bsr.w	kc_dpop			; none in the window: the row clear
+	clr.l	(a0)+
+	clr.l	(a0)
+	move.w	d5,d1
+	andi.w	#31,d1
+	move.l	KV+92,d0
+	bclr	d1,d0
+	move.l	d0,KV+92
+.nr:	addq.w	#1,d3
+	cmpi.w	#TA_H,d3
+	bcs.s	.r
+	bsr.w	kc_drst			; (marks outside the window: gone)
+.none:	movem.l	(a7)+,d0-d3/a0
+	andi.b	#$FB,ccr
+	rts
+.got:	moveq	#0,d7			; the run: to the last marked cell in
+	moveq	#0,d2			; the window before 4 unmarked ones,
+.g:	move.w	d4,d0			; at most KRW
+	add.w	d2,d0
+	move.w	d0,d1
+	sub.w	TA_L,d1
+	cmpi.w	#TA_W,d1
+	bcc.s	.e
+	exg	d0,d4
+	bsr.w	kc_dtst
+	exg	d0,d4
+	beq.s	.u
+	move.w	d2,d7
+	addq.w	#1,d7
+	bra.s	.v
+.u:	move.w	d2,d0
+	sub.w	d7,d0
+	cmpi.w	#3,d0
+	bcc.s	.e
+.v:	addq.w	#1,d2
+	cmpi.w	#KRW,d2
+	bcs.s	.g
+.e:	moveq	#1,d6
+	movem.l	(a7)+,d0-d3/a0
+	ori.b	#4,ccr
+	rts
+
+kc_dpop:	; the marks of the row at a0 off the count (keeps all)
+	movem.l	d0-d1,-(a7)
+	move.l	(a0),d0
+	bsr.s	.p
+	move.l	4(a0),d0
+	bsr.s	.p
+	movem.l	(a7)+,d0-d1
+	rts
+.p:	tst.l	d0
+	beq.s	.o
+	add.l	d0,d0
+	bcc.s	.p
+	subq.w	#1,KV+120
+	bra.s	.p
+.o:	rts
+
+kc_drst:	; no marks in the window: none at all (KDIRT, KV+92, count)
+	movem.l	d0/a0,-(a7)
+	lea	KDIRT,a0
+	moveq	#64-1,d0
+.c:	clr.l	(a0)+
+	dbra	d0,.c
+	clr.l	KV+92
+	clr.w	KV+120
+	movem.l	(a7)+,d0/a0
+	rts
+
+kc_dtst:	; (kc_drun) column d4 of the row at a0 (KDIRT) -> Z clear:
+	; marked (keeps all but the flags)
+	movem.l	d0-d1,-(a7)
+	move.w	d4,d0
+	andi.w	#63,d0
+	move.w	d0,d1
+	lsr.w	#3,d1
+	btst	d0,(a0,d1.w)
+	movem.l	(a7)+,d0-d1
+	rts
+
+kc_refput:	; the run made (from kc_ahead): onto the plane where the
+	; window holds it, each cell's old slot let go first; its marks off
 	move.w	KV+2,d5
 	move.w	d5,d0
 	sub.w	TA_T,d0
@@ -10751,15 +11262,30 @@ kc_refput:	; the island row made (from kc_ahead): onto the plane where
 	move.w	KV,d4
 	move.l	#KB,KV_CUR
 	moveq	#0,d6
-	moveq	#KRW-1,d3
+	move.w	KV+6,d3
+	subq.w	#1,d3
+	move.w	d5,d0
+	andi.w	#31,d0
+	lsl.w	#3,d0
+	lea	KDIRT,a2
+	adda.w	d0,a2
 .l:	move.w	d4,d0
+	andi.w	#63,d0
+	move.w	d0,d1
+	lsr.w	#3,d1
+	bclr	d0,(a2,d1.w)
+	beq.s	.k
+	subq.w	#1,KV+120
+.k:	move.w	d4,d0
 	sub.w	TA_L,d0
 	cmpi.w	#TA_W,d0
 	bcc.s	.n
 	bsr.w	ta_drop
 	lea	KIDS,a0
 	move.l	(a0,d6.w),d0
+	movem.l	d3/a2,-(a7)
 	bsr.w	ta_fill
+	movem.l	(a7)+,d3/a2
 .n:	addi.l	#32,KV_CUR
 	addq.w	#4,d6
 	addq.w	#1,d4

@@ -167,3 +167,24 @@ Known costs of the 1 MB build:
 - A full refill on area entry takes about 160 frames.
 - The tile merge is lossy.
 - Water does not animate.
+
+## Original look (ORIGV, experimental)
+
+`ROP_DEFINES="KIT1M=1 ORIGV=1" python3 tools/build_rom.py FEATURES=topdown --size 1m`
+
+What it does:
+
+- The composer draws only the game's own window, its 10 x 10 cells from the camera cell's −5 to +4, as an island on Plane B. The table is at `$C000`; the slots use the room bank minus that table, 508 slots.
+- The game's frame is copied from its table at `$0000` into the window. The frame sits behind the island, which is drawn with the priority bit. The HUD, pad, gauges and compass stay as the game draws them.
+- The camera glides to the game's window, so the island sits in the frame's hole.
+- When the game's window steps, the cells that come in are drawn onto the edge at once, over or under the tiles there (`kc_tinc`). The cells that come in and the ones that leave are also marked for an exact pass (`KDIRT`, `kc_drun`).
+- While more than 160 marked tiles wait, the walk runs at half pace. Past 320 it runs at a quarter.
+
+Measured:
+
+| Situation | Result |
+|---|---|
+| Standing, rooms, menus, combat | Matches the original's look |
+| One-cell step | 150-270 tiles change at the edges |
+| Composer while walking | About 2-6 tiles a frame |
+| Walking through towns | Edges lag, walk slows (`docs/questions.md` Q21) |

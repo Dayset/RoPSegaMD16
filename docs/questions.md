@@ -113,3 +113,10 @@ Work continues on the default.
 | gh-8-dispatch-labels-2 | 1 | WIP: dispatch-target pass in gen_src.py (#8), not yet effective |
 | gh-naming-tier1-m8-lead | 1 | names: two routines to tier 1; log M8 lead and #14 status |
 
+
+## Q21 — original-look 1 MB view: what to give up (ORIGV, 2026-12-10)
+- Asked for: the original's diamond view with ragged (patchwork) edges, its compass and HUD, the smooth scrolling, in 1 MB.
+- Built (`ORIGV=1` with `KIT1M=1`): the game's 10 x 10 window composed as an island on Plane B over the game's own frame, the HUD, pad and compass as the game draws them, the camera gliding to the game's window. Standing still and in rooms it matches the original's look.
+- The cost: a one-cell step changes about 150-270 tiles at the island's edges (measured, `tools`-side composition), and the 68000 composer makes about 2-6 of them a frame while walking. The default taken: cells that come are drawn onto the edge at once (over or under), an exact pass follows in spare time, and the walk slows to half / a quarter pace while more than 160 / 320 tiles wait (as the original's walk kept to its render).
+- Left visible: while walking through towns the trailing edge lingers and the leading edge shows stray tiles until the exact pass catches up; the walk is slower there.
+- If the answer is different: (a) clean, fixed frame hole instead of the patchwork (full speed, the edge never moves); (b) keep the full-screen view (`KIT1M=1` alone); (c) a faster composer (block compose, more decoded-tile cache) before shipping ORIGV.
