@@ -2087,15 +2087,7 @@ td_figure:
 	bcc.w	.none
 	mulu.w	#36,d0
 	movea.l	GRIDPTR,a0
-	move.w	$A(a0),d1		; phase 0..3
-	ifd	SIZE8M
-	cmpi.w	#$5A71,TA_ON		; pre-drawn view: the others hold the
-	bne.s	.ph1			; first frame of their pose (fountains
-	bsr.w	ta_isldr		; and fires too, #308) but walk while
-	beq.s	.ph1			; they slide between cells (#345)
-	moveq	#0,d1
-.ph1:
-	endif
+	move.w	$A(a0),d1		; phase 0..3 (all characters, #347)
 	andi.w	#3,d1
 	lsl.w	#3,d1
 	add.w	d1,d0
