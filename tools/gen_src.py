@@ -56,6 +56,30 @@ VEC_PTR = {0x4: 0x200, 0x70: 0x1270, 0x78: 0x1272}  # reset PC; HBlank; VBlank h
 # (move.l (a6,d2.w),-(a7) + rts, no base added), so each entry is emitted as a dc.l label.
 JUMP_TABLE = 0xDF58
 JUMP_TABLE_END = 0xE358  # exclusive
+# Song streams (#307 phase 4): the 19 physical rows of class `snd-songs` /
+# `snd-song-11` in disasm/regions.csv (76,726 B), each starting exactly at a
+# song start. Logical spans (docs/sound.md section 7.1; tools/song_check.py,
+# song 20 from section 7.1) total 79,104 B because they overlap each other
+# and the 4-byte end-pointer prefixes between rows (song 20 at $ED4F4 sits
+# inside song 0's span; song 17's tail runs into the SFX records at $FCAE2,
+# which win that range). Rows are therefore emitted once each, never per
+# logical song: events are parsed with the section 6 grammar from the row's
+# own song, and the final segment a row cuts off (17 of 19 rows; only songs
+# 11 and 20 end on a segment boundary) is a verbatim tail line, documented
+# as truncated by the next region (the next song's ptr prefix, or the SFX
+# records after song 17). (index, start, logical length, ends)
+SONGS = [
+    (0, 0x0ED0E8, 1280, False), (1, 0x0EDDBA, 4608, False),
+    (2, 0x0ED4FE, 2304, False), (3, 0x0EEF8C, 3328, False),
+    (4, 0x0EFBC8, 3072, False), (5, 0x0FA926, 5120, False),
+    (6, 0x0F0C32, 6912, False), (7, 0x0F26CC, 4096, False),
+    (8, 0x0F363E, 256, True), (9, 0x0F36AC, 6912, False),
+    (10, 0x0F5182, 3328, False), (11, 0x00692E, 12800, False),
+    (12, 0x0F5DAE, 2816, False), (13, 0x0F6844, 10240, False),
+    (14, 0x0F900A, 3072, False), (15, 0x0F9B38, 3584, False),
+    (16, 0x0F075E, 1280, True), (17, 0x0FBC7C, 3840, False),
+    (20, 0x0ED4F4, 256, True),
+]
 # Confirmed pointer tables (#281): 4-byte absolute longs in disasm/regions.csv
 # rows of class `ptr-table` (the 19 song end-pointer prefixes). Each row's
 # long is read from the ROM and its target added to label_addrs, so the
@@ -504,6 +528,20 @@ def main():
                 ptr_tables.append((ps, pe))
                 label_addrs.add(t)
 
+    # Physical song rows (#307 phase 4): regions.csv rows of class
+    # `snd-songs` / `snd-song-11`, keyed by start. Each must start at a
+    # song start in SONGS; the rows tile 76,726 B exactly once.
+    song_rows = {}
+    if REGIONS_CSV.exists():
+        with REGIONS_CSV.open(newline="") as fh:
+            for r in csv.DictReader(fh):
+                if r["class"] in ("snd-songs", "snd-song-11"):
+                    song_rows[int(r["start"], 16)] = int(r["end"], 16) + 1
+    assert sorted(song_rows) == sorted(start for _, start, _, _ in SONGS), \
+        "song rows in regions.csv do not match the SONGS starts"
+    assert sum(e - s for s, e in song_rows.items()) == 76726, \
+        "song rows do not total 76,726 bytes"
+
     tables = []
     if TABLES_CSV.exists():
         import csv as _csv
@@ -511,6 +549,118 @@ def main():
             for r in _csv.DictReader(fh):
                 tables.append((int(r["start"], 16), int(r["end"], 16), r["prefix"], int(r["words_per_record"]), r.get("note") or ""))
     tables.sort()
+
+    def song_segments(idx, start, length):
+        """Parse one logical song span into (kind, seg_start, seg_end)
+        segments with the docs/sound.md section 6 grammar (the same walk
+        tools/song_check.py / tools/song_roundtrip.py perform): a leading
+        byte < $80, $8X/$9X 4-byte and $CX 3-byte events, $FC $80 skip to
+        the next 256-byte boundary from the song start (bytes in between
+        never parsed), $FC other = end plus a dead verbatim tail."""
+        end = start + length
+        i = start
+        segs = []
+        if rom[i] < 0x80:
+            segs.append(("lead", i, i + 1))
+            i += 1
+        while i < end:
+            b = rom[i]
+            hi = b & 0xF0
+            if hi in (0x80, 0x90):
+                segs.append(("note", i, i + 4))
+                i += 4
+            elif hi == 0xC0:
+                segs.append(("chan", i, i + 3))
+                i += 3
+            elif b == 0xFC:
+                assert i + 1 < end, f"song {idx}: truncated $FC at ${i:06X}"
+                if rom[i + 1] == 0x80:
+                    rel = i + 2 - start
+                    boundary = min(start + ((rel + 255) // 256) * 256, end)
+                    segs.append(("skip", i, boundary))
+                    i = boundary
+                else:
+                    segs.append(("end", i, i + 2))
+                    if i + 2 < end:
+                        segs.append(("tail", i + 2, end))
+                    i = end
+            else:
+                raise AssertionError(f"song {idx}: invalid event byte ${b:02X} at ${i:06X}")
+        assert i == end, f"song {idx}: parse ended ${i:06X}, span ends ${end:06X}"
+        return segs
+
+    def emit_song_row(idx, start, length, ends, row_end):
+        """One physical song row (#307 phase 4) as labelled source:
+        `snd_song_NN:` (plus the existing L label code refers to), one
+        dc.b line per parsed event, $FC $80 skip / $FC-end tail segments
+        verbatim in <=16-byte lines, every segment cut at label addresses
+        inside it (13 end-pointer targets land mid-note-event in the
+        containing row's parse, 1 inside a skip segment), and the final
+        segment the row cuts off as a verbatim tail line documented as
+        truncated by the next region. The `; song $addr` comment is the
+        accounting marker: coverage_rop.py / status.py count these bytes
+        as struct, not incbin."""
+        out.append(f"\t; song {idx}: logical span ${start:06X}-${start + length - 1:06X} "
+                   f"({length} B, {'ends' if ends else 'loops'}); physical row "
+                   f"${start:06X}-${row_end - 1:06X} ({row_end - start} B) (#307 phase 4; docs/sound.md)")
+        out.append(f"snd_song_{idx:02d}:")
+        if start in label_addrs and start not in labelled:
+            out.append(f"{lab(start)}:")
+            labelled.add(start)
+
+        def emit_pieces(kind, s, e, note, verbatim=False):
+            # Segment piece [s, e) as dc.b lines cut wherever a label
+            # address falls inside, so no label is lost: 13 end-pointer
+            # targets land mid-note-event in the containing row's own
+            # parse, 1 inside a skip segment. Verbatim (skip/tail)
+            # pieces are additionally capped at 16 bytes per line.
+            cuts = sorted(t for t in label_addrs if s < t < e)
+            pos = s
+            first = True
+            while pos < e:
+                nxt = min([e] + [c for c in cuts if c > pos])
+                if verbatim:
+                    nxt = min(nxt, pos + 16)
+                if pos in cuts and pos not in labelled:
+                    out.append(f"{lab(pos)}:")
+                    labelled.add(pos)
+                vals = ",".join(f"${x:02X}" for x in rom[pos:nxt])
+                cont = kind + (" verbatim cont" if verbatim else " cont (label cut)")
+                out.append(f"\tdc.b {vals}\t; song ${pos:06X} {note if first else cont}")
+                first = False
+                pos = nxt
+
+        for kind, s, e in song_segments(idx, start, length):
+            if s >= row_end:
+                break
+            truncated = e > row_end
+            piece_end = min(e, row_end)
+            if s in label_addrs and s not in labelled:
+                out.append(f"{lab(s)}:")
+                labelled.add(s)
+            if truncated:
+                what = {"skip": "$FC $80 skip segment", "tail": "$FC-end dead tail"}[kind]
+                emit_pieces(kind, s, piece_end,
+                            f"truncated {what}: logical segment runs to "
+                            f"${e - 1:06X}, row ends ${row_end - 1:06X} (next region wins)")
+            elif kind == "lead":
+                emit_pieces(kind, s, e, "lead (skipped by song init)")
+            elif kind == "note":
+                emit_pieces(kind, s, e,
+                            f"note ${rom[s]:02X} ch {rom[s] & 0xF} delay ${rom[s + 3]:02X}")
+            elif kind == "chan":
+                emit_pieces(kind, s, e,
+                            f"chan ch {rom[s] & 0xF} param ${rom[s + 1]:02X} delay ${rom[s + 2]:02X}")
+            elif kind == "end":
+                emit_pieces(kind, s, e, f"end $FC ${rom[s + 1]:02X}")
+            elif kind == "skip":
+                emit_pieces(kind, s, e,
+                            f"skip $FC $80 to ${e:06X} ({e - s} B verbatim, never parsed)",
+                            verbatim=True)
+            elif kind == "tail":
+                emit_pieces(kind, s, e,
+                            f"end tail verbatim ({e - s} B dead, past $FC end)",
+                            verbatim=True)
 
     def emit_table(ts, te, prefix, wpr):
         """Structured table: one labelled record per wpr words. Lines are dc.w, or dc.b for
@@ -613,6 +763,16 @@ def main():
             if b > JUMP_TABLE_END:
                 emit_data(JUMP_TABLE_END, b)
             return
+        for idx, sstart, slength, sends in SONGS:
+            row_end = song_rows[sstart]
+            if a < row_end and b > sstart:
+                if a < sstart:
+                    emit_data(a, sstart)
+                assert a <= sstart and row_end <= b, "song row straddles a data piece"
+                emit_song_row(idx, sstart, slength, sends, row_end)
+                if row_end < b:
+                    emit_data(row_end, b)
+                return
         for ps, pe in ptr_tables:
             if a < pe and b > ps:
                 # confirmed pointer table (#281): one 4-byte absolute long

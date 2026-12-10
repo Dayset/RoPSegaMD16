@@ -1218,3 +1218,45 @@ the blob (beyond the two identified above) decode as nonsense
 instructions, and routine boundaries beyond the entry points
 named here are not yet verified. The full listing regenerates
 with `tools/.venv/bin/python tools/disasm_z80.py`.
+
+## Structured source (#307 phase 4)
+
+The song streams are no longer `incbin` slices. `tools/gen_src.py`
+emits the 19 physical rows of class `snd-songs` / `snd-song-11` in
+`disasm/regions.csv` (76,726 B: 18 rows totalling 63,926 B at
+`$ED0E8–$FCAE1`, split by the 4-byte end-pointer prefixes, plus song 11's
+12,800 B at `$00692E`) as labelled source: one `snd_song_NN:` label per
+row (songs 0–17 and 20; 18/19 are no-ops; the code-referenced `L` labels
+are preserved), one `dc.b` line per parsed event — lead byte, `$8X`/`$9X`
+note (4 B), `$CX` channel event (3 B), `$FC` end — with `$FC $80` skip
+segments and `$FC`-end dead tails verbatim in ≤16-byte lines. Every
+segment is cut at label addresses inside it: 13 end-pointer targets land
+mid-note-event in the containing row's own parse and 1 inside a skip
+segment, so those events appear as label-cut pieces.
+Each line carries a `; song $addr` marker, which
+`tools/coverage_rop.py` / `tools/status.py` count as struct bytes
+(76,726 B; incbin dropped by the same amount, so the M8 join is regions
+total == incbin + struct).
+
+Rows are emitted once each, never per logical song: the logical spans
+above total 79,104 B because they overlap each other and the prefixes
+(song 20 at `$ED4F4` sits inside song 0's span and its tail is song 2's
+data; song 17's tail runs into the SFX records at `$FCAE2`, which win
+that range). Every row start is an event boundary in its own song's
+parse, but 17 of 19 row ends are not — they are the next song's
+end-pointer prefix (or, for song 17, the SFX records) cutting a
+`$FC $80` skip segment or `$FC`-end tail mid-stream. Those final partial
+segments are single verbatim `dc.b` lines documented as truncated, not
+parsed and not padded; only song 11 (ends on a skip boundary) and song
+20 (ends at its `$FC` end, 6 B) finish cleanly.
+`tools/song_struct_check.py` re-parses the emitted source and proves it
+tiles the 19 rows, matches the ROM byte for byte, that line boundaries
+match the §6 grammar (verbatim cuts only on the 16-byte grid or at a
+label), that all 37 `L` labels inside the rows survive, and that
+`tools/song_roundtrip.py` still passes over the full logical spans
+(19/19 songs, 19,237 events, byte-identical).
+
+Scope: the SFX families are not part of this phase — `snd-sfx-payload`
+(21,910 B), `snd-sfx-records` (1,364 B) and `snd-sfx-params` (14 B) are
+different data families from the song event streams and belong with a
+later phase.
