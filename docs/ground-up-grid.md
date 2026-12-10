@@ -68,6 +68,20 @@ swamp 79.7%, town 75.1% (tall stacks shift 1 px per level).
 - ROM: Pack B adds about 10 kit tiles (640 B) per animated piece per
   extra frame; Pack A adds every stored tile that holds an animated piece.
 - The art for frames 3+ does not exist: the game has two phases.
+- Done (#330, fire/flags/fountains/waterfalls): a position whose tile differs
+  between the game's two phases gets an id of its own after the shallow
+  tiles (`ow_atlas.fire_ids`; frame 0's pixels, partner = frame 1's tile id
+  in a table at `ATL+754`, first id at `ATL+750`). `ta_shim` swaps the
+  resident slots every 20 frames with the shallow water (20 uploads and up
+  to 240 slots scanned a frame, so a big lake plus fire finishes in
+  ~14 frames); `ta_tget` returns the partner tile while `TA_SW` is 1. World
+  data: 4,204 such tiles (+150 KB), figure images moved to `$6D0000`. Only
+  streams `anim_kind` calls `tile` take phase 1 (`grid_atlas.Grid.cells`).
+  Checked in the emulator at the Fire Mountains (216,84): the flames change
+  between frames; VRAM holds frame 0 or frame 1 of every resident fire tile.
+- Done (#330, chests): map tile 0x107 is a closed chest, 0x108 an open one (177 cells in 34 rooms, none in the overworld). For each chest `tools/ow_atlas.py` renders its room with that one chest the other way round and keeps the tile ids that differ (about 12 a chest) in a per-area block, header `MBASE+48` -> table by area -> block (u16 chests, u16 entries, per chest x, y, open in the picture, per entry atlas row << 16 | column and chest << 24 | alt id, sorted by place). In play `ta_chest` reads 4 chests a frame with the game's own `CELLREAD`; when one is not the way the atlas shows it, `TA_CHS` / `TA_CHD` say so, `ta_look` returns the alt id (a tile of several chests: the last one that differs) and `ta_chdraw` refills the window cells. A room with no differing chest pays one `tst.w` per tile. Not handled: the 4 chests in repeated (torus) zones, and two neighbours both flipped (a shared tile shows one flip). Checked live by forcing the room (`$FF0E98`, grid struct `$FFB09C`) and flipping cell words: 4 chests open and closed again, picture identical to the start.
+- Done (#345, character frames): in the pre-drawn view every character, not only the leader, now steps through its facing's 4 walk poses while it slides between cells (`td_figure`: the `TA_ON` hold on walk poses is gone); standing ones still hold the first frame of the pose (`TA_ON` phase hold kept: sprite fires and fountains: see #347). The figure image cache (12 slots, LRU, one extraction an update) copes: 8 cloned figures shuffling at once in town all drew as figures, no blobs. Checked with a cloned char struct moved cell by cell (leader route end state); the leader/pre-drawn checks are unchanged.
+- Done (#347, idle phase): characters other than the leader follow the game's animation phase too (`td_figure`), so sprite fires, fountains and wings animate; the 12-slot image cache holds (8 moving figures, no blobs).
 
 ## Tried and rejected
 
@@ -98,7 +112,7 @@ swamp 79.7%, town 75.1% (tall stacks shift 1 px per level).
   screens match the old picture. World data (static, no noise) 7.05 MB
   -> 4.61 MB in the existing record format; pack A's 4x4-block format
   (2.6 MB) is not wired in.
-- Big build now 8 MB (#326): figure images at `$6A0000`, HUD copy at
+- Big build now 8 MB (#326): figure images at `$6D0000` (moved up for the fire frames, #330), HUD copy at
   `$7F0000`; `make rom FEATURES=topdown SIZE=8m` boots to the same
   picture as the 10 MB one. A 4 MB cart needs pack A's block format and
   fewer figure images (data 4.61 MB: tiles 1.70, records 2.91; figures
