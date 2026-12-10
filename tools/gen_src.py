@@ -56,6 +56,18 @@ VEC_PTR = {0x4: 0x200, 0x70: 0x1270, 0x78: 0x1272}  # reset PC; HBlank; VBlank h
 # (move.l (a6,d2.w),-(a7) + rts, no base added), so each entry is emitted as a dc.l label.
 JUMP_TABLE = 0xDF58
 JUMP_TABLE_END = 0xE358  # exclusive
+# Map-chunk streams (#307 phase 3): the 252 chunk tilemaps in the $DD5C
+# record table at $43850 (10-byte entries: u32 big-endian data offset, u32
+# big-endian decompressed length, u16 type 1; offsets relative to the data
+# base $44228; a record's compressed length is implicit from the next
+# record's offset). A stream is a u32 little-endian decompressed length,
+# then mask bytes, bits LSB-first: bit=1 literal (1 byte), bit=0 match
+# (2 bytes: offset = b1 | ((b2 & 0xF0) << 4), length = (b2 & 0x0F) + 3).
+# Decompressed: 99 x 2048 B (32x32 tiles, recs 0-76 and 230-251) and
+# 153 x 242 B (11x11 tiles, recs 77-229) packed tile-type + flags words
+# (docs/maps.md; tools/decode_chunks.py verifies all 252).
+# (record table, record count, data base, data end exclusive)
+CHUNK = (0x043850, 252, 0x044228, 0x05EDC4)
 # Confirmed pointer tables (#281): 4-byte absolute longs in disasm/regions.csv
 # rows of class `ptr-table` (the 19 song end-pointer prefixes). Each row's
 # long is read from the ROM and its target added to label_addrs, so the
@@ -512,6 +524,89 @@ def main():
                 tables.append((int(r["start"], 16), int(r["end"], 16), r["prefix"], int(r["words_per_record"]), r.get("note") or ""))
     tables.sort()
 
+    def chunk_groups(s, e, declen):
+        """Parse one $DD5C stream [s, e) into mask groups. Returns a list of
+        (mask_addr, mask, [(kind, addr, ...), ...]) with kind 'lit' (byte)
+        or 'match' (offset, length, raw b1, b2). Asserts the parse produces
+        exactly declen bytes and consumes exactly the record span — the
+        same walk the decoder (tools/extract_text.py dd5c_decompress)
+        performs, so a bad stream fails here instead of emitting garbage."""
+        groups = []
+        i = s + 4
+        out = 0
+        while out < declen:
+            mask_at, mask = i, rom[i]
+            i += 1
+            toks = []
+            for bit in range(8):
+                if out >= declen:
+                    break
+                if mask & (1 << bit):
+                    toks.append(("lit", i, rom[i]))
+                    i += 1
+                    out += 1
+                else:
+                    b1, b2 = rom[i], rom[i + 1]
+                    off = b1 | ((b2 & 0xF0) << 4)
+                    n = (b2 & 0x0F) + 3
+                    toks.append(("match", i, off, n, b1, b2))
+                    i += 2
+                    out += n
+                    assert out <= declen, f"chunk stream ${s:06X}: match overshoots declared length"
+            groups.append((mask_at, mask, toks))
+        assert out == declen, f"chunk stream ${s:06X}: decoded {out} bytes, declared {declen}"
+        assert i == e, f"chunk stream ${s:06X}: parse ended ${i:06X}, span ends ${e:06X}"
+        return groups
+
+    def emit_chunk(table_at, count, base, dend):
+        """Map-chunk streams (#307 phase 3): one label per chunk stream
+        (map_chunk_NNN, record index in the $43850 table), one dc.b line
+        per token — the mask byte, then each literal (`lit $xx`) and
+        back-reference (`match off $xxx len n`) on its own line, with the
+        u32 LE length prefix as its own line. The `; chunk $addr` comment
+        is the accounting marker: coverage_rop.py / status.py count these
+        bytes as struct, not incbin. Record spans come from the record
+        table and are asserted to tile the region exactly."""
+        recs = []
+        for k in range(count):
+            off = int.from_bytes(rom[table_at + 10 * k: table_at + 10 * k + 4], "big")
+            declen = int.from_bytes(rom[table_at + 10 * k + 4: table_at + 10 * k + 8], "big")
+            typ = int.from_bytes(rom[table_at + 10 * k + 8: table_at + 10 * k + 10], "big")
+            assert typ == 1, f"chunk record {k}: type {typ}, not $DD5C"
+            assert declen in (2048, 242), f"chunk record {k}: decompressed length {declen}"
+            recs.append((off, declen))
+        spans = [(base + recs[k][0],
+                  base + recs[k + 1][0] if k + 1 < count else dend)
+                 for k in range(count)]
+        assert spans[0][0] == base and spans[-1][1] == dend, \
+            f"chunk spans do not tile ${base:06X}-${dend:06X}"
+        assert all(spans[k][1] == spans[k + 1][0] for k in range(count - 1)), \
+            "chunk spans are not contiguous"
+        inner = [t for t in label_addrs if base < t < dend]
+        assert not inner, f"labels inside chunk streams: {[hex(t) for t in inner]}"
+        out.append(f"\t; map-chunk streams: {count} records, table ${table_at:06X}, "
+                   f"data base ${base:06X} (#307 phase 3; docs/maps.md)")
+        if base in label_addrs and base not in labelled:
+            out.append(f"{lab(base)}:")
+            labelled.add(base)
+        for k, (s, e) in enumerate(spans):
+            declen = recs[k][1]
+            dims = "32x32" if declen == 2048 else "11x11"
+            out.append(f"map_chunk_{k:03d}:")
+            vals = ",".join(f"${x:02X}" for x in rom[s:s + 4])
+            assert int.from_bytes(rom[s:s + 4], "little") == declen, \
+                f"chunk stream {k}: length prefix != table length"
+            out.append(f"\tdc.b {vals}\t; chunk ${s:06X} len {declen} (u32 LE) {dims} tiles")
+            for mask_at, mask, toks in chunk_groups(s, e, declen):
+                out.append(f"\tdc.b ${mask:02X}\t; chunk ${mask_at:06X} mask ${mask:02X} ({len(toks)} tokens)")
+                for tok in toks:
+                    if tok[0] == "lit":
+                        _, at, b = tok
+                        out.append(f"\tdc.b ${b:02X}\t; chunk ${at:06X} lit ${b:02X}")
+                    else:
+                        _, at, off, n, b1, b2 = tok
+                        out.append(f"\tdc.b ${b1:02X},${b2:02X}\t; chunk ${at:06X} match off ${off:03X} len {n}")
+
     def emit_table(ts, te, prefix, wpr):
         """Structured table: one labelled record per wpr words. Lines are dc.w, or dc.b for
         odd bytes and bytes next to a label; a line is cut wherever code refers into the table."""
@@ -634,6 +729,15 @@ def main():
             emit_data(a, HDR_SUM)
             out.append(f"\tdc.w HEADER_SUM\t; ${HDR_SUM:06X}")
             emit_data(HDR_SUM + 2, b)
+            return
+        table_at, count, base, dend = CHUNK
+        if a < dend and b > base:
+            if a < base:
+                emit_data(a, base)
+            assert a <= base and dend <= b, "chunk streams straddle a data piece"
+            emit_chunk(table_at, count, base, dend)
+            if dend < b:
+                emit_data(dend, b)
             return
         for ts, te, prefix, wpr, note in tables:
             if a < te and b > ts:
