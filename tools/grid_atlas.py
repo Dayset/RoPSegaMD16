@@ -86,9 +86,16 @@ class Grid:
         return out
 
     def cells(self, cells, phase=0):
+        """phase 1: only the 'tile' pieces (fire, flags, fountains, braziers,
+        creatures) take the game's second phase; water keeps the palette
+        swap and shore foam stays still"""
         out = []
         for wx, wy, t in sorted(cells):
-            calls = self.ab.cell_calls(t, 4, 4, phase, complete=True)
+            calls = self.ab.cell_calls(t, 4, 4, 0, complete=True)
+            if phase:
+                c1 = self.ab.cell_calls(t, 4, 4, 1, complete=True)
+                calls = [b if a[0] != b[0] and anim_kind(self, a[0], a[3]) == 'tile'
+                         else a for a, b in zip(calls, c1)]
             parts = [(s, d3, (82 - d1) // 7) for s, d0, d1, d3 in calls]
             out.append((wx, wy, (t >> 13) & 7, parts))
         return out
@@ -128,13 +135,19 @@ class GridAB(Grid, AtlasBuilder):
     def __init__(self, rom):
         AtlasBuilder.__init__(self, rom)
         self._p = {}
+        self._crop = {}
         self.ab = self
 
     def render_canvas(self, cells, phase=0):
-        C, (ox, oy) = self.render(cells, 0, own=True, dy0=1)
-        r, c = np.flatnonzero((self.own >= 0).any(1)), np.flatnonzero((self.own >= 0).any(0))
-        y0, y1 = r[0] // 8 * 8, (r[-1] + 8) // 8 * 8    # the painted tiles
-        x0, x1 = c[0] // 8 * 8, (c[-1] + 8) // 8 * 8
+        C, (ox, oy) = self.render(cells, phase, own=True, dy0=1)
+        key = hash(tuple(cells))
+        if phase:                   # the same tiles as phase 0 (a fire frame
+            y0, y1, x0, x1 = self._crop[key]    # may paint other pixels)
+        else:
+            r, c = np.flatnonzero((self.own >= 0).any(1)), np.flatnonzero((self.own >= 0).any(0))
+            y0, y1 = r[0] // 8 * 8, (r[-1] + 8) // 8 * 8    # the painted tiles
+            x0, x1 = c[0] // 8 * 8, (c[-1] + 8) // 8 * 8
+            self._crop[key] = (y0, y1, x0, x1)
         C, self.own = C[y0:y1, x0:x1], self.own[y0:y1, x0:x1]
         return (bytearray((C[:, 0::2] << 4 | C[:, 1::2]).tobytes()),
                 (ox + x0, oy + y0), x1 - x0, y1 - y0)

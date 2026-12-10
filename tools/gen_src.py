@@ -73,6 +73,17 @@ LZSS = [
     (0x096120, 62, 0x09638C, 0x0B86AE, (32, 55, 59, 61), "96120"),
     (0x0B86AE, 90, 0x0B8A32, 0x0CC9D8, (), "b86ae"),
 ]
+# Terrain streams (#307 phase 1): the two $E358 stream families. A stream is
+# a run of records — opcode byte + hi(opcode) payload bytes — closed by a $00
+# terminator (the reader's skip-walk; docs/terrain-stream-decoding.md, verified
+# by tools/terrain_stream_check.py). Stream spans come from the u32 big-endian
+# offset tables, whose entries are relative to $603E4 for both families.
+# (region start, region end exclusive, offset table, stream count, family)
+TERRAIN = [
+    (0x603E4, 0x68352, 0x5F524, 176, 1),
+    (0x68352, 0x96120, 0x5F7E4, 768, 2),
+]
+TERRAIN_BASE = 0x603E4
 # Confirmed pointer tables (#281): 4-byte absolute longs in disasm/regions.csv
 # rows of class `ptr-table` (the 19 song end-pointer prefixes). Each row's
 # long is read from the ROM and its target added to label_addrs, so the
@@ -670,6 +681,42 @@ def main():
             flush()
             vals = []
 
+    def emit_terrain(ts, te, table_at, count, fam):
+        """Terrain streams (#307): one labelled stream per offset-table entry,
+        one dc.b line per record (opcode byte + its hi-nibble payload bytes),
+        then the $00 terminator. The `; terrain $addr` comment is the accounting
+        marker: coverage_rop.py / status.py count these bytes as struct, not
+        incbin. The parse is asserted to tile the region exactly."""
+        offs = [int.from_bytes(rom[table_at + 4 * k: table_at + 4 * k + 4], "big") for k in range(count)]
+        spans = [(TERRAIN_BASE + offs[k], TERRAIN_BASE + offs[k + 1] if k + 1 < count else te) for k in range(count)]
+        assert spans[0][0] == ts and spans[-1][1] == te, \
+            f"terrain family {fam} spans do not tile ${ts:06X}-${te:06X}"
+        assert all(spans[k][1] == spans[k + 1][0] for k in range(count - 1)), \
+            f"terrain family {fam} spans are not contiguous"
+        starts = {s for s, _ in spans}
+        inner = [t for t in label_addrs if ts < t < te]
+        assert all(t in starts for t in inner), \
+            f"labels inside terrain streams: {[hex(t) for t in inner]}"
+        out.append(f"\t; terrain streams family {fam}: {count} streams ${ts:06X}-${te - 1:06X},"
+                   f" offset table ${table_at:06X} (#307; docs/terrain-stream-decoding.md)")
+        for k, (s, e) in enumerate(spans):
+            if s in label_addrs and s not in labelled:
+                out.append(f"{lab(s)}:")
+                labelled.add(s)
+            out.append(f"terrain_stream{fam}_{k:03d}:")
+            i = s
+            while True:
+                b = rom[i]
+                if b == 0:
+                    out.append(f"\tdc.b $00\t; terrain ${i:06X} terminator")
+                    i += 1
+                    break
+                hi, lo = b >> 4, b & 0xF
+                vals = ",".join(f"${x:02X}" for x in rom[i:i + 1 + hi])
+                out.append(f"\tdc.b {vals}\t; terrain ${i:06X} op ${b:02X} payload {hi} lo {lo}")
+                i += 1 + hi
+            assert i == e, f"terrain stream {fam}/{k} parse ended ${i:06X}, span ends ${e:06X}"
+
     def emit_raw(ts, te, prefix, note):
         """Raw byte blob (words_per_record 0): dc.b lines, cut at code labels; one name label at ts."""
         if note:
@@ -752,6 +799,15 @@ def main():
                 emit_lzss(table_at, count, base, dend, text_idx, tag)
                 if dend < b:
                     emit_data(dend, b)
+                return
+        for ts, te, table_at, count, fam in TERRAIN:
+            if a < te and b > ts:
+                if a < ts:
+                    emit_data(a, ts)
+                assert a <= ts and te <= b, f"terrain family {fam} straddles a data piece"
+                emit_terrain(ts, te, table_at, count, fam)
+                if te < b:
+                    emit_data(te, b)
                 return
         for ts, te, prefix, wpr, note in tables:
             if a < te and b > ts:
