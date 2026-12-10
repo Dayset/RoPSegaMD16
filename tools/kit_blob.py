@@ -193,7 +193,7 @@ def kit1m():
     return tiles, len(two), recs, nc, nr
 
 
-def place1m(rom, regions, code=28672):
+def place1m(rom, regions, code=30720):
     """Put the KIT1M kit into the free regions [(start, end)]: -> (rom,
     remaining regions, header address). `code` bytes at the start of the
     largest region stay free for the code (the caller's allocator)."""

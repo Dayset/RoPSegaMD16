@@ -120,3 +120,4 @@ Work continues on the default.
 - The cost: a one-cell step changes about 150-270 tiles at the island's edges (measured, `tools`-side composition), and the 68000 composer makes about 2-6 of them a frame while walking. The default taken: cells that come are drawn onto the edge at once (over or under), an exact pass follows in spare time, and the walk slows to half / a quarter pace while more than 160 / 320 tiles wait (as the original's walk kept to its render).
 - Left visible: while walking through towns the trailing edge lingers and the leading edge shows stray tiles until the exact pass catches up; the walk is slower there.
 - If the answer is different: (a) clean, fixed frame hole instead of the patchwork (full speed, the edge never moves); (b) keep the full-screen view (`KIT1M=1` alone); (c) a faster composer (block compose, more decoded-tile cache) before shipping ORIGV.
+- Answered 2026-12-10: (a), the clean fixed hole. Built; see `docs/one-mb-engine.md`.

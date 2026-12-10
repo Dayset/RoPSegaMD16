@@ -168,23 +168,26 @@ Known costs of the 1 MB build:
 - The tile merge is lossy.
 - Water does not animate.
 
-## Original look (ORIGV, experimental)
+## Original look (ORIGV): fixed diamond hole
 
 `ROP_DEFINES="KIT1M=1 ORIGV=1" python3 tools/build_rom.py FEATURES=topdown --size 1m`
 
 What it does:
 
-- The composer draws only the game's own window, its 10 x 10 cells from the camera cell's −5 to +4, as an island on Plane B. The table is at `$C000`; the slots use the room bank minus that table, 508 slots.
-- The game's frame is copied from its table at `$0000` into the window. The frame sits behind the island, which is drawn with the priority bit. The HUD, pad, gauges and compass stay as the game draws them.
-- The camera glides to the game's window, so the island sits in the frame's hole.
-- When the game's window steps, the cells that come in are drawn onto the edge at once, over or under the tiles there (`kc_tinc`). The cells that come in and the ones that leave are also marked for an exact pass (`KDIRT`, `kc_drun`).
-- While more than 160 marked tiles wait, the walk runs at half pace. Past 320 it runs at a quarter.
+- The world is composed as in KIT1M, on Plane B (table `$0000`), in a 38 x 22 window. The game's frame (record 9 words, record 6 tiles at 436) fills the full-screen window plane. The world shows only through the frame's fixed diamond hole. The HUD, pad, gauges and compass stay as the game draws them.
+- `kc_mtab` (built by `tools/kit1m.py` from the ROM) gives the hole's span per screen row. `kc_mrng` turns it into plane-column ranges per window row (`KMR`), with a 3 px margin (8 px on the dragon) for the camera's next move. Cells outside the ranges show the blank tile.
+- Two-tier slots: cells in the hole use their slot (`TA_RC`). Cells outside only keep it (`TA_UC`, generation in `TA_CG`/`TA_GN`). A new tile takes an unused slot first, else one only kept tiles hold. A kept tile that was taken is composed again when its cell enters the hole (`kc_need`, `$FFFE`).
+- The mask follows the camera in VBlank (`kc_vmask`). It does not run while the main thread holds the slot tables (`TA_LOCK`). Composition runs unlocked (`kc_runu`), and new strips are filled before old ones are dropped. While the tables are locked, `ta_clamp` keeps the camera within the margin.
+- Cells that leave the window are blanked, so no terrain is left under the HUD text.
 
-Measured:
+Measured (explore route, frames 3400-5400, every 10th frame; patchwork build → this build):
 
-| Situation | Result |
-|---|---|
-| Standing, rooms, menus, combat | Matches the original's look |
-| One-cell step | 150-270 tiles change at the edges |
-| Composer while walking | About 2-6 tiles a frame |
-| Walking through towns | Edges lag, walk slows (`docs/questions.md` Q21) |
+| Artifact | Before | Now |
+|---|---|---|
+| Blank (pink) cells in the hole | 745 in 105 frames | 15 in 10 frames |
+| Wrong tiles in the hole | 1733 in 149 frames | 69 in 14 frames |
+| Camera stops mid-motion | 108 | 112 |
+
+Free slots ran out in 774 of 5600 frames before (the window's distinct tiles reach 640-660, with 636 slots). With only the hole's cells using slots, about 500 are used.
+
+Left: a short blank panel after a dialog closes, until the game redraws its frame words (an existing behaviour).
