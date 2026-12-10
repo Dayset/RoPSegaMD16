@@ -2089,10 +2089,10 @@ td_figure:
 	movea.l	GRIDPTR,a0
 	move.w	$A(a0),d1		; phase 0..3
 	ifd	SIZE8M
-	cmpi.w	#$5A71,TA_ON		; pre-drawn view: only the leader
-	bne.s	.ph1			; animates; everyone else holds the
-	bsr.w	ta_isldr		; first frame of his pose and only
-	beq.s	.ph1			; turns (fountains and fires too, #308)
+	cmpi.w	#$5A71,TA_ON		; pre-drawn view: the others hold the
+	bne.s	.ph1			; first frame of their pose (fountains
+	bsr.w	ta_isldr		; and fires too, #308) but walk while
+	beq.s	.ph1			; they slide between cells (#345)
 	moveq	#0,d1
 .ph1:
 	endif
@@ -2125,8 +2125,7 @@ td_figure:
 .lw:	move.w	TA_WPH,d0		; 4 frames a cell
 	lsr.w	#6,d0
 	bra.s	.wf
-.nw:	cmpi.w	#$5A71,TA_ON		; (no walk poses for the others)
-	beq.w	.key
+.nw:
 	endif
 	cmp.w	TD_PERIOD,d4		; sliding?
 	bcc.s	.key
