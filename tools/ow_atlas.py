@@ -497,6 +497,54 @@ def wrapped(cells, m=3, w=352, h=224):
             for y in range(-m, h + m) for x in range(-m, w + m)]
 
 
+CHESTS = os.environ.get("ROP_CHESTS", "1") == "1"   # chests show open or closed as the game has them (#330)
+CHEST_T = (0x107, 0x108)    # map tile types: closed, open
+
+
+def chest_alt(ab, cells, tor, sky, base):
+    """-> None, or (chests [(x, y, rom open)], rows, cols, chest index, tiles
+    (n, 32)): where the tile pictures of the area change if each chest is the
+    other way round (one chest at a time, rendered whole)"""
+    ch = [(x, y, t) for x, y, t in cells if (t & 0x1FF) in CHEST_T]
+    if not ch:
+        return None
+    if tor:
+        print("chests in a repeated zone: %d (not handled)" % len(ch))
+        return None
+    u0, t0 = base[0], base[1]
+    a = u0[t0]
+    rows, cols, idx, data = [], [], [], []
+    for k, (x, y, t) in enumerate(ch):
+        flip = (t & ~0x1FF) | CHEST_T[(t & 0x1FF) == CHEST_T[0]]
+        r2 = render(ab, [(cx, cy, flip if (cx, cy) == (x, y) else ct)
+                         for cx, cy, ct in cells], tor, sky)
+        assert r2[1].shape == t0.shape and r2[4] == base[4], "chest canvas moved"
+        b = r2[0][r2[1]]
+        d = np.argwhere((a != b).any(-1))
+        rows += d[:, 0].tolist()
+        cols += d[:, 1].tolist()
+        idx += [k] * len(d)
+        data.append(b[d[:, 0], d[:, 1]])
+    return ([(x, y, int((t & 0x1FF) == CHEST_T[1])) for x, y, t in ch],
+            np.array(rows), np.array(cols), np.array(idx),
+            np.concatenate(data) if data else np.zeros((0, 32), np.uint8))
+
+
+def chest_block(c, ids):
+    """one area's chest block: u16 chests, u16 entries, per chest (x, y, rom
+    open) as u16, per entry (atlas row << 16 | column, chest << 24 | tile
+    id of the other way round) sorted by place"""
+    ch, rows, cols, idx, _t = c
+    assert len(ch) <= 80 and int(ids.max(initial=0)) < 1 << 24
+    key = rows.astype(np.int64) << 16 | cols
+    o = np.argsort(key, kind="stable")
+    b = struct.pack(">HH", len(ch), len(o))
+    b += b"".join(struct.pack(">HHH", *x) for x in ch)
+    b += b"".join(struct.pack(">II", int(key[i]), int(idx[i]) << 24 | int(ids[i]))
+                  for i in o)
+    return b
+
+
 def areas(rom):
     ab = (GridAB if GRID else AtlasBuilder)(rom)
     ocells = overworld_cells(ab)
@@ -516,8 +564,11 @@ def areas(rom):
             fill = filler(ab, cells)
             # a building: its filler tile (floor) is rare outdoors
             indoor = fill is None or use[fill & 0x1FF] < INDOOR
-            rooms[n] = render(ab, cells, edge == 11 and not indoor,
-                              sky if indoor else None)
+            tor, sk = edge == 11 and not indoor, sky if indoor else None
+            r = render(ab, cells, tor, sk)
+            if CHESTS and GRID:
+                r = r + (chest_alt(ab, cells, tor, sk, r),)
+            rooms[n] = r
     return ow, rooms
 
 
@@ -780,7 +831,7 @@ def layout(ow, rooms):
             gen.setdefault(t.tobytes(), m * NVAR + v)
     print("materials: %d (noise made at load, one shared field)" % len(mats))
     out = bytearray(b"OWA8" + struct.pack(">H", 1 + NLOC)
-                    + bytes(4 * (1 + NLOC)) + bytes(48))
+                    + bytes(4 * (1 + NLOC)) + bytes(56))
     MBASE = 6 + 4 * (1 + NLOC)  # u32: the tile masks (8 bytes per id)
     groups = [([ow] + list(rooms.values()), [0] + [1 + n for n in rooms])]
     pending = []                # (header offset, area blocks, store index)
@@ -790,12 +841,26 @@ def layout(ow, rooms):
         kp = [np.arange(r[8][0] * r[8][1]).reshape(r[8]) for r in rs]
         sets = [r[:4] for r in rs] + [(r[6][0], k, r[6][1], k)
                                       for r, k in zip(rs, kp)]
+        calt = [r[9] if len(r) > 9 and r[9] else None for r in rs]
+        for c in calt:                  # chests: the other way round's tiles
+            if c is not None:
+                sets.append((c[4], np.arange(len(c[4])),
+                             c[4], np.arange(len(c[4]))))
         allu, maps, blank, nf = store(sets, gen)
         fire = None
         if FIRE and GRID and SHIMMER and not nf[1] and not gen:
             allu, maps, fire = fire_ids(allu, maps, len(rs))
             nf = (len(allu), 0)
-        masks = id_masks(len(allu), maps[:len(rs)], [r[5] for r in rs])
+        alt, adep = [], []      # a chest's other tiles: its place's masks
+        it = iter(maps[2 * len(rs):])
+        for r, c, g in zip(rs, calt, maps):
+            if c is not None:
+                a = g[0].copy()
+                a[c[1], c[2]] = next(it)[0]
+                alt.append((a, a))
+                adep.append(r[5])
+        masks = id_masks(len(allu), maps[:len(rs)] + alt,
+                         [r[5] for r in rs] + adep)
         cinfo = None
         if COMPOSE:
             nfu, nh = nf
@@ -814,6 +879,10 @@ def layout(ow, rooms):
             cinfo = (cb, olist, omask)
             print("composed: %d tiles kept, %d overlays (from %d tiles)"
                   % (nk, len(olist), nfu - nk))
+        cmaps = iter(maps[2 * len(rs):])    # (after the composites' ids)
+        chest_blocks = [chest_block(c, next(cmaps)[0]) if c is not None else None
+                        for c in calt]
+        maps = maps[:2 * len(rs)]
         pats, maps = maps[len(rs):], maps[:len(rs)]
         stores.append((allu, masks, nf, cinfo))
         fires.append(fire)
@@ -844,6 +913,17 @@ def layout(ow, rooms):
         out += bytes(-len(out) % 4)
         struct.pack_into(">I", out, MBASE + 44, OFFSET + len(out))
         out += fires[0][1].tobytes()
+    if any(b for b in chest_blocks):    # chests: per area a block, by area id
+        out += bytes(-len(out) % 4)
+        struct.pack_into(">I", out, MBASE + 48, OFFSET + len(out))
+        d = len(out)
+        out += bytes(4 * (1 + NLOC))
+        for b, aid in zip(chest_blocks, groups[0][1]):
+            if b:
+                struct.pack_into(">I", out, d + 4 * aid, OFFSET + len(out))
+                out += b + bytes(len(b) & 1)
+        print("chests: %d areas, %d bytes" % (sum(1 for b in chest_blocks if b),
+                                             len(out) - d))
     assert len(out) <= BANK - (OFFSET % BANK), "headers past the first bank"
     seen = {}
     for hdr, blocks, gi in pending:
@@ -912,10 +992,10 @@ def hud_copy(rom):
 
 def build(rom: bytes) -> bytes:
     cache = (Path(__file__).resolve().parent.parent / "build" /
-             ("ow-atlas29-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X-w%d-f%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16, SHIMMER, FIRE)))
+             ("ow-atlas30-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X-w%d-f%d-x%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16, SHIMMER, FIRE, CHESTS)))
     if cache.is_file():
         return cache.read_bytes()
-    acache = cache.with_name("ow-areas12-%s-k%d-g%d-f%d.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID, FIRE))
+    acache = cache.with_name("ow-areas13-%s-k%d-g%d-f%d-x%d.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID, FIRE, CHESTS))
     import pickle
     if acache.is_file():
         ar = pickle.loads(acache.read_bytes())
