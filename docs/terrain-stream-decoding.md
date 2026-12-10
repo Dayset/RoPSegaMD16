@@ -77,6 +77,21 @@ bytes as pixel data.
   vertical with `+$1D` stride (`FUN_00f6dc`), 4-row blocks
   (`FUN_00e47c`, 14 bytes), etc.
 
+## Structured source (#307 phase 1)
+
+The streams are no longer an `incbin` slice. `tools/gen_src.py` emits them
+as labelled source: one label per stream (`terrain_stream1_000` …
+`terrain_stream2_767`, from the two offset tables), one `dc.b` line per
+record (opcode byte followed by its `hi`-nibble payload bytes), and the
+`$00` terminator as its own line. Each line carries a `; terrain $addr`
+marker, which `tools/coverage_rop.py` / `tools/status.py` count as struct
+bytes (220,476 B; incbin dropped by the same amount, regions.csv rows
+unchanged, so the M8 join is now regions total == incbin + struct).
+`tools/terrain_struct_check.py` re-parses the emitted source and proves it
+tiles `$603E4–$9611F`, matches the ROM byte for byte, and that its record
+boundaries are exactly the `$E358` skip-walk boundaries for all 944
+streams (24,027 records).
+
 ## Residual unknown
 
 Which hi-group shape corresponds to which visual terrain feature
