@@ -338,7 +338,7 @@ TA_ID		equ TA_SH+4096	; TA_N longs: slot -> tile id, -1 free
 TA_NX		equ TA_ID+4*TA_N	; next slot + 1 in the bucket
 TA_RC		equ TA_NX+2*TA_N	; cells of the loaded window using the slot
 ATL		equ $210000	; tools/ow_atlas.py
-FIGIMG		equ $6A0000	; tools/ow_atlas.py FIG
+FIGIMG		equ $6D0000	; tools/ow_atlas.py FIG
 	endif
 TD_END2		equ TD_VDIF+8
 TD_ARN		equ TD_END2	; combat arena shown by the game itself
@@ -8346,9 +8346,10 @@ ta_stream:	; main loop, every frame: the window follows the camera
 .x:	rts
 
 ta_shim:	; main loop: every 20 frames the shallow water (tile ids from
-	; ATL+746: colours 2 / 4 of the blue tiles) turns to its other
-	; phase, TA_SW; the slots in use follow, a sweep of up to 160 slots
-	; and 6 uploads a frame (the swap is a wave, not a jump; #330)
+	; ATL+746: colours 2 / 4 of the blue tiles, and from ATL+750 the
+	; fire, flag and fountain tiles) turns to its other phase, TA_SW;
+	; the slots in use follow, a sweep of up to 240 slots and 20
+	; uploads a frame (the swap is a wave, not a jump; #330)
 	movem.l	d0-d6/a0-a2,-(a7)
 	move.w	FRAME,d0
 	sub.w	TA_SWT,d0
@@ -8358,8 +8359,8 @@ ta_shim:	; main loop: every 20 frames the shallow water (tile ids from
 	eori.w	#1,TA_SW
 	clr.w	TA_SWC
 .sw:	move.w	TA_SWC,d3
-	moveq	#6-1,d5
-	move.w	#160-1,d6
+	moveq	#20-1,d5
+	move.w	#240-1,d6
 .n:	cmpi.w	#TA_N,d3
 	bcc.s	.s
 	move.w	d3,d1
@@ -8974,13 +8975,19 @@ ta_tget:	; d1.l = tile id, a2 = 32-byte buffer -> a0 = its 32 bytes
 	cmp.l	ATL+734,d1		; a composite: ground + overlay
 	bcc.w	ta_comp
 	cmp.l	ATL+722,d1
-	bcc.s	.g
+	bcc.w	.g
 	cmp.l	ATL+714,d1
 	bcc.s	.h
 	tst.w	TA_SW
 	beq.s	.f
 	cmp.l	ATL+746,d1		; shallow water, second phase (#330)
-	bcc.w	ta_shal
+	bcs.s	.f
+	cmp.l	ATL+750,d1		; fire, flags, fountains: an id of its own
+	bcs.w	ta_shal			; (frame 0's pixels) and the other
+	sub.l	ATL+750,d1		; frame's tile id in the partner table
+	lsl.l	#2,d1
+	movea.l	ATL+754,a0
+	move.l	(a0,d1.l),d1
 .f:	lsl.l	#5,d1
 	movea.l	TA_A,a0
 	add.l	12(a0),d1		; ROM address, in slot 7's window

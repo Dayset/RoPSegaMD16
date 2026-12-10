@@ -48,6 +48,7 @@ from e358_atlas import (AtlasBuilder, overworld_cells, room_cells,  # noqa: E402
                         EAST, SOUTH)
 from grid_atlas import GridAB, OWN0  # noqa: E402
 
+FIRE = os.environ.get("ROP_FIRE", "1") == "1"   # fire, flags, fountains: the game's 2nd phase on the grid (#330)
 GRID = os.environ.get("ROP_GRID", "1") == "1"   # the 16-px lattice (#320):
 CW = 16 if GRID else 14     # cells 16 px across, 8 down, 8 px a level
 PW = np.lcm(2 * CW, 8)      # the filler's period in whole tiles: 4 x 8 px
@@ -232,7 +233,7 @@ def render(ab, cells, tor=False, sky=None):
     dep = None
     fill = filler(ab, cells)
     tor = tor and fill is not None and sky is None
-    for p in ((0,) if GRID else (0, 1)):    # (the lattice: no second phase)
+    for p in ((0, 1) if FIRE or not GRID else (0,)):  # (grid: tile pieces only)
         if tor:
             canvas, (ox, oy), w, h, ocells = torus(ab, cells, fill, p)
         else:
@@ -257,7 +258,7 @@ def render(ab, cells, tor=False, sky=None):
             px = np.where(own < 0, S[:H, :Wp], px)
             pat = star_pattern(sky)
         elif fill is not None:
-            F, x0, y0 = lattice(ab, fill, p)
+            F, x0, y0 = lattice(ab, fill, 0 if GRID else p)
             gy = (np.arange(H)[:, None] + oy - y0) % 16
             gx = (np.arange(Wp)[None, :] - pad + ox - x0) % (2 * CW)
             px = np.where(own < 0, F[gy, gx], px)
@@ -272,7 +273,7 @@ def render(ab, cells, tor=False, sky=None):
         uniq, tmap, _ = ab.cut_tiles(bytearray(rows.tobytes()), w + pad + rpad, h)
         assert ky % 8 == 0
         ph.append((uniq, tmap, ((kx + pad) // 8, ky // 8), pat.astype(np.uint8)))
-    if GRID:
+    if GRID and not FIRE:
         ph.append(ph[0])
     (u0, t0, k0, p0), (u1, t1, k1, p1) = ph
     assert k0 == k1 and t0.shape == t1.shape
@@ -728,7 +729,33 @@ STATIC = os.environ.get("ROP_STATIC", "1") == "1"   # no tile animation:
 
 
 def still(r):                       # phase 1 drawn as phase 0 (#308)
+    if GRID and FIRE:               # (but the fire frames: anim ids, #330)
+        return (r[0], r[1], r[2], r[3]) + tuple(r[4:6]) + ((r[6][0], r[6][0]),) + tuple(r[7:])
     return (r[0], r[1], r[0], r[1]) + tuple(r[4:6]) + ((r[6][0], r[6][0]),) + tuple(r[7:])
+
+
+def fire_ids(allu, maps, n):
+    """#330: a position whose tile differs between the phases (fire, flags,
+    fountains, braziers) gets an id of its own after all the others: frame
+    0's pixels, and a partner (frame 1's tile id) the engine swaps in
+    place. -> allu, maps (both phases the new id), (first id, partners)"""
+    base = len(allu)
+    pairs = {}
+    out = []
+    for g0, g1 in maps[:n]:
+        d = g0 != g1
+        n0 = g0.copy()
+        if d.any():
+            pr = np.stack([g0[d], g1[d]], 1)
+            u, inv = np.unique(pr, axis=0, return_inverse=True)
+            ids = np.array([pairs.setdefault((int(a), int(b)), base + len(pairs))
+                            for a, b in u], np.int64)
+            n0[d] = ids[inv.ravel()]
+        out.append((n0, n0))
+    k = sorted(pairs.items(), key=lambda kv: kv[1])
+    allu = np.concatenate([allu, allu[[a for (a, _b), _i in k]]])
+    print("fire frames: %d tiles with a second phase" % len(k))
+    return allu, out + list(maps[n:]), (base, np.array([b for (_a, b), _i in k], ">u4"))
 
 
 def layout(ow, rooms):
@@ -753,16 +780,21 @@ def layout(ow, rooms):
             gen.setdefault(t.tobytes(), m * NVAR + v)
     print("materials: %d (noise made at load, one shared field)" % len(mats))
     out = bytearray(b"OWA8" + struct.pack(">H", 1 + NLOC)
-                    + bytes(4 * (1 + NLOC)) + bytes(40))
+                    + bytes(4 * (1 + NLOC)) + bytes(48))
     MBASE = 6 + 4 * (1 + NLOC)  # u32: the tile masks (8 bytes per id)
     groups = [([ow] + list(rooms.values()), [0] + [1 + n for n in rooms])]
     pending = []                # (header offset, area blocks, store index)
     stores = []
+    fires = []
     for gi, (rs, ids) in enumerate(groups):
         kp = [np.arange(r[8][0] * r[8][1]).reshape(r[8]) for r in rs]
         sets = [r[:4] for r in rs] + [(r[6][0], k, r[6][1], k)
                                       for r, k in zip(rs, kp)]
         allu, maps, blank, nf = store(sets, gen)
+        fire = None
+        if FIRE and GRID and SHIMMER and not nf[1] and not gen:
+            allu, maps, fire = fire_ids(allu, maps, len(rs))
+            nf = (len(allu), 0)
         masks = id_masks(len(allu), maps[:len(rs)], [r[5] for r in rs])
         cinfo = None
         if COMPOSE:
@@ -784,6 +816,7 @@ def layout(ow, rooms):
                   % (nk, len(olist), nfu - nk))
         pats, maps = maps[len(rs):], maps[:len(rs)]
         stores.append((allu, masks, nf, cinfo))
+        fires.append(fire)
         for r, (g0, g1), pid, aid in zip(rs, maps, pats, ids):
             R, C, BR, BC, blocks = pairs_blocks(g0, g1, blank, r[5], pid)
             dx, dy = r[4]
@@ -805,6 +838,12 @@ def layout(ow, rooms):
         out += bytes(c + thresholds((cols, share)) + [NVAR // 2 * seed])
     struct.pack_into(">I", out, MBASE + 20, OFFSET + len(out))
     out += NFIELD.tobytes()             # the noise field all of them share
+    assert len(fires) == 1              # fire frames: first id, partner ids
+    struct.pack_into(">I", out, MBASE + 40, fires[0][0] if fires[0] else 0x7FFFFFFF)
+    if fires[0]:
+        out += bytes(-len(out) % 4)
+        struct.pack_into(">I", out, MBASE + 44, OFFSET + len(out))
+        out += fires[0][1].tobytes()
     assert len(out) <= BANK - (OFFSET % BANK), "headers past the first bank"
     seen = {}
     for hdr, blocks, gi in pending:
@@ -873,10 +912,10 @@ def hud_copy(rom):
 
 def build(rom: bytes) -> bytes:
     cache = (Path(__file__).resolve().parent.parent / "build" /
-             ("ow-atlas29-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X-w%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16, SHIMMER)))
+             ("ow-atlas29-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X-w%d-f%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16, SHIMMER, FIRE)))
     if cache.is_file():
         return cache.read_bytes()
-    acache = cache.with_name("ow-areas12-%s-k%d-g%d.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID))
+    acache = cache.with_name("ow-areas12-%s-k%d-g%d-f%d.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID, FIRE))
     import pickle
     if acache.is_file():
         ar = pickle.loads(acache.read_bytes())
@@ -891,7 +930,7 @@ def build(rom: bytes) -> bytes:
     return data
 
 
-FIG = 0x6A0000              # every $E358 image pre-drawn as td_extract
+FIG = 0x6D0000              # every $E358 image pre-drawn as td_extract
                             # would (#308): 944 streams x 2 variants x
                             # 16 tiles, column by column, 512 bytes each
 
