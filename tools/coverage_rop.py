@@ -8,6 +8,8 @@ Reads the single generated file and classifies every byte of the ROM:
   incbin   bytes pulled verbatim from rop-original.gen (data, issue #15/#13)
              split: known data (inside a classified row of disasm/regions.csv)
                     vs unclassified (class unknown or no row)
+  struct   bytes of structured dc data lines (issue #6; map-chunk streams
+           marked `; chunk $addr`, issue #307)
   struct   bytes of structured dc data lines (issue #6; LZSS streams
            marked `; lzss $addr`, issue #307)
   struct   bytes of structured dc data lines (issue #6; terrain streams
@@ -24,6 +26,7 @@ from pathlib import Path
 ROM_SIZE = 1048576
 INC = re.compile(r'incbin\s+"rop-original\.gen",\s*(\$[0-9A-Fa-f]+|\d+),\s*(\$[0-9A-Fa-f]+|\d+)')
 DCB = re.compile(r'dcb\.b\s+(\$[0-9A-Fa-f]+|\d+),\s*\$FF\s*;\s*\$([0-9A-Fa-f]+)')
+CHK = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*chunk\s+\$([0-9A-Fa-f]+)\b')
 TBL = re.compile(r'^\tdc\.([wb])\s+(\S.*?)\s*;\s*table\s+\$([0-9A-Fa-f]+)\s*$')
 LZS = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*lzss\s+\$([0-9A-Fa-f]+)\b')
 TER = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*terrain\s+\$([0-9A-Fa-f]+)\b')
@@ -73,9 +76,9 @@ def main():
             incbin += length
             known += known_bytes(start, length, regions)
             continue
-        lz = LZS.match(line)
-        if lz:  # structured LZSS record (#307): dc.b bytes, not incbin
-            struct += len(re.findall(r'\$[0-9A-Fa-f]+', lz.group(1)))
+        sm = next((x for x in (CHK.match(line), LZS.match(line), TER.match(line)) if x), None)
+        if sm:  # structured stream record (#307): dc.b bytes, not incbin
+            struct += len(re.findall(r'\$[0-9A-Fa-f]+', sm.group(1)))
             continue
         t = TBL.match(line)
         if t:  # structured table record (#14): data bytes, 2 per word

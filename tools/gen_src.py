@@ -73,6 +73,18 @@ LZSS = [
     (0x096120, 62, 0x09638C, 0x0B86AE, (32, 55, 59, 61), "96120"),
     (0x0B86AE, 90, 0x0B8A32, 0x0CC9D8, (), "b86ae"),
 ]
+# Map-chunk streams (#307 phase 3): the 252 chunk tilemaps in the $DD5C
+# record table at $43850 (10-byte entries: u32 big-endian data offset, u32
+# big-endian decompressed length, u16 type 1; offsets relative to the data
+# base $44228; a record's compressed length is implicit from the next
+# record's offset). A stream is a u32 little-endian decompressed length,
+# then mask bytes, bits LSB-first: bit=1 literal (1 byte), bit=0 match
+# (2 bytes: offset = b1 | ((b2 & 0xF0) << 4), length = (b2 & 0x0F) + 3).
+# Decompressed: 99 x 2048 B (32x32 tiles, recs 0-76 and 230-251) and
+# 153 x 242 B (11x11 tiles, recs 77-229) packed tile-type + flags words
+# (docs/maps.md; tools/decode_chunks.py verifies all 252).
+# (record table, record count, data base, data end exclusive)
+CHUNK = (0x043850, 252, 0x044228, 0x05EDC4)
 # Terrain streams (#307 phase 1): the two $E358 stream families. A stream is
 # a run of records — opcode byte + hi(opcode) payload bytes — closed by a $00
 # terminator (the reader's skip-walk; docs/terrain-stream-decoding.md, verified
@@ -632,6 +644,56 @@ def main():
                         _, at, off, n, b1, b2 = tok
                         out.append(f"\tdc.b ${b1:02X},${b2:02X}\t; lzss ${at:06X} match off ${off:03X} len {n}")
 
+    def emit_chunk(table_at, count, base, dend):
+        """Map-chunk streams (#307 phase 3): one label per chunk stream
+        (map_chunk_NNN, record index in the $43850 table), one dc.b line
+        per token — the mask byte, then each literal (`lit $xx`) and
+        back-reference (`match off $xxx len n`) on its own line, with the
+        u32 LE length prefix as its own line. The `; chunk $addr` comment
+        is the accounting marker: coverage_rop.py / status.py count these
+        bytes as struct, not incbin. Record spans come from the record
+        table and are asserted to tile the region exactly."""
+        recs = []
+        for k in range(count):
+            off = int.from_bytes(rom[table_at + 10 * k: table_at + 10 * k + 4], "big")
+            declen = int.from_bytes(rom[table_at + 10 * k + 4: table_at + 10 * k + 8], "big")
+            typ = int.from_bytes(rom[table_at + 10 * k + 8: table_at + 10 * k + 10], "big")
+            assert typ == 1, f"chunk record {k}: type {typ}, not $DD5C"
+            assert declen in (2048, 242), f"chunk record {k}: decompressed length {declen}"
+            recs.append((off, declen))
+        spans = [(base + recs[k][0],
+                  base + recs[k + 1][0] if k + 1 < count else dend)
+                 for k in range(count)]
+        assert spans[0][0] == base and spans[-1][1] == dend, \
+            f"chunk spans do not tile ${base:06X}-${dend:06X}"
+        assert all(spans[k][1] == spans[k + 1][0] for k in range(count - 1)), \
+            "chunk spans are not contiguous"
+        inner = [t for t in label_addrs if base < t < dend]
+        assert not inner, f"labels inside chunk streams: {[hex(t) for t in inner]}"
+        out.append(f"\t; map-chunk streams: {count} records, table ${table_at:06X}, "
+                   f"data base ${base:06X} (#307 phase 3; docs/maps.md)")
+        if base in label_addrs and base not in labelled:
+            out.append(f"{lab(base)}:")
+            labelled.add(base)
+        for k, (s, e) in enumerate(spans):
+            declen = recs[k][1]
+            dims = "32x32" if declen == 2048 else "11x11"
+            out.append(f"map_chunk_{k:03d}:")
+            vals = ",".join(f"${x:02X}" for x in rom[s:s + 4])
+            assert int.from_bytes(rom[s:s + 4], "little") == declen, \
+                f"chunk stream {k}: length prefix != table length"
+            out.append(f"\tdc.b {vals}\t; chunk ${s:06X} len {declen} (u32 LE) {dims} tiles")
+            for mask_at, mask, toks in lzss_groups(s, e, declen):
+                out.append(f"\tdc.b ${mask:02X}\t; chunk ${mask_at:06X} mask ${mask:02X} ({len(toks)} tokens)")
+                for tok in toks:
+                    if tok[0] == "lit":
+                        _, at, b = tok
+                        out.append(f"\tdc.b ${b:02X}\t; chunk ${at:06X} lit ${b:02X}")
+                    else:
+                        _, at, off, n, b1, b2 = tok
+                        out.append(f"\tdc.b ${b1:02X},${b2:02X}\t; chunk ${at:06X} match off ${off:03X} len {n}")
+
+
     def emit_table(ts, te, prefix, wpr):
         """Structured table: one labelled record per wpr words. Lines are dc.w, or dc.b for
         odd bytes and bytes next to a label; a line is cut wherever code refers into the table."""
@@ -800,6 +862,15 @@ def main():
                 if dend < b:
                     emit_data(dend, b)
                 return
+        table_at, count, base, dend = CHUNK
+        if a < dend and b > base:
+            if a < base:
+                emit_data(a, base)
+            assert a <= base and dend <= b, "chunk streams straddle a data piece"
+            emit_chunk(table_at, count, base, dend)
+            if dend < b:
+                emit_data(dend, b)
+            return
         for ts, te, table_at, count, fam in TERRAIN:
             if a < te and b > ts:
                 if a < ts:
