@@ -56,6 +56,23 @@ VEC_PTR = {0x4: 0x200, 0x70: 0x1270, 0x78: 0x1272}  # reset PC; HBlank; VBlank h
 # (move.l (a6,d2.w),-(a7) + rts, no base added), so each entry is emitted as a dc.l label.
 JUMP_TABLE = 0xDF58
 JUMP_TABLE_END = 0xE358  # exclusive
+# LZSS graphics streams (#307 phase 2): $DD5C records in the two graphics
+# record tables (10-byte entries: u32 big-endian data offset, u32
+# big-endian decompressed length, u16 type 1; offsets relative to the data
+# base; a record's compressed length is implicit from the next record's
+# offset). A stream is a u32 little-endian decompressed length, then mask
+# bytes, bits LSB-first: bit=1 literal (1 byte), bit=0 match (2 bytes:
+# offset = b1 | ((b2 & 0xF0) << 4), length = (b2 & 0x0F) + 3). The $96120
+# table's records 32, 55, 59, 61 are text streams (Book of Nexus, Book of
+# Buc, title credits, bestiary — they decode to real text and their starts
+# are exactly the text-dd5c-stream rows in regions.csv), left as incbin
+# for the text phase; the other 58 records + all 90 $B86AE records are
+# graphics. (record table, record count, data base, data end exclusive,
+# text record indices, tag)
+LZSS = [
+    (0x096120, 62, 0x09638C, 0x0B86AE, (32, 55, 59, 61), "96120"),
+    (0x0B86AE, 90, 0x0B8A32, 0x0CC9D8, (), "b86ae"),
+]
 # Terrain streams (#307 phase 1): the two $E358 stream families. A stream is
 # a run of records — opcode byte + hi(opcode) payload bytes — closed by a $00
 # terminator (the reader's skip-walk; docs/terrain-stream-decoding.md, verified
@@ -523,6 +540,98 @@ def main():
                 tables.append((int(r["start"], 16), int(r["end"], 16), r["prefix"], int(r["words_per_record"]), r.get("note") or ""))
     tables.sort()
 
+    def lzss_groups(s, e, declen):
+        """Parse one $DD5C stream [s, e) into mask groups. Returns a list of
+        (mask_addr, mask, [(kind, addr, ...), ...]) with kind 'lit' (byte)
+        or 'match' (offset, length, raw b1, b2). Asserts the parse produces
+        exactly declen bytes and consumes exactly the record span — the
+        same walk the decoder (tools/extract_text.py dd5c_decompress)
+        performs, so a bad stream fails here instead of emitting garbage."""
+        groups = []
+        i = s + 4
+        out = 0
+        while out < declen:
+            mask_at, mask = i, rom[i]
+            i += 1
+            toks = []
+            for bit in range(8):
+                if out >= declen:
+                    break
+                if mask & (1 << bit):
+                    toks.append(("lit", i, rom[i]))
+                    i += 1
+                    out += 1
+                else:
+                    b1, b2 = rom[i], rom[i + 1]
+                    off = b1 | ((b2 & 0xF0) << 4)
+                    n = (b2 & 0x0F) + 3
+                    toks.append(("match", i, off, n, b1, b2))
+                    i += 2
+                    out += n
+                    assert out <= declen, f"lzss stream ${s:06X}: match overshoots declared length"
+            groups.append((mask_at, mask, toks))
+        assert out == declen, f"lzss stream ${s:06X}: decoded {out} bytes, declared {declen}"
+        assert i == e, f"lzss stream ${s:06X}: parse ended ${i:06X}, span ends ${e:06X}"
+        return groups
+
+    def emit_lzss(table_at, count, base, dend, text_idx, tag):
+        """LZSS graphics streams (#307 phase 2): one label per graphics
+        stream, one dc.b line per token — the mask byte, then each literal
+        (`lit $xx`) and back-reference (`match off $xxx len n`) on its own
+        line, with the u32 LE length prefix as its own line. The `; lzss
+        $addr` comment is the accounting marker: coverage_rop.py /
+        status.py count these bytes as struct, not incbin. Text records
+        stay incbin slices (the text phase's job). Record spans come from
+        the record table and are asserted to tile the family exactly."""
+        recs = []
+        for k in range(count):
+            off = int.from_bytes(rom[table_at + 10 * k: table_at + 10 * k + 4], "big")
+            declen = int.from_bytes(rom[table_at + 10 * k + 4: table_at + 10 * k + 8], "big")
+            typ = int.from_bytes(rom[table_at + 10 * k + 8: table_at + 10 * k + 10], "big")
+            assert typ == 1, f"lzss record {tag}/{k}: type {typ}, not $DD5C"
+            recs.append((off, declen))
+        spans = [(base + recs[k][0],
+                  base + recs[k + 1][0] if k + 1 < count else dend)
+                 for k in range(count)]
+        assert spans[0][0] == base and spans[-1][1] == dend, \
+            f"lzss family {tag} spans do not tile ${base:06X}-${dend:06X}"
+        assert all(spans[k][1] == spans[k + 1][0] for k in range(count - 1)), \
+            f"lzss family {tag} spans are not contiguous"
+        inner = [t for t in label_addrs if base < t < dend]
+        assert not inner, \
+            f"labels inside lzss family {tag}: {[hex(t) for t in inner]}"
+        text_names = {32: "Book of Nexus", 55: "Book of Buc",
+                      59: "title credits", 61: "bestiary"}
+        out.append(f"\t; lzss streams ${tag}: {count} records, data base ${base:06X}, "
+                   f"{count - len(text_idx)} graphics streams structured here"
+                   + (f"; records {', '.join(str(k) for k in text_idx)} are text streams, "
+                      f"left as incbin for the text phase (#307)" if text_idx else ""))
+        if base in label_addrs and base not in labelled:
+            out.append(f"{lab(base)}:")
+            labelled.add(base)
+        for k, (s, e) in enumerate(spans):
+            declen = recs[k][1]
+            if k in text_idx:
+                out.append(f"\t; text stream record {k} (${s:06X}-${e - 1:06X}, "
+                           f"{declen} bytes decompressed: {text_names.get(k, 'text')}) — "
+                           f"incbin, text phase (#307)")
+                emit_bytes(s, e)
+                continue
+            out.append(f"lzss_{tag}_{k:03d}:")
+            vals = ",".join(f"${x:02X}" for x in rom[s:s + 4])
+            assert int.from_bytes(rom[s:s + 4], "little") == declen, \
+                f"lzss stream {tag}/{k}: length prefix != table length"
+            out.append(f"\tdc.b {vals}\t; lzss ${s:06X} len {declen} (u32 LE)")
+            for mask_at, mask, toks in lzss_groups(s, e, declen):
+                out.append(f"\tdc.b ${mask:02X}\t; lzss ${mask_at:06X} mask ${mask:02X} ({len(toks)} tokens)")
+                for tok in toks:
+                    if tok[0] == "lit":
+                        _, at, b = tok
+                        out.append(f"\tdc.b ${b:02X}\t; lzss ${at:06X} lit ${b:02X}")
+                    else:
+                        _, at, off, n, b1, b2 = tok
+                        out.append(f"\tdc.b ${b1:02X},${b2:02X}\t; lzss ${at:06X} match off ${off:03X} len {n}")
+
     def emit_table(ts, te, prefix, wpr):
         """Structured table: one labelled record per wpr words. Lines are dc.w, or dc.b for
         odd bytes and bytes next to a label; a line is cut wherever code refers into the table."""
@@ -682,6 +791,15 @@ def main():
             out.append(f"\tdc.w HEADER_SUM\t; ${HDR_SUM:06X}")
             emit_data(HDR_SUM + 2, b)
             return
+        for table_at, count, base, dend, text_idx, tag in LZSS:
+            if a < dend and b > base:
+                if a < base:
+                    emit_data(a, base)
+                assert a <= base and dend <= b, f"lzss family {tag} straddles a data piece"
+                emit_lzss(table_at, count, base, dend, text_idx, tag)
+                if dend < b:
+                    emit_data(dend, b)
+                return
         for ts, te, table_at, count, fam in TERRAIN:
             if a < te and b > ts:
                 if a < ts:

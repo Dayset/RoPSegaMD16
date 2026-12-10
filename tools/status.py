@@ -18,6 +18,7 @@ ROM_SIZE = 1048576
 INC = re.compile(r'incbin\s+"rop-original\.gen",\s*(\$[0-9A-Fa-f]+|\d+),\s*(\$[0-9A-Fa-f]+|\d+)')
 DCB = re.compile(r'dcb\.b\s+(\$[0-9A-Fa-f]+|\d+),\s*\$FF\s*;')  # all-$FF padding (#13)
 TBL = re.compile(r'^\tdc\.([wb])\s+(\S.*?)\s*;\s*table\s+\$([0-9A-Fa-f]+)\s*$')
+LZS = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*lzss\s+\$([0-9A-Fa-f]+)\b')  # structured LZSS record (#307)
 TER = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*terrain\s+\$([0-9A-Fa-f]+)\b')  # structured terrain record (#307)
 HDR = re.compile(r'^\tdc\.w HEADER_SUM\b')  # header checksum word, data (#16)
 VEC = re.compile(r'^\tdc\.l \S+\t; \$[0-9A-F]+ vector$')  # vector-table code pointer, 4 bytes (#16 item 1)
@@ -54,6 +55,7 @@ def measure():
         m = INC.search(l)
         d = DCB.search(l)
         t = TBL.match(l)
+        lz = LZS.match(l)
         tr = TER.match(l)
         if m:
             incbin += num(m.group(2))
@@ -66,6 +68,8 @@ def measure():
             incbin += 4
         elif t:  # structured table record (#14)
             incbin += (2 if t.group(1) == 'w' else 1) * len(re.findall(r'\$[0-9A-Fa-f]+', t.group(2)))
+        elif lz:  # structured LZSS record (#307): structured data, not incbin
+            struct += len(re.findall(r'\$[0-9A-Fa-f]+', lz.group(1)))
         elif tr:  # structured terrain record (#307): structured data, not incbin
             struct += len(re.findall(r'\$[0-9A-Fa-f]+', tr.group(1)))
         elif RAW.match(l):
