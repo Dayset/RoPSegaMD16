@@ -190,4 +190,18 @@ Measured (explore route, frames 3400-5400, every 10th frame; patchwork build →
 
 Free slots ran out in 774 of 5600 frames before (the window's distinct tiles reach 640-660, with 636 slots). With only the hole's cells using slots, about 500 are used.
 
-Left: a short blank panel after a dialog closes, until the game redraws its frame words (an existing behaviour).
+Second pass (walk, VRAM, figures):
+
+- 679 slots: the H-scroll table's unread tiles 273-287 and the window table's unshown column 48-63 tile in each row (`131 + 4r`) join the bank (`ta_vt`). Two more figure images (Buc's walk frames stay cached) sit in the H-scroll table's 257-272 and the window table's unshown rows 240-255 (`td_slot`, `TD_NFCV` 10). Neither region is written while the view is on (checked every 2nd frame on both routes).
+- The walk is slower: 18 frames a step outdoors and 12 in rooms (it was 10 and 8). The camera's glide lasts as long as the game's ticks really take (`TD_GLD`), so steps run into each other. Outdoors the camera follows the leader (`ta_rub`). In a location it keeps the game's window, so the view stays put as in the original.
+- Prefetch picks the strip the window needs first, using ORIGV's own window edges. `kc_blit` copies fully opaque kit tiles straight (flag in the cache key) and has no divide.
+- A step not yet taken by the game stops 96/256 of a cell in (64 from rest). Before it was 192, so Buc went 3/4 of the way into walls and lakes before sliding back.
+
+| Measure (explore route) | Previous demo | Now |
+|---|---|---|
+| Blank / wrong cells in the hole (3400-5400, every 10th frame) | 745 / 1733 | 0 / 0 |
+| Walk steadiness (spread of the camera's 8-frame travel) | 0.67 | 0.50 |
+| Furthest into a refused cell | 185/256 | 87/256 |
+| Frames with no free slot | 774 of 5600 | 0 |
+
+Left: after a message closes, the game leaves blank words where its box was until it redraws the frame. Terrain at the hole's bottom edge can show through them for a few frames.

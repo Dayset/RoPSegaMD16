@@ -58,6 +58,10 @@ TAENG		equ 1		; assembled (8 MB atlas, or KIT: composed from
 	ifd	KIT
 TAENG		equ 1
 	endif
+	ifd	ORIGV			; fixed hole: a steady walk the composer
+TD_T1		equ 18		; keeps up with (no burst and stop)
+TD_T2		equ 12
+	else
 	ifd	TAENG			; pre-drawn view: a quicker walk (#308)
 TD_T1		equ 10		; frames per world tick, overworld (orig avg 26.5)
 TD_T2		equ 8		; frames per world tick, rooms (orig 17.0)
@@ -65,13 +69,18 @@ TD_T2		equ 8		; frames per world tick, rooms (orig 17.0)
 TD_T1		equ 26		; frames per world tick, overworld (orig avg 26.5)
 TD_T2		equ 17		; frames per world tick, rooms (orig 17.0)
 	endif
+	endif
 TD_TC		equ 2		; combat arena tick period (frames)
 TD_TF		equ 22		; overworld on the dragon (orig attract flight 22.0)
 TD_TS		equ 10		; boat / ship (orig over open sea 17-19)
+	ifd	ORIGV
+TD_TB		equ 12
+	else
 	ifd	TAENG
 TD_TB		equ 8		; big rooms: no render to wait for in the
 	else			; pre-drawn view (and the grid search is fast)
 TD_TB		equ 22		; big (32x32) rooms (orig room 156: 22)
+	endif
 	endif
 TD_SLOT0	equ 68		; first sprite slot for blobs (game uses <= 67)
 TD_NSLOT	equ 12		; our sprite slots (2 HUD box + figures)
@@ -345,10 +354,17 @@ TA_LT		equ TA_MISS+2	; 5 x (cell x, y, lift): the leader's cell and
 TA_DZ		equ TI_CU	; camera: dead zone, lead, speed cap (units)
 TA_LEAD		equ 2*TI_CU
 TA_VMAX		equ 16
+	ifd	ORIGV
+	ifnd	TA_CAPW
+TA_CAPW		equ 96
+	endif
+	endif
 TA_CMTP		equ 16		; progress (1/256 cell) the step goes to the game
 TA_TURN		equ 3		; frames a new facing is held before a step
 	ifd	ORIGV
-TA_N		equ 636		; ORIGV: the room bank's 64-272, 401-827 (rec 6:
+TA_N		equ 679		; ORIGV: the room bank's 64-272, 401-827, the
+				; H-scroll table's unread 273-287 and the window
+				; table's unshown column 48-63 tile a row (rec 6:
 TA_PT		equ 0		; the frame, in the window; records 16-17: pad,
 				; gauges, as the game has them)
 	else
@@ -380,8 +396,12 @@ KFREE		equ KV+92	; a slot no cell uses or keeps may be there
 KNEED		equ KV+94	; cells in the hole whose kept tile went
 KMP		equ KV+96	; px the camera may move in VBlank before the
 				; hole's cells follow (kc_mrng: 3, the dragon 8)
+TD_GLD		equ KV+100	; frames a camera step glides (td_iso_cam)
 TA_LOCK		equ KV+98	; the main thread in the slot tables: VBlank
 				; leaves the hole's cells to it (kc_mask)
+	endif
+	ifnd	ORIGV
+TD_GLD		equ TD_PERIOD
 	endif
 
 ATL		equ $210000	; tools/ow_atlas.py
@@ -2334,6 +2354,18 @@ td_img:
 ; td_slot: d0 = cache slot -> d0 = first tile. Slots 0-21 sit before the
 ; static Plane B table (bank tiles $600-$67F), 22-25 after it.
 td_slot:
+	ifd	ORIGV
+	cmpi.w	#$5A71,TA_ON
+	bne.s	.o0
+	cmpi.w	#TI_NFC,d0		; (ORIGV: images 8 and 9 in the
+	bcs.s	.o0			; H-scroll table's unread 257-272 and
+	bne.s	.o9			; the window table's unshown rows,
+	move.w	#257,d0			; 240-255)
+	rts
+.o9:	move.w	#240,d0
+	rts
+.o0:
+	endif
 	lsl.w	#4,d0
 	tst.w	TD_ISO
 	beq.s	.td
@@ -3885,19 +3917,29 @@ td_iso_cam:
 	move.w	TD_CMX,TD_CFX
 	move.w	TD_CMY,TD_CFY
 	move.w	FRAME,TD_CT0
-.el:	move.w	FRAME,d4		; d4 = elapsed (0..T)
+.el:
+	ifd	ORIGV
+	move.w	TD_PERIOD,d4		; (ORIGV: the glide lasts as long as
+	cmp.w	TD_RPER,d4		; the ticks really take: one step runs
+	bcc.s	.g0			; into the next, no stop between)
+	move.w	TD_RPER,d4
+.g0:	move.w	d4,TD_GLD
+	endif
+	move.w	FRAME,d4		; d4 = elapsed (0..T)
 	sub.w	TD_CT0,d4
 	bmi.s	.full
-	cmp.w	TD_PERIOD,d4
+	cmp.w	TD_GLD,d4
 	bls.s	.e1
-.full:	move.w	TD_PERIOD,d4
+.full:	move.w	TD_GLD,d4
 .e1:
 	ifd	TAENG
 	cmpi.w	#$5A71,TA_ON		; pre-drawn view: rubber band
 	bne.s	.nr
 	ifd	ORIGV
-	move.w	TD_CGX,d0		; (ORIGV: a glide to the game's window,
-	move.w	d0,d1			; the island in the frame's hole)
+	cmpi.w	#-1,$FF0E98		; (ORIGV: outdoors the camera follows
+	beq.s	.rb			; the leader, the hole fixed; in a
+	move.w	TD_CGX,d0		; location the game's window as in
+	move.w	d0,d1			; the original: its view stays put)
 	move.w	TD_CFX,d5
 	lea	TD_CMX,a0
 	bsr.w	.ax
@@ -3906,9 +3948,10 @@ td_iso_cam:
 	move.w	TD_CFY,d5
 	lea	TD_CMY,a0
 	bsr.w	.ax
-	else
-	bsr.w	ta_rub
+	bra.s	.xy
+.rb:
 	endif
+	bsr.w	ta_rub
 	bra.s	.xy
 .nr:
 	endif
@@ -3967,7 +4010,7 @@ td_iso_cam:
 	rts
 .gl:	sub.w	d5,d0			; want = start + (cell - start) el / T
 	muls.w	d4,d0
-	divs.w	TD_PERIOD,d0
+	divs.w	TD_GLD,d0
 	add.w	d5,d0
 	move.w	d1,d2			; ... within one cell of the picture
 	sub.w	#TI_CU,d2
@@ -7064,12 +7107,20 @@ ta_ctl:
 	add.l	d2,d1
 	cmpi.l	#TA_CMTP,d1		; (at once: its answer comes before he
 	blt.s	.x			; is far, so a wall stops him short)
+	ifd	ORIGV
+	move.w	#64,TA_CAP
+	else
 	move.w	#96,TA_CAP
+	endif
 	move.w	FRAME,d0
 	sub.w	TA_LMF,d0
 	cmpi.w	#4,d0
 	bls.s	.cp
+	ifd	ORIGV
+	move.w	#TA_CAPW,TA_CAP		; (ORIGV: not as far into a wall or a
+	else				; lake before the game says no)
 	move.w	#192,TA_CAP
+	endif
 .cp:	move.w	d4,TA_CDIR
 	move.w	d5,TA_CMT
 	move.w	FRAME,d0		; and the game's tick now
@@ -7886,7 +7937,8 @@ ta_sync:	; td_isync, once per tick: enter, change area or leave
 	move.w	d0,TA_AR
 	bsr.w	td_iso_cancel
 	ifd	ORIGV
-	move.w	#TI_NFC,TD_NFCV		; (ORIGV: 1974-2037 the game's)
+	move.w	#TI_NFC+2,TD_NFCV	; (ORIGV: 1974-2037 the game's; 2
+					; images in unused table space)
 	else
 	move.w	#TI_NFC+4,TD_NFCV	; 12 figure images: 8 + 4 in
 	move.w	#1974,d1		; VRAM 1974-2037
@@ -8553,22 +8605,10 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	move.w	TA_GY,d7		; and rows 3-22, inside the window for
 	add.w	#10,d7			; a camera 16 px either way of these;
 	asr.w	#3,d7			; a column / row more the way it glides)
-	tst.w	KV+70
-	ble.s	.ld1
-	move.w	TD_CGX,d0
-	sub.w	TD_CGY,d0
-	lsl.w	#4,d0
-	sub.w	#TA_OXC,d0
-	cmp.w	TA_GX,d0
+	tst.w	KV+70			; (the way he faces)
 	ble.s	.ld1
 	addq.w	#1,d6
 .ld1:	tst.w	KV+72
-	ble.s	.ld2
-	move.w	TD_CGX,d0
-	add.w	TD_CGY,d0
-	lsl.w	#3,d0
-	sub.w	#TA_OYC,d0
-	cmp.w	TA_GY,d0
 	ble.s	.ld2
 	addq.w	#1,d7
 .ld2:
@@ -9279,12 +9319,21 @@ ta_fillsl:	; the cell (d5, d4) <- slot d0 - 1 (0: blank), as ta_fill
 ta_vt:	; d0 = slot -> d0 = its VRAM tile: bank 64-272 (0-63: the game
 	; writes its message there), 401-827, rec 6's 436-873
 	ifd	ORIGV
-	cmpi.w	#209,d0			; (ORIGV: 64-272, 401-827)
+	cmpi.w	#636,d0			; (ORIGV: 64-272, 401-827; then VRAM
+	bcc.s	.ox			; 273-287 and 131 + 4 r, r = 0-27)
+	cmpi.w	#209,d0
 	bcs.s	.ob
 	add.w	#192-64,d0
 .ob:	add.w	#64,d0
 	add.w	TD_BASE,d0
 	rts
+.ox:	sub.w	#636-273,d0
+	cmpi.w	#288,d0
+	bcs.s	.oy
+	sub.w	#288,d0
+	lsl.w	#2,d0
+	add.w	#131,d0
+.oy:	rts
 	endif
 	cmpi.w	#209,d0
 	bcs.s	.b
@@ -10542,17 +10591,22 @@ kc_blit:	; kit id + 1 = d0 onto (a2), kept (uses d1, a1, a3): from the
 	addq.l	#1,$FF7EFC
 	endif
 	movem.l	d2-d7/a4-a5,-(a7)
-	moveq	#0,d1
-	move.w	d0,d1
-	divu.w	#KC_NE,d1
-	swap	d1			; its entry
-	move.w	d1,d2
+	move.w	d0,d1			; its entry: id mod 64, folded to
+	andi.w	#63,d1			; KC_NE (no divide)
+	cmpi.w	#KC_NE,d1
+	bcs.s	.h0
+	sub.w	#KC_NE,d1
+.h0:	move.w	d1,d2
 	add.w	d2,d2
 	lea	GZW,a1
 	lsl.w	#6,d1
 	lea	2*KC_NE(a1,d1.w),a4	; (its 64 bytes)
-	cmp.w	(a1,d2.w),d0
+	move.w	(a1,d2.w),d7		; (key, bit 15: wholly opaque)
+	move.w	d7,d3
+	andi.w	#$7FFF,d3
+	cmp.w	d3,d0
 	beq.w	.hit
+	pea	(a1,d2.w)
 	move.w	d0,(a1,d2.w)
 	lea	32(a4),a5
 	moveq	#0,d1
@@ -10624,7 +10678,7 @@ kc_blit:	; kit id + 1 = d0 onto (a2), kept (uses d1, a1, a3): from the
 	dbra	d7,.r2
 	addq.l	#4,a7
 	lea	-32(a4),a4
-	bra.s	.hit
+	bra.s	.dn
 .f4:	lsl.l	#5,d2			; 4 bpp: kept where 0
 	adda.l	d2,a3
 	move.l	#$11111111,d4
@@ -10645,13 +10699,30 @@ kc_blit:	; kit id + 1 = d0 onto (a2), kept (uses d1, a1, a3): from the
 	move.l	d2,(a5)+
 	dbra	d7,.r4
 	lea	-32(a4),a4
-.hit:	rept	8			; the entry onto the strip
+.dn:	movea.l	(a7)+,a1		; nothing kept anywhere: opaque
+	lea	32(a4),a5
+	moveq	#0,d1
+	moveq	#8-1,d7
+.om:	or.l	(a5)+,d1
+	dbra	d7,.om
+	moveq	#0,d7
+	tst.l	d1
+	bne.s	.hit
+	bset	#7,(a1)
+	moveq	#-1,d7
+.hit:	tst.w	d7
+	bmi.s	.opq
+	rept	8			; the entry onto the strip
 	move.l	32(a4),d1
 	and.l	d1,(a2)
 	move.l	(a4)+,d1
 	or.l	d1,(a2)+
 	endr
-	lea	-32(a2),a2
+	bra.s	.end
+.opq:	rept	8			; (opaque: a copy)
+	move.l	(a4)+,(a2)+
+	endr
+.end:	lea	-32(a2),a2
 	movem.l	(a7)+,d2-d7/a4-a5
 	rts
 
@@ -10865,31 +10936,6 @@ kc_ahead:	; (kc_vb: KV+74 = 2, until line KV_VL)
 	add.w	d0,d0
 	lea	kc_fdir(pc),a0
 	move.l	(a0,d0.w),KV+70
-	ifd	ORIGV
-	move.w	TD_CGX,d0		; (ORIGV: the way the camera glides to
-	sub.w	TD_CGY,d0		; the game's window, where it does:
-	lsl.w	#4,d0			; 16 (x - y) - TA_OXC, 8 (x + y) -
-	sub.w	#TA_OXC,d0		; TA_OYC)
-	sub.w	TD_IGX,d0
-	beq.s	.g1
-	smi	d0
-	ext.w	d0
-	add.w	d0,d0
-	addq.w	#1,d0			; -1 / +1
-	move.w	d0,KV+70
-.g1:	move.w	TD_CGX,d0
-	add.w	TD_CGY,d0
-	lsl.w	#3,d0
-	sub.w	#TA_OYC,d0
-	sub.w	TD_IGY,d0
-	beq.s	.g2
-	smi	d0
-	ext.w	d0
-	add.w	d0,d0
-	addq.w	#1,d0
-	move.w	d0,KV+72
-.g2:
-	endif
 .y0:	move.w	TA_L,d4			; the column wanted next
 	subq.w	#1,d4
 	tst.w	KV+70
@@ -10946,6 +10992,25 @@ kc_ahead:	; (kc_vb: KV+74 = 2, until line KV_VL)
 	bne.w	.nr			; edge the camera reaches first (it goes
 	tst.w	RR_ON			; 2 px across a line down)
 	bne.w	.nc
+	ifd	ORIGV
+	move.w	TA_L,d0			; (ORIGV: px until ta_stream wants the
+	subq.w	#1,d0			; window on: GX past 8 (L - 1), GY
+	lsl.w	#3,d0			; past 8 T - 10, with the lead)
+	sub.w	TA_GX,d0
+	tst.w	KV+70
+	bpl.s	.oc
+	neg.w	d0
+	addq.w	#1,d0
+.oc:	move.w	TA_T,d1
+	lsl.w	#3,d1
+	sub.w	#10,d1
+	sub.w	TA_GY,d1
+	tst.w	KV+72
+	bpl.s	.pr
+	neg.w	d1
+	addq.w	#1,d1
+	bra.s	.pr
+	endif
 	move.w	TA_L,d0			; px to the column edge
 	lsl.w	#3,d0
 	tst.w	KV+70
