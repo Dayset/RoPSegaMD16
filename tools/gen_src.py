@@ -120,6 +120,16 @@ TERRAIN = [
     (0x68352, 0x96120, 0x5F7E4, 768, 2),
 ]
 TERRAIN_BASE = 0x603E4
+# SFX data (#307 sound phase): the 62 SFX records (22-byte command blocks
+# at $FCAE2, indices 0-61, delivered as 23-byte blocks to Z80 $003A) and the
+# Z80 SFX payload ($001394-$00692A, the opaque bytes the pointer-SFX
+# indices 90-96 point into; docs/sound.md). Records are one dc.b line each;
+# payload is opaque bytes, 16 per line. (start, end exclusive, record size
+# or 0 for opaque, prefix)
+SOUND = [
+    (0x001394, 0x00692A, 0, "sfx_payload"),
+    (0x0FCAE2, 0x0FD036, 22, "sfx_records"),
+]
 # Confirmed pointer tables (#281): 4-byte absolute longs in disasm/regions.csv
 # rows of class `ptr-table` (the 19 song end-pointer prefixes). Each row's
 # long is read from the ROM and its target added to label_addrs, so the
@@ -925,6 +935,37 @@ def main():
                 i += 1 + hi
             assert i == e, f"terrain stream {fam}/{k} parse ended ${i:06X}, span ends ${e:06X}"
 
+    def emit_sound(ts, te, rec, prefix):
+        """Sound data: dc.b lines with `; sound $ADDR` comments, cut at code labels.
+        rec>0: one line per record of rec bytes (`; sound $ADDR sfx rec N`).
+        rec==0: opaque bytes, 16 per line. Interior labels must be record-aligned."""
+        if rec:
+            assert (te - ts) % rec == 0, f"sound {ts:#x}-{te:#x} not a whole number of {rec}-byte records"
+        out.append(f"{prefix}:")
+        if ts in label_addrs:
+            out.append(f"{lab(ts)}:")
+
+        def sound_line(vals, at):
+            if rec:
+                return f"\tdc.b {','.join(vals)}\t; sound ${at:06X} sfx rec {(at - ts) // rec}"
+            return f"\tdc.b {','.join(vals)}\t; sound ${at:06X}"
+
+        line, line_at = [], ts
+        for addr in range(ts, te):
+            if addr != ts and addr in label_addrs:
+                if rec:
+                    assert (addr - ts) % rec == 0, f"sound label ${addr:06X} is not record-aligned"
+                if line:
+                    out.append(sound_line(line, line_at))
+                line, line_at = [], addr
+                out.append(f"{lab(addr)}:")
+            line.append(f"${rom[addr]:02X}")
+            if len(line) == (rec if rec else 16):
+                out.append(sound_line(line, line_at))
+                line, line_at = [], addr + 1
+        if line:
+            out.append(sound_line(line, line_at))
+
     def emit_raw(ts, te, prefix, note):
         """Raw byte blob (words_per_record 0): dc.b lines, cut at code labels; one name label at ts."""
         if note:
@@ -1033,6 +1074,15 @@ def main():
                     emit_data(a, ts)
                 assert a <= ts and te <= b, f"terrain family {fam} straddles a data piece"
                 emit_terrain(ts, te, table_at, count, fam)
+                if te < b:
+                    emit_data(te, b)
+                return
+        for ts, te, rec, prefix in SOUND:
+            if a < te and b > ts:
+                if a < ts:
+                    emit_data(a, ts)
+                assert a <= ts and te <= b, f"sound {ts:#x}-{te:#x} straddles a data piece"
+                emit_sound(ts, te, rec, prefix)
                 if te < b:
                     emit_data(te, b)
                 return

@@ -202,3 +202,4 @@ start,end,prefix,words_per_record,note
 0x0D6E9C,0x0D6EBA,region_0d6e9c,0,incbin finish phase 2 (#307): zero-fill
 0x0DC0C0,0x0DC0C2,dict_gap_ff6f,0,incbin finish phase 2 (#307): dict-gap-ff6f
 0x0FD036,0x0FD07C,region_0fd036,0,incbin finish phase 2 (#307): word-offset-table
+0x01764E,0x01765C,snd_sfx_params_,1,incbin finish phase 3 (#307): snd-sfx-params (i16 jump offsets, SFX 90-96)
