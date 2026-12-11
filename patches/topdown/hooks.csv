@@ -47,3 +47,6 @@ addr,len,kind,target
 0x00DC60,6,jmp,tq_addr
 0x00D9F2,6,jmp,tq_data
 0x03A6E8,4,bytes,4E714E71
+0x03A93A,6,jmp,cb_bolt
+0x03B03E,6,jmp,cb_spell
+0x0283BC,6,jmp,cb_rmsg
