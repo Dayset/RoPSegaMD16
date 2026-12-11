@@ -8482,7 +8482,8 @@ ta_pathc:
 	add.w	d1,-$20(a6)
 	move.w	d6,d1
 	bsr.w	.free
-	move.l	TA_SXY,-$22(a6)
+	move.l	TA_SXY,-$22(a6)		; (the move sets the flags: test
+	tst.w	d0			; the step's answer again)
 	beq.s	.no
 	move.w	TA_TRY,TA_LS
 	move.w	TA_PD,d6		; yes: the side step it is
