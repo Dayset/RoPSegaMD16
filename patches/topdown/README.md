@@ -403,9 +403,9 @@ after it re-links.
 | `$00D9E6` | `move.w d0,vdp_ctrl` (vdp_ctrl_write) | `jmp td_vctl` (drop our registers on a layout install) |
 | `$0227FC` | `move.w d4,d0; muls.w #$34,d0` (char loop head) | `jsr td_poll` |
 | `$03A6E8` | `bge.w $03A9CA` (`attack_dispatch`: target still reeling, pose ≥ 36) | 2 `nop`s: a shot that lands during the stagger still does its damage and reports; the pose change after it is already gated by `combat_target_check` |
-| `$03A93A` | `tst.w -$16(a6)` / `beq.b $03A952` (`attack_dispatch`: the shot's hit flag is clear) | `jmp cb_bolt`: a plain shot that was resisted at launch queues "<target> resists" before the raised-arms pose; a spell bolt goes on to `$03A940` as before |
-| `$03B03E` | `tst.w -6(a6)` / `beq.b $03B07E` (`spell_apply_target`: the resist roll) | `jmp cb_spell`: a resisted spell queues "<target> resists" |
-| `$0283BC` | `lea ram_combat_flags.l,a0` (`text_event_message`: the hit line) | `jmp cb_rmsg`: a queued resist is shown in the combat text box ("Enemy resists" when names are hidden); a hit waiting to be told goes first |
+| `$03A93A` | `tst.w -$16(a6)` / `beq.b $03A952` (`attack_dispatch`: the shot's hit flag is clear) | `jmp cb_bolt` (2 / 8 MB, `hooks2m.csv`): a plain shot that was resisted at launch queues "<target> resists" before the raised-arms pose; a spell bolt goes on to `$03A940` as before |
+| `$03B03E` | `tst.w -6(a6)` / `beq.b $03B07E` (`spell_apply_target`: the resist roll) | `jmp cb_spell` (2 / 8 MB): a resisted spell queues "<target> resists" |
+| `$0283BC` | `lea ram_combat_flags.l,a0` (`text_event_message`: the hit line) | `jmp cb_rmsg` (2 / 8 MB): a queued resist is shown in the combat text box ("Enemy resists" when names are hidden); a hit waiting to be told goes first |
 
 RAM `$FFDC00–$FFE6BF` (+ the iso pool tables at `$FFD2EA–$FFDA07`, the attract buffer) (free in play: the attract buffer ends at
 `$FFDBEA`, the stack low-water mark on the test routes is `$FFE972`;

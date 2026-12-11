@@ -1,0 +1,4 @@
+addr,len,kind,target
+0x03A93A,6,jmp,cb_bolt
+0x03B03E,6,jmp,cb_spell
+0x0283BC,6,jmp,cb_rmsg

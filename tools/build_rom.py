@@ -17,6 +17,8 @@ A feature is a directory `patches/<name>/` holding:
                 `bytes` (writes the hex byte string in target verbatim,
                 len must equal its byte count). For jsr/jmp, target is a
                 label defined in feature.s.
+  hooks2m.csv — optional, same form: hooks only for 2 MB and larger
+                builds (their targets assembled under SIZE2M).
   data.csv   — one data write per line: `addr,hex` (header row).
                 addr is hex (0x prefix or bare hex); hex is the bytes
                 to write at that address, as a hex string. A feature
@@ -634,7 +636,8 @@ def build(features, repo: Path, base_override: Path | None = None,
             if addr + len(blob) > len(rom):
                 rom += bytes([SECOND_MB_FILL]) * (addr + len(blob) - len(rom))
             rom[addr:addr + len(blob)] = blob
-            for h in parse_hooks(hcsv):
+            h2 = fdir / "hooks2m.csv"
+            for h in parse_hooks(hcsv) + (parse_hooks(h2) if "SIZE2M=1" in defines and h2.is_file() else []):
                 h["feature"] = name
                 if h["kind"] in ("jsr", "jmp"):
                     if h["target"] not in labels:

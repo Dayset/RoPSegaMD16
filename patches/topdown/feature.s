@@ -990,6 +990,7 @@ cb_msg:
 
 ; cb_bolt / cb_spell / cb_rmsg — a resisted shot or spell says so: the
 ; game showed only the target's raised arms and printed nothing
+	ifd	SIZE2M			; (2 / 8 MB only: hooks2m.csv)
 cb_rset:				; d0 = target; in a combat arena, the next
 	cmpi.l	#$FFB0BC,GRIDPTR	; message is "<target> resists"
 	bne.s	.x
@@ -1054,6 +1055,7 @@ cb_rmsg:				; $0283BC text_event_message, the hit
 	jmp	($0283C2).l
 cb_rtxt:	dc.b	" resists",0
 	even
+	endif
 
 ; s_beh — a character's behaviour switch ($022F22): everyone but the
 ; party and scripted moves (0 follow, 9 go/attack) stands still: no
