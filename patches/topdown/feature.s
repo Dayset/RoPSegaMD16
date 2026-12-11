@@ -6839,12 +6839,12 @@ ta_ctl:
 	add.l	d2,d1
 	cmpi.l	#TA_CMTP,d1		; (at once: its answer comes before he
 	blt.s	.x			; is far, so a wall stops him short)
-	move.w	#96,TA_CAP
-	move.w	FRAME,d0
-	sub.w	TA_LMF,d0
-	cmpi.w	#4,d0
+	move.w	#64,TA_CAP		; #289: not as far into a wall or a lake
+	move.w	FRAME,d0		; before the game says no (was 96 / 192:
+	sub.w	TA_LMF,d0		; a refused step went 3/4 of a cell in).
+	cmpi.w	#4,d0			; Same caps the ORIGV build uses (#342).
 	bls.s	.cp
-	move.w	#192,TA_CAP
+	move.w	#96,TA_CAP
 .cp:	move.w	d4,TA_CDIR
 	move.w	d5,TA_CMT
 	move.w	FRAME,d0		; and the game's tick now
