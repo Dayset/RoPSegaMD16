@@ -2080,6 +2080,7 @@ tq_addr:	; jmp from $00DC60 (4(a7) = VRAM address)
 .vdp:	move.w	d0,d1			; vdp_set_write_addr's own code
 	jmp	($00DC66).l
 
+	ifd	SIZE2M			; (a 1 MB build has no room for it)
 td_gcov:	; the game's own sprites on screen (the dialogue scroll, menu
 	; panels, the portrait frame) -> TD_SCOV: ours come first in the
 	; chain, so td_sprites leaves out a figure that would draw over one
@@ -2207,6 +2208,8 @@ td_wcov:	; d2/d3 = a figure's screen x/y, a3 its size ($0500 16x16,
 .yes:	moveq	#1,d0
 .x:	movem.l	(a7)+,d1-d5/a0
 	rts
+
+	endif
 
 tq_ok:	; -> Z set when the queue is in use (keeps d0, uses d1); a queue
 	; left over from the top-down view is written out first
@@ -2385,8 +2388,11 @@ qw_core:	; a2 = a queue (TQ, TB: head +2, tail +4, open run +6, runs
 	cmp.w	d0,d3
 	bls.s	.go
 	move.w	d0,d3
-.go:	tst.w	d1
+.go:
+	ifd	SIZE8M			; (TB's ROM tiles: 8 MB only)
+	tst.w	d1
 	bmi.w	.rom
+	endif
 	tst.w	d3			; d3 = words now
 	beq.w	.stop
 	move.w	(a0,d2.w),d0		; address
@@ -2419,6 +2425,7 @@ qw_core:	; a2 = a queue (TQ, TB: head +2, tail +4, open run +6, runs
 	addq.w	#4,d1
 	add.w	d1,d2
 	bra.w	.run
+	ifd	SIZE8M
 .rom:	lsr.w	#4,d3			; tiles now
 	beq.s	.stop
 	andi.w	#$7FFF,d1
@@ -2454,6 +2461,7 @@ qw_core:	; a2 = a queue (TQ, TB: head +2, tail +4, open run +6, runs
 	add.w	d3,(a0,d2.w)
 	ext.l	d3
 	add.l	d3,6(a0,d2.w)
+	endif
 .stop:	move.w	d2,2(a2)
 	movea.l	(a7)+,a3
 	rts
@@ -2473,6 +2481,7 @@ qw_addr:	; d0 = VRAM address: VRAM write there (uses d0)
 	move.w	d0,VDP_CTRL
 	rts
 
+	ifd	SIZE2M
 qw_time:	; -> d0 = words VBlank still has time for (12 a line, the
 	; current line and the last two not counted: a run's own work;
 	; NTSC lines $E0-$EA then $E5-$FF: one of $E5-$EA read as the
@@ -2497,6 +2506,13 @@ qw_time:	; -> d0 = words VBlank still has time for (12 a line, the
 	rts
 .z:	moveq	#0,d0
 	rts
+	else				; 1 MB (no room): 64 words while
+qw_time:	moveq	#0,d0		; VBlank lasts
+	btst	#3,VDP_CTRL+1
+	beq.s	.z
+	moveq	#64,d0
+.z:	rts
+	endif
 
 	ifd	VBCNT
 qw_cnt:	; d3 words just written: counted (TQ: all, and mid-frame; TB:
@@ -3346,7 +3362,9 @@ td_camera:
 	endif
 td_sprites:
 	movem.l	d2-d7/a2-a5,-(a7)
+	ifd	SIZE2M
 	bsr.w	td_gcov			; the game's boxes: figures stay off
+	endif
 	ifnd	SIZE8M			; (8 MB+: tp_sat links them)
 	move.w	SPRBASE,d0		; sprite 0's link: the game's first
 	addq.w	#2,d0			; sprite, unless it points at us
@@ -3458,8 +3476,11 @@ td_sprites:
 	bgt.s	.pw
 	ori.w	#$8000,d4
 .pw:
-.put:	bsr.w	td_wcov			; under a game box: left out
+.put:
+	ifd	SIZE2M
+	bsr.w	td_wcov			; under a game box: left out
 	bne.w	.cond
+	endif
 	bsr.w	.at			; slot TD_SLOT0+d6
 	add.w	#128,d3
 	move.w	d3,(a4)			; Y
