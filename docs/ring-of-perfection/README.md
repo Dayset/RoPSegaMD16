@@ -36,16 +36,22 @@ because there is none.
   the reason. The docs do not use the term "dirty cell"; the
   mechanism is the redraw-flag system, `ram_redraw_map_chunk`
   (`$FF0098`) plus the 32x32 grids.
+- `EMULATOR_TEST.md`: the streaming claim tested in an emulator.
+  Both ROMs ran the same movement pattern, frame-stepped at 60
+  fps, every frame scored. Verdict: the original tears 12 of 12
+  scroll events (100 percent), the hack tears 0 of 516 (0
+  percent), so the VBlank-upload mechanism works as the code
+  reading claims. The hack runs, is silent, has no CONTINUE on
+  the title, and opens with a scripted auto-battle against two
+  bears. Caveat: the test areas differ (original overworld vs
+  hack desert loc 21/22) because the starts route differently,
+  and the original's scroll sample is small (12 events) because
+  its camera jumps rarely. The VDP write log was not available
+  from the emulator core, so the verdict rests on the frame
+  analysis.
 
 ## What is still open
 
-- Emulator test: run both ROMs on the same movement path,
-  frame-stepped, and count torn frames. Pending, not yet run.
-  Different startup intro scenes (Dayset, 2026-12-11): the
-  Perfection ROM's intro scenes differ from the original's. This
-  matters for emulator work, since the boot-to-gameplay sequence
-  differs between the two ROMs, so a shared input script must
-  account for it.
 - Disassemble the extra 3 MB code: VBlank handler `$3CEC20`,
   level 4 handler `$1B217E`, the DMA hooks, the `$3CFxxx` staging
   helpers, the RAM code at `$FFF46` and `$FF584`, and the `$111A50`
