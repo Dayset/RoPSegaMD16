@@ -80,6 +80,7 @@ The table above is byte counts — it can't track the work that matters now. Wha
 - Incbin finish, phase 2 (#307 tables): the tools now count labelled dc data (table records, vector pointers, all-$FF padding, header checksum word) as structured instead of incbin, and 191 new `disasm/tables.csv` rows convert 41,857 B of verbatim slices (binary tables, jump tables, map-chunk data, terrain grids, location and spawn tables, glyph data) to labelled dc.b source; incbin 200,192 to 113,140, rebuilt ROM byte-identical.
 - Incbin finish, phase 3 (#307 sound): the 62 SFX records (22-byte command blocks at $FCAE2, indices 0-61) and the Z80 SFX payload ($001394-$00692A, 21,910 B, the pointer-SFX data) are now structured `; sound` dc.b source, and the 7-entry SFX 90-96 jump-offset table ($01764E, 14 B) is a word table; incbin 113,140 to 89,852, rebuilt ROM byte-identical.
 - Incbin finish, phase 4 (#307 text): the dictionary blob (3,466 words, one dc.b line per word), the 1,184 dialogue records (10 bytes each, pointer/length/type in the comment), the 44,378 B of word-index arrays (cut at record boundaries), and the record tables (pick 58 x 6 B, lookup 38 x 6 B, event 1,005 x 12 B) are now structured `; text` dc.b source; incbin 89,852 to 0, rebuilt ROM byte-identical.
+- Void death message pinned: no single trigger, the screen is the generic fatal-error display via `error_show` ($12FA0) from 36 deterministic guard sites; N in "in a mere N seconds" is the error code (26 possible values), not a timer, countdown, or elapsed time; a real CPU fault never shows it (all fault vectors are $00000000, a fault hangs); the CouchSoup 0.04% per-step claim is false as a designed mechanic; the only live normal-play candidates are the seven $6D-$71 combat-movement sites, with $6D live as case 0 of the `npc_place_char` switch (`docs/void-death-message.md`, `docs/error-codes.md`).
 
 ### Still to figure out
 
@@ -109,7 +110,7 @@ Rendering and the first mod:
 - Decide the smooth-iso path (#268); land the topdown stack (#265 → #267 → #269) after regenerating the stale topdown IPS.
 - First mod: pick the L022 target (#022; order #31 → #26 → #27 → #28).
 - Shiftable build (M9, not started); asset edit → rebuild round-trip (M10).
-- Food/water: find the consumption routine. Void: find the death-message trigger and its timer.
+- Food/water: find the consumption routine.
 - CI: add Pillow so `lint-and-unit` goes green on main.
 
 Exploratory branches, not on main: the `$E358` terrain-decoder port is byte-exact, but its offline atlas doesn't fit (6,524,372 B vs 1,048,576 usable in the second MB); the 2 MB container boots with EEPROM save verified. Both wait on the #268 decision.

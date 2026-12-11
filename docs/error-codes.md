@@ -3,7 +3,9 @@
 The "Void" death message ("By a cruel twist of fate, Void has found
 your party and exterminated you in a mere N seconds…") is **not** a
 timer and **not** a death. It is the game's generic fatal-error
-display.
+display. The full investigation, including the trigger, the (absent)
+timer, the fault-vector proof, and verdicts on the internet claims,
+is in `docs/void-death-message.md`.
 
 ## Mechanism (verified)
 
@@ -72,6 +74,26 @@ nonzero return in normal play. What would close it: a BlastEm probe
 with breakpoints on the seven `$6D`–`$71` `error_show` sites during
 normal play (battles, movement, vessel use) — a hit names the live
 path; a long clean run bounds it. No such probe has been run.
+
+**The `$6D` site is case 0 of a switch (verified 2026-12-11).**
+`npc_place_char` contains an 18-case switch with its head at
+`L034716`: bounds-check the index against `$12` (18), double it,
+load a signed word offset from the table at `L0346F2`, and jump
+through `jmp *+2(pc,d0.w)` from base `$034728`. The table was decoded
+from the ROM bytes: case 0 lands exactly on `$033944` (the `$6D`
+block), case 5 on `$0339A4` (a party-leader distance check), the
+other live cases on `$033B8C`, `$033C8C`, `$033D88`, `$033E30`,
+`$033EFA`, and the rest on the shared default `$03409E`. The switch
+is fed only from the block at `L03392E`, reached when the action
+argument `$a(a6)` equals 4; that block computes the index as bits 4-9
+of the first word of a character record (record index times `$34`
+plus `ram_merchant_base`). Which gameplay value that field holds is
+still unpinned. Correction note: an earlier name-reference-only check
+wrongly called the `$6D` block dead, because its label is referenced
+nowhere and the preceding instruction is `bra.w L034716`. That branch
+goes TO the switch head, which jumps back to `$033944` for index 0.
+The offset table holds relative offsets, not labels, so a name scan
+cannot see it. See `docs/dead-code.md` for the method lesson.
 
 ## `$C8` — provably unreachable (static + live)
 
