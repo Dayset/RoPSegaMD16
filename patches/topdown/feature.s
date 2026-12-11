@@ -8664,12 +8664,10 @@ ta_pathc:
 	bne.w	.o
 	cmpi.l	#$FFB0BC,GRIDPTR	; not in a combat arena
 	beq.w	.o
-	cmpi.w	#$FF,-$A(a6)		; plain ground only: a building, door or
-	bne.w	.o			; person is bumped (entered, talked to)
-	move.w	($FF0E92).l,d0		; (a location's key: the game names
-	andi.w	#$3FF,d0		; it, then enters)
-	cmpi.w	#$3FF,d0
-	bne.w	.o
+	cmpi.w	#$FF,-$A(a6)		; plain ground only: a building, door,
+	bne.w	.o			; sign or person is bumped (entered,
+	tst.w	-$E(a6)			; read, talked to): the step record's
+	bne.w	.o			; +$14 says so (1 place, 2 sign, 4 person)
 	move.l	-$22(a6),TA_SXY
 	move.w	-$A(a6),TA_SFL
 	move.w	TA_LS,d0		; (no ping-pong along a wall)

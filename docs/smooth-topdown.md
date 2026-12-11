@@ -458,3 +458,49 @@ on p95, 7 points on hitches per moving frame. Our camera may not pass
 the picture on the plane by more than a cell, so it waits while a
 picture renders and then catches up; the Ring of Perfection redraws
 changed cells in place on a full screen and has no such wait.
+
+## Jitter re-measured on current main (2026-12-11, #289)
+
+Same protocol as the 2026-11-24 table above (four zig-zag walks, 150
+frames per leg, 12 legs each, `md_smooth.py --hole`), re-run on main
+`5dfeb7d` after #278/#279/#283/#287 closed. Route is new and
+reproducible: `tools/playtest_route_zigzag.txt` (explore prefix to the
+overworld, A+B+C twice into smooth iso, a 120-frame settle that makes
+the walks encounter-free — mode stays 1 throughout). The Ring of
+Perfection ROM is not in this repo or workspace, so its side is the
+recorded 2026-11-24 numbers, not a re-measurement. Paths differ from
+the 2026-11-24 walks (legs hit terrain blocking unevenly: 17–393
+moving frames per walk), so compare bands, not exact counts.
+
+Totals over the four walks (7,196 frames each build):
+
+| | ours 2 MB | ours 1 MB | Ring of Perfection (2026-11-24) |
+|---|---|---|---|
+| Frames with the picture moving | 752 | 663 | 1,117 |
+| 1-px / 2-px steps | 483 / 269 | 433 / 230 | 849 / 266 (+2 × 3 px) |
+| Hitch frames (one-frame stops while moving) | 318 (42 %) | 255 (38 %) | 312 (28 %) |
+| Wobble mean / p95, px (per-walk range) | 0.36–0.44 / 0.93–1.13 | 0.35–0.38 / 0.87–1.07 | 0.35 / 1.02 |
+| Redraw frames | 121 | 10 | — |
+
+Reading: wobble is now in the Ring of Perfection band on both builds
+(mean 0.35–0.44 vs 0.35; p95 0.87–1.13 vs 1.02), improved from
+0.45/1.17 on 2026-11-24. The remaining gap is hitch share: 38–42 %
+of moving frames are one-frame stops, vs 28 % recorded for Ring of
+Perfection. That matches the 2026-11-23 diagnosis — the hitches left
+are integer quantization of a ~0.54 px/frame glide (a 1-px step every
+other frame necessarily reads as stop-go at this metric), not render
+stalls: redraw frames are rare on the 1 MB build (10) and the 2 MB
+build's 121 cluster in the two walks that cross water/town edges.
+The 1 MB build is not measurably worse than the 2 MB build on this
+route; route/blocking variance between the builds swamps the trail
+difference the issue listed as a candidate. Idle check: 1,200 frames
+standing still in iso view produced 0 redraw frames, so the
+whole-picture redraw on a water phase change (#266 item) does not
+fire at the spot measured; it was not reproduced here.
+
+What is left for #289 is therefore the glide quantization itself —
+sub-pixel camera positioning (e.g. alternating 0/1-px steps at a
+finer cadence is what the metric already sees; beating it needs
+fractional-pixel rendering or a faster glide) — which is a design
+choice for the owner, not a measurement gap. The head-to-head against
+Ring of Perfection can only be re-run where that ROM is available.
