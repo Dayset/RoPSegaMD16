@@ -11,7 +11,8 @@ next to them, it is scaled to the original leader's height (30 px for the
 tallest frame, one scale for all eight, columns x1.35 to match the game's
 chunky figures), reduced to the leader's colours of palette line 0 (the
 majority colour of each block, CIELAB nearest, sheet brightened x1.25),
-given a black outline again, and put in a 32x32 cell with its feet on
+its legs and boots widened (the user asked for thicker ones), given a
+black outline again, and put in a 32x32 cell with its feet on
 line 29 and its hips on column 12, like the game's own east-facing images
 (stream $180 variant 1). The sheet faces south-east on screen, which is
 the leader's E facing; ow_atlas.leader_walk() mirrors it for S.
@@ -36,6 +37,8 @@ USE = [3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]    # the leader's colours
 CELLS = [(9, 167), (171, 329), (332, 490), (494, 652), (655, 813),
          (817, 975), (978, 1136), (1140, 1298)]
 H, XS, GAIN, FLAT = 30, 1.35, 1.25, 11
+LEGS = (0.56, 0.84)      # legs from 56 % of the height widened 1 px a side,
+                         # boots (from 84 %) 1 px more
 
 
 def tolab(rgb):
@@ -97,11 +100,41 @@ def frames(sheet):
                     continue
                 cnt[0] = 0
                 q[ty, tx] = cnt.argmax()
+        q = np.pad(q, ((0, 0), (2, 2)))           # legs and boots wider
+        for leg in LEGS:                          # each side (skin not)
+            src = (q > 0) & (q != 12)
+            src[:int(th * leg)] = False
+            grow = ndimage.binary_dilation(src, np.ones((1, 3), bool)) & (q == 0)
+            ys, xs = np.nonzero(grow)
+            left = np.where(src[ys, xs - 1], q[ys, xs - 1], 0)
+            right = np.where(src[ys, np.minimum(xs + 1, q.shape[1] - 1)],
+                             q[ys, np.minimum(xs + 1, q.shape[1] - 1)], 0)
+            q[ys, xs] = np.where(left > 0, left, right)
+        q = q[:, q.any(0)]
         op = q > 0
         edge = op & ~ndimage.binary_erosion(op, np.ones((3, 3)))
         q[edge & (q != 12)] = 13
+        face(q)
         out.append(place(q))
     return out
+
+
+def face(q):
+    """The face (the skin under the hood) gets eyes and a mouth again,
+    like the game's own sprites: black eyes on its 2nd row (2 apart, on the
+    side he faces), a dark red mouth 2 rows below. At 30 px the sheet's
+    eyes are smaller than a pixel and the colour vote drops them."""
+    skin = q == 12
+    skin[int(q.shape[0] * 0.4):] = False
+    lab, n = ndimage.label(skin)
+    if not n:
+        return
+    k = 1 + int(np.argmax(ndimage.sum(skin, lab, range(1, n + 1))))
+    ys, xs = np.nonzero(lab == k)
+    y0, x1 = ys.min(), xs.max()
+    for y, x, c in ((y0 + 1, x1 - 1, 13), (y0 + 1, x1 - 3, 13), (y0 + 3, x1 - 2, 6)):
+        if y < q.shape[0] and x >= 0 and q[y, x] == 12:
+            q[y, x] = c
 
 
 def place(f, cx=12, base=29):
