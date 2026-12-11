@@ -52,9 +52,12 @@
 	org ORGVAL
 
 ; ---- tuning ----------------------------------------------------------
-	ifd	SIZE8M			; pre-drawn view: a quicker walk (#308)
-TD_T1		equ 10		; frames per world tick, overworld (orig avg 26.5)
-TD_T2		equ 8		; frames per world tick, rooms (orig 17.0)
+	ifd	SIZE8M			; pre-drawn view: steadier walk (#289): ~2x
+				; slower so the camera ease (<=3 px/frame) and
+				; the window streamer (1 col/frame) keep up with
+				; each cell step (no flat-fill edge triangles)
+TD_T1		equ 20		; frames per world tick, overworld (orig avg 26.5)
+TD_T2		equ 16		; frames per world tick, rooms (orig 17.0)
 	else
 TD_T1		equ 26		; frames per world tick, overworld (orig avg 26.5)
 TD_T2		equ 17		; frames per world tick, rooms (orig 17.0)
@@ -63,7 +66,7 @@ TD_TC		equ 2		; combat arena tick period (frames)
 TD_TF		equ 22		; overworld on the dragon (orig attract flight 22.0)
 TD_TS		equ 10		; boat / ship (orig over open sea 17-19)
 	ifd	SIZE8M
-TD_TB		equ 8		; big rooms: no render to wait for in the
+TD_TB		equ 16		; big rooms: steadier walk (#289), ~2x slower
 	else			; pre-drawn view (and the grid search is fast)
 TD_TB		equ 22		; big (32x32) rooms (orig room 156: 22)
 	endif
