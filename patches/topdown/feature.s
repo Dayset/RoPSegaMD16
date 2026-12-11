@@ -1375,7 +1375,12 @@ td_vwl:	; [start, end) of game routines with no VDP access of their own
 	dc.l	$024676,$024916		; map_grid_place_chars
 	dc.l	$00E358,$01107A		; map_terrain_tile_lookup (iso render)
 	dc.l	ti_clear,ti_fend	; its fast form (ti_fast) + our clear
-	dc.l	ISOFAST,ISOFAST+$100000	; the fast form's stubs (2 MB ROM)
+	dc.l	ISOFAST,td_vctl	; the fast form's stubs (2 MB ROM) and our
+	dc.l	tq_end,ISOFAST+$100000	; code room, but not the VDP port / text
+					; queue writers td_vctl..tq_end: a VBlank
+					; flush inside tq_put emptied the open run
+					; (TQ_RUN -1) and its count went to an odd
+					; address: address error, freeze
 	dc.l	$011DE8,$011E06		; clear_decode_buffer
 	dc.l	$00D98A,$00D996		; main_loop's 10,000-count delay loop
 	dc.l	$01BA4E,$01C0EC		; map_chunk_pos
@@ -2480,6 +2485,7 @@ qw_addr:	; d0 = VRAM address: VRAM write there (uses d0)
 	andi.w	#3,d0
 	move.w	d0,VDP_CTRL
 	rts
+tq_end:					; (td_vwl: VBlank leaves td_vctl..here alone)
 
 	ifd	SIZE2M
 qw_time:	; -> d0 = words VBlank still has time for (12 a line, the
