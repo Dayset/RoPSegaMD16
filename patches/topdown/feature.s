@@ -1055,6 +1055,8 @@ td_fdin_poll:	; main loop head
 	bcc.s	.go
 	cmpi.w	#TD_DKMIN,d0
 	bcs.s	.no
+	tst.w	TD_OFF			; the game's own picture (the fight):
+	bne.s	.go			; nothing of ours to wait for
 	tst.w	TD_VALID
 	beq.s	.no
 	ifd	PAGES
@@ -1072,6 +1074,26 @@ td_fdin_poll:	; main loop head
 	endif
 .go:	bsr.w	td_fadein
 .no:	movem.l	(a7)+,d0-d1
+.x:	rts
+
+td_nospell:	; $013AF8: the fight's SPELL label (sprite $3B) takes the
+	cmpi.w	#$FF,-$C(a6)		; game's own hidden branch in the 8 MB
+	ifd	SIZE8M			; ROM's arena; the button still works
+	beq.s	.x
+	tst.w	TD_ARN
+	beq.s	.x
+	cmp.w	d0,d0			; Z set: hidden
+	endif
+.x:	rts
+
+td_nomenu:	; $013C06: the fight's MENU label (sprite $3E), likewise
+	tst.w	$FF00AC
+	ifd	SIZE8M
+	bne.s	.x
+	tst.w	TD_ARN
+	beq.s	.x
+	andi.b	#$FB,ccr		; Z clear: hidden
+	endif
 .x:	rts
 
 td_fdcap:	; palette -> (a0), 64 words, inside a VBlank
@@ -1210,10 +1232,10 @@ td_poll_pgc:
 ; hold the picture. Elsewhere the main-thread polls do it.
 td_vint:
 	addq.l	#1,$FF0010
-	cmpi.w	#1,TD_DK		; loading in the dark: display stays off
-	bne.s	tdv_nd
-	move.w	#$8134,VDP_CTRL
-tdv_nd:
+					; (loading in the dark: td_vctl keeps the
+					; display off. A register write here cut
+					; the game's VDP sequences: the fight's
+					; floor row lost its second half, #289)
 	ifd	HELDPC			; debug: where VBlank found the main
 	move.l	6(a7),($FF7EC0).l	; thread (tools/md_held.py)
 	move.w	$FF0012,($FF7EC4).l
@@ -1936,6 +1958,16 @@ td_unlay:
 ; registers, so no other screen inherits them.
 td_vctl:
 	clr.l	TQ_OPN			; (and TQ_WIN) a new VDP address: not ours
+	cmpi.w	#1,TD_DK		; loading in the dark: the game's display
+	bne.s	.lit			; on stays off until td_fadein
+	cmpi.w	#$7D7D,TD_MAGIC
+	bne.s	.lit
+	move.w	d0,-(a7)
+	andi.w	#$FF00,(a7)
+	cmpi.w	#$8100,(a7)+
+	bne.s	.lit
+	andi.w	#$FFBF,d0
+.lit:
 	tst.w	TD_LAY
 	beq.s	.go
 	move.w	d1,-(a7)
