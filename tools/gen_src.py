@@ -130,6 +130,30 @@ SOUND = [
     (0x001394, 0x00692A, 0, "sfx_payload"),
     (0x0FCAE2, 0x0FD036, 22, "sfx_records"),
 ]
+# Text system (#307 text phase): the dictionary blob, dialogue records,
+# word-index arrays, and record tables (tools/extract_text.py).
+# - dict blob $0D6EBA-$0DC0C0: 3466 words, delineated only by the u16 offset
+#   table at $0DC0C2 (already a tables.csv row, dict_off_); the words are
+#   plain ASCII with no separators or terminators in the blob.
+# - dialogue records $0DDBD8: 1184 x 10 bytes (u32 array offset from $0E0A18,
+#   u32 byte length, u16 type; all type 5). Record 1183 is malformed (its
+#   3rd entry has word index 3531, past the 3466-word dictionary) and the
+#   $136FC expander reads one u16 past each record (record 1183's read-past
+#   lands in $EB772 code).
+# - word arrays $0E0A18-$0EB772: u16 entries (low 14 bits word index, top 2
+#   bits separator), tiling contiguously in record order; 22189 entries.
+# - record tables $0D2EC2: pick 58 x 6 bytes, lookup 38 x 6 bytes,
+#   event 1005 x 12 bytes (strides proven by text_pick_record,
+#   text_record_lookup, text_event_resolve).
+# (kind, start, end exclusive, record size or 0, prefix)
+TEXT = [
+    ("pick",    0x0D2EC2, 0x0D301E, 6,  "text_pick"),
+    ("lookup",  0x0D301E, 0x0D3102, 6,  "text_lookup"),
+    ("event",   0x0D3102, 0x0D601E, 12, "text_event"),
+    ("dict",    0x0D6EBA, 0x0DC0C0, 0,  "dict_blob"),
+    ("dlgrec",  0x0DDBD8, 0x0E0A18, 10, "dlg_records"),
+    ("wordarr", 0x0E0A18, 0x0EB772, 0,  "dlg_word_arrays"),
+]
 # Confirmed pointer tables (#281): 4-byte absolute longs in disasm/regions.csv
 # rows of class `ptr-table` (the 19 song end-pointer prefixes). Each row's
 # long is read from the ROM and its target added to label_addrs, so the
@@ -966,6 +990,76 @@ def main():
         if line:
             out.append(sound_line(line, line_at))
 
+    def emit_text(ts, te, kind, rec, prefix):
+        """Text system data: dc.b lines with `; text $ADDR` comments, cut at code labels.
+        dict: one line per dictionary word (`; text $ADDR word N "word"`).
+        dlgrec: one line per 10-byte dialogue record (ptr/len/type decoded in the comment).
+        wordarr: 16 bytes per line, cut at record-array boundaries (`; text $ADDR rec N`).
+        pick/lookup/event: one line per record (`; text $ADDR <kind> rec N`)."""
+        out.append(f"{prefix}:")
+        if ts in label_addrs:
+            out.append(f"{lab(ts)}:")
+        if kind == "dict":
+            assert not any(ts < t < te for t in label_addrs), "label inside dictionary blob"
+            offs = [int.from_bytes(rom[0x0DC0C2 + 2 * i:0x0DC0C2 + 2 * i + 2], "big")
+                    for i in range(3467)]
+            assert offs[0] == 0 and offs[-1] == te - ts, "dictionary offset table does not span the blob"
+            for n in range(3466):
+                a = ts + offs[n]
+                w = rom[a:ts + offs[n + 1]]
+                word = w.decode("ascii")
+                vals = ",".join(f"${b:02X}" for b in w)
+                out.append(f"\tdc.b {vals}\t; text ${a:06X} word {n + 1} \"{word}\"")
+            return
+        if kind == "dlgrec":
+            assert (te - ts) % rec == 0, "dialogue records are not a whole number of 10-byte records"
+            for n in range((te - ts) // rec):
+                a = ts + n * rec
+                assert not any(a < t < a + rec for t in label_addrs), f"label inside dialogue record {n}"
+                ptr = int.from_bytes(rom[a:a + 4], "big")
+                ln = int.from_bytes(rom[a + 4:a + 8], "big")
+                typ = int.from_bytes(rom[a + 8:a + 10], "big")
+                vals = ",".join(f"${b:02X}" for b in rom[a:a + rec])
+                out.append(f"\tdc.b {vals}\t; text ${a:06X} rec {n} arr ${0x0E0A18 + ptr:06X} len {ln} type {typ}")
+            return
+        if kind == "wordarr":
+            # record-array boundaries from the dialogue records (they tile
+            # contiguously in record order; verified by hand before landing).
+            bounds = {}
+            pos = ts
+            for n in range(1184):
+                a = 0x0DDBD8 + n * 10
+                ln = int.from_bytes(rom[a + 4:a + 8], "big")
+                bounds[pos] = n
+                pos += ln
+            assert pos == te, f"word arrays end ${pos:06X}, expected ${te:06X}"
+            line, line_at, cur_rec = [], ts, 0
+            for addr in range(ts, te):
+                if addr in bounds and addr != ts:
+                    if line:
+                        out.append(f"\tdc.b {','.join(line)}\t; text ${line_at:06X} rec {cur_rec}")
+                    line, line_at = [], addr
+                    cur_rec = bounds[addr]
+                if addr != ts and addr in label_addrs:
+                    if line:
+                        out.append(f"\tdc.b {','.join(line)}\t; text ${line_at:06X} rec {cur_rec}")
+                    line, line_at = [], addr
+                    out.append(f"{lab(addr)}:")
+                line.append(f"${rom[addr]:02X}")
+                if len(line) == 16:
+                    out.append(f"\tdc.b {','.join(line)}\t; text ${line_at:06X} rec {cur_rec}")
+                    line, line_at = [], addr + 1
+            if line:
+                out.append(f"\tdc.b {','.join(line)}\t; text ${line_at:06X} rec {cur_rec}")
+            return
+        # pick / lookup / event record tables: one line per record.
+        assert (te - ts) % rec == 0, f"text {kind} {ts:#x}-{te:#x} not a whole number of {rec}-byte records"
+        for n in range((te - ts) // rec):
+            a = ts + n * rec
+            assert not any(a < t < a + rec for t in label_addrs), f"text {kind} label inside record {n}"
+            vals = ",".join(f"${b:02X}" for b in rom[a:a + rec])
+            out.append(f"\tdc.b {vals}\t; text ${a:06X} {kind} rec {n}")
+
     def emit_raw(ts, te, prefix, note):
         """Raw byte blob (words_per_record 0): dc.b lines, cut at code labels; one name label at ts."""
         if note:
@@ -1083,6 +1177,15 @@ def main():
                     emit_data(a, ts)
                 assert a <= ts and te <= b, f"sound {ts:#x}-{te:#x} straddles a data piece"
                 emit_sound(ts, te, rec, prefix)
+                if te < b:
+                    emit_data(te, b)
+                return
+        for kind, ts, te, rec, prefix in TEXT:
+            if a < te and b > ts:
+                if a < ts:
+                    emit_data(a, ts)
+                assert a <= ts and te <= b, f"text {kind} {ts:#x}-{te:#x} straddles a data piece"
+                emit_text(ts, te, kind, rec, prefix)
                 if te < b:
                     emit_data(te, b)
                 return
