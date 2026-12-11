@@ -16,10 +16,10 @@ Per-location NPC spawn list, rendered from the original ROM. For each of the 455
 Each placement record is 24 bytes, big-endian words, at `$CF1AC + 24*i` for template `i` (0 to 461):
 
 - Words 0 to 5 (offsets 0 to 11): spawn list, six spawn-table (`$CECF0`) record indices, 0 means an empty slot. The NPC name comes from the first entry: spawn record, name index word, name table. A template can spawn a group of up to six NPCs.
-- Word 6 (offset 12): `w12`, meaning unpinned, recorded as is.
+- Word 6 (offset 12): `w12`, merchant id 0 to 35 (36 = sentinel, no merchant). Stored at char +0x20. See Placement field meanings below.
 - Word 7 (offset 14): time gate. High byte `0xFF` means day-side only, spawns only while `$FF0E16` is 557 or less. High byte `0xFE` means night-side only, spawns only while `$FF0E16` is 558 or more. Anything else means always.
-- Word 8 (offset 16): `home`, meaning unpinned, recorded as is.
-- Bytes 18 and 19: `b18` and `b19`, meanings unpinned, recorded as is.
+- Word 8 (offset 16): `home`, signed base attitude. Live attitude = clamp(home + (b18 x `$FF00C0`[w12]) / 100, -100, +100) at char +0x22. See Placement field meanings below.
+- Byte 18: `b18`, influence % (weight in the attitude formula, and char +0x26). Byte 19: `b19`, level (char +0x00 bits 4-9). See Placement field meanings below.
 - Word 10 (offset 20): placement key. Low 10 bits are the anchor id, bits 10 and 11 are the facing direction (0 to 3), bits 12 to 15 are the floor or variant nibble.
 - Bytes 22 and 23: placement x and y inside the location.
 
@@ -94,6 +94,15 @@ It does NOT name the location. Only 22 distinct `msg` values exist for 455 ancho
 | 85 | 10: 27, 78-79, 133-135, 253-254, 266, 335 | Cathedral - 64 klicks west ^Perfection - 243 east |
 | 86 | 3: 452-454 | Kaos - 235 klicks east^Perfection - 12 west^Fenopolis - 80 south |
 | 89 | 51: 158-169, 393, 411-448 | Fenopolis - 105 north |
+## Placement field meanings (w12, home, b18, b19)
+
+Decoded 2026-12-10 from `entity_spawn` (`$023B84`) and `world_enter_location` (`$03090A`), reconciled with the live-verified findings in issue #273 and the merchant-attitude table in `docs/save.md`. `world_enter_location` passes no placement fields to `entity_spawn`: it calls `entity_spawn(1, -1, template, -1, 0, 0, 0)`, and `entity_spawn` reads the template record itself at `$CF1AC + 24*template`.
+
+- `w12` (word 6, offset 12): merchant id, 0 to 35, stored at char +0x20 (`$023D94`). It indexes the persistent 36-word merchant-attitude table `$FF00C0` (see `docs/save.md`). The sentinel value 36 (`$24`) means no merchant: char +0x20 takes `$FFC408` instead (`$023DA8`). `$FFC408` is set by `world_enter_location` on branch-2 matches (`$030B52`) from the previous anchor record's +7 byte, so its value depends on the entry path. 39 of 462 templates use 36; 81 use 34 (the most common id; CAMP's attitude recovery skips entry 34). Merchant id 32 is the Commerce merchant (price doubling in `$2EA92`).
+- `home` (word 8, offset 16, signed): base attitude. Live attitude at spawn is clamp(home + (b18 x `$FF00C0`[w12]) / 100, -100, +100), stored at char +0x22 (`$023DE0`-`$023E7A`). Range over templates: -90 to 100, in steps of 10 (plus 0 and 5).
+- `b18` (byte 18): influence %, two uses in `entity_spawn`. It is the percentage weight in the attitude formula above (`$023E04`), and it is stored at char +0x26 (`$023EC6`) as the per-point rate for later attitude adjustments: `$02CE74` moves a `$FF00C0` entry by (char +0x26 x delta) / 100. Values over templates: 0 (6), 5 (7), 10 (59), 40 (118), 60 (9), 70 (8), 80 (36), 90 (176), 100 (41), and 232 (2: templates 21 and 185, both Ak Thul; the code reads the byte unsigned, so 232% weight).
+- `b19` (byte 19): level. At spawn, when the spawn arg is -1 (the `world_enter_location` path), char +0x00 bits 4-9 take `b19 << 4` (`$023C88`); `npc_leader_init` (`$02548E`) does the same for the leader. In `world_tick`'s random-spawn pool (`$021BD0`-`$021C86`), a level-5 template can score 0 (only when the 0-999 roll is 0; any other template re-rolls 0-499 instead), and the winner's level feeds `entity_spawn` as the level arg: 5 stays 5, anything else becomes 11. Values over templates: 0 (1: template 0, Buc only), 2 (241), 5 (87), 11 (110), 12 (19), 13 (2), 17 (2).
+
 ## Event-gated spawns (kind-0 event gate)
 
 These 49 templates spawn only when their event bit is set in `$FFC326`, or through the seen-ring gate. Initial state comes from `shop_merchant_scan`: SET means the bit starts set, CLEAR means it starts clear and needs its setter. The two pinned cases are ev138 (Mutation Woman) and ev144 (Darius).
