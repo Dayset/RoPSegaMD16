@@ -16,6 +16,8 @@ Reads the single generated file and classifies every byte of the ROM:
            marked `; lzss $addr`, issue #307)
   struct   bytes of structured dc data lines (issue #6; terrain streams
            marked `; terrain $addr`, issue #307)
+  struct   bytes of structured dc data lines (issue #6; text family and
+           small tables marked `; text $addr` / `; tbl $addr`, #307 phase 5)
 
 The ROM size is taken from rop-original.gen when present, else 1048576.
 Usage: python3 tools/coverage_rop.py [disasm/src/rop.s] [--md]
@@ -33,6 +35,7 @@ CHK = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*chunk\s+\$([0-9A-Fa-f]+)\b')
 TBL = re.compile(r'^\tdc\.([wb])\s+(\S.*?)\s*;\s*table\s+\$([0-9A-Fa-f]+)\s*$')
 LZS = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*lzss\s+\$([0-9A-Fa-f]+)\b')
 TER = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*terrain\s+\$([0-9A-Fa-f]+)\b')
+TXT = re.compile(r'^\tdc\.([wbl])\s+(\S.*?)\s*;\s*(?:text|tbl)\s+\$([0-9A-Fa-f]+)\b')  # text + small tables (#307 phase 5)
 VEC = re.compile(r'^\tdc\.l \S+\t; \$([0-9A-Fa-f]+) vector$')
 W = re.compile(r'^\tdc\.([wb])\s+\S+\s*;\s*\$([0-9A-Fa-f]+)$')
 RAW = re.compile(r'^\s*\.?(dc|fill|ds)\.[bwl]\b|^\s*\.fill\b')
@@ -82,6 +85,10 @@ def main():
         sm = next((x for x in (SNG.match(line), CHK.match(line), LZS.match(line), TER.match(line)) if x), None)
         if sm:  # structured stream record (#307): dc.b bytes, not incbin
             struct += len(re.findall(r'\$[0-9A-Fa-f]+', sm.group(1)))
+            continue
+        tx = TXT.match(line)
+        if tx:  # structured text / small-table record (#307 phase 5)
+            struct += {'b': 1, 'w': 2, 'l': 4}[tx.group(1)] * len(re.findall(r'\$[0-9A-Fa-f]+', tx.group(2)))
             continue
         t = TBL.match(line)
         if t:  # structured table record (#14): data bytes, 2 per word

@@ -22,6 +22,7 @@ CHK = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*chunk\s+\$([0-9A-Fa-f]+)\b')  # stru
 TBL = re.compile(r'^\tdc\.([wb])\s+(\S.*?)\s*;\s*table\s+\$([0-9A-Fa-f]+)\s*$')
 LZS = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*lzss\s+\$([0-9A-Fa-f]+)\b')  # structured LZSS record (#307)
 TER = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*terrain\s+\$([0-9A-Fa-f]+)\b')  # structured terrain record (#307)
+TXT = re.compile(r'^\tdc\.([wbl])\s+(\S.*?)\s*;\s*(?:text|tbl)\s+\$([0-9A-Fa-f]+)\b')  # text + small tables (#307 phase 5)
 HDR = re.compile(r'^\tdc\.w HEADER_SUM\b')  # header checksum word, data (#16)
 VEC = re.compile(r'^\tdc\.l \S+\t; \$[0-9A-F]+ vector$')  # vector-table code pointer, 4 bytes (#16 item 1)
 RAW = re.compile(r'^\s*\.?(dc|fill|ds)\.[bwl]\b|^\s*\.fill\b')
@@ -57,6 +58,7 @@ def measure():
         m = INC.search(l)
         d = DCB.search(l)
         t = TBL.match(l)
+        tx = TXT.match(l)
         sg = SNG.match(l)
         ck = CHK.match(l)
         lz = LZS.match(l)
@@ -72,6 +74,8 @@ def measure():
             incbin += 4
         elif t:  # structured table record (#14)
             incbin += (2 if t.group(1) == 'w' else 1) * len(re.findall(r'\$[0-9A-Fa-f]+', t.group(2)))
+        elif tx:  # structured text / small-table record (#307 phase 5)
+            struct += {'b': 1, 'w': 2, 'l': 4}[tx.group(1)] * len(re.findall(r'\$[0-9A-Fa-f]+', tx.group(2)))
         elif sg:  # structured song record (#307): structured data, not incbin
             struct += len(re.findall(r'\$[0-9A-Fa-f]+', sg.group(1)))
         elif ck:  # structured map-chunk record (#307): structured data, not incbin
