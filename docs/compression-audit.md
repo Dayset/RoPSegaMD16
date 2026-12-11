@@ -322,3 +322,29 @@ of the 2 MB build (v2, #266) live in the original 1 MB?
   walked, ~6 per new screen, against 26 frames per picture for the game's
   decoder. Not covered: occlusion without the 0.2-0.7 MB depth tables of the
   pre-drawn view, tile animation frames.
+
+## Combining chunks and tiles: measured 2026-12-11
+
+Decompressed all streams from the ROM with the repo's
+`dd5c_decompress` and recompressed with gzip and LZMA, to test whether
+one combined container beats the game's split storage.
+
+| Data | Decompressed | Stored now | gzip | LZMA |
+| --- | --- | --- | --- | --- |
+| Map chunks (252 `$DD5C` streams) | 239,778 | 109,468 | 79,575 | 64,264 |
+| Tiles and maps (62 `$96120` + 90 `$B86AE` streams) | 363,679 | 221,896 | 177,382 | 147,068 |
+| Combined | 603,457 | 331,364 | 257,051 | 211,348 |
+
+Separate LZMA sums to 211,332 (64,264 + 147,068). Combined LZMA is
+211,348, 16 bytes worse. Combining buys nothing: the two datasets
+share no cross-redundancy (chunks are tile indexes and flags, tiles
+are pixel data). The whole win, about 120,016 bytes of combined LZMA
+versus 331,364 stored now, is the codec (LZMA versus the game's simple
+`$DD5C` LZSS), not the combining. Constraints on the ROM: different
+access patterns (chunks stream through a 4-slot cache, tilesets load
+once per location into VRAM), LZMA decoder cost on a 68000 with 64 KB
+RAM (range decoder, probability models, dictionary), and 603 KB
+decompressed does not fit RAM. The realistic ROM form is per-record
+blocks with a better codec, same split. For the PC tribute remake, one
+modern container is unproblematic. See `docs/rom-space.md` for the
+full space breakdown.
