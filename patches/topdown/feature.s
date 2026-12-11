@@ -1065,7 +1065,7 @@ td_fadeout:	; hook at $01DA7C, the displaced clr.w $FF0142
 	movea.l	a7,a0
 	bsr.w	td_fdcap
 	moveq	#7,d1
-.s:	bsr.w	td_fdstep
+.s:	bsr.w	az_fdstep
 	dbra	d1,.s
 	move.w	#1,TD_DK
 	move.w	FRAME,TD_DKC
@@ -1090,7 +1090,7 @@ td_fadein:	; the screen is black: its palette now is the scene's
 	bsr.w	td_fdstep		; all black, then the display on
 	move.w	#$8174,VDP_CTRL
 	moveq	#1,d1
-.s:	bsr.w	td_fdstep
+.s:	bsr.w	az_fdstep
 	addq.w	#1,d1
 	cmpi.w	#8,d1
 	bls.s	.s
@@ -1933,6 +1933,16 @@ az_edge:	; main loop ($00D956): the walker stepped off a map's edge
 	else
 	jmp	($026A8C).l
 	endif
+
+az_fdstep:	; td_fadeout / td_fadein's steps: always zoomed in, every
+	ifd	SIZE8M			; other level only (a crossing's fades
+	tst.w	TA_AZ			; in half the frames)
+	beq.w	td_fdstep
+	btst	#0,d1
+	bne.s	.o
+	endif
+	bra.w	td_fdstep
+.o:	rts
 
 ;=======================================================================
 ; td_restore — back to the original view: unhook our sprites, zero the
@@ -4960,9 +4970,10 @@ ta_iframe:	; the pre-drawn view's frame in VBlank (#289): last frame's
 	bsr.w	td_gsp
 	cmpi.w	#$5A71,TA_ON
 	bne.s	.x
-	bsr.w	ta_hud
-	bra.w	ta_spr
-.x:	rts
+	btst	#0,FRAME+1		; the HUD words and the game's pad
+	bne.w	ta_spr			; sprites off on every other frame each
+	bra.w	ta_hud			; (both every frame starved the main
+.x:	rts				; thread: a cell took 16 frames, not 10)
 	endif
 
 td_ilayers:
