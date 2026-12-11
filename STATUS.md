@@ -7,8 +7,8 @@ Measured from the repo. Issue counts are on GitHub, not here.
 | Routines named (tier ≥ 1) | 446 of 446 | 446 | 100% |
 | Routines at tier 0 (structural only) | 0 | — | — |
 | Bytes in code | 219,818 | 1,048,576 | 20.96% |
-| Bytes in incbin data | 200,192 | 0 | 19.09% |
-| Bytes in structured data | 628,566 | — | 59.94% |
+| Bytes in incbin data | 113,140 | 0 | 10.79% |
+| Bytes in structured data | 715,618 | — | 68.25% |
 | Raw fallbacks in code | 0 | 0 | — |
 | Bytes accounted (M8) | 1,048,576 | 1,048,576 | 100.00% |
 | Bytes unknown | 0 | 0 | 0.00% |

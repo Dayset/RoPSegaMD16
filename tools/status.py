@@ -16,14 +16,16 @@ from pathlib import Path
 
 ROM_SIZE = 1048576
 INC = re.compile(r'incbin\s+"rop-original\.gen",\s*(\$[0-9A-Fa-f]+|\d+),\s*(\$[0-9A-Fa-f]+|\d+)')
-DCB = re.compile(r'dcb\.b\s+(\$[0-9A-Fa-f]+|\d+),\s*\$FF\s*;')  # all-$FF padding (#13)
+DCB = re.compile(r'dcb\.b\s+(\$[0-9A-Fa-f]+|\d+),\s*\$FF\s*;')  # all-$FF padding (#13): generated fill, struct
 SNG = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*song\s+\$([0-9A-Fa-f]+)\b')  # structured song record (#307)
 CHK = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*chunk\s+\$([0-9A-Fa-f]+)\b')  # structured map-chunk record (#307)
-TBL = re.compile(r'^\tdc\.([wb])\s+(\S.*?)\s*;\s*table\s+\$([0-9A-Fa-f]+)\s*$')
+TBL = re.compile(r'^\tdc\.([wb])\s+(\S.*?)\s*;\s*table\s+\$([0-9A-Fa-f]+)\s*$')  # structured table record (#14): struct
 LZS = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*lzss\s+\$([0-9A-Fa-f]+)\b')  # structured LZSS record (#307)
 TER = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*terrain\s+\$([0-9A-Fa-f]+)\b')  # structured terrain record (#307)
-HDR = re.compile(r'^\tdc\.w HEADER_SUM\b')  # header checksum word, data (#16)
-VEC = re.compile(r'^\tdc\.l \S+\t; \$[0-9A-F]+ vector$')  # vector-table code pointer, 4 bytes (#16 item 1)
+TXT = re.compile(r'^\tdc\.([bw])\s+(\S.*?)\s*;\s*text\s+\$([0-9A-Fa-f]+)\b')  # structured text record (#307 text phase)
+SND = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*sound\s+\$([0-9A-Fa-f]+)\b')  # structured sound record (#307 sound phase)
+HDR = re.compile(r'^\tdc\.w HEADER_SUM\b')  # header checksum word (#16): build-time symbol, struct
+VEC = re.compile(r'^\tdc\.l \S+\t; \$[0-9A-F]+ vector$')  # vector-table code pointer, 4 bytes (#16 item 1): struct
 RAW = re.compile(r'^\s*\.?(dc|fill|ds)\.[bwl]\b|^\s*\.fill\b')
 START, END = '<!-- status:start -->', '<!-- status:end -->'
 
@@ -61,17 +63,23 @@ def measure():
         ck = CHK.match(l)
         lz = LZS.match(l)
         tr = TER.match(l)
+        tx = TXT.match(l)
+        sn = SND.match(l)
         if m:
             incbin += num(m.group(2))
             incbin_slices.append((num(m.group(1)), num(m.group(2))))
-        elif d:
-            incbin += num(d.group(1))
-        elif HDR.match(l):
-            incbin += 2
-        elif VEC.match(l):
-            incbin += 4
-        elif t:  # structured table record (#14)
-            incbin += (2 if t.group(1) == 'w' else 1) * len(re.findall(r'\$[0-9A-Fa-f]+', t.group(2)))
+        elif d:  # all-$FF padding (#13): generated fill, counts as struct
+            struct += num(d.group(1))
+        elif HDR.match(l):  # header checksum word (#16): build-time symbol, counts as struct
+            struct += 2
+        elif VEC.match(l):  # vector-table / jump-table pointer (#16): labelled pointer, counts as struct
+            struct += 4
+        elif t:  # structured table record (#14): labelled dc data, counts as struct
+            struct += (2 if t.group(1) == 'w' else 1) * len(re.findall(r'\$[0-9A-Fa-f]+', t.group(2)))
+        elif tx:  # structured text record (#307 text phase)
+            struct += (2 if tx.group(1) == 'w' else 1) * len(re.findall(r'\$[0-9A-Fa-f]+', tx.group(2)))
+        elif sn:  # structured sound record (#307 sound phase)
+            struct += len(re.findall(r'\$[0-9A-Fa-f]+', sn.group(1)))
         elif sg:  # structured song record (#307): structured data, not incbin
             struct += len(re.findall(r'\$[0-9A-Fa-f]+', sg.group(1)))
         elif ck:  # structured map-chunk record (#307): structured data, not incbin

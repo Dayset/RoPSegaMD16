@@ -16,6 +16,12 @@ Reads the single generated file and classifies every byte of the ROM:
            marked `; lzss $addr`, issue #307)
   struct   bytes of structured dc data lines (issue #6; terrain streams
            marked `; terrain $addr`, issue #307)
+  struct   bytes of structured dc data lines (text data marked
+           `; text $addr`, sound data marked `; sound $addr`, both #307
+           text/sound phases; structured tables `; table $addr` (#14),
+           vector pointers `; $addr vector` (#16), all-$FF padding
+           `dcb.b` (#13) and the header checksum word are labelled dc
+           source, not verbatim slices, so they count as struct too)
 
 The ROM size is taken from rop-original.gen when present, else 1048576.
 Usage: python3 tools/coverage_rop.py [disasm/src/rop.s] [--md]
@@ -33,6 +39,9 @@ CHK = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*chunk\s+\$([0-9A-Fa-f]+)\b')
 TBL = re.compile(r'^\tdc\.([wb])\s+(\S.*?)\s*;\s*table\s+\$([0-9A-Fa-f]+)\s*$')
 LZS = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*lzss\s+\$([0-9A-Fa-f]+)\b')
 TER = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*terrain\s+\$([0-9A-Fa-f]+)\b')
+TXT = re.compile(r'^\tdc\.([bw])\s+(\S.*?)\s*;\s*text\s+\$([0-9A-Fa-f]+)\b')
+SND = re.compile(r'^\tdc\.b\s+(\S.*?)\s*;\s*sound\s+\$([0-9A-Fa-f]+)\b')
+HDR = re.compile(r'^\tdc\.w HEADER_SUM\b')
 VEC = re.compile(r'^\tdc\.l \S+\t; \$([0-9A-Fa-f]+) vector$')
 W = re.compile(r'^\tdc\.([wb])\s+\S+\s*;\s*\$([0-9A-Fa-f]+)$')
 RAW = re.compile(r'^\s*\.?(dc|fill|ds)\.[bwl]\b|^\s*\.fill\b')
@@ -83,27 +92,34 @@ def main():
         if sm:  # structured stream record (#307): dc.b bytes, not incbin
             struct += len(re.findall(r'\$[0-9A-Fa-f]+', sm.group(1)))
             continue
+        tx = TXT.match(line)
+        if tx:  # structured text record (#307 text phase): dc.b/dc.w bytes, not incbin
+            unit = 2 if tx.group(1) == 'w' else 1
+            struct += unit * len(re.findall(r'\$[0-9A-Fa-f]+', tx.group(2)))
+            continue
+        sn = SND.match(line)
+        if sn:  # structured sound record (#307 sound phase): dc.b bytes, not incbin
+            struct += len(re.findall(r'\$[0-9A-Fa-f]+', sn.group(1)))
+            continue
         t = TBL.match(line)
-        if t:  # structured table record (#14): data bytes, 2 per word
+        if t:  # structured table record (#14): labelled dc data, counts as struct, not incbin
             unit = 2 if t.group(1) == 'w' else 1
-            length = unit * len(re.findall(r'\$[0-9A-Fa-f]+', t.group(2)))
-            incbin += length
-            known += known_bytes(num('$' + t.group(3)), length, regions)
+            struct += unit * len(re.findall(r'\$[0-9A-Fa-f]+', t.group(2)))
             continue
         d = DCB.search(line)
-        if d:  # all-$FF padding (#13): data, counted as incbin
-            start, length = num('$' + d.group(2)), num(d.group(1))
-            incbin += length
-            known += known_bytes(start, length, regions)
+        if d:  # all-$FF padding (#13): generated fill, not a verbatim slice, counts as struct
+            struct += num(d.group(1))
             continue
         v = VEC.match(line)
-        if v:  # vector-table / jump-table pointer (dc.l label, #16 item 1): data, not a fallback
-            start = num('$' + v.group(1))
-            incbin += 4
-            known += known_bytes(start, 4, regions)
+        if v:  # vector-table / jump-table pointer (dc.l label, #16 item 1): labelled pointer, counts as struct
+            struct += 4
+            continue
+        h = HDR.match(line)
+        if h:  # header checksum word: build-time computed symbol, counts as struct
+            struct += 2
             continue
         w = W.match(line)
-        if w:  # bare dc.w/dc.b data word (e.g. HEADER_SUM): data, not a fallback
+        if w:  # bare dc.w/dc.b data word: data, not a fallback
             unit = 2 if w.group(1) == 'w' else 1
             start = num('$' + w.group(2))
             incbin += unit

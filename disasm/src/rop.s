@@ -6,20 +6,54 @@
 	section rom,data
 	xdef rom_start
 rom_start:
-	; data $000000-$000003
-	incbin "rop-original.gen",$000000,$4
+	; incbin finish phase 2 (#307): vector-init-table
+tbl_vector_init_000000_000000:
+	dc.b $00,$FF,$EC,$1E	; table $000000
 	dc.l reset_entry	; $000004 vector
-	; data $000008-$00006F
-	incbin "rop-original.gen",$000008,$68
+	; incbin finish phase 2 (#307): vector-init-table
+tbl_vector_init_000000_000008:
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $000008
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $000018
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $000028
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $000038
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $000048
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $000058
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00	; table $000068
 	dc.l hblank_empty	; $000070 vector
-	; data $000074-$000077
-	incbin "rop-original.gen",$000074,$4
+	; incbin finish phase 2 (#307): vector-init-table
+tbl_vector_init_000000_000074:
+	dc.b $00,$00,$00,$00	; table $000074
 	dc.l vblank_handler	; $000078 vector
-	; data $00007C-$00018D
-	incbin "rop-original.gen",$00007C,$112
+	; incbin finish phase 2 (#307): vector-init-table
+tbl_vector_init_000000_00007c:
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $00007C
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $00008C
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $00009C
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0000AC
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0000BC
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0000CC
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0000DC
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0000EC
+	dc.b $00,$00,$00,$00,$53,$45,$47,$41,$20,$47,$45,$4E,$45,$53,$49,$53	; table $0000FC
+	dc.b $20,$20,$20,$20,$28,$43,$29,$54,$2D,$35,$30,$20,$31,$39,$39,$32	; table $00010C
+	dc.b $2E,$4A,$41,$4E,$52,$49,$4E,$47,$53,$20,$4F,$46,$20,$50,$4F,$57	; table $00011C
+	dc.b $45,$52,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20	; table $00012C
+	dc.b $20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20	; table $00013C
+	dc.b $20,$20,$20,$20,$52,$49,$4E,$47,$53,$20,$4F,$46,$20,$50,$4F,$57	; table $00014C
+	dc.b $45,$52,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20	; table $00015C
+	dc.b $20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20	; table $00016C
+	dc.b $20,$20,$20,$20,$47,$4D,$20,$54,$2D,$35,$30,$31,$37,$36,$20,$2D	; table $00017C
+	dc.b $30,$30	; table $00018C
 	dc.w HEADER_SUM	; $00018E
-	; data $000190-$0001FF
-	incbin "rop-original.gen",$000190,$70
+	; incbin finish phase 2 (#307): vector-init-table
+tbl_vector_init_000000_000190:
+	dc.b $4A,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20	; table $000190
+	dc.b $00,$00,$00,$00,$00,$0F,$FF,$FF,$00,$FF,$00,$00,$00,$FF,$FF,$FF	; table $0001A0
+	dc.b $20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20	; table $0001B0
+	dc.b $20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20	; table $0001C0
+	dc.b $20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20	; table $0001D0
+	dc.b $20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20	; table $0001E0
+	dc.b $55,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20	; table $0001F0
 	; code $000200-$00028D
 reset_entry:
 	tst.l pad_port1_reg08.l	; $000200
@@ -82,9 +116,16 @@ L00027A:
 	move.w #$2700,sr	; $000288
 L00028C:
 	bra.b boot_display_attract	; $00028C
+	; incbin finish phase 2 (#307): boot-init-table
+tbl_boot_init_00028e:
 L00028E:
-	; data $00028E-$0002F9
-	incbin "rop-original.gen",$00028E,$6C
+	dc.b $80,$00,$3F,$FF,$01,$00,$00,$A0,$00,$00,$00,$A1,$11,$00,$00,$A1	; table $00028E
+	dc.b $12,$00,$00,$C0,$00,$00,$00,$C0,$00,$04,$04,$14,$30,$3C,$07,$6C	; table $00029E
+	dc.b $00,$00,$00,$00,$FF,$00,$81,$37,$00,$01,$01,$00,$00,$FF,$FF,$00	; table $0002AE
+	dc.b $00,$80,$40,$00,$00,$80,$AF,$01,$D9,$1F,$11,$27,$00,$21,$26,$00	; table $0002BE
+	dc.b $F9,$77,$ED,$B0,$DD,$E1,$FD,$E1,$ED,$47,$ED,$4F,$D1,$E1,$F1,$08	; table $0002CE
+	dc.b $D9,$C1,$D1,$E1,$F1,$F9,$F3,$ED,$56,$36,$E9,$E9,$81,$04,$8F,$02	; table $0002DE
+	dc.b $C0,$00,$00,$00,$40,$00,$00,$10,$9F,$BF,$DF,$FF	; table $0002EE
 	; code $0002FA-$0003A9
 boot_display_attract:
 	tst.w vdp_ctrl.l	; $0002FA
@@ -915,21 +956,80 @@ L000D6A:
 L000D8C:
 	movem.l (a7)+,d0-d7/a0-a6	; $000D8C
 	rts	; $000D90
+	; incbin finish phase 2 (#307): rle-byte-table
+region_000d92:
 L000D92:
-	; data $000D92-$000D9A
-	incbin "rop-original.gen",$000D92,$9
+	dc.b $01,$01,$02,$02,$03,$03,$04,$04,$06	; table $000D92
 L000D9B:
-	; data $000D9B-$000DB5
-	incbin "rop-original.gen",$000D9B,$1B
+	dc.b $06,$04,$03,$02,$02,$02,$01,$02,$01,$01,$01,$01,$01,$00,$01,$01	; table $000D9B
+	dc.b $00,$01,$00,$01,$00,$00,$00,$01,$00,$00,$00	; table $000DAB
 L000DB6:
-	; data $000DB6-$000DBE
-	incbin "rop-original.gen",$000DB6,$9
+	dc.b $00,$00,$00,$02,$07,$0A,$0A,$07,$00	; table $000DB6
 L000DBF:
-	; data $000DBF-$000DC7
-	incbin "rop-original.gen",$000DBF,$9
+	dc.b $04,$08,$0B,$0E,$15,$1C,$25,$1E,$20	; table $000DBF
 L000DC8:
-	; data $000DC8-$00119D
-	incbin "rop-original.gen",$000DC8,$3D6
+	dc.b $46,$08,$00,$00,$FF,$00,$41,$00,$02,$00,$1D,$00,$00,$FF,$0A,$00	; table $000DC8
+	dc.b $00,$8A,$0A,$42,$08,$E8,$FF,$00,$A0,$04,$E4,$0A,$AA,$05,$55,$FF	; table $000DD8
+	dc.b $0E,$44,$0E,$86,$00,$CE,$00,$00,$FF,$0E,$CA,$08,$EE,$0F,$FF,$01	; table $000DE8
+	dc.b $19,$BF,$99,$11,$00,$19,$99,$10,$18,$0C,$17,$FA,$18,$00,$99,$18	; table $000DF8
+	dc.b $00,$11,$11,$11,$99,$91,$F7,$00,$00,$19,$37,$00,$01,$91,$00,$70	; table $000E08
+	dc.b $52,$3C,$00,$9F,$38,$03,$36,$05,$FF,$54,$00,$99,$58,$00,$C6,$35	; table $000E18
+	dc.b $00,$11,$01,$36,$00,$60,$0D,$73,$00,$0F,$F0,$04,$38,$00,$73,$00	; table $000E28
+	dc.b $01,$73,$01,$82,$0D,$54,$05,$31,$01,$19,$08,$F6,$14,$00,$17,$19	; table $000E38
+	dc.b $2D,$00,$99,$FF,$FF,$F0,$DF,$00,$99,$99,$9F,$00,$35,$04,$01,$F0	; table $000E48
+	dc.b $C7,$01,$91,$19,$45,$00,$36,$01,$CB,$02,$00,$0F,$51,$FF,$13,$01	; table $000E58
+	dc.b $9B,$02,$CB,$02,$90,$4A,$00,$10,$4A,$00,$7D,$D0,$EA,$03,$F0,$0F	; table $000E68
+	dc.b $0F,$FF,$9F,$AF,$00,$36,$FA,$01,$01,$99,$3A,$00,$19,$19,$E9,$00	; table $000E78
+	dc.b $8A,$0F,$2A,$35,$00,$19,$60,$00,$01,$60,$0D,$FF,$D5,$00,$9B,$00	; table $000E88
+	dc.b $04,$5A,$00,$2D,$00,$10,$FA,$00,$41,$10,$38,$00,$47,$16,$54,$00	; table $000E98
+	dc.b $D5,$70,$58,$00,$97,$9E,$03,$01,$5F,$1A,$FF,$77,$B4,$46,$11,$82	; table $000EA8
+	dc.b $02,$01,$E5,$00,$19,$97,$63,$02,$19,$4A,$36,$00,$99,$87,$12,$10	; table $000EB8
+	dc.b $B7,$00,$D5,$00,$F0,$2D,$00,$21,$97,$DD,$02,$AA,$00,$37,$01,$E9	; table $000EC8
+	dc.b $00,$01,$A8,$15,$75,$00,$02,$B5,$00,$19,$B9,$00,$14,$00,$1B,$01	; table $000ED8
+	dc.b $84,$13,$2D,$03,$2F,$00,$35,$FF,$73,$00,$99,$41,$00,$99,$97,$4A	; table $000EE8
+	dc.b $00,$D8,$10,$F6,$59,$10,$00,$91,$E0,$10,$91,$19,$99,$97,$0B,$91	; table $000EF8
+	dc.b $01,$92,$12,$FF,$B0,$01,$A2,$10,$17,$00,$37,$04,$82,$01,$24,$70	; table $000F08
+	dc.b $3A,$00,$54,$0F,$62,$06,$23,$11,$B3,$12,$70,$90,$14,$00,$30,$01	; table $000F18
+	dc.b $82,$15,$19,$01,$99,$EC,$00,$4C,$21,$FF,$1B,$F0,$0F,$DB,$10,$19	; table $000F28
+	dc.b $F0,$5D,$16,$A6,$12,$69,$2F,$40,$7B,$2F,$89,$2A,$7F,$01,$7F,$01	; table $000F38
+	dc.b $7B,$01,$7B,$00,$01,$47,$10,$51,$01,$DD,$10,$FA,$00,$C8,$01,$99	; table $000F48
+	dc.b $B6,$01,$F0,$E7,$10,$29,$9F,$BF,$22,$41,$10,$F0,$C8,$21,$77,$E4	; table $000F58
+	dc.b $11,$D4,$00,$82,$48,$13,$01,$A3,$24,$E2,$2B,$14,$25,$9D,$04,$62	; table $000F68
+	dc.b $1B,$1F,$DB,$F7,$19,$78,$00,$FF,$7F,$63,$00,$99,$70,$0A,$F1,$10	; table $000F78
+	dc.b $97,$1E,$32,$91,$CB,$06,$E9,$00,$14,$25,$EC,$10,$E9,$11,$41,$10	; table $000F88
+	dc.b $1B,$0D,$10,$B5,$00,$0F,$99,$9F,$06,$14,$00,$91,$19,$5D,$30,$A9	; table $000F98
+	dc.b $00,$27,$31,$F1,$10,$D8,$25,$C2,$B4,$00,$0F,$3A,$31,$9E,$01,$A8	; table $000FA8
+	dc.b $21,$41,$00,$19,$97,$9E,$D4,$10,$99,$99,$7F,$F0,$18,$20,$45,$00	; table $000FB8
+	dc.b $00,$C2,$40,$01,$00,$07,$11,$9C,$35,$89,$2A,$41,$3F,$70,$07,$80	; table $000FC8
+	dc.b $BA,$10,$F8,$12,$33,$00,$3E,$00,$89,$25,$78,$00,$AE,$22,$91,$E7	; table $000FD8
+	dc.b $F7,$71,$99,$E8,$10,$1D,$20,$11,$11,$10,$7E,$60,$0F,$91,$00,$71	; table $000FE8
+	dc.b $99,$9F,$F7,$F9,$23,$2B,$11,$11,$89,$27,$0F,$A0,$21,$70,$61,$11	; table $000FF8
+	dc.b $71,$10,$81,$17,$99,$01,$D1,$31,$15,$00,$AF,$00,$AA,$01,$1B,$09	; table $001008
+	dc.b $1F,$5C,$0B,$46,$CC,$06,$00,$F0,$99,$3D,$00,$19,$C0,$01,$80,$E9	; table $001018
+	dc.b $30,$89,$12,$F1,$30,$EB,$06,$D8,$12,$D9,$14,$52,$10,$77,$82,$D8	; table $001028
+	dc.b $01,$00,$D0,$30,$89,$2A,$1E,$40,$82,$31,$3A,$00,$07,$21,$91,$1B	; table $001038
+	dc.b $00,$A8,$11,$F4,$3F,$06,$41,$97,$17,$23,$11,$42,$08,$46,$1B,$48	; table $001048
+	dc.b $12,$C8,$30,$70,$8D,$44,$0D,$43,$FF,$2B,$18,$33,$03,$00,$19,$13	; table $001058
+	dc.b $40,$7F,$00,$E0,$13,$C5,$15,$67,$32,$B8,$11,$80,$80,$10,$71,$40	; table $001068
+	dc.b $9B,$31,$AB,$12,$41,$01,$84,$32,$BD,$11,$FF,$15,$71,$38,$11,$91	; table $001078
+	dc.b $D0,$30,$10,$CC,$15,$41,$28,$A8,$41,$E0,$06,$10,$DA,$22,$53,$40	; table $001088
+	dc.b $22,$53,$37,$07,$00,$00,$91,$10,$78,$00,$DC,$11,$30,$51,$5D,$30	; table $001098
+	dc.b $00,$01,$11,$8A,$13,$74,$56,$85,$07,$39,$00,$19,$AA,$10,$2F,$22	; table $0010A8
+	dc.b $20,$1D,$E9,$30,$1F,$10,$0C,$45,$4C,$25,$C5,$30,$DB,$52,$01,$84	; table $0010B8
+	dc.b $44,$38,$22,$90,$40,$1C,$89,$2B,$A1,$41,$19,$70,$77,$95,$51,$AC	; table $0010C8
+	dc.b $40,$30,$51,$10,$13,$6F,$92,$2A,$B2,$32,$63,$00,$11,$61,$12,$01	; table $0010D8
+	dc.b $24,$C8,$40,$06,$B7,$00,$99,$F0,$11,$41,$58,$15,$D8,$24,$5F,$64	; table $0010E8
+	dc.b $7A,$01,$20,$EE,$56,$22,$40,$76,$63,$AF,$22,$48,$11,$77,$EC,$10	; table $0010F8
+	dc.b $CD,$56,$40,$FA,$2F,$3A,$62,$1A,$00,$12,$41,$13,$41,$B9,$20,$00	; table $001108
+	dc.b $92,$31,$08,$CB,$06,$88,$50,$86,$10,$01,$2F,$52,$B5,$3F,$27,$41	; table $001118
+	dc.b $CB,$56,$FA,$7C,$06,$01,$DF,$34,$01,$97,$F0,$F0,$01,$1F,$99,$9F	; table $001128
+	dc.b $91,$01,$91,$F2,$30,$0E,$60,$18,$20,$C9,$00,$7D,$34,$A4,$24,$19	; table $001138
+	dc.b $70,$10,$E8,$10,$91,$10,$00,$70,$41,$98,$31,$84,$52,$35,$74,$11	; table $001148
+	dc.b $6F,$55,$7F,$5C,$73,$2E,$00,$F0,$73,$15,$78,$7F,$69,$73,$73,$01	; table $001158
+	dc.b $90,$99,$90,$09,$4F,$00,$90,$09,$09,$B7,$00,$98,$70,$90,$A1,$70	; table $001168
+	dc.b $10,$9C,$70,$E5,$00,$6D,$71,$73,$00,$09,$91,$72,$B6,$77,$B4,$71	; table $001178
+	dc.b $00,$71,$7F,$D9,$7F,$F4,$15,$DA,$7F,$8E,$06,$8F,$31,$DD,$10,$15	; table $001188
+	dc.b $8F,$00,$DA,$35,$C7,$01	; table $001198
 	; code $00119E-$00126F
 main_init:
 	movea.l #$ffec1e,a7	; $00119E
@@ -4237,12 +4337,894 @@ L009A60:
 	dc.b $E1,$AF,$13,$F1,$3D,$71,$E9,$29,$D6,$CE,$99,$ED,$6E,$10,$FF,$04	; song $009B00 skip verbatim cont
 	dc.b $F8,$2F,$F1,$FF,$10,$FE,$0F,$E0,$FF,$04,$F2,$1F,$22,$DA,$1D,$A3	; song $009B10 skip verbatim cont
 	dc.b $CD,$5D,$D9,$ED,$AC,$10,$FF,$0F,$F0,$DF,$F0,$FF,$09,$F2	; song $009B20 skip verbatim cont
+	; incbin finish phase 2 (#307): binary-table
+region_009b2e:
 L009B2E:
-	; data $009B2E-$00AE55
-	incbin "rop-original.gen",$009B2E,$1328
+	dc.b $2F,$D0,$FD,$0C,$E1,$4E,$13,$D7,$2D,$3C,$7D,$CE,$ED,$D5,$00,$FF	; table $009B2E
+	dc.b $0F,$F1,$FF,$E0,$FF,$0E,$F1,$4F,$31,$F4,$18,$D1,$77,$22,$C9,$34	; table $009B3E
+	dc.b $BC,$9E,$AD,$DE,$DD,$30,$1F,$F0,$FF,$0F,$FC,$2F,$F0,$9F,$0C,$F3	; table $009B4E
+	dc.b $0F,$F0,$8E,$04,$E1,$1F,$52,$F6,$8E,$DC,$F8,$33,$18,$F1,$4F,$E1	; table $009B5E
+	dc.b $FF,$33,$FE,$0B,$FF,$D0,$4F,$F0,$00,$F1,$0F,$F0,$1F,$FB,$44,$FF	; table $009B6E
+	dc.b $CB,$EF,$D4,$40,$1F,$10,$FF,$32,$FF,$0F,$FF,$0F,$F1,$4F,$22,$2B	; table $009B7E
+	dc.b $02,$D0,$4B,$F1,$FF,$DC,$FF,$02,$1F,$10,$FF,$F1,$FF,$0F,$FF,$D2	; table $009B8E
+	dc.b $F1,$F2,$7E,$01,$00,$30,$F1,$FF,$0F,$FF,$FE,$FF,$F6,$EF,$06,$10	; table $009B9E
+	dc.b $0F,$00,$FF,$FF,$1F,$FF,$2F,$F0,$1F,$E0,$0D,$30,$24,$45,$F0,$9F	; table $009BAE
+	dc.b $B3,$FF,$FD,$FF,$10,$BF,$04,$F7,$FF,$FF,$1F,$07,$81,$83,$F2,$02	; table $009BBE
+	dc.b $30,$1E,$31,$EA,$8F,$FF,$FF,$FF,$00,$1F,$00,$FF,$FE,$FF,$FD,$4F	; table $009BCE
+	dc.b $F0,$0F,$D0,$05,$20,$00,$FC,$1F,$82,$FF,$FF,$FF,$FF,$1F,$F0,$0F	; table $009BDE
+	dc.b $F6,$10,$01,$FC,$00,$FF,$CF,$FF,$FF,$FE,$00,$D1,$20,$4F,$F0,$01	; table $009BEE
+	dc.b $F0,$2F,$FF,$AF,$FF,$FF,$FF,$FA,$00,$00,$00,$0F,$FF,$FF,$FF,$FF	; table $009BFE
+	dc.b $2D,$00,$FF,$0F,$C0,$00,$32,$15,$49,$FF,$3F,$FF,$FF,$FF,$2F,$10	; table $009C0E
+	dc.b $0F,$F0,$1F,$FF,$0F,$FD,$1F,$F2,$00,$41,$10,$1F,$EC,$FF,$F1,$0F	; table $009C1E
+	dc.b $D0,$6F,$FF,$FF,$FF,$EE,$00,$00,$00,$2F,$FE,$FF,$FF,$FF,$FF,$E0	; table $009C2E
+	dc.b $0F,$00,$0D,$F0,$00,$FF,$FA,$FF,$F0,$0E,$00,$1F,$FF,$FF,$FF,$FF	; table $009C3E
+	dc.b $1F,$F0,$2F,$F2,$00,$00,$01,$98,$FF,$0F,$FF,$FF,$FF,$02,$FF,$FB	; table $009C4E
+	dc.b $EF,$10,$00,$F4,$00,$FF,$FF,$FF,$FC,$00,$F0,$00,$FF,$FF,$FF,$C0	; table $009C5E
+	dc.b $00,$60,$3F,$FF,$F0,$0F,$F0,$F4,$FF,$FF,$FF,$F0,$0F,$FD,$0F,$FF	; table $009C6E
+	dc.b $00,$01,$00,$13,$D3,$9F,$FF,$FF,$FF,$F0,$0F,$E2,$EF,$FF,$F0,$00	; table $009C7E
+	dc.b $00,$F0,$FF,$FF,$FF,$F0,$00,$FF,$F6,$FF,$40,$00,$20,$13,$88,$FF	; table $009C8E
+	dc.b $FF,$FF,$FF,$FC,$00,$F0,$00,$02,$AF,$F0,$FF,$FF,$FF,$00,$00,$FF	; table $009C9E
+	dc.b $FF,$FF,$F4,$00,$00,$49,$8F,$FF,$FF,$FF,$F0,$1F,$F4,$D0,$00,$FF	; table $009CAE
+	dc.b $0F,$FF,$F0,$FF,$F0,$0F,$FF,$00,$F6,$00,$9F,$00,$FF,$FB,$FF,$FF	; table $009CBE
+	dc.b $F1,$FF,$20,$0F,$00,$00,$4F,$FF,$FF,$FF,$1F,$00,$0F,$FF,$FF,$F0	; table $009CCE
+	dc.b $00,$00,$78,$8E,$FF,$FF,$FF,$F3,$00,$00,$2F,$FF,$FF,$FF,$B2,$FF	; table $009CDE
+	dc.b $00,$FF,$F0,$02,$10,$03,$98,$FF,$FF,$FF,$FF,$F0,$00,$0F,$FF,$FF	; table $009CEE
+	dc.b $F0,$00,$03,$07,$FF,$FF,$FF,$F2,$00,$FF,$FF,$FF,$01,$00,$00,$78	; table $009CFE
+	dc.b $8F,$FF,$FF,$FF,$F0,$03,$00,$FF,$00,$AF,$F2,$4F,$FF,$FF,$0F,$F0	; table $009D0E
+	dc.b $0F,$FF,$FF,$F0,$00,$00,$14,$98,$FF,$FF,$FF,$FE,$01,$00,$FF,$FF	; table $009D1E
+	dc.b $FF,$F0,$00,$FE,$00,$FF,$FF,$00,$FF,$00,$FF,$FF,$FF,$11,$00,$01	; table $009D2E
+	dc.b $98,$8F,$FF,$FF,$FF,$F0,$00,$0F,$FF,$FF,$00,$05,$0F,$FF,$FF,$FF	; table $009D3E
+	dc.b $FF,$FF,$1F,$00,$00,$00,$FF,$0F,$FF,$00,$1D,$FF,$FF,$FF,$F0,$C5	; table $009D4E
+	dc.b $FF,$FD,$00,$0A,$F0,$0F,$FF,$F0,$00,$F1,$0F,$FF,$FF,$F5,$90,$00	; table $009D5E
+	dc.b $15,$8F,$FF,$FF,$FF,$D0,$00,$EF,$EF,$FF,$10,$00,$04,$DF,$FF,$FF	; table $009D6E
+	dc.b $FF,$D0,$00,$0F,$FF,$FF,$FF,$00,$00,$04,$8F,$FF,$FF,$FF,$00,$F0	; table $009D7E
+	dc.b $00,$A8,$FF,$FF,$FF,$F0,$00,$0F,$FF,$FF,$FF,$30,$00,$02,$7E,$FF	; table $009D8E
+	dc.b $FF,$FF,$F0,$00,$FF,$FF,$F0,$00,$01,$F1,$FF,$FF,$FA,$00,$02,$FF	; table $009D9E
+	dc.b $FF,$FF,$F2,$00,$01,$37,$FF,$FF,$FF,$F0,$00,$3F,$FF,$50,$01,$FF	; table $009DAE
+	dc.b $FF,$FF,$F0,$00,$FF,$FF,$FF,$F0,$00,$00,$13,$DF,$FF,$FF,$F0,$00	; table $009DBE
+	dc.b $0F,$FF,$FF,$FF,$F0,$00,$0F,$0F,$FF,$FF,$F0,$00,$FF,$FF,$FF,$F3	; table $009DCE
+	dc.b $00,$00,$02,$FF,$FF,$FF,$F0,$00,$0F,$FF,$FF,$FF,$00,$00,$3F,$FF	; table $009DDE
+	dc.b $FF,$FF,$00,$00,$EF,$FF,$FF,$F1,$00,$00,$48,$FF,$FF,$FF,$00,$01	; table $009DEE
+	dc.b $5F,$FF,$FF,$FF,$00,$00,$C2,$FF,$FF,$F0,$00,$FF,$FF,$FF,$F0,$00	; table $009DFE
+	dc.b $02,$4F,$FF,$FF,$FF,$F2,$0F,$01,$FF,$FD,$00,$00,$16,$FF,$FF,$FF	; table $009E0E
+	dc.b $F0,$00,$0F,$FF,$FF,$FF,$00,$00,$1E,$FF,$FF,$FF,$10,$00,$2C,$6F	; table $009E1E
+	dc.b $FF,$FF,$FF,$00,$00,$FF,$FF,$FF,$F0,$00,$01,$3F,$FF,$FF,$F2,$00	; table $009E2E
+	dc.b $03,$FF,$FF,$FF,$FB,$00,$00,$3F,$3F,$F0,$FF,$F0,$02,$5F,$FF,$FF	; table $009E3E
+	dc.b $F0,$00,$1F,$FF,$FF,$FF,$F0,$0F,$00,$0F,$FF,$F0,$00,$28,$FF,$FF	; table $009E4E
+	dc.b $FF,$00,$01,$FF,$FF,$FF,$90,$00,$1F,$FF,$FF,$FF,$00,$00,$2F,$FF	; table $009E5E
+	dc.b $FF,$FF,$10,$00,$13,$8F,$FF,$FF,$0F,$00,$1C,$FF,$FF,$FF,$E0,$00	; table $009E6E
+	dc.b $0F,$FF,$FF,$FF,$F0,$0E,$FF,$5F,$FF,$10,$00,$10,$02,$7F,$FF,$FF	; table $009E7E
+	dc.b $F0,$00,$1F,$FF,$FF,$F0,$AF,$00,$12,$2F,$FF,$F0,$FF,$FF,$ED,$0B	; table $009E8E
+	dc.b $F1,$3F,$FF,$D0,$00,$0F,$FF,$F0,$FF,$00,$00,$FF,$FF,$FF,$00,$02	; table $009E9E
+	dc.b $1F,$FF,$F0,$02,$FF,$FF,$FF,$F1,$00,$FF,$FF,$00,$00,$3F,$FF,$FF	; table $009EAE
+	dc.b $F0,$00,$15,$FF,$FF,$FF,$00,$03,$FF,$FF,$F3,$00,$FF,$F2,$FF,$F0	; table $009EBE
+	dc.b $00,$0F,$FF,$FF,$00,$01,$4F,$FF,$FF,$F0,$00,$1C,$CF,$FF,$FF,$00	; table $009ECE
+	dc.b $03,$3F,$FF,$FF,$FF,$F2,$43,$00,$01,$FF,$FF,$00,$FF,$00,$3F,$FF	; table $009EDE
+	dc.b $FF,$F0,$00,$2F,$FF,$FF,$F0,$00,$0F,$FF,$FF,$F0,$00,$1A,$FF,$FF	; table $009EEE
+	dc.b $FF,$F0,$00,$0F,$FF,$FF,$F0,$00,$03,$FF,$FF,$FF,$00,$01,$BF,$FF	; table $009EFE
+	dc.b $FF,$FF,$00,$03,$FF,$FF,$00,$0F,$FF,$F0,$DF,$F0,$00,$1F,$FF,$FF	; table $009F0E
+	dc.b $E0,$00,$FF,$02,$CF,$FF,$F0,$0F,$FF,$FF,$FF,$F0,$00,$FF,$F0,$00	; table $009F1E
+	dc.b $4F,$FC,$00,$FF,$FF,$0F,$FF,$F0,$01,$FF,$00,$1F,$FF,$F6,$F9,$A1	; table $009F2E
+	dc.b $0F,$FF,$F4,$00,$C0,$FF,$FF,$F1,$00,$00,$FF,$FF,$F0,$0F,$00,$5F	; table $009F3E
+	dc.b $FF,$FF,$A0,$0F,$FF,$FF,$F0,$00,$0F,$FF,$FF,$00,$1D,$FF,$F7,$40	; table $009F4E
+	dc.b $01,$32,$FF,$FF,$F0,$00,$F1,$FF,$FF,$FC,$0F,$0F,$FF,$FF,$F0,$00	; table $009F5E
+	dc.b $01,$FF,$FF,$F1,$00,$0F,$FF,$FF,$FE,$00,$01,$FF,$FF,$F0,$FF,$00	; table $009F6E
+	dc.b $0F,$FF,$FF,$00,$03,$4F,$FF,$A0,$0F,$FF,$5F,$FF,$F3,$EF,$20,$00	; table $009F7E
+	dc.b $FF,$00,$01,$FF,$FF,$0F,$21,$FF,$FF,$FF,$F0,$01,$FF,$F0,$00,$0E	; table $009F8E
+	dc.b $EF,$FF,$F0,$74,$FF,$FF,$FF,$10,$00,$FE,$00,$0C,$FF,$FF,$00,$FF	; table $009F9E
+	dc.b $FF,$0F,$FF,$F0,$00,$FF,$0F,$30,$00,$4F,$FF,$FF,$FF,$FF,$F0,$00	; table $009FAE
+	dc.b $00,$0F,$FF,$FF,$FF,$00,$10,$FF,$FF,$F0,$00,$EF,$CF,$FF,$60,$00	; table $009FBE
+	dc.b $1F,$FF,$FF,$FF,$04,$01,$FF,$FF,$3F,$00,$00,$FF,$FF,$02,$E1,$0F	; table $009FCE
+	dc.b $FF,$FF,$F0,$00,$FF,$FF,$FF,$F0,$00,$0F,$FF,$F0,$0F,$FF,$FF,$FF	; table $009FDE
+	dc.b $20,$00,$00,$1F,$FF,$F0,$01,$3E,$FF,$FF,$FE,$00,$FF,$2F,$D1,$FE	; table $009FEE
+	dc.b $03,$03,$FF,$2F,$FF,$FF,$AF,$E0,$F0,$00,$00,$FF,$FF,$00,$20,$FF	; table $009FFE
+	dc.b $FF,$F0,$01,$FF,$FF,$FF,$00,$0F,$2F,$FF,$FF,$00,$0F,$FF,$FF,$00	; table $00A00E
+	dc.b $00,$14,$FF,$FF,$F6,$04,$0F,$FF,$FF,$F0,$00,$FF,$FF,$FF,$00,$00	; table $00A01E
+	dc.b $FF,$FF,$FF,$51,$20,$1F,$FF,$FF,$10,$00,$0F,$FF,$E0,$03,$FF,$38	; table $00A02E
+	dc.b $FF,$FF,$20,$0F,$EF,$FF,$F0,$00,$00,$FF,$FF,$F0,$00,$FF,$FF,$FF	; table $00A03E
+	dc.b $F0,$00,$01,$FF,$FF,$00,$24,$FF,$FF,$FF,$F0,$0F,$20,$0F,$FF,$FF	; table $00A04E
+	dc.b $00,$0F,$FF,$FF,$EC,$00,$9F,$FF,$00,$01,$FF,$FF,$00,$FD,$FF,$0F	; table $00A05E
+	dc.b $FF,$F0,$0F,$00,$0F,$FF,$FF,$02,$60,$FF,$FF,$FF,$00,$FF,$00,$0F	; table $00A06E
+	dc.b $FF,$FF,$04,$F0,$FD,$FF,$FF,$00,$0E,$00,$70,$FF,$FF,$EF,$0F,$30	; table $00A07E
+	dc.b $FF,$FF,$F1,$01,$F1,$FF,$00,$0F,$FF,$FF,$00,$1F,$FF,$00,$FF,$FF	; table $00A08E
+	dc.b $00,$F4,$00,$FF,$FF,$20,$30,$FF,$FF,$F0,$EF,$FF,$FF,$50,$00,$00	; table $00A09E
+	dc.b $FF,$FF,$FF,$00,$00,$F1,$FF,$FF,$F0,$0F,$FF,$FF,$FF,$10,$00,$0F	; table $00A0AE
+	dc.b $FF,$FF,$F1,$00,$FF,$FD,$00,$00,$FF,$FF,$00,$1D,$FF,$F1,$FF,$FF	; table $00A0BE
+	dc.b $F0,$00,$E1,$FF,$FF,$F0,$00,$1F,$FF,$FF,$00,$FF,$FF,$FD,$00,$00	; table $00A0CE
+	dc.b $0F,$FF,$F3,$16,$20,$2F,$FF,$FF,$00,$FF,$FF,$FF,$F0,$00,$1F,$FF	; table $00A0DE
+	dc.b $FF,$26,$00,$0E,$FF,$FF,$60,$00,$0F,$FF,$FF,$00,$FF,$F0,$0F,$FF	; table $00A0EE
+	dc.b $F0,$0F,$F0,$FF,$FF,$F0,$00,$0F,$FF,$F0,$16,$FF,$FF,$F2,$00,$00	; table $00A0FE
+	dc.b $24,$FF,$FF,$17,$01,$3F,$FF,$FF,$F0,$0F,$FF,$FE,$02,$02,$A8,$FF	; table $00A10E
+	dc.b $FF,$00,$00,$FF,$FF,$FF,$40,$00,$FF,$00,$FF,$FF,$FF,$00,$FF,$00	; table $00A11E
+	dc.b $FF,$FF,$F0,$CF,$F0,$0F,$FF,$F0,$00,$4F,$FF,$F0,$00,$FF,$FF,$FF	; table $00A12E
+	dc.b $D1,$00,$00,$FF,$FF,$00,$04,$F1,$FF,$FF,$FF,$0F,$FF,$F0,$0F,$40	; table $00A13E
+	dc.b $14,$FF,$F1,$00,$0E,$FF,$FF,$FF,$F0,$13,$00,$1F,$FF,$F1,$02,$EF	; table $00A14E
+	dc.b $FF,$02,$FF,$F2,$0F,$F1,$0F,$FF,$F0,$00,$0F,$FF,$FF,$F0,$00,$FF	; table $00A15E
+	dc.b $FF,$F0,$03,$2F,$FF,$FF,$00,$F0,$3F,$FF,$FF,$00,$BF,$FF,$65,$00	; table $00A16E
+	dc.b $00,$1F,$FF,$FF,$F1,$E1,$EF,$FF,$F3,$00,$0F,$FF,$E0,$00,$DF,$FF	; table $00A17E
+	dc.b $0F,$F0,$21,$0F,$FF,$DF,$FF,$F0,$00,$00,$FF,$FF,$F0,$01,$FF,$FF	; table $00A18E
+	dc.b $F0,$FF,$00,$00,$FF,$FF,$05,$87,$FF,$0F,$FF,$F1,$0F,$FF,$00,$00	; table $00A19E
+	dc.b $32,$46,$FF,$FF,$F2,$04,$AF,$FF,$FF,$F0,$00,$F0,$0F,$FF,$FF,$10	; table $00A1AE
+	dc.b $00,$FF,$F2,$FF,$FF,$00,$FF,$00,$FF,$FF,$F0,$00,$0F,$FF,$F0,$03	; table $00A1BE
+	dc.b $FF,$FF,$FF,$00,$0D,$98,$FF,$FF,$00,$00,$FC,$FF,$FF,$F0,$0F,$FF	; table $00A1CE
+	dc.b $00,$FF,$FE,$00,$1F,$FF,$00,$0F,$FF,$FF,$FF,$00,$0A,$FF,$FF,$00	; table $00A1DE
+	dc.b $00,$FF,$FF,$D0,$2F,$FF,$FF,$00,$0F,$FF,$F0,$00,$03,$FF,$FF,$F0	; table $00A1EE
+	dc.b $00,$FF,$FF,$FF,$00,$01,$FF,$FF,$10,$FF,$FF,$FF,$FE,$00,$0F,$FF	; table $00A1FE
+	dc.b $D0,$02,$00,$25,$FF,$FF,$D1,$CF,$18,$FF,$FF,$FF,$00,$00,$FF,$FF	; table $00A20E
+	dc.b $00,$0F,$FF,$F0,$0F,$FF,$F2,$FF,$00,$0F,$FF,$10,$00,$FF,$FF,$F8	; table $00A21E
+	dc.b $00,$0F,$FF,$FF,$F0,$00,$03,$8A,$FF,$FF,$00,$2F,$FF,$FF,$FF,$00	; table $00A22E
+	dc.b $0F,$FF,$10,$03,$2F,$FF,$FB,$EC,$00,$FF,$FF,$FF,$FF,$20,$05,$00	; table $00A23E
+	dc.b $D7,$FF,$FF,$00,$0F,$FF,$F0,$FF,$FF,$00,$0F,$00,$FF,$FF,$D0,$00	; table $00A24E
+	dc.b $2F,$FF,$F1,$48,$FF,$FF,$F0,$0F,$00,$B0,$1F,$FF,$F0,$0B,$FF,$FF	; table $00A25E
+	dc.b $FF,$F0,$00,$FF,$F0,$00,$FF,$27,$DF,$FF,$00,$0D,$FF,$FF,$92,$F1	; table $00A26E
+	dc.b $0F,$FF,$30,$11,$FF,$FF,$00,$0F,$FF,$02,$FF,$FC,$01,$F0,$CF,$FF	; table $00A27E
+	dc.b $F7,$00,$00,$FF,$FF,$F0,$00,$FF,$FF,$FF,$F0,$00,$02,$FF,$FF,$15	; table $00A28E
+	dc.b $5F,$FF,$2F,$FF,$F0,$0D,$FE,$00,$01,$FF,$FF,$00,$06,$FF,$FF,$FF	; table $00A29E
+	dc.b $FE,$1F,$12,$00,$2F,$FF,$F0,$00,$2F,$FF,$F0,$00,$4F,$FF,$F1,$00	; table $00A2AE
+	dc.b $FF,$FF,$D0,$01,$FF,$FF,$FF,$00,$4F,$FF,$FF,$00,$05,$10,$FF,$FF	; table $00A2BE
+	dc.b $F0,$00,$FF,$FF,$FF,$F0,$06,$FF,$F0,$00,$11,$3E,$FF,$FF,$00,$FF	; table $00A2CE
+	dc.b $FF,$FF,$F0,$00,$FF,$FF,$00,$0C,$FF,$FF,$00,$FF,$FF,$00,$FF,$F0	; table $00A2DE
+	dc.b $0F,$F0,$0F,$FF,$FF,$00,$00,$FF,$FF,$10,$0F,$FF,$FF,$60,$31,$01	; table $00A2EE
+	dc.b $35,$FF,$FF,$F0,$00,$FF,$FF,$FF,$FF,$00,$1F,$FD,$30,$20,$0E,$EF	; table $00A2FE
+	dc.b $FF,$FF,$FF,$00,$03,$FF,$FF,$F0,$00,$8F,$FF,$00,$00,$FF,$FF,$02	; table $00A30E
+	dc.b $FF,$F0,$EF,$FF,$00,$2F,$F0,$0F,$FF,$F1,$02,$E1,$FF,$FF,$00,$0F	; table $00A31E
+	dc.b $FF,$FF,$1F,$20,$00,$2F,$FF,$F1,$58,$FF,$DF,$FF,$F0,$00,$FF,$F0	; table $00A32E
+	dc.b $00,$09,$FC,$FF,$FF,$F0,$00,$FF,$FF,$71,$01,$FF,$FF,$F0,$00,$0F	; table $00A33E
+	dc.b $FF,$F0,$00,$FF,$F0,$0F,$FF,$00,$6F,$F2,$FF,$FF,$F0,$00,$15,$FF	; table $00A34E
+	dc.b $FF,$0D,$2F,$FF,$F4,$F0,$00,$D3,$FF,$FF,$00,$01,$FF,$FF,$FF,$F0	; table $00A35E
+	dc.b $01,$FF,$FF,$00,$00,$3F,$FF,$FF,$E0,$00,$FF,$FF,$FF,$00,$0F,$FF	; table $00A36E
+	dc.b $FF,$F0,$00,$0F,$FF,$F0,$00,$FF,$0F,$FF,$F0,$0F,$FF,$FF,$FF,$10	; table $00A37E
+	dc.b $00,$00,$6F,$FF,$F0,$02,$FF,$FF,$FF,$F0,$00,$0C,$8F,$FF,$F0,$00	; table $00A38E
+	dc.b $FF,$FF,$FF,$FF,$00,$9F,$FC,$00,$00,$28,$FF,$FF,$F0,$27,$FF,$FF	; table $00A39E
+	dc.b $F3,$04,$FF,$DF,$FF,$00,$00,$0F,$FF,$F0,$00,$FF,$F0,$FF,$F1,$00	; table $00A3AE
+	dc.b $FF,$38,$FF,$FF,$00,$00,$FF,$FF,$FF,$00,$0F,$FF,$FF,$00,$00,$2F	; table $00A3BE
+	dc.b $FF,$FF,$00,$03,$FF,$FF,$FF,$F0,$00,$FF,$F8,$00,$04,$FF,$FF,$FF	; table $00A3CE
+	dc.b $FF,$00,$9F,$CF,$FF,$F0,$00,$EF,$FF,$00,$01,$FF,$F0,$14,$DF,$FF	; table $00A3DE
+	dc.b $01,$FF,$E0,$3F,$F0,$00,$FF,$FF,$01,$40,$FF,$FF,$00,$FF,$FF,$FF	; table $00A3EE
+	dc.b $00,$40,$40,$2F,$FF,$FF,$00,$0F,$FF,$FF,$FF,$00,$0F,$FF,$1F,$0F	; table $00A3FE
+	dc.b $00,$0F,$FF,$FF,$F0,$2E,$FF,$E0,$FF,$F0,$0E,$FF,$FF,$00,$00,$04	; table $00A40E
+	dc.b $FF,$FF,$F0,$00,$FF,$FF,$FF,$00,$0E,$FF,$DF,$FF,$00,$00,$11,$FF	; table $00A41E
+	dc.b $FF,$F0,$0F,$FF,$FF,$00,$0F,$FF,$F0,$00,$1F,$FF,$F0,$CF,$FF,$20	; table $00A42E
+	dc.b $0F,$FF,$F2,$0F,$D9,$A0,$0F,$FF,$00,$0F,$FF,$FF,$E0,$00,$FF,$FF	; table $00A43E
+	dc.b $FF,$26,$0C,$FF,$50,$02,$0F,$FF,$F0,$00,$FF,$FF,$FF,$F0,$00,$FF	; table $00A44E
+	dc.b $FE,$0F,$F0,$F1,$00,$04,$FF,$FF,$F0,$0F,$FF,$FF,$30,$FF,$F7,$00	; table $00A45E
+	dc.b $00,$FF,$FF,$02,$4F,$FF,$0F,$FF,$F0,$00,$FF,$E3,$01,$F3,$00,$4F	; table $00A46E
+	dc.b $FF,$FF,$30,$10,$FF,$FF,$FF,$00,$0F,$FF,$FF,$00,$00,$FF,$FF,$F0	; table $00A47E
+	dc.b $0F,$F0,$FF,$FF,$E0,$0F,$FF,$00,$FF,$F1,$00,$7C,$2F,$FF,$FF,$00	; table $00A48E
+	dc.b $2F,$FF,$F4,$01,$FF,$F0,$00,$FE,$FF,$F0,$00,$FF,$FF,$0F,$FF,$F0	; table $00A49E
+	dc.b $06,$FF,$00,$00,$3F,$FF,$FF,$FE,$F1,$02,$FF,$FF,$05,$00,$FF,$FF	; table $00A4AE
+	dc.b $00,$FF,$E0,$02,$9F,$FF,$F0,$00,$1F,$FF,$FF,$FF,$00,$FF,$00,$0F	; table $00A4BE
+	dc.b $FF,$F0,$00,$D4,$FF,$FF,$00,$0F,$FF,$FF,$40,$0C,$FF,$FF,$00,$0F	; table $00A4CE
+	dc.b $FF,$F2,$05,$8F,$FE,$2F,$FF,$F0,$02,$FF,$11,$1C,$80,$0F,$FF,$F7	; table $00A4DE
+	dc.b $22,$FF,$F0,$0F,$EF,$FF,$FF,$10,$03,$CF,$10,$01,$2F,$FF,$F0,$38	; table $00A4EE
+	dc.b $FF,$FF,$FF,$20,$01,$FF,$F0,$1B,$F0,$02,$0F,$FF,$FF,$F0,$00,$FF	; table $00A4FE
+	dc.b $FF,$FF,$00,$0F,$FF,$30,$00,$4F,$FF,$FF,$00,$FF,$FF,$00,$FF,$FF	; table $00A50E
+	dc.b $00,$3F,$FF,$10,$5A,$D5,$AF,$FF,$FC,$0D,$3F,$F0,$01,$FF,$FF,$0F	; table $00A51E
+	dc.b $F0,$EF,$3C,$00,$00,$FF,$FF,$00,$0F,$FF,$FF,$FF,$00,$FF,$F1,$00	; table $00A52E
+	dc.b $FF,$21,$00,$4F,$DF,$FF,$F0,$11,$FF,$FF,$F0,$00,$FF,$FA,$00,$03	; table $00A53E
+	dc.b $FF,$FF,$F0,$23,$FF,$E0,$FF,$FF,$00,$0F,$F0,$01,$FF,$FF,$00,$FF	; table $00A54E
+	dc.b $FF,$F0,$FF,$F4,$0F,$FC,$00,$FF,$FF,$F0,$22,$00,$03,$82,$FF,$FF	; table $00A55E
+	dc.b $04,$1F,$F0,$FF,$FD,$01,$FF,$D0,$00,$FF,$FF,$F3,$00,$0F,$FF,$F0	; table $00A56E
+	dc.b $0F,$FF,$FF,$F0,$10,$0F,$FF,$F0,$25,$2F,$FF,$F0,$05,$FF,$F9,$00	; table $00A57E
+	dc.b $FF,$FF,$00,$0F,$FF,$F0,$00,$EF,$FF,$F1,$12,$C7,$FF,$FF,$F3,$00	; table $00A58E
+	dc.b $0F,$FF,$F0,$2F,$F3,$00,$0C,$FF,$FF,$00,$9F,$FF,$F0,$FF,$F1,$0F	; table $00A59E
+	dc.b $F0,$00,$1F,$FF,$F0,$00,$FF,$FF,$FF,$00,$DF,$FF,$D0,$F2,$0F,$3C	; table $00A5AE
+	dc.b $4C,$F0,$00,$3F,$FF,$F0,$FF,$EF,$00,$FF,$FF,$F0,$00,$FF,$F2,$00	; table $00A5BE
+	dc.b $0F,$FF,$FF,$F0,$00,$EF,$E1,$FF,$FF,$F1,$0D,$FC,$D3,$FF,$21,$00	; table $00A5CE
+	dc.b $01,$02,$FF,$FF,$02,$FF,$F1,$FF,$FF,$00,$FF,$FF,$00,$FC,$01,$11	; table $00A5DE
+	dc.b $F1,$4F,$FF,$F0,$E2,$FB,$FF,$FF,$00,$0F,$3F,$DF,$10,$00,$AF,$FF	; table $00A5EE
+	dc.b $F0,$F0,$FF,$FF,$FF,$F0,$00,$73,$00,$0F,$FF,$00,$FF,$FF,$0E,$FF	; table $00A5FE
+	dc.b $F2,$02,$FF,$F0,$1F,$F2,$00,$FF,$FF,$F0,$40,$1F,$4F,$FF,$F0,$00	; table $00A60E
+	dc.b $7F,$FE,$EF,$FF,$F0,$00,$2F,$FF,$0F,$C4,$30,$00,$1D,$FF,$FF,$F0	; table $00A61E
+	dc.b $0F,$FF,$FF,$F1,$00,$0F,$FF,$F2,$0E,$20,$0F,$FF,$FF,$F1,$E2,$0F	; table $00A62E
+	dc.b $FF,$FF,$31,$10,$0F,$F7,$00,$02,$FF,$FF,$F0,$0C,$FF,$FF,$FF,$FF	; table $00A63E
+	dc.b $03,$22,$00,$FF,$FF,$F0,$00,$00,$FF,$FF,$00,$1F,$FF,$FF,$FE,$0F	; table $00A64E
+	dc.b $FF,$10,$00,$FF,$FF,$01,$00,$D2,$FF,$FF,$F0,$00,$FF,$FF,$FF,$00	; table $00A65E
+	dc.b $00,$FF,$FF,$FD,$20,$E2,$FF,$FF,$E0,$00,$0F,$FF,$FF,$FF,$10,$0F	; table $00A66E
+	dc.b $FF,$F1,$00,$0F,$F0,$0F,$FF,$FF,$12,$2F,$FF,$FF,$00,$F2,$F7,$FF	; table $00A67E
+	dc.b $F0,$04,$20,$10,$FF,$FF,$F0,$0F,$F1,$03,$FF,$FF,$10,$FD,$00,$DF	; table $00A68E
+	dc.b $FF,$F0,$00,$1D,$FF,$FF,$F6,$2D,$CF,$FF,$A0,$00,$1F,$1B,$FF,$F8	; table $00A69E
+	dc.b $0C,$FF,$E0,$03,$FF,$FF,$00,$0F,$FF,$F5,$0C,$22,$FF,$F1,$00,$FF	; table $00A6AE
+	dc.b $D0,$03,$FF,$FF,$21,$23,$1F,$FF,$FF,$00,$FC,$FF,$FF,$00,$0F,$FF	; table $00A6BE
+	dc.b $00,$0E,$FF,$F2,$0F,$FF,$F0,$07,$FF,$FF,$32,$C0,$01,$FF,$F0,$00	; table $00A6CE
+	dc.b $1F,$CF,$FF,$FF,$30,$0D,$FF,$FF,$F0,$00,$FF,$FF,$F0,$00,$2F,$FF	; table $00A6DE
+	dc.b $F0,$0F,$FF,$F0,$00,$FF,$FF,$3E,$20,$FF,$FF,$F0,$00,$02,$D0,$6F	; table $00A6EE
+	dc.b $FF,$FF,$FF,$00,$12,$FF,$F0,$FF,$FE,$00,$01,$FF,$FF,$F1,$E0,$09	; table $00A6FE
+	dc.b $F0,$1E,$FF,$FF,$00,$0E,$FF,$FF,$FF,$20,$0F,$FD,$00,$1F,$FF,$01	; table $00A70E
+	dc.b $F0,$01,$FF,$FF,$F0,$32,$FF,$FF,$F7,$10,$0F,$FF,$F4,$D2,$00,$01	; table $00A71E
+	dc.b $FF,$FF,$F0,$FF,$FF,$D0,$0F,$EF,$F1,$D0,$00,$0F,$FF,$10,$1F,$FF	; table $00A72E
+	dc.b $FF,$2F,$FD,$34,$ED,$00,$23,$2F,$F0,$FF,$F7,$1C,$22,$C0,$FF,$11	; table $00A73E
+	dc.b $FF,$0F,$FF,$FF,$00,$00,$FF,$FF,$F0,$00,$FF,$FF,$9C,$00,$00,$FF	; table $00A74E
+	dc.b $0F,$FF,$FF,$00,$2F,$FF,$FF,$F0,$00,$1F,$FF,$FF,$11,$00,$0F,$FF	; table $00A75E
+	dc.b $FF,$D0,$70,$2C,$FF,$FF,$F0,$00,$FF,$FF,$00,$01,$4F,$FF,$FF,$03	; table $00A76E
+	dc.b $4D,$FF,$FF,$FF,$10,$00,$FF,$FF,$03,$1F,$FF,$D0,$11,$EF,$F0,$1F	; table $00A77E
+	dc.b $FB,$10,$03,$1F,$FF,$FF,$60,$00,$FF,$FF,$FD,$00,$3F,$FF,$F4,$00	; table $00A78E
+	dc.b $FC,$00,$1F,$FF,$FF,$FC,$00,$6F,$FF,$FF,$00,$00,$FF,$FF,$FC,$00	; table $00A79E
+	dc.b $01,$FF,$FF,$FE,$40,$03,$FF,$FF,$E0,$00,$FF,$FF,$F0,$00,$02,$FF	; table $00A7AE
+	dc.b $FF,$F0,$00,$FF,$FF,$FF,$00,$0F,$FF,$FC,$2F,$04,$32,$F1,$FF,$FF	; table $00A7BE
+	dc.b $00,$0F,$FF,$F3,$00,$EF,$FF,$F0,$00,$0F,$FF,$F6,$03,$FF,$F0,$2F	; table $00A7CE
+	dc.b $2F,$F0,$0F,$DF,$10,$0F,$FF,$F0,$0F,$FF,$FF,$E1,$00,$FF,$FF,$F0	; table $00A7DE
+	dc.b $8F,$03,$20,$0F,$FF,$FF,$E0,$00,$FF,$FF,$10,$0F,$F4,$2D,$FF,$C0	; table $00A7EE
+	dc.b $0F,$FF,$F2,$00,$1D,$FF,$FF,$F0,$02,$FF,$FF,$E0,$EF,$10,$00,$FF	; table $00A7FE
+	dc.b $FF,$F0,$01,$04,$FF,$FF,$FF,$00,$0D,$FF,$FF,$00,$0F,$FF,$03,$FF	; table $00A80E
+	dc.b $F2,$11,$01,$3F,$FF,$FF,$C0,$0F,$FF,$FF,$20,$09,$DF,$FF,$00,$0F	; table $00A81E
+	dc.b $FF,$FF,$F0,$00,$FF,$FF,$C0,$03,$FF,$F3,$00,$0E,$FF,$FF,$10,$4F	; table $00A82E
+	dc.b $FF,$F2,$4A,$EE,$20,$0C,$FD,$FF,$D0,$04,$FF,$F4,$03,$FE,$E0,$4F	; table $00A83E
+	dc.b $F6,$00,$0F,$DE,$F0,$28,$F0,$0F,$FF,$FF,$50,$0F,$FF,$FF,$FF,$00	; table $00A84E
+	dc.b $0F,$F0,$00,$9F,$FF,$F0,$00,$1F,$FF,$FF,$FF,$10,$EF,$0F,$FD,$5F	; table $00A85E
+	dc.b $21,$00,$1F,$FF,$FF,$00,$FF,$01,$FF,$FF,$00,$EF,$FF,$1F,$00,$F3	; table $00A86E
+	dc.b $11,$0F,$FF,$F2,$6F,$FF,$F0,$17,$F9,$17,$21,$20,$FF,$FF,$F4,$31	; table $00A87E
+	dc.b $7F,$F0,$8E,$1F,$EF,$E2,$00,$0F,$FF,$E0,$40,$FF,$1D,$0B,$FF,$FF	; table $00A88E
+	dc.b $B0,$2F,$F1,$0F,$FF,$F0,$01,$F0,$0F,$FF,$41,$FF,$01,$0E,$FF,$FF	; table $00A89E
+	dc.b $FC,$00,$FF,$FF,$00,$0F,$0F,$FF,$F0,$02,$FF,$FF,$0D,$DF,$FF,$00	; table $00A8AE
+	dc.b $00,$FF,$FF,$00,$02,$DF,$FF,$FF,$00,$FF,$FF,$A2,$00,$FF,$FF,$90	; table $00A8BE
+	dc.b $4D,$0F,$06,$FF,$FF,$F0,$01,$9F,$FF,$FF,$D0,$00,$FF,$10,$0C,$FF	; table $00A8CE
+	dc.b $F4,$00,$CF,$DF,$FF,$F0,$11,$5F,$FF,$F0,$00,$FF,$FF,$00,$00,$FF	; table $00A8DE
+	dc.b $FF,$FD,$00,$FF,$F0,$FF,$F0,$00,$FF,$F1,$10,$3F,$FF,$F2,$0F,$FF	; table $00A8EE
+	dc.b $F0,$FE,$E0,$FD,$F3,$00,$DF,$CF,$E4,$32,$10,$20,$02,$FF,$FF,$FF	; table $00A8FE
+	dc.b $FF,$00,$FF,$F3,$0F,$FF,$00,$0F,$F0,$FF,$F0,$01,$2F,$FF,$40,$1F	; table $00A90E
+	dc.b $FF,$FF,$FF,$00,$0F,$DF,$F0,$F3,$01,$F2,$34,$EF,$F0,$31,$FF,$FF	; table $00A91E
+	dc.b $22,$61,$2F,$FF,$E0,$00,$00,$FF,$FF,$00,$1D,$FF,$FF,$FF,$00,$0F	; table $00A92E
+	dc.b $FF,$FF,$11,$1D,$FE,$C0,$FF,$EF,$00,$EF,$FF,$00,$FF,$FE,$01,$F0	; table $00A93E
+	dc.b $01,$FF,$FF,$00,$A5,$BD,$5F,$FF,$02,$FF,$F3,$2F,$33,$41,$04,$00	; table $00A94E
+	dc.b $FF,$FF,$FD,$0F,$00,$FF,$FF,$E0,$0F,$FF,$F0,$10,$49,$FF,$20,$1F	; table $00A95E
+	dc.b $4F,$DF,$FF,$20,$0F,$F3,$FF,$FF,$20,$0F,$FF,$DD,$BE,$00,$1B,$2E	; table $00A96E
+	dc.b $CC,$FF,$00,$0C,$FF,$F0,$00,$FF,$6F,$FF,$F0,$00,$FF,$F4,$31,$44	; table $00A97E
+	dc.b $EF,$F0,$D6,$2F,$F0,$FF,$FF,$01,$2D,$2D,$EF,$FA,$00,$0F,$FF,$A0	; table $00A98E
+	dc.b $F0,$FF,$F4,$E3,$20,$FF,$F0,$00,$1F,$FF,$F3,$2F,$31,$EF,$FF,$00	; table $00A99E
+	dc.b $0F,$FF,$F0,$00,$FF,$FF,$FF,$30,$01,$FF,$12,$1F,$FF,$FF,$00,$0F	; table $00A9AE
+	dc.b $FE,$FF,$FE,$00,$0F,$DF,$F3,$0C,$3D,$F0,$01,$14,$FF,$FF,$E0,$0B	; table $00A9BE
+	dc.b $FF,$FF,$F0,$00,$0F,$FF,$FF,$00,$00,$FF,$FF,$FF,$D0,$0F,$2F,$FF	; table $00A9CE
+	dc.b $FF,$00,$00,$FF,$72,$01,$FF,$FF,$FF,$01,$3C,$EF,$FF,$D6,$21,$E4	; table $00A9DE
+	dc.b $8B,$02,$3F,$FF,$F0,$00,$1F,$FF,$FF,$00,$01,$FC,$FF,$FF,$00,$0F	; table $00A9EE
+	dc.b $FF,$FF,$F0,$10,$9F,$F0,$30,$FF,$FF,$F1,$00,$0F,$FF,$FF,$00,$0F	; table $00A9FE
+	dc.b $FF,$FF,$02,$E0,$FF,$FF,$F1,$00,$00,$FF,$FF,$F7,$7F,$A0,$2F,$FF	; table $00AA0E
+	dc.b $F0,$01,$DF,$11,$BF,$FF,$F0,$00,$02,$FF,$FF,$00,$DF,$FF,$FF,$F0	; table $00AA1E
+	dc.b $02,$FE,$E0,$DF,$C4,$22,$FF,$00,$BD,$FF,$FF,$40,$11,$00,$FF,$FF	; table $00AA2E
+	dc.b $FE,$00,$0D,$FF,$FF,$F3,$00,$4F,$FF,$F0,$00,$CF,$F4,$F0,$DF,$C0	; table $00AA3E
+	dc.b $F3,$0F,$FF,$FF,$10,$00,$FF,$FF,$07,$FF,$F1,$D2,$20,$1F,$FF,$80	; table $00AA4E
+	dc.b $00,$FF,$FF,$02,$32,$FF,$FF,$FC,$00,$FF,$FF,$FD,$00,$0F,$FF,$00	; table $00AA5E
+	dc.b $0F,$FF,$FF,$00,$12,$1F,$FF,$F0,$0F,$DF,$F5,$FF,$C0,$30,$CF,$10	; table $00AA6E
+	dc.b $BE,$FF,$FF,$10,$00,$FF,$FF,$D0,$03,$FF,$FF,$F0,$01,$FF,$FF,$40	; table $00AA7E
+	dc.b $02,$FF,$F1,$10,$0F,$FF,$FF,$F0,$3D,$FF,$F4,$00,$41,$C0,$DF,$FF	; table $00AA8E
+	dc.b $FF,$1F,$00,$00,$FF,$FF,$F0,$0E,$FF,$FE,$FE,$00,$7C,$FF,$02,$70	; table $00AA9E
+	dc.b $0F,$FF,$FF,$00,$0F,$F2,$FF,$F9,$00,$AF,$FF,$FF,$00,$0F,$1F,$FF	; table $00AAAE
+	dc.b $00,$1F,$FF,$F0,$C7,$F3,$0F,$FF,$00,$1F,$FF,$F0,$FF,$11,$11,$FF	; table $00AABE
+	dc.b $FF,$F0,$00,$FF,$FF,$00,$0F,$FF,$FF,$F0,$00,$1F,$FB,$3F,$E2,$0C	; table $00AACE
+	dc.b $FF,$F2,$72,$3F,$1C,$FE,$1B,$74,$1F,$F3,$F8,$12,$40,$FF,$22,$F2	; table $00AADE
+	dc.b $0F,$FF,$FF,$00,$00,$FF,$F1,$61,$FF,$FF,$E0,$02,$1E,$FF,$FD,$00	; table $00AAEE
+	dc.b $FF,$FE,$00,$13,$FF,$FF,$F0,$00,$0F,$FF,$FF,$FF,$00,$04,$FF,$FF	; table $00AAFE
+	dc.b $F0,$00,$BF,$FF,$FF,$20,$00,$FF,$FF,$01,$0D,$FF,$F4,$00,$01,$FF	; table $00AB0E
+	dc.b $FF,$FB,$05,$FF,$FD,$FF,$00,$2F,$FF,$41,$20,$2F,$FF,$F0,$00,$FF	; table $00AB1E
+	dc.b $C0,$0F,$F2,$CF,$FF,$F0,$00,$EF,$FF,$FF,$00,$00,$FF,$FF,$F3,$02	; table $00AB2E
+	dc.b $01,$FF,$FF,$FF,$02,$0E,$EF,$FF,$F0,$00,$DF,$F0,$0E,$FF,$F0,$00	; table $00AB3E
+	dc.b $EF,$FF,$FF,$10,$01,$FF,$FF,$C0,$00,$FF,$FF,$F0,$00,$7F,$FF,$FF	; table $00AB4E
+	dc.b $00,$0F,$FF,$FF,$FF,$00,$0F,$FD,$1C,$FF,$00,$02,$FD,$FF,$FE,$00	; table $00AB5E
+	dc.b $0F,$FF,$F7,$00,$FF,$FF,$E0,$00,$7B,$7F,$FF,$F1,$00,$E2,$FF,$FE	; table $00AB6E
+	dc.b $FE,$00,$0E,$F0,$2F,$FF,$F0,$05,$FF,$FF,$20,$60,$FF,$FF,$C0,$8F	; table $00AB7E
+	dc.b $13,$4D,$0F,$FF,$EF,$10,$D0,$EF,$F4,$00,$2F,$FD,$00,$F1,$1F,$FF	; table $00AB8E
+	dc.b $FF,$D0,$00,$FF,$FF,$F0,$00,$EF,$FF,$F0,$00,$FF,$FF,$00,$AF,$FF	; table $00AB9E
+	dc.b $FF,$21,$00,$FF,$FF,$F0,$0F,$0C,$FF,$FF,$00,$3F,$1E,$13,$FF,$F4	; table $00ABAE
+	dc.b $20,$10,$FF,$FF,$F0,$00,$FF,$FF,$F0,$00,$FF,$FF,$F0,$01,$FF,$FF	; table $00ABBE
+	dc.b $F0,$00,$EF,$FF,$F1,$00,$DF,$FF,$E0,$00,$FF,$FF,$20,$26,$FF,$FF	; table $00ABCE
+	dc.b $E0,$00,$FF,$F1,$2C,$C8,$FF,$62,$0C,$FF,$1F,$F8,$00,$87,$E1,$FF	; table $00ABDE
+	dc.b $E1,$10,$00,$EF,$FF,$F0,$01,$FF,$FF,$FF,$00,$CF,$FF,$FF,$10,$0E	; table $00ABEE
+	dc.b $FF,$10,$2F,$F0,$2F,$F3,$0D,$C0,$FF,$FF,$FF,$B6,$01,$C1,$4F,$FF	; table $00ABFE
+	dc.b $10,$0B,$FE,$FE,$01,$FE,$02,$FF,$FF,$00,$DF,$FF,$B0,$D1,$A0,$01	; table $00AC0E
+	dc.b $FF,$FF,$F1,$00,$FF,$FF,$FE,$E0,$00,$7F,$E1,$E6,$8F,$F0,$EB,$FE	; table $00AC1E
+	dc.b $00,$DF,$FF,$E0,$0D,$F2,$1D,$FF,$30,$01,$FF,$DF,$0F,$FF,$F4,$00	; table $00AC2E
+	dc.b $2F,$FF,$20,$FF,$10,$01,$FF,$FF,$FF,$00,$0D,$FF,$F3,$1F,$3E,$FF	; table $00AC3E
+	dc.b $11,$02,$8D,$60,$EF,$FE,$F1,$11,$2F,$FF,$FF,$00,$0F,$FF,$F0,$00	; table $00AC4E
+	dc.b $FF,$FF,$20,$10,$3F,$FF,$FF,$01,$4F,$FF,$0F,$00,$E1,$AF,$FF,$F4	; table $00AC5E
+	dc.b $00,$1F,$FF,$FF,$40,$0D,$FF,$FF,$E0,$06,$2F,$FF,$00,$00,$FF,$FF	; table $00AC6E
+	dc.b $40,$0F,$FF,$FF,$A0,$00,$FF,$FF,$F0,$00,$FF,$FF,$81,$12,$3F,$FF	; table $00AC7E
+	dc.b $F7,$04,$CF,$28,$F8,$34,$01,$FF,$F0,$D1,$C0,$0F,$FF,$FF,$01,$F0	; table $00AC8E
+	dc.b $FF,$FF,$F0,$03,$DF,$FF,$E1,$00,$FF,$F6,$00,$01,$DF,$FF,$FF,$BA	; table $00AC9E
+	dc.b $00,$EF,$FF,$FF,$E0,$00,$2F,$FF,$11,$05,$EF,$0F,$FF,$20,$0F,$FF	; table $00ACAE
+	dc.b $FF,$F0,$10,$4F,$FF,$C1,$34,$0E,$EF,$DE,$02,$10,$0F,$FF,$FF,$10	; table $00ACBE
+	dc.b $1E,$FF,$FF,$F0,$00,$2C,$FF,$FF,$00,$0F,$FF,$FF,$F0,$00,$1F,$FF	; table $00ACCE
+	dc.b $FC,$07,$1E,$FF,$F4,$D1,$F6,$0C,$3F,$F1,$0D,$FF,$F0,$0E,$D1,$C2	; table $00ACDE
+	dc.b $3F,$F2,$7E,$16,$20,$FF,$FF,$A1,$00,$FF,$FF,$F0,$00,$0F,$FF,$FF	; table $00ACEE
+	dc.b $F0,$04,$BF,$F3,$DD,$22,$02,$FF,$FF,$60,$06,$FF,$FF,$10,$0D,$CF	; table $00ACFE
+	dc.b $FF,$F0,$13,$DC,$F3,$F1,$FB,$21,$1F,$FF,$00,$DF,$CF,$FF,$11,$00	; table $00AD0E
+	dc.b $FF,$0F,$FF,$FF,$00,$02,$FF,$2F,$FF,$20,$00,$FF,$FE,$00,$4F,$FF	; table $00AD1E
+	dc.b $F5,$F2,$00,$FF,$FF,$F1,$01,$EF,$11,$1F,$FF,$B3,$1E,$31,$77,$FF	; table $00AD2E
+	dc.b $39,$1C,$EC,$E4,$FE,$00,$14,$EF,$70,$0F,$FF,$FF,$01,$E7,$0F,$FF	; table $00AD3E
+	dc.b $F5,$00,$0F,$FF,$FC,$D2,$21,$EF,$E0,$20,$1F,$FF,$FF,$00,$2F,$FE	; table $00AD4E
+	dc.b $EF,$FF,$00,$0F,$FF,$71,$E0,$0C,$F3,$F2,$10,$FF,$FF,$61,$1D,$DE	; table $00AD5E
+	dc.b $1F,$F0,$02,$2F,$FF,$F2,$09,$F2,$FF,$31,$1F,$AF,$FF,$00,$33,$EF	; table $00AD6E
+	dc.b $FE,$90,$11,$3D,$8F,$AD,$FC,$23,$D8,$28,$4F,$F1,$44,$D2,$AF,$F0	; table $00AD7E
+	dc.b $18,$AF,$FC,$3F,$0E,$40,$DF,$FD,$00,$1D,$61,$FF,$FF,$00,$2F,$FF	; table $00AD8E
+	dc.b $FF,$C0,$01,$4F,$FD,$91,$1F,$FF,$D0,$03,$FF,$F7,$F2,$00,$05,$FF	; table $00AD9E
+	dc.b $FF,$E0,$21,$FF,$FE,$F4,$00,$12,$FF,$F5,$C3,$1C,$F3,$5F,$E4,$C2	; table $00ADAE
+	dc.b $01,$FE,$22,$DF,$FD,$00,$F1,$2E,$FF,$FF,$00,$2F,$FF,$FE,$10,$04	; table $00ADBE
+	dc.b $FC,$E1,$EB,$4E,$51,$4D,$1F,$D8,$F4,$D7,$2D,$70,$13,$FF,$FF,$31	; table $00ADCE
+	dc.b $30,$1D,$2F,$FF,$FE,$01,$E3,$FF,$C0,$70,$FF,$C1,$C1,$7F,$E0,$F1	; table $00ADDE
+	dc.b $0F,$FF,$FF,$11,$00,$FF,$FF,$0F,$DE,$21,$CF,$8C,$6C,$15,$50,$E3	; table $00ADEE
+	dc.b $FF,$F0,$01,$3F,$FF,$FF,$A0,$00,$FF,$FF,$F3,$00,$0F,$FF,$34,$A3	; table $00ADFE
+	dc.b $F3,$EF,$02,$64,$2F,$FF,$F0,$0C,$6F,$71,$FF,$F1,$21,$ED,$21,$3F	; table $00AE0E
+	dc.b $FF,$FE,$00,$01,$FF,$FF,$30,$0E,$FF,$FF,$90,$00,$FF,$FF,$F0,$00	; table $00AE1E
+	dc.b $3F,$FF,$E3,$02,$FF,$FF,$10,$CE,$FF,$90,$D0,$0E,$FA,$34,$BF,$F1	; table $00AE2E
+	dc.b $2F,$E0,$00,$FF,$FF,$31,$3B,$EF,$FC,$F1,$03,$EF,$F1,$12,$E2,$1A	; table $00AE3E
+	dc.b $FF,$F2,$00,$FF,$33,$FF,$F1,$00	; table $00AE4E
 L00AE56:
-	; data $00AE56-$00D25B
-	incbin "rop-original.gen",$00AE56,$2406
+	dc.b $1B,$58,$24,$02,$8F,$00,$84,$42,$20,$43,$DE,$C5,$49,$FF,$FF,$12	; table $00AE56
+	dc.b $3B,$AD,$FF,$ED,$E1,$11,$11,$42,$6D,$AD,$EE,$45,$97,$EF,$FF,$00	; table $00AE66
+	dc.b $00,$FB,$22,$B4,$FF,$FF,$FF,$FF,$F0,$00,$F7,$10,$00,$16,$FE,$FF	; table $00AE76
+	dc.b $FF,$4F,$BE,$A4,$12,$FF,$E4,$F7,$21,$00,$7D,$00,$06,$FF,$F2,$CF	; table $00AE86
+	dc.b $FF,$FF,$FF,$F8,$00,$00,$00,$1A,$8E,$FF,$FF,$FF,$FF,$FF,$00,$00	; table $00AE96
+	dc.b $FF,$FF,$F0,$00,$E0,$C0,$04,$F4,$FF,$FF,$E1,$DD,$41,$FF,$FF,$FF	; table $00AEA6
+	dc.b $FF,$88,$00,$00,$04,$00,$38,$FF,$F1,$FF,$FF,$FF,$FF,$FF,$74,$00	; table $00AEB6
+	dc.b $00,$00,$03,$88,$FF,$FF,$F0,$1F,$FF,$FF,$F6,$40,$00,$FF,$FF,$00	; table $00AEC6
+	dc.b $0E,$3F,$FF,$0C,$06,$FF,$FF,$FF,$FF,$11,$F0,$00,$00,$13,$88,$8D	; table $00AED6
+	dc.b $FF,$FC,$FF,$FE,$5F,$FF,$FE,$C0,$00,$FF,$00,$00,$23,$FF,$FF,$2F	; table $00AEE6
+	dc.b $FF,$FF,$30,$00,$D0,$00,$6F,$14,$FF,$FF,$0F,$FF,$FF,$FF,$F4,$00	; table $00AEF6
+	dc.b $00,$00,$3F,$FF,$01,$3E,$FF,$FF,$FF,$FF,$F3,$00,$0F,$00,$02,$FF	; table $00AF06
+	dc.b $3F,$FF,$FF,$FF,$FE,$00,$00,$01,$FF,$F0,$02,$4F,$FF,$F4,$00,$3F	; table $00AF16
+	dc.b $FF,$FF,$FF,$F0,$0D,$E0,$00,$18,$8F,$FC,$CF,$FF,$CF,$FF,$FF,$FC	; table $00AF26
+	dc.b $88,$00,$00,$0F,$F0,$0D,$31,$08,$88,$8D,$FF,$FF,$FF,$FF,$FF,$FE	; table $00AF36
+	dc.b $70,$00,$0D,$00,$01,$88,$CF,$FF,$7F,$FF,$02,$FF,$FF,$FF,$FF,$88	; table $00AF46
+	dc.b $82,$00,$00,$00,$0F,$F0,$4F,$FF,$FF,$FF,$FF,$00,$00,$01,$78,$8F	; table $00AF56
+	dc.b $FF,$FF,$FF,$FF,$A0,$00,$0F,$70,$FF,$FF,$00,$01,$6F,$FF,$FF,$FF	; table $00AF66
+	dc.b $FF,$FF,$F1,$00,$00,$00,$14,$78,$8F,$FF,$FF,$FF,$FF,$C0,$00,$00	; table $00AF76
+	dc.b $15,$8F,$FF,$FF,$FB,$00,$01,$FF,$FF,$FF,$FF,$F0,$00,$03,$FF,$FF	; table $00AF86
+	dc.b $FF,$FF,$30,$00,$00,$1F,$F0,$1F,$81,$FF,$FF,$FF,$FF,$E3,$FF,$F8	; table $00AF96
+	dc.b $00,$0F,$FF,$00,$00,$00,$88,$88,$88,$8E,$FF,$FF,$FF,$00,$0F,$FF	; table $00AFA6
+	dc.b $FF,$FF,$FF,$F0,$00,$00,$00,$37,$88,$FF,$FF,$FF,$F0,$00,$FF,$FF	; table $00AFB6
+	dc.b $FF,$00,$00,$07,$FF,$FF,$F5,$10,$02,$8F,$FF,$FF,$FF,$FF,$FF,$F7	; table $00AFC6
+	dc.b $10,$00,$00,$01,$48,$88,$FF,$FF,$FF,$E0,$FF,$00,$00,$2A,$8F,$FF	; table $00AFD6
+	dc.b $F0,$FF,$FF,$FF,$00,$0F,$FF,$FF,$FF,$30,$00,$C0,$10,$14,$F1,$7F	; table $00AFE6
+	dc.b $FF,$FD,$FF,$FF,$FF,$FE,$71,$00,$00,$20,$52,$1C,$FF,$7D,$01,$37	; table $00AFF6
+	dc.b $DF,$FF,$FF,$FF,$FF,$FF,$E7,$88,$80,$00,$00,$00,$28,$8F,$FF,$20	; table $00B006
+	dc.b $25,$8F,$FF,$FF,$FF,$FF,$00,$0E,$FF,$FF,$80,$00,$00,$27,$88,$FF	; table $00B016
+	dc.b $FF,$F2,$0E,$FF,$FF,$FF,$FF,$E7,$00,$00,$00,$02,$88,$88,$88,$8E	; table $00B026
+	dc.b $FF,$FF,$FF,$FF,$FF,$FD,$78,$88,$21,$00,$00,$00,$28,$88,$88,$8C	; table $00B036
+	dc.b $FF,$FF,$FF,$FF,$FF,$F0,$00,$00,$0F,$FF,$FF,$FF,$00,$01,$01,$78	; table $00B046
+	dc.b $88,$DF,$F1,$DF,$FF,$FF,$FF,$FF,$FC,$78,$00,$00,$00,$02,$88,$88	; table $00B056
+	dc.b $DF,$FF,$FF,$FF,$FF,$D0,$00,$00,$0F,$FF,$FF,$FE,$00,$00,$49,$88	; table $00B066
+	dc.b $FE,$FF,$FF,$FF,$FF,$FF,$D7,$88,$10,$00,$00,$01,$48,$88,$8D,$FF	; table $00B076
+	dc.b $FF,$CF,$F0,$00,$7F,$FF,$FF,$FF,$FF,$00,$00,$00,$18,$8F,$FF,$FF	; table $00B086
+	dc.b $00,$05,$DF,$FF,$FF,$FF,$F2,$00,$FF,$00,$00,$78,$88,$FF,$FF,$FF	; table $00B096
+	dc.b $F0,$00,$0F,$FF,$FF,$FF,$FF,$FF,$20,$00,$00,$01,$49,$88,$8D,$FF	; table $00B0A6
+	dc.b $FF,$FF,$FF,$FF,$E0,$00,$00,$01,$AF,$FF,$F0,$FF,$FF,$FF,$00,$00	; table $00B0B6
+	dc.b $0F,$FF,$F1,$00,$3F,$FF,$FF,$E0,$00,$24,$FF,$FF,$FF,$FF,$FF,$FF	; table $00B0C6
+	dc.b $00,$00,$00,$FF,$00,$18,$8F,$FF,$FF,$FF,$00,$01,$FF,$0F,$FF,$F0	; table $00B0D6
+	dc.b $FF,$00,$02,$3F,$F0,$FF,$FF,$00,$FF,$FF,$FF,$F0,$00,$FF,$FF,$01	; table $00B0E6
+	dc.b $F9,$40,$0F,$FF,$E0,$00,$17,$88,$FF,$FF,$FF,$00,$0F,$F0,$0A,$FF	; table $00B0F6
+	dc.b $FF,$FF,$FF,$FF,$FF,$00,$00,$FF,$F1,$00,$FF,$01,$00,$37,$88,$FF	; table $00B106
+	dc.b $FF,$10,$13,$FF,$FF,$FF,$FF,$F0,$00,$00,$FF,$FF,$FC,$EE,$00,$00	; table $00B116
+	dc.b $1A,$88,$EF,$FF,$FF,$FF,$FF,$00,$00,$EF,$F0,$2F,$FF,$80,$00,$07	; table $00B126
+	dc.b $FF,$FF,$FF,$00,$01,$FF,$FF,$00,$FF,$F0,$0F,$FF,$F0,$01,$FF,$FF	; table $00B136
+	dc.b $FF,$80,$00,$09,$88,$88,$FF,$FF,$FF,$FF,$F0,$01,$01,$F0,$0A,$DF	; table $00B146
+	dc.b $FF,$FF,$FE,$00,$00,$2A,$8F,$FF,$F0,$02,$FF,$FF,$F0,$FF,$FF,$FF	; table $00B156
+	dc.b $20,$00,$00,$2F,$F0,$29,$8F,$FF,$E0,$0F,$FF,$FF,$FF,$FE,$00,$0F	; table $00B166
+	dc.b $FF,$90,$00,$02,$68,$FF,$FF,$F3,$0F,$FF,$FF,$FF,$FF,$10,$00,$00	; table $00B176
+	dc.b $0F,$02,$78,$88,$FF,$FF,$F0,$00,$9F,$FF,$FF,$FF,$FF,$20,$00,$00	; table $00B186
+	dc.b $3F,$FF,$01,$36,$FF,$FF,$FF,$FF,$F0,$00,$00,$1A,$FF,$FF,$FF,$FF	; table $00B196
+	dc.b $F0,$00,$FF,$FF,$22,$00,$00,$37,$88,$8F,$FF,$FF,$E0,$FF,$FF,$FF	; table $00B1A6
+	dc.b $20,$00,$0F,$FF,$FF,$00,$00,$1F,$FF,$00,$4F,$C1,$FD,$FF,$FF,$F2	; table $00B1B6
+	dc.b $FF,$F0,$FF,$FF,$E8,$01,$00,$00,$01,$4F,$BF,$FF,$F0,$00,$FF,$FF	; table $00B1C6
+	dc.b $FF,$F0,$00,$03,$FF,$FF,$F0,$00,$43,$FF,$FF,$FF,$00,$01,$FF,$FF	; table $00B1D6
+	dc.b $FF,$FF,$10,$F0,$EF,$F0,$00,$01,$8C,$FF,$FF,$FF,$FF,$0F,$60,$00	; table $00B1E6
+	dc.b $F0,$03,$7C,$EF,$FF,$FF,$F0,$00,$0F,$FF,$FF,$F0,$00,$1F,$FF,$0F	; table $00B1F6
+	dc.b $FF,$F0,$01,$D3,$FF,$FF,$FF,$FF,$FE,$DC,$10,$00,$01,$F0,$10,$47	; table $00B206
+	dc.b $88,$8F,$FF,$01,$FF,$FF,$FF,$F0,$00,$6F,$FF,$FE,$00,$00,$3F,$1F	; table $00B216
+	dc.b $FF,$F1,$02,$2F,$FF,$FF,$FF,$F0,$00,$02,$14,$8C,$FF,$FF,$FF,$FF	; table $00B226
+	dc.b $FF,$00,$00,$20,$13,$58,$FB,$1F,$FF,$FF,$FF,$FF,$00,$EF,$F1,$F0	; table $00B236
+	dc.b $30,$00,$07,$FF,$FF,$00,$25,$FF,$F1,$0F,$FF,$FF,$EF,$FF,$FF,$00	; table $00B246
+	dc.b $00,$00,$1F,$FF,$00,$78,$88,$FF,$FF,$FF,$FF,$F1,$00,$04,$01,$4F	; table $00B256
+	dc.b $FF,$FF,$C0,$04,$FF,$FF,$FF,$FF,$F0,$00,$00,$FF,$FF,$F0,$00,$01	; table $00B266
+	dc.b $FF,$FF,$F0,$00,$EF,$CF,$FF,$FF,$FF,$00,$FF,$00,$00,$13,$58,$8F	; table $00B276
+	dc.b $FF,$FF,$00,$FF,$FF,$FF,$F0,$0F,$FF,$10,$00,$DF,$FF,$F0,$0F,$F0	; table $00B286
+	dc.b $FF,$FF,$F0,$00,$00,$1E,$2F,$FF,$FF,$FF,$FF,$FF,$00,$F0,$00,$00	; table $00B296
+	dc.b $25,$88,$FF,$FF,$00,$DF,$FF,$FF,$FF,$FF,$00,$FF,$F1,$00,$00,$02	; table $00B2A6
+	dc.b $DF,$FF,$FF,$F0,$0F,$F0,$0F,$FF,$FF,$FF,$00,$0F,$FF,$00,$00,$FF	; table $00B2B6
+	dc.b $FF,$FF,$E0,$00,$02,$4E,$FF,$FF,$FF,$FC,$11,$00,$AC,$98,$8F,$FF	; table $00B2C6
+	dc.b $00,$DF,$FF,$FF,$FF,$C2,$22,$00,$00,$03,$FF,$FF,$F1,$17,$88,$FF	; table $00B2D6
+	dc.b $FF,$00,$DF,$FF,$F0,$00,$F2,$00,$3A,$57,$FF,$FF,$FF,$FF,$F0,$00	; table $00B2E6
+	dc.b $EF,$FF,$FC,$9F,$00,$0D,$FF,$F0,$0F,$F0,$00,$02,$FF,$FF,$FF,$FF	; table $00B2F6
+	dc.b $F0,$0F,$FF,$E0,$00,$00,$13,$FF,$FF,$F0,$00,$47,$FF,$FF,$F0,$39	; table $00B306
+	dc.b $FF,$FF,$FD,$00,$00,$0F,$FF,$FF,$00,$FF,$FF,$FF,$FF,$00,$00,$0F	; table $00B316
+	dc.b $FF,$FF,$00,$20,$13,$5F,$FF,$FF,$FF,$FF,$F3,$29,$00,$00,$21,$EF	; table $00B326
+	dc.b $FF,$F0,$00,$FF,$01,$68,$88,$FF,$FF,$FF,$FF,$FF,$00,$00,$FF,$FF	; table $00B336
+	dc.b $FF,$10,$0C,$00,$92,$06,$8F,$FF,$01,$FF,$FF,$FF,$FF,$30,$00,$68	; table $00B346
+	dc.b $FF,$FF,$FF,$00,$03,$00,$F1,$35,$7F,$FF,$FF,$FF,$00,$0E,$FF,$FF	; table $00B356
+	dc.b $F0,$00,$0F,$FF,$FE,$00,$01,$78,$FF,$FF,$FF,$FF,$FF,$00,$00,$11	; table $00B366
+	dc.b $F0,$FF,$FF,$F0,$00,$1F,$FF,$F1,$01,$DD,$FF,$FF,$F0,$0C,$FF,$FF	; table $00B376
+	dc.b $00,$1F,$FF,$F0,$00,$3F,$1F,$FF,$FF,$FF,$00,$FF,$00,$00,$18,$FF	; table $00B386
+	dc.b $FF,$0F,$F8,$0C,$9F,$FF,$F2,$FF,$FE,$94,$10,$FC,$00,$00,$03,$88	; table $00B396
+	dc.b $F1,$8F,$FF,$FF,$FF,$FD,$A2,$F0,$FF,$00,$00,$01,$5F,$FF,$F0,$0F	; table $00B3A6
+	dc.b $FF,$FF,$FF,$FF,$FF,$D0,$00,$00,$18,$01,$FF,$6F,$FF,$00,$0F,$FF	; table $00B3B6
+	dc.b $FF,$F0,$0A,$FF,$FF,$FF,$00,$00,$FF,$FF,$80,$00,$DF,$F0,$01,$5F	; table $00B3C6
+	dc.b $FF,$FF,$2F,$20,$6F,$FF,$FF,$F0,$1F,$02,$00,$04,$68,$88,$8F,$FF	; table $00B3D6
+	dc.b $FF,$FF,$00,$2F,$FF,$6F,$00,$FF,$FF,$F0,$30,$FF,$00,$0F,$00,$6F	; table $00B3E6
+	dc.b $1F,$72,$46,$FF,$FF,$FF,$FF,$FF,$42,$00,$00,$01,$7F,$FF,$F0,$02	; table $00B3F6
+	dc.b $FF,$FF,$FF,$F0,$00,$0F,$FF,$FF,$F7,$10,$FF,$F1,$00,$01,$58,$88	; table $00B406
+	dc.b $8D,$FF,$FF,$FF,$FF,$FF,$F0,$00,$FF,$F0,$00,$00,$13,$78,$FF,$FF	; table $00B416
+	dc.b $FF,$FF,$F9,$FF,$FA,$0F,$10,$00,$00,$02,$57,$88,$8D,$FF,$FF,$FF	; table $00B426
+	dc.b $FF,$0D,$FF,$10,$00,$BF,$FF,$F0,$00,$0F,$FF,$30,$FF,$FF,$E0,$00	; table $00B436
+	dc.b $0F,$FF,$FF,$FF,$FF,$FE,$00,$00,$00,$18,$88,$8F,$FF,$FF,$0F,$FF	; table $00B446
+	dc.b $FF,$FF,$00,$0F,$F0,$00,$01,$FF,$F8,$01,$FF,$FF,$FF,$AF,$FE,$6F	; table $00B456
+	dc.b $F0,$F0,$00,$00,$EA,$80,$E0,$3F,$FF,$FF,$FF,$FF,$FF,$FA,$00,$F2	; table $00B466
+	dc.b $00,$00,$11,$25,$FF,$FF,$FF,$00,$CF,$FF,$E0,$00,$0F,$FF,$FF,$F0	; table $00B476
+	dc.b $0F,$F0,$3F,$00,$2F,$F1,$16,$DF,$FF,$FF,$FF,$FE,$FF,$00,$00,$90	; table $00B486
+	dc.b $01,$4E,$F0,$FF,$FF,$00,$24,$FF,$FF,$E0,$01,$FF,$FF,$FF,$F2,$00	; table $00B496
+	dc.b $0E,$FF,$F1,$FF,$FF,$EC,$FF,$00,$00,$00,$2F,$FF,$FF,$FF,$FF,$30	; table $00B4A6
+	dc.b $00,$00,$2F,$91,$FF,$F1,$0F,$FF,$FF,$FF,$FD,$00,$FF,$00,$F1,$00	; table $00B4B6
+	dc.b $11,$7F,$FF,$FF,$FF,$F0,$00,$A0,$FA,$01,$DF,$FF,$FF,$FF,$00,$FF	; table $00B4C6
+	dc.b $FF,$D0,$00,$00,$FF,$FF,$00,$FF,$FF,$FF,$30,$00,$03,$FF,$FF,$FF	; table $00B4D6
+	dc.b $00,$FF,$80,$01,$3F,$FF,$F1,$5F,$FF,$FF,$0E,$FF,$F1,$88,$CF,$21	; table $00B4E6
+	dc.b $00,$00,$03,$FF,$96,$0F,$FE,$20,$CF,$FF,$FF,$FF,$FF,$FF,$88,$80	; table $00B4F6
+	dc.b $00,$00,$02,$05,$7F,$FF,$FF,$B2,$1E,$FF,$FF,$00,$0F,$FF,$60,$01	; table $00B506
+	dc.b $3F,$FF,$10,$04,$6F,$FF,$0F,$FF,$FF,$FF,$FF,$00,$FF,$00,$00,$01	; table $00B516
+	dc.b $78,$88,$FF,$FF,$FF,$90,$FF,$FF,$FF,$00,$FF,$FF,$A0,$00,$00,$0F	; table $00B526
+	dc.b $D1,$04,$68,$8F,$FD,$FF,$FF,$FF,$E9,$80,$0F,$0E,$01,$58,$8F,$FF	; table $00B536
+	dc.b $F0,$02,$DF,$FF,$FF,$00,$00,$FF,$FF,$F0,$0F,$FF,$FF,$F4,$00,$00	; table $00B546
+	dc.b $01,$FF,$F3,$64,$0E,$FF,$FF,$00,$0F,$FF,$FF,$00,$FF,$FF,$F0,$00	; table $00B556
+	dc.b $C0,$FF,$FF,$F1,$0F,$FF,$0F,$FF,$FC,$01,$F0,$00,$01,$FF,$FF,$01	; table $00B566
+	dc.b $FF,$30,$05,$FF,$FF,$FF,$00,$01,$FF,$FF,$FF,$20,$0F,$FF,$FF,$00	; table $00B576
+	dc.b $1F,$F2,$00,$1F,$F0,$FF,$FF,$FF,$FA,$CF,$20,$D0,$00,$03,$57,$FF	; table $00B586
+	dc.b $F0,$2F,$FF,$FF,$F0,$00,$04,$FF,$FF,$FF,$FF,$F1,$02,$01,$0F,$FF	; table $00B596
+	dc.b $F0,$00,$FF,$FF,$FF,$F0,$0F,$FF,$FF,$F0,$00,$00,$60,$27,$88,$88	; table $00B5A6
+	dc.b $FF,$FF,$FF,$FF,$FF,$E0,$00,$00,$0F,$F6,$FF,$FF,$FF,$CE,$06,$02	; table $00B5B6
+	dc.b $F0,$00,$0F,$FF,$FF,$FF,$F4,$00,$FE,$00,$01,$3F,$FF,$1E,$DE,$FF	; table $00B5C6
+	dc.b $FF,$FF,$00,$0F,$FF,$FE,$2F,$D1,$00,$00,$C9,$0F,$FF,$FF,$00,$00	; table $00B5D6
+	dc.b $FF,$BF,$F0,$0A,$1F,$8F,$FF,$FF,$FF,$FF,$F0,$0F,$10,$00,$1F,$FF	; table $00B5E6
+	dc.b $00,$07,$FE,$2F,$FF,$FF,$FF,$FF,$FC,$00,$00,$00,$EF,$0F,$FF,$F0	; table $00B5F6
+	dc.b $EF,$FF,$00,$00,$1F,$FF,$FF,$FF,$FF,$00,$FF,$FF,$F0,$00,$00,$2E	; table $00B606
+	dc.b $4F,$00,$FF,$FF,$FF,$00,$FF,$FF,$FF,$F1,$00,$F2,$10,$00,$4F,$FF	; table $00B616
+	dc.b $FF,$F0,$04,$7F,$FF,$FF,$00,$0D,$FF,$FF,$FF,$F0,$00,$01,$FF,$FF	; table $00B626
+	dc.b $00,$9F,$FF,$E0,$00,$03,$FF,$FF,$F0,$BF,$0F,$FF,$FF,$F9,$10,$F2	; table $00B636
+	dc.b $00,$F0,$02,$25,$8F,$FF,$F0,$EF,$FF,$FF,$F0,$00,$00,$24,$FF,$FF	; table $00B646
+	dc.b $FF,$FF,$FF,$00,$00,$00,$FF,$FF,$FF,$F0,$00,$EF,$FF,$FF,$F0,$FF	; table $00B656
+	dc.b $FF,$E0,$00,$00,$00,$3F,$CF,$FF,$FF,$FF,$9F,$E1,$00,$00,$10,$57	; table $00B666
+	dc.b $FF,$FF,$FD,$0F,$FF,$FF,$00,$00,$0F,$FF,$FF,$00,$FF,$FF,$FF,$00	; table $00B676
+	dc.b $00,$FF,$FF,$FF,$00,$20,$02,$48,$88,$8F,$FF,$0F,$FF,$FF,$FF,$00	; table $00B686
+	dc.b $00,$DF,$FF,$FF,$00,$0F,$FF,$00,$11,$57,$FF,$FF,$F0,$1F,$FF,$F3	; table $00B696
+	dc.b $01,$FF,$FF,$FE,$88,$20,$6A,$00,$10,$24,$7F,$FF,$FF,$FF,$16,$FF	; table $00B6A6
+	dc.b $FF,$FF,$01,$40,$00,$F0,$04,$06,$8E,$CF,$FF,$FF,$FF,$40,$0E,$FF	; table $00B6B6
+	dc.b $FF,$F0,$00,$0F,$FF,$FF,$00,$FE,$F0,$00,$0B,$4F,$F0,$FF,$FF,$FF	; table $00B6C6
+	dc.b $FF,$26,$F0,$00,$00,$FF,$02,$0F,$ED,$FF,$FF,$FF,$F0,$00,$FC,$02	; table $00B6D6
+	dc.b $01,$FF,$FF,$F0,$00,$FF,$FF,$01,$FF,$F0,$FF,$00,$11,$48,$FF,$FF	; table $00B6E6
+	dc.b $F0,$CF,$FF,$F0,$00,$01,$58,$88,$FF,$FF,$F6,$00,$FF,$FF,$A0,$00	; table $00B6F6
+	dc.b $2F,$FF,$FF,$F2,$00,$FF,$00,$1F,$F0,$FF,$FF,$F0,$00,$FF,$FF,$F0	; table $00B706
+	dc.b $F0,$FF,$FF,$10,$00,$FD,$1F,$01,$38,$8F,$FF,$FF,$FF,$FF,$FF,$00	; table $00B716
+	dc.b $26,$F0,$00,$E1,$01,$57,$DF,$FF,$FF,$21,$FF,$2F,$F0,$00,$BF,$FF	; table $00B726
+	dc.b $FF,$FF,$00,$FB,$00,$0F,$FF,$FF,$0F,$F9,$E0,$00,$00,$3C,$FF,$FF	; table $00B736
+	dc.b $FF,$FF,$EF,$F1,$00,$80,$00,$ED,$01,$FF,$FF,$FF,$FF,$F0,$00,$0F	; table $00B746
+	dc.b $FF,$FF,$F0,$00,$FF,$FF,$10,$00,$03,$88,$8F,$EF,$FF,$FF,$F0,$0F	; table $00B756
+	dc.b $FF,$00,$FF,$FF,$0F,$00,$00,$1F,$FF,$FF,$FF,$00,$FF,$FF,$00,$0B	; table $00B766
+	dc.b $82,$FF,$FF,$00,$58,$8F,$FF,$FF,$FF,$00,$F0,$1F,$00,$01,$FF,$FF	; table $00B776
+	dc.b $FF,$FF,$F0,$0F,$0F,$70,$02,$FF,$FF,$30,$00,$13,$8F,$FF,$FF,$F0	; table $00B786
+	dc.b $00,$15,$FF,$FF,$FF,$01,$4F,$F0,$FF,$FF,$F0,$03,$34,$00,$17,$8F	; table $00B796
+	dc.b $FF,$FF,$FF,$FF,$14,$E0,$EE,$00,$00,$FF,$01,$2E,$FF,$FF,$FF,$FF	; table $00B7A6
+	dc.b $60,$FF,$30,$00,$1F,$FF,$FF,$00,$00,$1F,$FF,$FF,$DF,$00,$02,$1F	; table $00B7B6
+	dc.b $FF,$FF,$FF,$E0,$FF,$FF,$05,$00,$00,$03,$58,$8C,$FF,$FF,$FF,$00	; table $00B7C6
+	dc.b $AF,$FF,$FF,$00,$05,$1F,$FF,$00,$0F,$FF,$FF,$FF,$00,$04,$F9,$F0	; table $00B7D6
+	dc.b $0F,$FF,$FF,$FF,$00,$00,$1F,$FF,$FF,$00,$0F,$FF,$03,$0F,$FF,$F1	; table $00B7E6
+	dc.b $FF,$FF,$F5,$00,$0F,$FF,$0F,$FF,$F1,$0F,$FF,$F0,$00,$0F,$FF,$F1	; table $00B7F6
+	dc.b $01,$F0,$0F,$FF,$F1,$10,$F0,$1F,$FF,$FE,$0F,$F0,$3F,$4F,$FF,$00	; table $00B806
+	dc.b $00,$36,$FF,$FF,$FF,$FF,$FF,$EF,$D0,$00,$0F,$0F,$01,$42,$D0,$1F	; table $00B816
+	dc.b $FF,$EF,$00,$1F,$F0,$24,$FF,$FF,$FF,$FF,$EF,$F3,$F0,$00,$00,$01	; table $00B826
+	dc.b $FF,$FF,$F1,$0F,$FF,$00,$4E,$78,$3F,$F0,$01,$FF,$FF,$FF,$FF,$FE	; table $00B836
+	dc.b $FF,$91,$E0,$00,$01,$14,$01,$37,$8E,$FF,$FF,$FF,$F0,$01,$FF,$F0	; table $00B846
+	dc.b $00,$13,$FF,$FF,$F0,$0F,$FF,$F0,$0B,$DF,$FF,$FF,$00,$00,$06,$FF	; table $00B856
+	dc.b $FF,$FF,$01,$FF,$FD,$00,$00,$47,$88,$EF,$FF,$FF,$FF,$F0,$F0,$FF	; table $00B866
+	dc.b $FF,$00,$F0,$0F,$FF,$00,$0F,$FF,$FF,$F1,$00,$0D,$0F,$DE,$13,$02	; table $00B876
+	dc.b $FC,$84,$F0,$FF,$FF,$FF,$F4,$00,$FF,$FF,$00,$0F,$FF,$FF,$F2,$00	; table $00B886
+	dc.b $00,$02,$7F,$FF,$FF,$00,$FF,$FF,$00,$0E,$FF,$FF,$FF,$FF,$FF,$06	; table $00B896
+	dc.b $1C,$00,$00,$D0,$D1,$FF,$EF,$F7,$F0,$09,$0E,$FF,$F9,$20,$FF,$FF	; table $00B8A6
+	dc.b $FF,$F1,$A8,$8F,$E5,$0A,$FF,$30,$00,$01,$2F,$FF,$30,$00,$49,$F1	; table $00B8B6
+	dc.b $FF,$FF,$E0,$6C,$01,$FF,$FF,$FF,$FF,$FF,$FD,$B0,$00,$10,$FF,$FF	; table $00B8C6
+	dc.b $00,$00,$03,$5F,$FF,$D4,$FF,$00,$31,$4F,$FF,$0F,$FF,$FF,$FF,$F0	; table $00B8D6
+	dc.b $00,$00,$FF,$FF,$FF,$F0,$24,$00,$01,$FF,$F0,$FD,$A9,$FF,$FF,$E0	; table $00B8E6
+	dc.b $0F,$DD,$FF,$EF,$FF,$C8,$00,$00,$B0,$00,$24,$FF,$FF,$10,$1F,$FE	; table $00B8F6
+	dc.b $01,$FF,$FF,$FF,$00,$0F,$FF,$FF,$FF,$FF,$00,$00,$FF,$00,$01,$4F	; table $00B906
+	dc.b $F0,$3E,$FF,$F4,$32,$0E,$FF,$FF,$F5,$FF,$F0,$00,$07,$FF,$F0,$0F	; table $00B916
+	dc.b $20,$4F,$FF,$F1,$32,$0B,$CD,$FF,$FF,$FF,$FF,$1F,$10,$00,$1F,$F0	; table $00B926
+	dc.b $FF,$FF,$FF,$00,$0F,$00,$0F,$F0,$1F,$F1,$FF,$FF,$FF,$FF,$FF,$E0	; table $00B936
+	dc.b $00,$00,$0E,$C7,$F0,$0F,$FE,$4F,$FF,$FF,$EB,$E0,$00,$00,$13,$5F	; table $00B946
+	dc.b $FF,$9F,$FF,$FF,$FF,$F0,$00,$FF,$D0,$02,$00,$98,$8E,$FF,$FF,$F0	; table $00B956
+	dc.b $10,$14,$CF,$F1,$C7,$81,$0F,$FF,$FF,$FF,$00,$FF,$4F,$F0,$00,$4C	; table $00B966
+	dc.b $FF,$FF,$FF,$20,$00,$0E,$FF,$00,$F0,$6F,$FF,$FF,$FF,$FE,$46,$FF	; table $00B976
+	dc.b $00,$0C,$00,$01,$35,$FF,$FF,$FF,$FD,$00,$0C,$12,$FF,$FF,$FF,$FF	; table $00B986
+	dc.b $50,$00,$1F,$FF,$FF,$FF,$30,$00,$00,$FC,$01,$47,$FF,$F1,$FE,$FF	; table $00B996
+	dc.b $FF,$70,$9F,$70,$FF,$F0,$0F,$FF,$00,$05,$88,$60,$1F,$FF,$FF,$FF	; table $00B9A6
+	dc.b $FE,$FF,$00,$00,$F0,$0F,$FF,$FF,$F0,$00,$0E,$FF,$30,$0F,$F0,$FF	; table $00B9B6
+	dc.b $C6,$FF,$FF,$FF,$00,$0F,$FF,$F7,$00,$03,$F0,$02,$4F,$FF,$FF,$F0	; table $00B9C6
+	dc.b $FF,$FF,$FF,$10,$0F,$8F,$20,$00,$01,$5C,$FF,$FF,$FF,$F0,$00,$08	; table $00B9D6
+	dc.b $FF,$F0,$0F,$FF,$FF,$00,$DF,$FF,$FF,$F0,$00,$00,$35,$7F,$EF,$E5	; table $00B9E6
+	dc.b $D4,$FA,$FF,$F1,$00,$FF,$4F,$FF,$FF,$58,$F2,$D0,$00,$00,$DD,$78	; table $00B9F6
+	dc.b $8F,$00,$FF,$FF,$FF,$FF,$FF,$FC,$00,$00,$00,$FF,$00,$DF,$FF,$FF	; table $00BA06
+	dc.b $FF,$00,$00,$FF,$EF,$F9,$00,$01,$EF,$FF,$00,$1F,$FF,$FF,$FE,$00	; table $00BA16
+	dc.b $0F,$A8,$FF,$F2,$00,$60,$3F,$FF,$0F,$FF,$00,$FF,$FF,$FF,$D0,$00	; table $00BA26
+	dc.b $0F,$F6,$09,$13,$EF,$FF,$FF,$FF,$FC,$00,$0F,$F1,$FF,$2F,$C0,$00	; table $00BA36
+	dc.b $0F,$F2,$15,$8E,$E2,$FF,$FF,$F0,$F0,$0F,$FF,$FF,$F0,$00,$02,$2F	; table $00BA46
+	dc.b $E6,$12,$FF,$FF,$FF,$1F,$FE,$64,$00,$00,$FD,$FD,$F0,$0F,$FF,$FF	; table $00BA56
+	dc.b $F0,$00,$0E,$F0,$F0,$FF,$FF,$80,$0F,$FF,$FF,$00,$00,$FF,$AF,$FF	; table $00BA66
+	dc.b $FF,$08,$FF,$E6,$FF,$00,$00,$00,$DF,$FF,$01,$8F,$FF,$F0,$00,$FF	; table $00BA76
+	dc.b $FF,$FF,$FF,$00,$00,$FF,$00,$1F,$FF,$FF,$F0,$0F,$FF,$FF,$F0,$00	; table $00BA86
+	dc.b $0D,$2E,$FF,$00,$0F,$FF,$F1,$0F,$FF,$00,$1F,$FF,$FF,$FF,$FE,$7F	; table $00BA96
+	dc.b $FF,$B8,$00,$00,$00,$02,$57,$88,$FF,$FF,$EE,$FF,$FF,$FF,$E0,$00	; table $00BAA6
+	dc.b $00,$FF,$FF,$FE,$F0,$00,$00,$02,$78,$8F,$F3,$6F,$FF,$FF,$F1,$FF	; table $00BAB6
+	dc.b $FF,$12,$00,$10,$0F,$0F,$FF,$F0,$FF,$FF,$31,$00,$02,$46,$FF,$3F	; table $00BAC6
+	dc.b $DA,$01,$FF,$F0,$2F,$FF,$FF,$FF,$FF,$00,$00,$00,$FF,$FF,$FF,$C0	; table $00BAD6
+	dc.b $31,$0F,$71,$03,$C4,$68,$FF,$FF,$FF,$FF,$00,$FF,$FF,$00,$00,$FF	; table $00BAE6
+	dc.b $FF,$FF,$FF,$F2,$00,$00,$00,$24,$68,$88,$89,$FF,$FF,$FF,$00,$FF	; table $00BAF6
+	dc.b $F1,$FF,$F0,$02,$FF,$FF,$FF,$0E,$00,$00,$02,$4F,$E6,$13,$5F,$FF	; table $00BB06
+	dc.b $FF,$FF,$FF,$FE,$7E,$EC,$A0,$00,$00,$00,$FF,$FF,$FF,$70,$02,$F1	; table $00BB16
+	dc.b $34,$20,$BF,$3F,$FF,$F1,$FF,$FF,$0D,$F0,$00,$0F,$FE,$FF,$FF,$FC	; table $00BB26
+	dc.b $00,$1F,$52,$16,$00,$28,$F1,$FF,$FF,$FF,$FF,$FF,$18,$88,$00,$01	; table $00BB36
+	dc.b $76,$6F,$FF,$FF,$FF,$00,$00,$00,$F1,$57,$88,$8F,$FF,$FF,$FF,$FF	; table $00BB46
+	dc.b $FF,$F0,$C0,$00,$01,$1E,$2E,$FF,$FF,$FF,$FF,$00,$00,$00,$17,$8F	; table $00BB56
+	dc.b $42,$FF,$FF,$FF,$FF,$FF,$F0,$00,$00,$01,$EF,$FF,$FF,$FF,$FF,$EF	; table $00BB66
+	dc.b $DA,$00,$00,$00,$07,$F0,$58,$88,$FF,$FF,$FF,$FF,$FF,$F3,$F0,$00	; table $00BB76
+	dc.b $00,$37,$8C,$FF,$FF,$FF,$20,$00,$00,$28,$88,$88,$8F,$FF,$FF,$FF	; table $00BB86
+	dc.b $FF,$00,$0F,$FF,$FF,$00,$00,$19,$FF,$FF,$F3,$00,$01,$FF,$F9,$00	; table $00BB96
+	dc.b $C3,$5F,$FF,$FF,$10,$E0,$1F,$FF,$FF,$FF,$FF,$00,$00,$92,$FF,$FF	; table $00BBA6
+	dc.b $C0,$1F,$11,$0F,$FF,$F0,$0F,$80,$14,$FF,$FF,$FF,$FF,$F4,$8F,$F0	; table $00BBB6
+	dc.b $00,$01,$07,$F0,$14,$FF,$FF,$FF,$70,$0D,$81,$FE,$00,$FF,$02,$FF	; table $00BBC6
+	dc.b $FF,$FF,$FF,$FF,$00,$0F,$FF,$FF,$F0,$00,$F0,$1F,$E7,$00,$0E,$DD	; table $00BBD6
+	dc.b $FF,$FF,$F0,$00,$01,$35,$EF,$FF,$FF,$FF,$E1,$FF,$F0,$FF,$40,$00	; table $00BBE6
+	dc.b $00,$0F,$FF,$FF,$FF,$FF,$00,$00,$0F,$47,$F4,$01,$37,$FF,$FF,$FF	; table $00BBF6
+	dc.b $FF,$FF,$FF,$B0,$00,$00,$0F,$FF,$FF,$FD,$00,$00,$30,$F1,$FF,$FF	; table $00BC06
+	dc.b $0F,$FF,$FF,$F0,$00,$0F,$FF,$FF,$FF,$00,$00,$0F,$FF,$F0,$FF,$FF	; table $00BC16
+	dc.b $FF,$20,$00,$D1,$32,$50,$27,$EF,$FF,$01,$FF,$FF,$FF,$FF,$F0,$00	; table $00BC26
+	dc.b $0F,$0F,$04,$E0,$1F,$FF,$FF,$50,$00,$7F,$FF,$FF,$FF,$00,$04,$2F	; table $00BC36
+	dc.b $FF,$FF,$FF,$E0,$00,$00,$FF,$FF,$FF,$FF,$0F,$F0,$00,$0C,$0F,$E4	; table $00BC46
+	dc.b $41,$FF,$FF,$FF,$FF,$00,$00,$FF,$F0,$00,$FF,$10,$3F,$FF,$FF,$F0	; table $00BC56
+	dc.b $04,$FF,$FE,$00,$0F,$6F,$FF,$FF,$FF,$00,$00,$0F,$FF,$FF,$FF,$F0	; table $00BC66
+	dc.b $00,$00,$15,$FD,$13,$FF,$FF,$FE,$FD,$00,$FF,$FF,$0F,$00,$10,$77	; table $00BC76
+	dc.b $FF,$FF,$FF,$FF,$FF,$E1,$00,$00,$0D,$01,$36,$88,$FF,$FF,$F2,$0F	; table $00BC86
+	dc.b $FF,$FF,$FF,$00,$00,$02,$1D,$FF,$FF,$FF,$FF,$FF,$C0,$7F,$30,$00	; table $00BC96
+	dc.b $00,$DF,$1C,$03,$5F,$FF,$FF,$FF,$FF,$F0,$00,$1F,$FF,$FF,$1F,$20	; table $00BCA6
+	dc.b $00,$29,$10,$36,$88,$FE,$FF,$FF,$FF,$00,$4F,$D1,$FF,$8F,$01,$00	; table $00BCB6
+	dc.b $EF,$FF,$FF,$FF,$E2,$00,$00,$0F,$FF,$FF,$FF,$F4,$00,$FF,$F0,$00	; table $00BCC6
+	dc.b $25,$82,$02,$9F,$FF,$FF,$FF,$FF,$F0,$00,$00,$BF,$FF,$FF,$FF,$00	; table $00BCD6
+	dc.b $00,$FF,$F1,$00,$0F,$18,$FF,$FF,$FF,$FF,$FF,$F2,$00,$00,$00,$FF	; table $00BCE6
+	dc.b $FF,$FF,$FF,$00,$00,$03,$FF,$11,$5E,$FF,$FF,$FF,$FF,$01,$00,$01	; table $00BCF6
+	dc.b $FF,$FF,$FE,$11,$00,$35,$FF,$FF,$4F,$DF,$FF,$FF,$FE,$03,$EB,$FD	; table $00BD06
+	dc.b $B2,$10,$00,$00,$02,$FF,$03,$58,$8F,$FF,$FF,$FF,$FF,$1B,$FF,$00	; table $00BD16
+	dc.b $00,$00,$FF,$FF,$70,$FF,$FF,$FF,$6D,$7F,$83,$C4,$DD,$00,$00,$00	; table $00BD26
+	dc.b $27,$8C,$FF,$FF,$FF,$E0,$BF,$FF,$F0,$0C,$FF,$FF,$92,$10,$00,$F1	; table $00BD36
+	dc.b $0F,$FF,$F0,$02,$B0,$FF,$FF,$05,$FF,$F6,$00,$1C,$21,$FE,$BF,$FF	; table $00BD46
+	dc.b $FF,$FF,$EB,$F1,$1F,$00,$FF,$FD,$10,$00,$01,$12,$CF,$F4,$FE,$02	; table $00BD56
+	dc.b $F4,$7F,$F0,$02,$4F,$FF,$FF,$FF,$FF,$F1,$68,$00,$00,$FF,$FF,$FF	; table $00BD66
+	dc.b $FF,$D0,$00,$00,$0F,$FF,$00,$2F,$1E,$C1,$FF,$FF,$FE,$F0,$FF,$FF	; table $00BD76
+	dc.b $F1,$00,$2F,$FF,$4F,$FF,$F9,$88,$00,$00,$00,$02,$57,$88,$88,$EF	; table $00BD86
+	dc.b $FF,$FD,$F9,$3F,$FF,$FF,$FD,$A8,$00,$FF,$00,$00,$00,$15,$7F,$DF	; table $00BD96
+	dc.b $FF,$F0,$FF,$FF,$FF,$41,$01,$00,$01,$78,$FF,$EF,$FF,$FF,$FF,$FE	; table $00BDA6
+	dc.b $00,$00,$FF,$01,$D0,$0E,$FF,$FF,$FF,$00,$00,$FE,$98,$70,$13,$7F	; table $00BDB6
+	dc.b $FF,$FF,$FF,$FF,$F1,$8E,$00,$0F,$FF,$00,$0C,$78,$8F,$FF,$FF,$FE	; table $00BDC6
+	dc.b $00,$00,$00,$8F,$F8,$CF,$DF,$FF,$FF,$FF,$F5,$E0,$00,$00,$F3,$E1	; table $00BDD6
+	dc.b $00,$1A,$FF,$FF,$FF,$C0,$10,$11,$69,$FF,$F5,$E1,$44,$FF,$FF,$FC	; table $00BDE6
+	dc.b $8F,$FF,$FE,$C8,$88,$80,$00,$00,$8F,$F0,$00,$91,$4F,$EF,$FF,$FF	; table $00BDF6
+	dc.b $FF,$EF,$F0,$30,$02,$20,$01,$3D,$F9,$7F,$0F,$FF,$FF,$FF,$FF,$CC	; table $00BE06
+	dc.b $00,$FF,$FF,$F8,$00,$00,$00,$0F,$E0,$25,$78,$FF,$FF,$FF,$FF,$FF	; table $00BE16
+	dc.b $FF,$10,$00,$00,$1F,$0A,$FF,$FF,$FF,$FF,$8F,$FE,$B0,$00,$00,$FF	; table $00BE26
+	dc.b $00,$F0,$03,$5F,$D1,$B3,$E8,$CF,$1E,$FF,$FF,$FF,$FF,$FF,$D4,$C8	; table $00BE36
+	dc.b $A0,$09,$00,$00,$02,$48,$88,$88,$88,$8F,$FF,$FF,$FF,$FF,$F1,$CF	; table $00BE46
+	dc.b $9F,$EC,$88,$83,$00,$00,$00,$03,$78,$88,$8F,$1F,$FF,$F1,$FF,$FF	; table $00BE56
+	dc.b $FF,$0D,$F9,$CF,$1F,$FF,$00,$00,$01,$01,$46,$88,$8F,$F8,$2F,$FF	; table $00BE66
+	dc.b $FF,$FF,$F0,$00,$FF,$FF,$FF,$FE,$00,$00,$00,$1C,$FF,$FF,$10,$0F	; table $00BE76
+	dc.b $FF,$FF,$FF,$E0,$00,$00,$E7,$FF,$FF,$FF,$FF,$F1,$00,$00,$09,$FF	; table $00BE86
+	dc.b $FF,$FF,$DF,$FD,$00,$00,$00,$35,$88,$88,$FF,$FF,$FF,$FD,$FF,$F9	; table $00BE96
+	dc.b $E0,$00,$00,$0F,$1F,$E4,$DF,$FF,$FF,$F0,$00,$00,$1C,$EF,$FF,$FF	; table $00BEA6
+	dc.b $FA,$08,$FF,$FF,$FF,$E0,$00,$C0,$00,$0F,$F0,$FF,$FF,$FA,$00,$10	; table $00BEB6
+	dc.b $36,$FF,$FF,$FF,$F2,$05,$01,$0E,$FF,$FF,$FF,$F0,$6F,$FE,$21,$00	; table $00BEC6
+	dc.b $00,$2F,$FF,$F2,$00,$FF,$FF,$EF,$1F,$FF,$FF,$E0,$00,$2E,$F0,$00	; table $00BED6
+	dc.b $0F,$FF,$5F,$FF,$FF,$EC,$2D,$10,$00,$FF,$FF,$EF,$F0,$30,$01,$58	; table $00BEE6
+	dc.b $82,$51,$14,$CE,$FF,$FF,$FF,$FF,$FF,$20,$00,$0F,$11,$AF,$FF,$00	; table $00BEF6
+	dc.b $02,$FF,$FF,$FF,$C0,$00,$04,$88,$FF,$FF,$FF,$FF,$FF,$FF,$B8,$88	; table $00BF06
+	dc.b $00,$00,$00,$02,$FF,$FF,$C0,$E1,$FF,$F7,$02,$0F,$E1,$F0,$F0,$FF	; table $00BF16
+	dc.b $FF,$FF,$FF,$FF,$F0,$0F,$00,$00,$01,$FF,$FF,$CE,$E0,$03,$DC,$92	; table $00BF26
+	dc.b $02,$4F,$FF,$FF,$FF,$FF,$EC,$FF,$C0,$00,$00,$00,$2F,$FF,$90,$CF	; table $00BF36
+	dc.b $FF,$FF,$F0,$00,$01,$FF,$FF,$FF,$FF,$FF,$D0,$00,$D2,$F2,$00,$1F	; table $00BF46
+	dc.b $01,$FF,$FF,$FF,$30,$00,$FF,$FF,$FF,$1E,$10,$05,$A2,$6F,$FF,$0F	; table $00BF56
+	dc.b $FF,$FF,$FA,$80,$FF,$FF,$21,$00,$CF,$10,$00,$04,$78,$8F,$FF,$FF	; table $00BF66
+	dc.b $FF,$8F,$FF,$F0,$00,$01,$FF,$FF,$F0,$E0,$00,$02,$37,$8F,$FF,$FF	; table $00BF76
+	dc.b $FF,$FF,$F0,$00,$01,$A2,$0F,$FF,$64,$0F,$FF,$FF,$FF,$D0,$3A,$3F	; table $00BF86
+	dc.b $F4,$CF,$10,$2F,$FF,$F2,$10,$00,$00,$35,$78,$88,$FF,$FF,$FF,$FF	; table $00BF96
+	dc.b $FF,$F6,$00,$00,$FF,$FF,$00,$FF,$00,$00,$26,$88,$C4,$FF,$FF,$FF	; table $00BFA6
+	dc.b $FF,$FF,$00,$00,$1F,$FF,$01,$DF,$50,$1F,$EF,$FF,$F2,$FF,$FF,$12	; table $00BFB6
+	dc.b $00,$1F,$FF,$F0,$00,$01,$FF,$D0,$04,$6F,$FF,$A8,$FF,$FF,$F0,$4F	; table $00BFC6
+	dc.b $09,$1E,$00,$04,$FF,$FF,$FF,$DF,$F1,$FF,$17,$52,$00,$00,$1F,$FF	; table $00BFD6
+	dc.b $23,$FF,$FF,$03,$FF,$00,$FF,$FF,$FF,$90,$10,$00,$0F,$FF,$FF,$DB	; table $00BFE6
+	dc.b $FF,$FF,$00,$00,$0F,$FF,$FF,$FF,$E1,$32,$00,$CF,$00,$FF,$FF,$F0	; table $00BFF6
+	dc.b $30,$0E,$03,$FE,$AF,$FF,$FF,$FF,$F0,$00,$FF,$FF,$F0,$00,$00,$12	; table $00C006
+	dc.b $FF,$1F,$FF,$FA,$01,$FF,$F2,$FF,$2F,$FF,$00,$00,$FF,$B0,$70,$1F	; table $00C016
+	dc.b $FF,$FF,$FF,$11,$14,$1F,$FF,$F3,$10,$01,$B0,$FF,$FF,$FF,$0F,$FF	; table $00C026
+	dc.b $F0,$50,$00,$02,$5F,$FF,$FF,$FF,$FF,$FF,$00,$10,$FF,$F9,$00,$23	; table $00C036
+	dc.b $F0,$00,$FD,$F3,$4F,$FF,$FF,$FF,$D0,$0F,$FF,$FF,$00,$00,$00,$1F	; table $00C046
+	dc.b $FF,$FF,$22,$10,$22,$FF,$FF,$FF,$FF,$FF,$D0,$00,$00,$1F,$F5,$19	; table $00C056
+	dc.b $FF,$E1,$FF,$FF,$13,$00,$CF,$FF,$FE,$00,$00,$05,$FF,$FF,$FC,$FC	; table $00C066
+	dc.b $35,$7F,$E1,$00,$FF,$FF,$FF,$D2,$00,$00,$02,$FF,$EF,$FF,$F0,$02	; table $00C076
+	dc.b $FF,$FF,$11,$EF,$1D,$FF,$F7,$11,$ED,$FB,$10,$00,$00,$6E,$FF,$FF	; table $00C086
+	dc.b $FF,$FF,$FF,$20,$00,$00,$6F,$30,$2F,$FF,$FF,$FF,$2F,$F0,$0F,$FF	; table $00C096
+	dc.b $FF,$00,$07,$10,$01,$FF,$FF,$FF,$29,$FF,$EF,$D1,$00,$0C,$FF,$FF	; table $00C0A6
+	dc.b $FD,$00,$24,$28,$FF,$03,$00,$13,$7F,$FF,$FF,$FF,$FF,$FE,$00,$00	; table $00C0B6
+	dc.b $12,$FF,$DD,$5E,$FF,$30,$02,$FF,$FF,$FF,$83,$2E,$01,$2E,$D0,$00	; table $00C0C6
+	dc.b $3F,$F8,$1D,$C4,$E0,$DF,$E4,$F1,$DF,$FF,$FF,$FF,$E0,$00,$0A,$3F	; table $00C0D6
+	dc.b $FF,$30,$03,$FE,$FF,$F0,$0F,$72,$00,$02,$47,$C4,$8F,$FF,$FF,$FF	; table $00C0E6
+	dc.b $FD,$FF,$FE,$1F,$00,$02,$30,$1F,$FF,$F4,$00,$01,$13,$FF,$FF,$FF	; table $00C0F6
+	dc.b $F0,$00,$03,$5F,$FF,$FF,$FF,$CF,$FE,$FF,$00,$01,$FF,$FE,$FF,$17	; table $00C106
+	dc.b $20,$00,$00,$0F,$F3,$04,$FF,$FF,$FF,$FF,$EA,$C4,$E1,$CB,$FD,$00	; table $00C116
+	dc.b $00,$01,$FF,$FF,$FF,$FF,$FF,$F2,$00,$21,$00,$00,$68,$8F,$FF,$FF	; table $00C126
+	dc.b $FF,$FF,$FC,$F4,$00,$02,$C0,$0D,$FF,$70,$EF,$01,$03,$DF,$FF,$FF	; table $00C136
+	dc.b $FF,$FF,$0F,$FE,$01,$30,$00,$01,$FF,$FF,$FF,$FF,$FF,$FF,$00,$00	; table $00C146
+	dc.b $01,$F2,$0F,$F3,$34,$FF,$FF,$FF,$00,$06,$E1,$61,$FF,$FF,$FF,$EC	; table $00C156
+	dc.b $F0,$D4,$14,$21,$22,$01,$0F,$FF,$D2,$04,$EF,$FF,$F0,$FF,$FF,$FF	; table $00C166
+	dc.b $D2,$00,$00,$0F,$FF,$FF,$F1,$00,$0F,$FF,$F0,$0F,$FD,$60,$FF,$03	; table $00C176
+	dc.b $FD,$FF,$FF,$1F,$14,$20,$00,$1F,$FD,$13,$EF,$FF,$FF,$01,$00,$FF	; table $00C186
+	dc.b $FF,$FC,$10,$8F,$FD,$1F,$1F,$FF,$F1,$00,$A1,$8F,$32,$C1,$B4,$0F	; table $00C196
+	dc.b $FF,$FF,$F0,$00,$02,$CF,$FF,$FF,$0D,$1F,$FF,$FF,$FF,$10,$00,$01	; table $00C1A6
+	dc.b $FF,$FF,$F9,$00,$0E,$38,$03,$E3,$FF,$FD,$DF,$F0,$9F,$FF,$F1,$35	; table $00C1B6
+	dc.b $6D,$01,$DF,$F0,$00,$0F,$FF,$FF,$A5,$2F,$FF,$C0,$00,$4D,$FF,$F1	; table $00C1C6
+	dc.b $01,$90,$0C,$3E,$FE,$F3,$62,$1F,$FF,$FF,$FF,$F1,$2E,$E0,$0F,$D0	; table $00C1D6
+	dc.b $2F,$F0,$00,$02,$5F,$FF,$FF,$F2,$00,$FF,$2F,$FF,$FF,$30,$0D,$FF	; table $00C1E6
+	dc.b $FF,$FE,$00,$0E,$00,$00,$4F,$FF,$FE,$00,$FF,$FF,$F1,$F5,$DE,$DF	; table $00C1F6
+	dc.b $0F,$F0,$0F,$9F,$FF,$F0,$10,$00,$00,$6F,$FF,$FF,$F0,$0F,$FF,$FF	; table $00C206
+	dc.b $FF,$F0,$00,$02,$FF,$FF,$FE,$00,$00,$DF,$C9,$2F,$FF,$FF,$00,$82	; table $00C216
+	dc.b $5F,$DC,$D1,$00,$10,$FE,$FF,$FF,$FF,$FF,$F0,$00,$03,$DE,$FF,$FF	; table $00C226
+	dc.b $FF,$08,$F0,$00,$00,$04,$FF,$E1,$E3,$FF,$FF,$FF,$07,$FF,$F1,$00	; table $00C236
+	dc.b $03,$99,$20,$4F,$FF,$8F,$FF,$F5,$4A,$32,$E2,$07,$FF,$12,$F3,$F3	; table $00C246
+	dc.b $0F,$FF,$2D,$1F,$F1,$00,$F0,$0F,$FF,$00,$0F,$FF,$FF,$FF,$60,$01	; table $00C256
+	dc.b $FF,$FF,$FF,$F0,$01,$21,$02,$FF,$FF,$E3,$10,$0F,$FF,$FF,$F1,$67	; table $00C266
+	dc.b $0F,$FF,$20,$03,$AF,$92,$1E,$DF,$FF,$F2,$B0,$00,$10,$F3,$1F,$FF	; table $00C276
+	dc.b $FF,$FF,$FF,$FF,$FB,$88,$81,$00,$01,$00,$0F,$F0,$FF,$FF,$01,$4F	; table $00C286
+	dc.b $FF,$20,$DE,$FF,$FF,$FE,$3F,$F4,$00,$00,$FF,$20,$2F,$FF,$F0,$C4	; table $00C296
+	dc.b $FF,$E0,$01,$92,$01,$52,$B6,$FF,$FF,$FF,$FF,$FC,$DF,$FC,$98,$10	; table $00C2A6
+	dc.b $00,$00,$0F,$FF,$FF,$D1,$D0,$1D,$3E,$3F,$4F,$40,$F0,$41,$EF,$FF	; table $00C2B6
+	dc.b $FF,$0F,$E2,$D2,$3F,$F1,$12,$F4,$5D,$6D,$0B,$50,$3D,$FE,$1E,$0F	; table $00C2C6
+	dc.b $3F,$EF,$FF,$FF,$F0,$10,$E3,$40,$00,$0F,$FF,$41,$3F,$E3,$FF,$FF	; table $00C2D6
+	dc.b $FF,$F1,$00,$00,$0F,$FF,$FF,$D0,$03,$20,$AF,$FF,$FF,$4F,$FF,$F2	; table $00C2E6
+	dc.b $BD,$3F,$D0,$00,$00,$4F,$FE,$74,$13,$14,$FF,$E3,$BD,$30,$FF,$FF	; table $00C2F6
+	dc.b $FF,$F1,$11,$FF,$DC,$0F,$11,$FF,$00,$00,$EE,$33,$87,$3D,$4E,$CF	; table $00C306
+	dc.b $FF,$FF,$FE,$00,$0D,$FF,$FF,$50,$00,$0D,$01,$2F,$FF,$FF,$FF,$FF	; table $00C316
+	dc.b $FF,$10,$00,$C2,$21,$13,$FF,$21,$1F,$FF,$FF,$FD,$70,$DD,$17,$E4	; table $00C326
+	dc.b $FF,$FF,$ED,$13,$D1,$13,$00,$00,$1B,$EF,$FF,$FF,$1E,$FF,$FF,$FD	; table $00C336
+	dc.b $21,$21,$00,$EF,$FF,$E0,$2F,$00,$00,$25,$EF,$4F,$FF,$F7,$5F,$FF	; table $00C346
+	dc.b $FF,$C0,$00,$1F,$FF,$01,$2F,$03,$57,$4F,$FE,$B0,$FF,$FF,$F0,$01	; table $00C356
+	dc.b $FF,$F0,$00,$01,$3F,$FF,$FF,$FF,$4F,$FF,$EA,$D1,$20,$00,$0C,$0F	; table $00C366
+	dc.b $D8,$12,$FA,$FC,$CF,$FF,$F3,$61,$F5,$EF,$FF,$E0,$00,$0F,$21,$02	; table $00C376
+	dc.b $FF,$FC,$1C,$FF,$00,$EF,$FF,$FF,$31,$40,$12,$4F,$1F,$FF,$26,$FF	; table $00C386
+	dc.b $FF,$00,$00,$0E,$FC,$FE,$DF,$F5,$8C,$00,$FE,$03,$FF,$F3,$10,$91	; table $00C396
+	dc.b $3F,$14,$F2,$3F,$FF,$FF,$CC,$83,$10,$FF,$FF,$E0,$10,$0F,$9A,$51	; table $00C3A6
+	dc.b $1C,$FF,$FF,$00,$FF,$10,$44,$1F,$FF,$92,$2F,$FF,$F0,$D0,$17,$FF	; table $00C3B6
+	dc.b $F5,$C6,$D7,$D7,$00,$FF,$F8,$13,$03,$12,$FF,$FF,$F1,$1F,$FF,$E0	; table $00C3C6
+	dc.b $01,$01,$D2,$3F,$5F,$FF,$FF,$FF,$32,$07,$C3,$FF,$BD,$10,$01,$D5	; table $00C3D6
+	dc.b $8E,$E0,$02,$FF,$FF,$FF,$FE,$30,$0F,$FF,$C5,$10,$0F,$41,$3E,$F4	; table $00C3E6
+	dc.b $EE,$C3,$02,$07,$FF,$FF,$FF,$04,$EF,$32,$C1,$0D,$5F,$F0,$08,$FF	; table $00C3F6
+	dc.b $F2,$1F,$FF,$04,$C2,$CF,$F3,$00,$00,$1E,$EF,$FF,$FF,$FF,$F1,$02	; table $00C406
+	dc.b $24,$D1,$13,$FF,$FF,$DF,$20,$30,$20,$16,$FF,$F3,$FF,$70,$FE,$FF	; table $00C416
+	dc.b $EF,$C2,$31,$1D,$FF,$C0,$01,$EC,$FD,$02,$21,$72,$80,$FF,$FF,$FF	; table $00C426
+	dc.b $FF,$D0,$31,$16,$5E,$1E,$10,$FD,$FE,$8E,$BF,$2F,$40,$1F,$F2,$2F	; table $00C436
+	dc.b $11,$40,$C1,$3D,$FF,$FF,$FF,$25,$FE,$2F,$E2,$00,$20,$A0,$EE,$11	; table $00C446
+	dc.b $A3,$FF,$FF,$FF,$FF,$10,$01,$CF,$FF,$10,$02,$FF,$FF,$61,$CF,$2C	; table $00C456
+	dc.b $DA,$13,$CF,$FF,$00,$01,$FF,$FF,$FF,$32,$28,$03,$EF,$A3,$10,$00	; table $00C466
+	dc.b $FE,$FF,$FF,$30,$0E,$2F,$FF,$FF,$FF,$D8,$1F,$C0,$00,$2F,$F0,$FD	; table $00C476
+	dc.b $21,$CF,$F1,$FE,$03,$FF,$E0,$00,$1D,$01,$48,$EF,$FF,$FF,$FF,$F1	; table $00C486
+	dc.b $FF,$FF,$11,$00,$D3,$00,$3F,$FF,$F0,$11,$28,$E2,$FF,$FF,$E4,$42	; table $00C496
+	dc.b $44,$10,$0D,$FF,$FF,$FE,$1E,$FD,$FE,$31,$01,$DF,$DF,$ED,$00,$20	; table $00C4A6
+	dc.b $00,$1F,$FF,$FF,$FF,$FE,$FD,$50,$00,$FF,$FF,$F0,$01,$81,$D0,$01	; table $00C4B6
+	dc.b $CF,$FF,$FF,$FF,$FE,$02,$FD,$42,$40,$01,$27,$12,$EF,$BF,$FF,$FF	; table $00C4C6
+	dc.b $E1,$FF,$E0,$00,$EF,$E0,$24,$FF,$11,$EF,$2F,$00,$2A,$FE,$D2,$E0	; table $00C4D6
+	dc.b $FF,$0F,$FE,$1E,$C0,$4F,$EF,$4E,$AF,$2F,$93,$15,$04,$21,$35,$80	; table $00C4E6
+	dc.b $EF,$FF,$FE,$10,$DF,$FE,$12,$00,$4E,$F0,$E3,$CF,$FF,$F7,$6C,$FD	; table $00C4F6
+	dc.b $FE,$0F,$E3,$00,$00,$5F,$FF,$00,$11,$FF,$FD,$8E,$9C,$FF,$8F,$F2	; table $00C506
+	dc.b $10,$00,$FF,$FF,$FF,$01,$00,$2F,$FF,$F0,$1F,$FB,$FE,$FF,$C0,$00	; table $00C516
+	dc.b $D8,$D0,$AF,$0F,$E0,$5C,$FF,$F8,$1A,$FF,$F3,$D7,$00,$00,$1F,$FF	; table $00C526
+	dc.b $F1,$00,$2F,$FF,$FF,$FF,$FF,$E0,$00,$00,$DF,$FF,$FE,$16,$00,$2F	; table $00C536
+	dc.b $F4,$FF,$FF,$21,$20,$5F,$FF,$4D,$1F,$FF,$EB,$D1,$10,$0E,$02,$FF	; table $00C546
+	dc.b $81,$0F,$1B,$BF,$FF,$0E,$FF,$FF,$F0,$03,$80,$C7,$FF,$FF,$F2,$28	; table $00C556
+	dc.b $08,$0C,$10,$01,$4F,$FF,$FF,$FF,$FF,$FE,$10,$01,$03,$FF,$FF,$F0	; table $00C566
+	dc.b $00,$00,$FF,$FF,$FF,$FC,$0D,$FC,$F0,$00,$EE,$EF,$FE,$0C,$00,$0F	; table $00C576
+	dc.b $FF,$F2,$2C,$BF,$FF,$D1,$DF,$D0,$04,$0F,$FF,$FF,$00,$00,$1F,$FF	; table $00C586
+	dc.b $8E,$7C,$CF,$B4,$13,$CF,$FF,$FF,$00,$00,$CC,$DF,$FF,$42,$07,$90	; table $00C596
+	dc.b $21,$DF,$FF,$FF,$FF,$F0,$00,$00,$0A,$FF,$FF,$F0,$1F,$FF,$FF,$FF	; table $00C5A6
+	dc.b $B0,$00,$3F,$F2,$AF,$F2,$00,$01,$FF,$02,$DF,$FF,$FF,$EF,$15,$62	; table $00C5B6
+	dc.b $00,$51,$10,$FD,$FE,$FF,$FF,$FB,$DF,$F2,$11,$01,$28,$FF,$E7,$02	; table $00C5C6
+	dc.b $2F,$FF,$FC,$00,$00,$12,$38,$7F,$FF,$FF,$F1,$01,$FF,$FF,$FE,$81	; table $00C5D6
+	dc.b $22,$11,$9D,$D7,$FF,$F4,$00,$6F,$FE,$33,$0E,$FF,$C1,$EE,$FF,$00	; table $00C5E6
+	dc.b $0C,$07,$6A,$ED,$8B,$FF,$FF,$FC,$00,$00,$1F,$FF,$F3,$D3,$20,$FF	; table $00C5F6
+	dc.b $FF,$EE,$50,$F1,$E0,$00,$FE,$5F,$F3,$70,$6C,$AF,$FF,$D0,$1C,$EF	; table $00C606
+	dc.b $FF,$00,$01,$7F,$FF,$11,$FF,$FF,$F2,$91,$E2,$20,$00,$0F,$FF,$FF	; table $00C616
+	dc.b $F3,$DF,$DF,$FF,$F0,$00,$0E,$82,$05,$EF,$20,$6E,$CD,$10,$3F,$FF	; table $00C626
+	dc.b $FF,$FF,$FF,$CF,$E0,$01,$FC,$00,$0E,$D2,$00,$EF,$FF,$A2,$FF,$FE	; table $00C636
+	dc.b $12,$0E,$F1,$11,$33,$F5,$FF,$FF,$20,$0F,$FF,$FA,$FF,$D2,$B0,$00	; table $00C646
+	dc.b $00,$2F,$FF,$FF,$FF,$D0,$CA,$EF,$2D,$F2,$00,$01,$F0,$1F,$F4,$4F	; table $00C656
+	dc.b $FF,$F6,$EF,$FF,$02,$00,$20,$1E,$F4,$FF,$F8,$1F,$EF,$C4,$12,$2F	; table $00C666
+	dc.b $FF,$CF,$80,$C0,$3E,$C1,$F0,$00,$AF,$FF,$A1,$1A,$11,$EF,$FF,$FF	; table $00C676
+	dc.b $FC,$0E,$E0,$1C,$2E,$CF,$F4,$0C,$41,$17,$FE,$F9,$1D,$FF,$03,$EF	; table $00C686
+	dc.b $1E,$E0,$F1,$54,$2D,$F4,$51,$90,$01,$FF,$F4,$3F,$FF,$FF,$A7,$2D	; table $00C696
+	dc.b $D1,$0C,$EF,$2F,$23,$33,$FF,$20,$00,$7E,$4E,$FC,$15,$2E,$9F,$FF	; table $00C6A6
+	dc.b $FF,$FF,$00,$00,$F2,$CF,$DE,$30,$15,$0E,$6F,$FF,$F2,$FF,$78,$44	; table $00C6B6
+	dc.b $63,$13,$6D,$03,$9E,$EC,$8C,$26,$E0,$EE,$F2,$22,$F2,$CF,$F4,$18	; table $00C6C6
+	dc.b $FF,$F7,$1D,$F3,$2E,$00,$00,$63,$ED,$6E,$1F,$FF,$FF,$FF,$F3,$DD	; table $00C6D6
+	dc.b $00,$10,$00,$3F,$FF,$EF,$F9,$12,$0E,$FE,$32,$F3,$10,$4C,$FF,$FF	; table $00C6E6
+	dc.b $F3,$0F,$44,$94,$01,$4F,$D6,$2F,$EF,$2D,$C2,$DF,$FC,$01,$22,$FF	; table $00C6F6
+	dc.b $C0,$00,$05,$FF,$FF,$FF,$FF,$4F,$E3,$20,$D3,$F3,$00,$2E,$1F,$2E	; table $00C706
+	dc.b $0B,$F0,$D4,$FF,$FF,$EE,$E4,$F0,$1F,$B7,$10,$0F,$FF,$26,$01,$ED	; table $00C716
+	dc.b $F3,$AE,$FE,$56,$FB,$8E,$33,$00,$D9,$41,$FF,$0A,$FF,$1F,$FF,$E3	; table $00C726
+	dc.b $00,$11,$BE,$D4,$FF,$FD,$EF,$30,$00,$FF,$07,$FF,$E0,$33,$CB,$2F	; table $00C736
+	dc.b $42,$FC,$EE,$ED,$F2,$03,$10,$13,$FF,$FF,$F4,$11,$EF,$FE,$F1,$10	; table $00C746
+	dc.b $2F,$D0,$61,$FF,$D0,$10,$1F,$FF,$FF,$3F,$FD,$01,$74,$DF,$FF,$C0	; table $00C756
+	dc.b $21,$E4,$B1,$11,$FF,$FF,$9E,$04,$14,$EF,$FF,$31,$0E,$FF,$E0,$42	; table $00C766
+	dc.b $00,$CF,$A9,$1F,$FF,$FF,$F2,$21,$1D,$23,$F1,$2B,$91,$1E,$F4,$FD	; table $00C776
+	dc.b $FD,$FF,$EF,$90,$32,$02,$03,$2D,$AF,$FF,$F3,$1E,$20,$0F,$FE,$FD	; table $00C786
+	dc.b $A0,$D0,$B5,$F3,$4F,$E0,$2F,$FF,$EF,$00,$EE,$7F,$E0,$20,$FF,$D2	; table $00C796
+	dc.b $0E,$FE,$24,$D1,$EF,$F0,$20,$1F,$0E,$FB,$FF,$FE,$11,$1C,$44,$FC	; table $00C7A6
+	dc.b $F1,$EF,$FF,$F1,$13,$0E,$33,$10,$0F,$FF,$C7,$FF,$10,$5C,$FF,$46	; table $00C7B6
+	dc.b $EC,$24,$25,$F4,$10,$2E,$FF,$FF,$14,$C2,$C2,$0D,$FF,$37,$FF,$EF	; table $00C7C6
+	dc.b $02,$1C,$41,$13,$AF,$B2,$33,$EF,$E3,$9A,$2E,$22,$EF,$FA,$1F,$00	; table $00C7D6
+	dc.b $A3,$F1,$8F,$FF,$F9,$F5,$31,$93,$CF,$12,$01,$F3,$F1,$CC,$12,$31	; table $00C7E6
+	dc.b $CF,$FF,$FF,$FF,$30,$23,$92,$FE,$31,$03,$9C,$FE,$13,$8D,$16,$FE	; table $00C7F6
+	dc.b $5F,$DF,$F1,$01,$D6,$CF,$FD,$92,$02,$CE,$5D,$CF,$EE,$02,$20,$2E	; table $00C806
+	dc.b $FF,$F0,$E0,$DC,$DC,$F1,$14,$DF,$FE,$05,$10,$0F,$FF,$FF,$F0,$21	; table $00C816
+	dc.b $FF,$FF,$FF,$00,$33,$32,$9F,$FD,$00,$02,$EF,$DF,$FC,$22,$92,$EE	; table $00C826
+	dc.b $1F,$9B,$FF,$2F,$10,$12,$FF,$5E,$01,$D4,$DD,$FD,$72,$B0,$81,$8E	; table $00C836
+	dc.b $D5,$3F,$FF,$FF,$10,$2F,$FF,$FF,$13,$D0,$00,$00,$AC,$12,$FF,$EF	; table $00C846
+	dc.b $FF,$FF,$FA,$9F,$20,$3F,$90,$1D,$FD,$FF,$20,$01,$FF,$10,$0F,$43	; table $00C856
+	dc.b $4F,$FF,$EE,$76,$D5,$9E,$90,$40,$51,$1E,$AF,$FF,$FE,$FF,$F3,$F0	; table $00C866
+	dc.b $FE,$11,$12,$E1,$11,$1E,$FE,$00,$11,$1E,$27,$FF,$FF,$FF,$FF,$FE	; table $00C876
+	dc.b $0F,$0F,$2D,$1B,$1A,$EF,$0C,$19,$32,$47,$5F,$E4,$A0,$CF,$E0,$EA	; table $00C886
+	dc.b $FF,$FE,$01,$DC,$E1,$03,$32,$FF,$E1,$41,$30,$5F,$FF,$FF,$FF,$FF	; table $00C896
+	dc.b $F5,$7E,$00,$00,$5F,$01,$31,$11,$FF,$FF,$FC,$DF,$9E,$9F,$1F,$16	; table $00C8A6
+	dc.b $01,$B1,$F8,$4D,$D1,$14,$FF,$FF,$51,$09,$FD,$E2,$FE,$3E,$20,$EE	; table $00C8B6
+	dc.b $8E,$DD,$01,$19,$E2,$EF,$D2,$2D,$DD,$E1,$C0,$11,$2D,$FF,$FF,$F1	; table $00C8C6
+	dc.b $00,$1C,$FF,$FF,$FE,$D4,$04,$01,$C1,$CF,$DF,$FE,$E9,$02,$FF,$F2	; table $00C8D6
+	dc.b $FD,$00,$00,$FF,$FF,$F1,$13,$2F,$F1,$71,$42,$D3,$72,$03,$EF,$FE	; table $00C8E6
+	dc.b $E7,$1E,$1F,$FF,$EF,$F7,$9F,$F0,$0F,$20,$02,$FF,$F2,$01,$F3,$18	; table $00C8F6
+	dc.b $68,$70,$EE,$35,$ED,$2E,$FF,$FF,$FF,$E3,$02,$EB,$EF,$20,$00,$00	; table $00C906
+	dc.b $04,$9E,$FF,$FF,$FF,$EF,$FE,$F2,$01,$02,$8E,$FC,$1D,$04,$3F,$F1	; table $00C916
+	dc.b $E4,$34,$2F,$2E,$C0,$E9,$79,$C9,$2A,$FF,$FF,$FD,$00,$4E,$E1,$10	; table $00C926
+	dc.b $C2,$0F,$DF,$47,$2D,$BD,$E1,$41,$FE,$EF,$FF,$FF,$FF,$10,$00,$0F	; table $00C936
+	dc.b $2D,$CD,$F6,$EA,$00,$00,$15,$8E,$FF,$FF,$ED,$9F,$DF,$FE,$E6,$21	; table $00C946
+	dc.b $01,$DD,$FD,$FA,$21,$20,$0B,$E6,$06,$FF,$FE,$D1,$FF,$F2,$40,$00	; table $00C956
+	dc.b $C7,$44,$FB,$ED,$FF,$2F,$63,$3F,$9C,$23,$21,$4D,$FE,$C3,$DD,$EF	; table $00C966
+	dc.b $FF,$40,$00,$04,$0E,$1C,$EF,$FF,$D1,$10,$DC,$EF,$FF,$F1,$32,$24	; table $00C976
+	dc.b $23,$8F,$E9,$EE,$B2,$01,$23,$FF,$FF,$FF,$F2,$F2,$C1,$01,$00,$3B	; table $00C986
+	dc.b $13,$43,$FE,$CA,$FF,$FF,$7F,$3A,$9F,$17,$E7,$20,$81,$32,$FC,$DF	; table $00C996
+	dc.b $FF,$D2,$F1,$34,$00,$20,$4F,$BC,$FE,$FF,$FF,$F1,$00,$00,$FF,$FF	; table $00C9A6
+	dc.b $F0,$00,$2F,$EF,$F6,$E5,$EF,$20,$FE,$DD,$C0,$1F,$EF,$73,$5F,$32	; table $00C9B6
+	dc.b $94,$EF,$D1,$30,$05,$1C,$34,$57,$EF,$B0,$DF,$FE,$21,$4E,$FF,$9E	; table $00C9C6
+	dc.b $CC,$FF,$1E,$31,$0C,$FE,$13,$1E,$A3,$00,$4F,$FF,$F2,$EB,$A1,$35	; table $00C9D6
+	dc.b $2E,$23,$14,$14,$2F,$FF,$FF,$93,$3F,$FF,$FB,$AF,$15,$E1,$00,$00	; table $00C9E6
+	dc.b $2F,$93,$CE,$DF,$63,$EE,$9E,$14,$D2,$30,$BE,$F4,$FF,$FF,$FF,$C0	; table $00C9F6
+	dc.b $00,$FF,$EC,$10,$20,$00,$2C,$83,$FF,$FF,$FF,$DE,$42,$EF,$EC,$D8	; table $00CA06
+	dc.b $43,$60,$1E,$FD,$F1,$F4,$00,$1F,$FD,$11,$33,$01,$EF,$FF,$FF,$FC	; table $00CA16
+	dc.b $1C,$E0,$13,$0E,$FF,$D6,$1E,$E0,$12,$FF,$FF,$5A,$F1,$04,$DF,$2D	; table $00CA26
+	dc.b $F9,$61,$7F,$FF,$42,$33,$00,$06,$EF,$42,$48,$F2,$FF,$FF,$DF,$5C	; table $00CA36
+	dc.b $1E,$10,$01,$2E,$47,$FF,$FF,$30,$FF,$2E,$22,$11,$1E,$CF,$FF,$E3	; table $00CA46
+	dc.b $F6,$20,$22,$F4,$3E,$D6,$D1,$1C,$1F,$FF,$FF,$F7,$32,$3C,$A7,$22	; table $00CA56
+	dc.b $30,$01,$31,$FC,$EB,$CC,$E4,$E3,$FE,$F4,$49,$F6,$DE,$D7,$43,$FF	; table $00CA66
+	dc.b $C2,$A6,$20,$1D,$01,$04,$ED,$D1,$EF,$4D,$B8,$AE,$F2,$95,$FF,$E3	; table $00CA76
+	dc.b $21,$40,$FF,$FE,$F2,$C3,$77,$0F,$91,$11,$C1,$00,$5A,$FF,$FF,$F5	; table $00CA86
+	dc.b $8D,$E3,$F2,$D3,$FA,$72,$DC,$E5,$FE,$10,$3E,$D3,$21,$42,$CC,$A0	; table $00CA96
+	dc.b $00,$EF,$EF,$FF,$FE,$4F,$3E,$21,$42,$4F,$FF,$F1,$AD,$1A,$13,$14	; table $00CAA6
+	dc.b $20,$11,$3F,$FF,$FF,$FF,$F9,$DF,$30,$00,$00,$3E,$DF,$F9,$FE,$F1	; table $00CAB6
+	dc.b $23,$F4,$FB,$F6,$90,$F0,$D0,$F2,$F2,$F5,$3C,$F2,$FF,$FE,$12,$14	; table $00CAC6
+	dc.b $E3,$09,$13,$DF,$12,$F7,$20,$12,$FF,$F6,$FF,$F0,$D2,$B5,$1E,$D7	; table $00CAD6
+	dc.b $FF,$CD,$F7,$FF,$C0,$10,$20,$2F,$FF,$FE,$00,$3C,$EA,$31,$31,$FF	; table $00CAE6
+	dc.b $C9,$E4,$F4,$B6,$B0,$0C,$1E,$1F,$3F,$3E,$3E,$FF,$FF,$FF,$F0,$00	; table $00CAF6
+	dc.b $3E,$32,$10,$12,$CE,$9F,$FF,$FF,$FF,$F4,$00,$05,$7E,$14,$32,$02	; table $00CB06
+	dc.b $DE,$74,$2F,$FF,$FF,$FF,$FF,$FD,$12,$21,$11,$13,$61,$1F,$FE,$4A	; table $00CB16
+	dc.b $42,$13,$44,$9F,$FF,$52,$CF,$FB,$EB,$71,$1F,$81,$02,$AF,$FF,$C6	; table $00CB26
+	dc.b $21,$41,$BE,$CF,$F2,$EC,$3E,$0D,$10,$AF,$DF,$D2,$CF,$CD,$1E,$0D	; table $00CB36
+	dc.b $42,$C4,$51,$CF,$F1,$02,$2E,$1C,$DC,$FF,$F7,$2D,$5E,$DF,$FB,$A1	; table $00CB46
+	dc.b $EE,$CE,$10,$2E,$04,$CE,$20,$0F,$F2,$EB,$FB,$21,$33,$FC,$24,$8C	; table $00CB56
+	dc.b $D9,$E8,$FB,$31,$FE,$FF,$4E,$2D,$F3,$E0,$10,$D2,$0C,$3F,$EF,$0F	; table $00CB66
+	dc.b $0D,$D1,$04,$3F,$FF,$FF,$FF,$F3,$C1,$EE,$00,$06,$FF,$2F,$01,$3D	; table $00CB76
+	dc.b $A1,$CE,$FF,$91,$E1,$F0,$D3,$F8,$E2,$FF,$FE,$F1,$10,$15,$40,$DF	; table $00CB86
+	dc.b $FE,$C9,$A2,$20,$91,$C4,$FF,$FD,$3B,$1F,$F2,$33,$5C,$41,$EE,$5E	; table $00CB96
+	dc.b $E2,$F1,$5E,$FA,$C0,$FD,$B0,$0F,$AE,$02,$1E,$EC,$1D,$E2,$DF,$F2	; table $00CBA6
+	dc.b $A0,$30,$DA,$FF,$F4,$FF,$FF,$FF,$01,$00,$02,$FD,$E0,$E0,$22,$FF	; table $00CBB6
+	dc.b $FF,$FF,$C0,$D1,$E2,$EF,$FE,$11,$11,$3E,$34,$F1,$31,$86,$FD,$FF	; table $00CBC6
+	dc.b $F3,$F4,$2B,$01,$67,$FF,$3B,$41,$C4,$87,$FF,$91,$21,$F2,$7C,$22	; table $00CBD6
+	dc.b $5F,$FF,$EF,$D0,$2F,$EB,$DD,$14,$A0,$26,$12,$31,$51,$FC,$FF,$EF	; table $00CBE6
+	dc.b $FF,$92,$13,$10,$4F,$99,$EF,$FF,$FE,$D0,$5C,$F9,$20,$11,$46,$22	; table $00CBF6
+	dc.b $49,$FF,$35,$1D,$EF,$21,$20,$F2,$45,$BA,$FF,$DF,$FF,$FF,$F9,$84	; table $00CC06
+	dc.b $D1,$12,$21,$11,$1E,$DE,$41,$75,$13,$DC,$FD,$DF,$F4,$C2,$F2,$0C	; table $00CC16
+	dc.b $2D,$0F,$26,$E6,$FF,$2C,$FE,$F5,$E8,$74,$C1,$20,$14,$31,$ED,$FF	; table $00CC26
+	dc.b $B4,$14,$E7,$D2,$23,$C4,$FD,$E1,$21,$11,$2F,$FF,$FF,$DF,$FF,$FF	; table $00CC36
+	dc.b $E8,$80,$00,$00,$00,$3D,$8D,$FF,$EC,$56,$4E,$4F,$9E,$2F,$1F,$CF	; table $00CC46
+	dc.b $FF,$FF,$C4,$00,$00,$04,$ED,$79,$43,$EB,$73,$EF,$FF,$71,$D8,$6C	; table $00CC56
+	dc.b $4C,$33,$97,$DF,$FD,$E2,$3C,$A0,$11,$F9,$10,$13,$DE,$FF,$F1,$43	; table $00CC66
+	dc.b $FF,$FE,$F6,$11,$82,$21,$26,$A2,$5E,$CF,$EF,$EC,$23,$EF,$41,$F8	; table $00CC76
+	dc.b $22,$14,$F2,$FD,$42,$1B,$CE,$32,$C3,$71,$63,$14,$AD,$FE,$FE,$DF	; table $00CC86
+	dc.b $12,$2C,$F3,$4F,$C3,$DF,$70,$2F,$42,$6D,$FF,$F2,$02,$32,$12,$4C	; table $00CC96
+	dc.b $A3,$FF,$73,$4B,$2F,$C3,$36,$CF,$FF,$A7,$E7,$24,$33,$10,$34,$24	; table $00CCA6
+	dc.b $27,$64,$BF,$FF,$FF,$FF,$FF,$01,$01,$8D,$9C,$4C,$01,$3F,$F3,$F3	; table $00CCB6
+	dc.b $33,$1F,$2D,$E1,$DC,$EC,$8E,$28,$FF,$FF,$11,$02,$AE,$81,$31,$94	; table $00CCC6
+	dc.b $2F,$CE,$4E,$43,$7C,$C3,$64,$FE,$CE,$FF,$F3,$6C,$42,$00,$29,$35	; table $00CCD6
+	dc.b $C9,$FC,$48,$10,$85,$62,$2F,$FF,$FF,$83,$3E,$DE,$C7,$CC,$32,$11	; table $00CCE6
+	dc.b $D5,$EA,$ED,$43,$A2,$4F,$A4,$12,$2D,$45,$58,$FF,$EB,$40,$21,$48	; table $00CCF6
+	dc.b $D8,$DC,$BD,$FF,$FF,$FE,$C1,$01,$13,$12,$33,$6C,$E1,$EF,$EF,$FF	; table $00CD06
+	dc.b $D2,$11,$21,$3E,$7E,$E8,$FE,$1A,$B2,$E9,$42,$EC,$71,$22,$82,$32	; table $00CD16
+	dc.b $6E,$FD,$DD,$DE,$83,$43,$E7,$FC,$1F,$FD,$E2,$32,$22,$3B,$23,$13	; table $00CD26
+	dc.b $31,$DD,$43,$FE,$FD,$9F,$78,$9E,$29,$DD,$52,$E2,$15,$F8,$5E,$D8	; table $00CD36
+	dc.b $04,$D1,$92,$22,$D1,$EE,$F9,$F9,$EF,$FD,$E2,$34,$1F,$2F,$26,$00	; table $00CD46
+	dc.b $00,$1E,$EE,$EC,$FE,$FE,$92,$EE,$EF,$F1,$2B,$2E,$12,$3E,$34,$42	; table $00CD56
+	dc.b $5D,$84,$E6,$3D,$BE,$31,$1C,$4D,$D1,$DF,$AE,$F0,$24,$84,$3D,$CF	; table $00CD66
+	dc.b $EE,$4D,$35,$1D,$EE,$5C,$CE,$44,$12,$CE,$DF,$33,$41,$31,$35,$94	; table $00CD76
+	dc.b $5C,$13,$43,$4F,$FF,$EF,$1C,$1F,$FF,$9D,$3F,$FE,$82,$00,$02,$C3	; table $00CD86
+	dc.b $43,$BB,$F8,$53,$E5,$CD,$6F,$D1,$21,$2B,$D2,$FF,$F8,$ED,$D0,$D3	; table $00CD96
+	dc.b $FF,$FE,$C7,$30,$00,$03,$32,$3F,$CA,$46,$F9,$E7,$FF,$FF,$FF,$B1	; table $00CDA6
+	dc.b $20,$11,$E2,$D2,$FD,$86,$FF,$E3,$10,$31,$10,$CF,$FE,$FE,$E2,$74	; table $00CDB6
+	dc.b $E1,$3B,$4F,$FF,$FD,$22,$C0,$01,$ED,$E7,$EC,$D1,$32,$D4,$3D,$F5	; table $00CDC6
+	dc.b $22,$3E,$BE,$9D,$EE,$21,$9F,$DD,$11,$3E,$D3,$8C,$22,$2E,$CD,$7F	; table $00CDD6
+	dc.b $4C,$6E,$EF,$83,$3C,$21,$11,$F4,$4B,$32,$31,$AB,$EE,$FF,$F6,$F3	; table $00CDE6
+	dc.b $A0,$E4,$E6,$32,$94,$73,$34,$9F,$FF,$DD,$33,$1C,$CD,$4D,$22,$02	; table $00CDF6
+	dc.b $01,$15,$F6,$FF,$E9,$FD,$D3,$DE,$FE,$67,$CA,$3D,$3D,$4C,$A3,$32	; table $00CE06
+	dc.b $24,$22,$15,$47,$4E,$EE,$F4,$DE,$D9,$21,$83,$C0,$09,$DF,$FD,$ED	; table $00CE16
+	dc.b $FC,$DE,$A3,$22,$B4,$AF,$0F,$F8,$10,$30,$00,$3D,$FF,$FF,$FF,$FF	; table $00CE26
+	dc.b $F8,$E0,$00,$D9,$B8,$26,$F1,$FF,$10,$D4,$C6,$CC,$DD,$DD,$33,$14	; table $00CE36
+	dc.b $4D,$2F,$ED,$E6,$8F,$33,$2B,$6D,$F6,$CC,$31,$1C,$3D,$95,$32,$20	; table $00CE46
+	dc.b $10,$6F,$EF,$FF,$FF,$FF,$FF,$FC,$00,$00,$00,$EF,$51,$C2,$C3,$ED	; table $00CE56
+	dc.b $FF,$FE,$FE,$D3,$E9,$F1,$21,$40,$DA,$92,$E0,$ED,$EE,$32,$24,$F9	; table $00CE66
+	dc.b $3C,$34,$CD,$22,$9C,$CC,$3F,$FF,$27,$E8,$10,$31,$E4,$9E,$F6,$FD	; table $00CE76
+	dc.b $C1,$ED,$9A,$91,$C3,$C7,$09,$FF,$FE,$10,$72,$43,$21,$32,$FC,$CD	; table $00CE86
+	dc.b $FE,$FE,$A7,$72,$2C,$2D,$4E,$3A,$12,$CA,$FF,$FE,$34,$91,$06,$EF	; table $00CE96
+	dc.b $F4,$10,$33,$93,$3E,$FC,$2E,$CF,$D1,$23,$2C,$FD,$E7,$DA,$9F,$D2	; table $00CEA6
+	dc.b $10,$14,$4E,$FC,$FE,$EE,$DB,$14,$A2,$21,$12,$22,$4F,$FE,$CE,$CC	; table $00CEB6
+	dc.b $9D,$DE,$CF,$71,$10,$26,$BE,$B4,$39,$4F,$3A,$1E,$3D,$DC,$28,$1C	; table $00CEC6
+	dc.b $E3,$EF,$FF,$FE,$CE,$12,$00,$10,$3F,$4F,$48,$EF,$AD,$4C,$29,$C8	; table $00CED6
+	dc.b $EB,$A2,$5E,$63,$12,$25,$23,$96,$FF,$F8,$DD,$EE,$ED,$82,$21,$BC	; table $00CEE6
+	dc.b $BE,$21,$4D,$2C,$8D,$40,$3F,$36,$9F,$EF,$23,$33,$4A,$17,$64,$C6	; table $00CEF6
+	dc.b $D7,$F4,$A4,$FC,$FE,$6D,$4D,$E4,$B2,$31,$42,$14,$29,$CE,$2E,$2E	; table $00CF06
+	dc.b $E3,$25,$2E,$E4,$EE,$EC,$C4,$E2,$DD,$31,$C8,$E2,$2D,$14,$38,$47	; table $00CF16
+	dc.b $8A,$DF,$32,$94,$D3,$D8,$DD,$C7,$EE,$E6,$E2,$21,$77,$E8,$DD,$E3	; table $00CF26
+	dc.b $10,$62,$41,$C2,$E6,$EF,$E6,$4E,$5E,$E9,$C4,$44,$53,$DB,$35,$72	; table $00CF36
+	dc.b $E2,$9C,$ED,$D2,$DE,$50,$BD,$CD,$14,$4C,$C9,$29,$83,$9D,$E5,$91	; table $00CF46
+	dc.b $21,$8E,$EF,$FE,$EF,$FE,$42,$01,$10,$0D,$F6,$E3,$E2,$C7,$EE,$FD	; table $00CF56
+	dc.b $F8,$82,$62,$82,$BE,$BB,$22,$22,$9D,$6C,$F3,$42,$47,$EC,$EF,$73	; table $00CF66
+	dc.b $D4,$38,$12,$7C,$EE,$8D,$98,$7A,$46,$DC,$31,$33,$93,$4C,$5A,$DE	; table $00CF76
+	dc.b $FC,$BF,$11,$6E,$C7,$BD,$46,$C3,$CD,$EC,$71,$10,$13,$AD,$CF,$DF	; table $00CF86
+	dc.b $7A,$39,$42,$4E,$CA,$BD,$F6,$E5,$D1,$BA,$F3,$32,$23,$9B,$36,$49	; table $00CF96
+	dc.b $DD,$45,$2C,$DE,$31,$32,$C4,$47,$64,$ED,$EF,$FF,$EF,$A6,$33,$31	; table $00CFA6
+	dc.b $13,$32,$34,$7D,$EE,$93,$C7,$27,$A8,$D8,$7D,$C8,$74,$C3,$2A,$4D	; table $00CFB6
+	dc.b $2E,$4C,$C8,$CD,$2B,$EC,$D6,$DC,$84,$42,$41,$48,$53,$FD,$FE,$63	; table $00CFC6
+	dc.b $18,$82,$A2,$32,$D4,$EC,$E2,$73,$43,$9C,$EE,$E4,$DE,$FF,$CA,$7C	; table $00CFD6
+	dc.b $D2,$11,$C1,$20,$33,$1B,$E8,$AD,$7B,$8D,$AE,$DD,$4F,$4E,$EF,$FD	; table $00CFE6
+	dc.b $B3,$24,$01,$02,$3D,$DD,$97,$84,$E9,$D6,$ED,$EC,$63,$D6,$8A,$89	; table $00CFF6
+	dc.b $78,$44,$27,$C6,$83,$7C,$D2,$46,$F8,$32,$2C,$CD,$F8,$C2,$44,$EA	; table $00D006
+	dc.b $CC,$E3,$23,$94,$44,$4C,$93,$7C,$9E,$CE,$C9,$23,$BD,$42,$FC,$8C	; table $00D016
+	dc.b $86,$E3,$D4,$41,$32,$87,$43,$C4,$A4,$CA,$34,$6B,$BE,$DD,$BF,$3C	; table $00D026
+	dc.b $38,$DC,$FF,$F3,$34,$10,$1C,$31,$7B,$EF,$DB,$27,$B5,$27,$9C,$CA	; table $00D036
+	dc.b $EE,$23,$56,$3C,$C7,$96,$9E,$9E,$68,$A5,$35,$76,$43,$5A,$37,$34	; table $00D046
+	dc.b $97,$CF,$CF,$BF,$EC,$B5,$02,$03,$4D,$AB,$79,$23,$8F,$E9,$F4,$84	; table $00D056
+	dc.b $4D,$3D,$B2,$96,$88,$4C,$4A,$EF,$F6,$14,$18,$BC,$52,$32,$74,$3E	; table $00D066
+	dc.b $9D,$CE,$CB,$AB,$B4,$43,$A7,$4D,$EE,$97,$9C,$63,$12,$5A,$42,$42	; table $00D076
+	dc.b $C4,$DF,$FF,$A0,$3F,$FE,$95,$2C,$12,$1C,$9C,$8C,$CD,$87,$34,$CC	; table $00D086
+	dc.b $EC,$C8,$44,$A4,$7D,$A6,$23,$49,$43,$44,$EE,$AD,$C4,$43,$86,$79	; table $00D096
+	dc.b $CA,$AB,$EC,$DF,$C6,$C2,$21,$22,$32,$7A,$DF,$E4,$9A,$AD,$E4,$C3	; table $00D0A6
+	dc.b $24,$42,$48,$49,$A5,$F8,$2F,$CD,$FD,$64,$98,$43,$23,$43,$24,$3C	; table $00D0B6
+	dc.b $AC,$5B,$CE,$EF,$E9,$D2,$42,$1B,$87,$E4,$D6,$D5,$42,$11,$13,$4C	; table $00D0C6
+	dc.b $FF,$F4,$DC,$FF,$FD,$31,$12,$13,$6B,$D5,$E5,$49,$F9,$DE,$97,$24	; table $00D0D6
+	dc.b $81,$C2,$32,$93,$DD,$DB,$D8,$BD,$98,$C5,$AA,$8F,$9E,$CC,$13,$03	; table $00D0E6
+	dc.b $22,$26,$C5,$ED,$FD,$C8,$CD,$9A,$51,$3D,$EF,$D3,$4C,$EC,$C3,$42	; table $00D0F6
+	dc.b $20,$92,$3A,$CE,$5B,$4E,$8E,$C3,$BD,$CC,$D2,$23,$44,$4B,$8E,$DD	; table $00D106
+	dc.b $4D,$58,$3A,$CE,$5D,$9D,$68,$26,$DD,$A8,$12,$32,$33,$CA,$CA,$CB	; table $00D116
+	dc.b $38,$64,$6D,$8F,$5D,$4C,$4F,$CD,$45,$2E,$98,$A4,$24,$44,$D4,$46	; table $00D126
+	dc.b $CE,$F4,$43,$63,$34,$6D,$C3,$43,$24,$73,$EF,$FD,$ED,$91,$43,$EA	; table $00D136
+	dc.b $AD,$CD,$62,$13,$24,$43,$3E,$69,$9B,$D9,$95,$FE,$FC,$E3,$42,$41	; table $00D146
+	dc.b $53,$D7,$D4,$ED,$5B,$E9,$82,$11,$32,$42,$DE,$FD,$D9,$C4,$A7,$D3	; table $00D156
+	dc.b $4B,$4D,$ED,$CC,$43,$C1,$24,$CC,$DB,$D6,$B2,$23,$C4,$6C,$EC,$54	; table $00D166
+	dc.b $7D,$9C,$6B,$CB,$22,$5E,$C8,$24,$CE,$E4,$DD,$43,$11,$4A,$AE,$6D	; table $00D176
+	dc.b $BE,$AF,$26,$4D,$93,$33,$E4,$64,$32,$72,$88,$DE,$F7,$D9,$C6,$B2	; table $00D186
+	dc.b $C9,$D5,$33,$64,$9A,$A8,$8E,$ED,$36,$48,$3C,$99,$3B,$34,$33,$14	; table $00D196
+	dc.b $27,$D8,$ED,$E6,$E7,$A4,$CB,$ED,$BA,$CC,$4C,$4D,$8C,$73,$34,$32	; table $00D1A6
+	dc.b $21,$36,$AB,$AE,$FC,$D8,$DD,$A3,$21,$33,$C2,$2D,$DF,$DD,$DD,$DC	; table $00D1B6
+	dc.b $9C,$43,$34,$74,$BC,$2E,$C3,$22,$81,$23,$BD,$FD,$FF,$E3,$E6,$83	; table $00D1C6
+	dc.b $A1,$11,$C9,$DB,$4D,$F4,$FD,$31,$84,$42,$25,$9D,$CD,$77,$3C,$AD	; table $00D1D6
+	dc.b $5E,$DC,$B5,$6E,$33,$34,$48,$DA,$CD,$B3,$47,$48,$87,$44,$33,$23	; table $00D1E6
+	dc.b $5D,$CE,$CB,$FE,$FE,$CC,$A5,$01,$11,$3C,$ED,$72,$43,$64,$CD,$FC	; table $00D1F6
+	dc.b $EE,$ED,$D4,$C8,$D2,$42,$41,$98,$53,$C2,$CA,$CD,$A9,$57,$DD,$5C	; table $00D206
+	dc.b $34,$79,$24,$9A,$8B,$7D,$DD,$36,$D8,$41,$83,$EC,$9C,$D4,$DA,$B3	; table $00D216
+	dc.b $CB,$98,$93,$C5,$C9,$24,$DC,$DB,$31,$44,$C4,$93,$42,$C7,$8C,$ED	; table $00D226
+	dc.b $EC,$DB,$C3,$3B,$3C,$9C,$4A,$24,$65,$CF,$D8,$48,$62,$24,$EF,$C4	; table $00D236
+	dc.b $32,$34,$84,$6D,$DB,$4A,$CE,$C3,$27,$3B,$CC,$C9,$CC,$7D,$C2,$21	; table $00D246
+	dc.b $3C,$8D,$ED,$ED,$89,$57	; table $00D256
 	; code $00D25C-$00D28D
 game_dispatch:
 	link.w a6,#$0	; $00D25C
@@ -10408,9 +11390,10 @@ L011504:
 	cmp.w #$4,d4	; $011504
 	blt.b L0114A6	; $011508
 	bra.w L011446	; $01150A
+	; incbin finish phase 2 (#307): text-glyph-data
+tbl_text_glyph_data_01150e:
 L01150E:
-	; data $01150E-$011513
-	incbin "rop-original.gen",$01150E,$6
+	dc.b $20,$44,$65,$64,$00,$00	; table $01150E
 	; code $011514-$011587
 text_draw_number:
 	link.w a6,#$fff6	; $011514
@@ -11500,12 +12483,29 @@ text_blit:
 	jsr soft_reset.l	; $012154
 	unlk a6	; $01215A
 	rts	; $01215C
+	; incbin finish phase 2 (#307): text-glyph-data
+tbl_text_glyph_data_01215e:
 L01215E:
-	; data $01215E-$0121B1
-	incbin "rop-original.gen",$01215E,$54
+	dc.b $42,$79,$20,$61,$20,$63,$72,$75,$65,$6C,$20,$74,$77,$69,$73,$74	; table $01215E
+	dc.b $20,$6F,$66,$20,$66,$61,$74,$65,$2C,$20,$56,$6F,$69,$64,$20,$68	; table $01216E
+	dc.b $61,$73,$20,$66,$6F,$75,$6E,$64,$20,$79,$6F,$75,$72,$20,$70,$61	; table $01217E
+	dc.b $72,$74,$79,$20,$61,$6E,$64,$20,$65,$78,$74,$65,$72,$6D,$69,$6E	; table $01218E
+	dc.b $61,$74,$65,$64,$20,$79,$6F,$75,$20,$69,$6E,$20,$61,$20,$6D,$65	; table $01219E
+	dc.b $72,$65,$20,$00	; table $0121AE
+	; incbin finish phase 2 (#307): text-glyph-data
+tbl_text_glyph_data_0121b2:
 L0121B2:
-	; data $0121B2-$01225B
-	incbin "rop-original.gen",$0121B2,$AA
+	dc.b $20,$73,$65,$63,$6F,$6E,$64,$73,$2E,$20,$54,$68,$65,$72,$65,$20	; table $0121B2
+	dc.b $77,$61,$73,$20,$6E,$6F,$74,$68,$69,$6E,$67,$20,$79,$6F,$75,$20	; table $0121C2
+	dc.b $63,$6F,$75,$6C,$64,$20,$64,$6F,$2E,$20,$50,$6C,$65,$61,$73,$65	; table $0121D2
+	dc.b $20,$74,$72,$79,$20,$61,$67,$61,$69,$6E,$20,$77,$69,$74,$68,$20	; table $0121E2
+	dc.b $61,$20,$73,$61,$76,$65,$64,$20,$67,$61,$6D,$65,$2E,$00,$20,$79	; table $0121F2
+	dc.b $00,$FF,$00,$0C,$B1,$CF,$6C,$0C,$0C,$A8,$4D,$41,$4E,$58,$00,$04	; table $012202
+	dc.b $66,$02,$4E,$75,$20,$3C,$00,$FF,$EC,$1E,$90,$BC,$00,$00,$00,$10	; table $012212
+	dc.b $2E,$40,$4E,$56,$00,$00,$3F,$3C,$A0,$00,$48,$7A,$00,$28,$3F,$3C	; table $012222
+	dc.b $00,$19,$3F,$3C,$00,$03,$3F,$3C,$00,$40,$48,$78,$10,$00,$4E,$BA	; table $012232
+	dc.b $EE,$FA,$4F,$EF,$00,$10,$3F,$3C,$00,$64,$4E,$BA,$FE,$24,$54,$4F	; table $012242
+	dc.b $4E,$5E,$4E,$75,$53,$54,$41,$43,$4B,$00	; table $012252
 	; code $01225C-$0123AF
 pal_crossfade:
 	link.w a6,#$ffea	; $01225C
@@ -12543,9 +13543,10 @@ L01304A:
 L01304E:
 	moveq #$4,d6	; $01304E
 	bra.b L013072	; $013050
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_013052:
 L013052:
-	; data $013052-$01305D
-	incbin "rop-original.gen",$013052,$C
+	dc.b $FF,$DA,$FF,$D6,$FF,$DE,$FF,$DE,$FF,$CE,$FF,$D2	; table $013052
 	; code $01305E-$013077
 L01305E:
 	subq.l #$5,d0	; $01305E
@@ -12560,9 +13561,11 @@ L013074:
 	moveq #$4,d6	; $013074
 L013076:
 	bra.b L01309C	; $013076
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_013078:
 L013078:
-	; data $013078-$013089
-	incbin "rop-original.gen",$013078,$12
+	dc.b $FF,$96,$FF,$86,$FF,$8E,$FF,$96,$FF,$92,$FF,$96,$FF,$96,$FF,$96	; table $013078
+	dc.b $FF,$8A	; table $013088
 	; code $01308A-$0130D7
 L01308A:
 	cmp.l #$9,d0	; $01308A
@@ -12609,9 +13612,10 @@ L0130D0:
 L0130D4:
 	moveq #$4,d6	; $0130D4
 	bra.b L0130F8	; $0130D6
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_0130d8:
 L0130D8:
-	; data $0130D8-$0130E3
-	incbin "rop-original.gen",$0130D8,$C
+	dc.b $FF,$DA,$FF,$D6,$FF,$DE,$FF,$DE,$FF,$CE,$FF,$D2	; table $0130D8
 	; code $0130E4-$0130FD
 L0130E4:
 	subq.l #$5,d0	; $0130E4
@@ -12626,9 +13630,11 @@ L0130FA:
 	moveq #$4,d6	; $0130FA
 L0130FC:
 	bra.b L013122	; $0130FC
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_0130fe:
 L0130FE:
-	; data $0130FE-$01310F
-	incbin "rop-original.gen",$0130FE,$12
+	dc.b $FF,$96,$FF,$86,$FF,$8E,$FF,$96,$FF,$92,$FF,$96,$FF,$96,$FF,$96	; table $0130FE
+	dc.b $FF,$8A	; table $01310E
 	; code $013110-$013653
 L013110:
 	cmp.l #$9,d0	; $013110
@@ -14753,12 +15759,12 @@ L014F54:
 	addq.w #$8,a7	; $014FAE
 	unlk a6	; $014FB0
 	rts	; $014FB2
+	; incbin finish phase 2 (#307): zero-fill
+region_014fb4:
 L014FB4:
-	; data $014FB4-$014FB4
-	incbin "rop-original.gen",$014FB4,$1
+	dc.b $00	; table $014FB4
 L014FB5:
-	; data $014FB5-$014FB5
-	incbin "rop-original.gen",$014FB5,$1
+	dc.b $00	; table $014FB5
 	; code $014FB6-$015011
 intro_story_driver:
 	link.w a6,#$fffe	; $014FB6
@@ -15598,24 +16604,22 @@ L015BA4:
 	bcs.b L015BA4	; $015BB0
 	moveq #$0,d0	; $015BB2
 	bra.w L015A54	; $015BB4
+	; incbin finish phase 2 (#307): ascii
+region_015bb8:
 L015BB8:
-	; data $015BB8-$015BE0
-	incbin "rop-original.gen",$015BB8,$29
+	dc.b $20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20	; table $015BB8
+	dc.b $20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20	; table $015BC8
+	dc.b $20,$20,$20,$20,$20,$20,$20,$20,$00	; table $015BD8
 L015BE1:
-	; data $015BE1-$015BE9
-	incbin "rop-original.gen",$015BE1,$9
+	dc.b $43,$6F,$6E,$74,$69,$6E,$75,$65,$00	; table $015BE1
 L015BEA:
-	; data $015BEA-$015BEF
-	incbin "rop-original.gen",$015BEA,$6
+	dc.b $53,$74,$61,$72,$74,$00	; table $015BEA
 L015BF0:
-	; data $015BF0-$015BF5
-	incbin "rop-original.gen",$015BF0,$6
+	dc.b $49,$6E,$74,$72,$6F,$00	; table $015BF0
 L015BF6:
-	; data $015BF6-$015BFE
-	incbin "rop-original.gen",$015BF6,$9
+	dc.b $43,$69,$74,$69,$7A,$65,$6E,$73,$00	; table $015BF6
 L015BFF:
-	; data $015BFF-$015C07
-	incbin "rop-original.gen",$015BFF,$9
+	dc.b $43,$72,$65,$64,$69,$74,$73,$00,$00	; table $015BFF
 	; code $015C08-$0162FD
 snd_music_start:
 	link.w a6,#$fffa	; $015C08
@@ -17177,21 +18181,18 @@ L016FBA:
 	addq.w #$6,a7	; $0170C4
 	bsr.b palette_fade	; $0170C6
 	bra.w L016670	; $0170C8
+	; incbin finish phase 2 (#307): pal-fade-args
+tbl_pal_fade_args_0170cc:
 L0170CC:
-	; data $0170CC-$0170CD
-	incbin "rop-original.gen",$0170CC,$2
+	dc.b $2B,$00	; table $0170CC
 L0170CE:
-	; data $0170CE-$0170CF
-	incbin "rop-original.gen",$0170CE,$2
+	dc.b $27,$00	; table $0170CE
 L0170D0:
-	; data $0170D0-$0170D2
-	incbin "rop-original.gen",$0170D0,$3
+	dc.b $22,$20,$00	; table $0170D0
 L0170D3:
-	; data $0170D3-$0170D4
-	incbin "rop-original.gen",$0170D3,$2
+	dc.b $27,$00	; table $0170D3
 L0170D5:
-	; data $0170D5-$0170D9
-	incbin "rop-original.gen",$0170D5,$5
+	dc.b $22,$20,$20,$00,$00	; table $0170D5
 	; code $0170DA-$0171D5
 palette_fade:
 	link.w a6,#$fffc	; $0170DA
@@ -17397,9 +18398,11 @@ L01735E:
 	move.w $c(a6),-$a(a6)	; $01735E
 L017364:
 	bra.b L017390	; $017364
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_017366:
 L017366:
-	; data $017366-$01737D
-	incbin "rop-original.gen",$017366,$18
+	dc.b $FE,$E2,$FE,$F8,$FE,$F8,$FE,$F8,$FF,$0E,$FF,$24,$FF,$24,$FF,$3A	; table $017366
+	dc.b $FF,$4C,$FF,$62,$FF,$78,$FF,$8C	; table $017376
 	; code $01737E-$0173BB
 L01737E:
 	cmp.l #$c,d0	; $01737E
@@ -17538,9 +18541,12 @@ L017536:
 	jsr sound_start_song.l	; $01753C
 	addq.w #$4,a7	; $017542
 	bra.b L017582	; $017544
+	; incbin finish phase 2 (#307): word-offset-table
+region_017546:
 L017546:
-	; data $017546-$01756F
-	incbin "rop-original.gen",$017546,$2A
+	dc.b $FE,$7A,$FE,$9E,$FE,$8C,$FE,$B0,$FE,$C2,$FF,$A6,$FE,$E6,$FE,$F8	; table $017546
+	dc.b $FF,$0A,$FF,$1C,$FF,$2E,$FF,$52,$FF,$64,$FF,$76,$FF,$86,$FF,$96	; table $017556
+	dc.b $FE,$D4,$FF,$B6,$00,$02,$00,$02,$FF,$40	; table $017566
 	; code $017570-$017585
 L017570:
 	cmp.l #$15,d0	; $017570
@@ -17898,8 +18904,9 @@ soft_reset:
 	link.w a6,#$0	; $0179B6
 	movea.l ram_sys_ffec1e.l,a7	; $0179BA
 	jmp reset_entry.l	; $0179C0
-	; data $0179C6-$0179C9
-	incbin "rop-original.gen",$0179C6,$4
+	; incbin finish phase 2 (#307): ascii
+region_0179c6:
+	dc.b $4E,$5E,$4E,$75	; table $0179C6
 	; code $0179CA-$017A3F
 vdp_scaled_table_write:
 	link.w a6,#$0	; $0179CA
@@ -20071,150 +21078,663 @@ L019764:
 	clr.w (a0,d0.l)	; $0197A8
 	unlk a6	; $0197AC
 	rts	; $0197AE
+	; incbin finish phase 2 (#307): map-object-records
+map_object_records:
 tbl_map_figure_template:
-	; data $0197B0-$019F8F
-	incbin "rop-original.gen",$0197B0,$7E0
+	dc.b $00,$02,$00,$01,$00,$00,$00,$00,$00,$03,$00,$01,$00,$00,$00,$00	; table $0197B0
+	dc.b $00,$02,$00,$01,$00,$00,$00,$00,$00,$03,$00,$01,$00,$00,$00,$00	; table $0197C0
+	dc.b $00,$00,$00,$00,$00,$01,$00,$01,$00,$00,$00,$00,$00,$00,$00,$01	; table $0197D0
+	dc.b $00,$00,$00,$00,$00,$01,$00,$01,$00,$00,$00,$00,$00,$00,$00,$01	; table $0197E0
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$01,$00,$00,$00,$00,$00,$00	; table $0197F0
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$01,$00,$00,$00,$00,$00,$00	; table $019800
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$02,$00,$00	; table $019810
+	dc.b $00,$00,$00,$00,$00,$03,$00,$00,$00,$00,$00,$00,$00,$02,$00,$00	; table $019820
+	dc.b $00,$00,$00,$00,$00,$03,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $019830
+	dc.b $00,$08,$00,$00,$00,$00,$00,$00,$00,$08,$00,$00,$00,$00,$00,$00	; table $019840
+	dc.b $00,$08,$00,$00,$00,$00,$00,$00,$00,$08,$00,$00,$00,$00,$00,$00	; table $019850
+	dc.b $00,$00,$00,$00,$00,$00,$00,$01,$00,$00,$00,$00,$00,$00,$00,$01	; table $019860
+	dc.b $00,$00,$00,$00,$00,$00,$00,$01,$00,$00,$00,$00,$00,$00,$00,$01	; table $019870
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $019880
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $019890
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$08,$00,$01	; table $0198A0
+	dc.b $00,$00,$00,$00,$00,$08,$00,$01,$00,$00,$00,$00,$00,$08,$00,$01	; table $0198B0
+	dc.b $00,$00,$00,$00,$00,$08,$00,$01,$00,$00,$00,$00,$00,$00,$00,$00	; table $0198C0
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0198D0
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0198E0
+	dc.b $00,$00,$00,$00,$00,$01,$00,$01,$00,$00,$00,$00,$00,$00,$00,$00	; table $0198F0
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $019900
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$01,$00,$00,$00,$00,$00,$00	; table $019910
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $019920
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$01	; table $019930
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $019940
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $019950
+	dc.b $00,$08,$00,$00,$00,$02,$00,$00,$00,$09,$00,$00,$00,$00,$00,$01	; table $019960
+	dc.b $00,$08,$00,$00,$FF,$FE,$00,$00,$00,$09,$00,$00,$00,$00,$FF,$FF	; table $019970
+	dc.b $00,$00,$00,$00,$00,$00,$00,$01,$00,$00,$FF,$FF,$00,$01,$00,$01	; table $019980
+	dc.b $FF,$FE,$00,$00,$00,$00,$00,$01,$00,$00,$00,$01,$00,$01,$00,$01	; table $019990
+	dc.b $00,$02,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$01	; table $0199A0
+	dc.b $00,$01,$00,$00,$00,$02,$00,$00,$00,$00,$00,$00,$00,$00,$FF,$FF	; table $0199B0
+	dc.b $00,$01,$00,$00,$FF,$FE,$00,$00,$00,$00,$00,$00,$00,$08,$00,$01	; table $0199C0
+	dc.b $FF,$FE,$00,$00,$00,$09,$00,$01,$00,$00,$FF,$FF,$00,$08,$00,$01	; table $0199D0
+	dc.b $00,$02,$00,$00,$00,$09,$00,$01,$00,$00,$00,$01,$00,$00,$00,$00	; table $0199E0
+	dc.b $00,$0A,$00,$00,$00,$00,$00,$00,$00,$0B,$00,$00,$00,$02,$00,$00	; table $0199F0
+	dc.b $00,$0A,$00,$00,$00,$00,$00,$00,$00,$08,$00,$00,$00,$00,$00,$00	; table $019A00
+	dc.b $00,$05,$00,$01,$00,$02,$00,$01,$00,$00,$00,$00,$00,$03,$00,$01	; table $019A10
+	dc.b $FF,$FE,$00,$00,$00,$02,$00,$01,$00,$00,$00,$00,$00,$00,$00,$01	; table $019A20
+	dc.b $00,$00,$00,$00,$00,$05,$00,$01,$00,$02,$00,$00,$00,$00,$00,$00	; table $019A30
+	dc.b $00,$03,$00,$00,$FF,$FE,$00,$00,$00,$02,$00,$00,$00,$00,$00,$00	; table $019A40
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$05,$00,$01,$00,$0A,$00,$01	; table $019A50
+	dc.b $00,$00,$00,$00,$00,$0B,$00,$01,$00,$02,$00,$00,$00,$0A,$00,$01	; table $019A60
+	dc.b $00,$00,$00,$00,$00,$08,$00,$01,$00,$00,$00,$00,$00,$05,$00,$01	; table $019A70
+	dc.b $00,$08,$00,$00,$00,$00,$00,$00,$00,$0C,$00,$00,$00,$00,$00,$00	; table $019A80
+	dc.b $00,$0C,$00,$00,$00,$00,$00,$00,$00,$0C,$00,$00,$00,$00,$00,$00	; table $019A90
+	dc.b $00,$00,$00,$00,$00,$00,$00,$01,$00,$00,$00,$00,$00,$04,$00,$01	; table $019AA0
+	dc.b $00,$00,$00,$00,$00,$04,$00,$01,$00,$00,$00,$00,$00,$04,$00,$01	; table $019AB0
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $019AC0
+	dc.b $00,$04,$00,$00,$00,$00,$00,$00,$00,$04,$00,$00,$00,$00,$00,$00	; table $019AD0
+	dc.b $00,$04,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$08,$00,$01	; table $019AE0
+	dc.b $00,$00,$00,$00,$00,$0C,$00,$01,$00,$00,$00,$00,$00,$0C,$00,$01	; table $019AF0
+	dc.b $00,$00,$00,$00,$00,$0C,$00,$01,$00,$00,$00,$00,$00,$00,$00,$00	; table $019B00
+	dc.b $00,$08,$00,$00,$00,$00,$00,$00,$00,$0C,$00,$00,$00,$00,$00,$00	; table $019B10
+	dc.b $00,$0D,$00,$00,$FF,$FD,$00,$00,$00,$0D,$00,$00,$FF,$FD,$00,$00	; table $019B20
+	dc.b $00,$00,$00,$00,$00,$00,$00,$01,$00,$00,$00,$00,$00,$04,$00,$01	; table $019B30
+	dc.b $00,$00,$00,$00,$00,$05,$00,$01,$00,$03,$00,$00,$00,$05,$00,$01	; table $019B40
+	dc.b $00,$03,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $019B50
+	dc.b $00,$04,$00,$00,$00,$00,$00,$00,$00,$05,$00,$00,$00,$03,$00,$00	; table $019B60
+	dc.b $00,$05,$00,$00,$00,$03,$00,$00,$00,$00,$00,$00,$00,$08,$00,$01	; table $019B70
+	dc.b $00,$00,$00,$00,$00,$0C,$00,$01,$00,$00,$00,$00,$00,$0D,$00,$01	; table $019B80
+	dc.b $FF,$FD,$00,$00,$00,$0D,$00,$01,$FF,$FD,$00,$00,$00,$00,$00,$00	; table $019B90
+	dc.b $00,$08,$00,$00,$00,$00,$00,$00,$00,$0E,$00,$00,$00,$00,$00,$00	; table $019BA0
+	dc.b $00,$09,$00,$00,$00,$00,$00,$00,$00,$0F,$00,$00,$00,$00,$00,$00	; table $019BB0
+	dc.b $00,$00,$00,$00,$00,$00,$00,$01,$00,$00,$00,$00,$00,$06,$00,$01	; table $019BC0
+	dc.b $00,$00,$00,$00,$00,$01,$00,$01,$00,$00,$00,$00,$00,$07,$00,$01	; table $019BD0
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $019BE0
+	dc.b $00,$06,$00,$00,$00,$00,$00,$00,$00,$01,$00,$00,$00,$00,$00,$00	; table $019BF0
+	dc.b $00,$07,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$08,$00,$01	; table $019C00
+	dc.b $00,$00,$00,$00,$00,$0E,$00,$01,$00,$00,$00,$00,$00,$09,$00,$01	; table $019C10
+	dc.b $00,$00,$00,$00,$00,$0F,$00,$01,$00,$00,$00,$00,$00,$00,$00,$00	; table $019C20
+	dc.b $00,$09,$00,$00,$00,$00,$00,$00,$00,$09,$00,$00,$00,$00,$00,$00	; table $019C30
+	dc.b $00,$09,$00,$00,$00,$00,$00,$00,$00,$09,$00,$00,$00,$00,$00,$00	; table $019C40
+	dc.b $00,$00,$00,$00,$00,$01,$00,$01,$00,$00,$00,$00,$00,$01,$00,$01	; table $019C50
+	dc.b $00,$00,$00,$00,$00,$01,$00,$01,$00,$00,$00,$00,$00,$01,$00,$01	; table $019C60
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$01,$00,$00,$00,$00,$00,$00	; table $019C70
+	dc.b $00,$01,$00,$00,$00,$00,$00,$00,$00,$01,$00,$00,$00,$00,$00,$00	; table $019C80
+	dc.b $00,$01,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$09,$00,$01	; table $019C90
+	dc.b $00,$00,$00,$00,$00,$09,$00,$01,$00,$00,$00,$00,$00,$09,$00,$01	; table $019CA0
+	dc.b $00,$00,$00,$00,$00,$09,$00,$01,$00,$00,$00,$00,$00,$00,$00,$00	; table $019CB0
+	dc.b $00,$08,$00,$00,$00,$00,$00,$00,$00,$0E,$00,$00,$00,$04,$FF,$FE	; table $019CC0
+	dc.b $00,$09,$00,$00,$FF,$FA,$00,$04,$00,$0F,$00,$00,$FF,$FE,$00,$02	; table $019CD0
+	dc.b $00,$01,$00,$02,$00,$00,$00,$01,$00,$00,$00,$00,$00,$06,$00,$01	; table $019CE0
+	dc.b $00,$04,$00,$02,$00,$01,$00,$01,$FF,$FA,$FF,$FC,$00,$07,$00,$01	; table $019CF0
+	dc.b $FF,$FE,$FF,$FE,$00,$02,$00,$02,$00,$00,$00,$00,$00,$00,$00,$00	; table $019D00
+	dc.b $00,$06,$00,$00,$FF,$FC,$00,$02,$00,$01,$00,$00,$00,$06,$FF,$FC	; table $019D10
+	dc.b $00,$07,$00,$00,$00,$02,$FF,$FE,$00,$03,$00,$02,$00,$09,$00,$01	; table $019D20
+	dc.b $00,$00,$00,$00,$00,$0E,$00,$01,$FF,$FC,$FF,$FE,$00,$08,$00,$01	; table $019D30
+	dc.b $00,$06,$00,$04,$00,$0F,$00,$01,$00,$02,$00,$02,$00,$04,$00,$02	; table $019D40
+	dc.b $00,$08,$00,$00,$00,$00,$00,$00,$00,$0E,$00,$00,$FF,$F9,$00,$04	; table $019D50
+	dc.b $00,$09,$00,$00,$00,$07,$00,$00,$00,$0F,$00,$00,$FF,$F9,$00,$04	; table $019D60
+	dc.b $00,$01,$00,$01,$00,$00,$00,$01,$00,$00,$00,$00,$00,$06,$00,$01	; table $019D70
+	dc.b $FF,$F9,$FF,$FC,$00,$01,$00,$01,$00,$00,$00,$00,$00,$07,$00,$01	; table $019D80
+	dc.b $FF,$FC,$FF,$FC,$00,$02,$00,$01,$00,$00,$00,$00,$00,$00,$00,$00	; table $019D90
+	dc.b $00,$06,$00,$00,$00,$07,$FF,$FC,$00,$01,$00,$00,$00,$00,$00,$00	; table $019DA0
+	dc.b $00,$07,$00,$00,$00,$07,$FF,$FC,$00,$03,$00,$01,$00,$09,$00,$01	; table $019DB0
+	dc.b $00,$00,$00,$00,$00,$0E,$00,$01,$00,$07,$00,$04,$00,$08,$00,$01	; table $019DC0
+	dc.b $00,$00,$00,$00,$00,$0F,$00,$01,$00,$07,$00,$04,$00,$04,$00,$01	; table $019DD0
+	dc.b $00,$0E,$00,$00,$00,$00,$FF,$FE,$00,$0E,$00,$00,$00,$04,$FF,$FA	; table $019DE0
+	dc.b $00,$0F,$00,$00,$FF,$FA,$FF,$FE,$00,$0F,$00,$00,$FF,$FE,$FF,$FE	; table $019DF0
+	dc.b $00,$01,$00,$02,$00,$06,$00,$01,$00,$00,$FF,$FE,$00,$06,$00,$01	; table $019E00
+	dc.b $00,$04,$FF,$FE,$00,$07,$00,$01,$FF,$FA,$FF,$F6,$00,$07,$00,$01	; table $019E10
+	dc.b $FF,$FE,$FF,$FA,$00,$02,$00,$02,$00,$06,$00,$00,$00,$00,$FF,$FE	; table $019E20
+	dc.b $00,$06,$00,$00,$FF,$FC,$FF,$FE,$00,$07,$00,$00,$00,$06,$FF,$F6	; table $019E30
+	dc.b $00,$07,$00,$00,$00,$02,$FF,$FA,$00,$03,$00,$02,$00,$0E,$00,$01	; table $019E40
+	dc.b $00,$00,$FF,$FE,$00,$0E,$00,$01,$FF,$FC,$FF,$FA,$00,$0F,$00,$01	; table $019E50
+	dc.b $00,$06,$FF,$FE,$00,$0F,$00,$01,$00,$02,$FF,$FE,$00,$04,$00,$02	; table $019E60
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$06,$00,$00,$00,$04,$FF,$FE	; table $019E70
+	dc.b $00,$01,$00,$00,$FF,$FA,$00,$04,$00,$07,$00,$00,$FF,$FE,$00,$02	; table $019E80
+	dc.b $00,$01,$00,$02,$00,$09,$00,$01,$00,$00,$00,$00,$00,$0E,$00,$01	; table $019E90
+	dc.b $00,$04,$00,$02,$00,$08,$00,$01,$FF,$FA,$FF,$FC,$00,$0F,$00,$01	; table $019EA0
+	dc.b $FF,$FE,$FF,$FE,$00,$02,$00,$02,$00,$08,$00,$00,$00,$00,$00,$00	; table $019EB0
+	dc.b $00,$0E,$00,$00,$FF,$FC,$00,$02,$00,$09,$00,$00,$00,$06,$FF,$FC	; table $019EC0
+	dc.b $00,$0F,$00,$00,$00,$02,$FF,$FE,$00,$03,$00,$02,$00,$00,$00,$01	; table $019ED0
+	dc.b $00,$00,$00,$00,$00,$06,$00,$01,$FF,$FC,$FF,$FE,$00,$01,$00,$01	; table $019EE0
+	dc.b $00,$06,$00,$04,$00,$07,$00,$01,$00,$02,$00,$02,$00,$04,$00,$02	; table $019EF0
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$0E,$00,$01,$00,$04,$FF,$FE	; table $019F00
+	dc.b $00,$09,$00,$00,$FF,$FA,$00,$04,$00,$07,$00,$01,$FF,$FE,$00,$02	; table $019F10
+	dc.b $00,$01,$00,$02,$00,$09,$00,$01,$00,$00,$00,$00,$00,$0E,$00,$00	; table $019F20
+	dc.b $00,$04,$00,$02,$00,$00,$00,$01,$FF,$FA,$FF,$FC,$00,$07,$00,$00	; table $019F30
+	dc.b $FF,$FE,$FF,$FE,$00,$02,$00,$02,$00,$08,$00,$00,$00,$00,$00,$00	; table $019F40
+	dc.b $00,$06,$00,$01,$FF,$FC,$00,$02,$00,$01,$00,$00,$00,$06,$FF,$FC	; table $019F50
+	dc.b $00,$0F,$00,$01,$00,$02,$FF,$FE,$00,$03,$00,$02,$00,$00,$00,$01	; table $019F60
+	dc.b $00,$00,$00,$00,$00,$06,$00,$00,$FF,$FC,$FF,$FE,$00,$09,$00,$01	; table $019F70
+	dc.b $00,$06,$00,$04,$00,$0F,$00,$00,$00,$02,$00,$02,$00,$04,$00	; table $019F80
+	; incbin finish phase 2 (#307): object-record-table
+region_019f8f:
+	dc.b $02	; table $019F8F
+	; incbin finish phase 2 (#307): menu-screen-script
+tbl_menu_screen_0:
 L019F90:
-	; data $019F90-$01A227
-	incbin "rop-original.gen",$019F90,$298
+	dc.b $FF,$06,$11,$00,$00,$00,$00,$00,$FD,$09,$11,$00,$00,$01,$00,$00	; table $019F90
+	dc.b $F9,$00,$00,$00,$00,$02,$00,$00,$FD,$0A,$18,$00,$00,$03,$00,$00	; table $019FA0
+	dc.b $F3,$00,$00,$03,$00,$03,$00,$04,$FD,$0A,$1A,$00,$00,$05,$00,$00	; table $019FB0
+	dc.b $0D,$00,$00,$03,$00,$05,$00,$04,$FB,$00,$00,$03,$00,$01,$00,$00	; table $019FC0
+	dc.b $05,$00,$00,$02,$00,$00,$00,$00,$FB,$00,$00,$02,$00,$01,$00,$00	; table $019FD0
+	dc.b $05,$00,$00,$02,$00,$00,$00,$00,$FB,$00,$00,$02,$00,$01,$00,$00	; table $019FE0
+	dc.b $05,$00,$00,$02,$00,$00,$00,$00,$FB,$00,$00,$02,$00,$01,$00,$00	; table $019FF0
+	dc.b $05,$00,$00,$02,$00,$00,$00,$00,$FB,$00,$00,$02,$00,$01,$00,$00	; table $01A000
+	dc.b $05,$00,$00,$02,$00,$00,$00,$00,$FB,$00,$00,$02,$00,$01,$00,$00	; table $01A010
+	dc.b $05,$00,$00,$02,$00,$00,$00,$00,$FB,$00,$00,$02,$00,$01,$00,$00	; table $01A020
+	dc.b $05,$00,$00,$02,$00,$00,$00,$00,$FB,$00,$00,$02,$00,$01,$00,$00	; table $01A030
+	dc.b $05,$00,$00,$02,$00,$00,$00,$00,$FB,$00,$00,$02,$00,$01,$00,$00	; table $01A040
+	dc.b $0D,$00,$00,$01,$00,$00,$00,$04,$05,$00,$00,$02,$00,$01,$00,$00	; table $01A050
+	dc.b $05,$00,$00,$02,$00,$01,$00,$00,$F3,$00,$00,$00,$00,$01,$00,$04	; table $01A060
+	dc.b $FA,$00,$00,$00,$00,$72,$00,$01,$FE,$06,$12,$02,$00,$06,$00,$00	; table $01A070
+	dc.b $05,$00,$00,$02,$00,$06,$00,$00,$05,$00,$00,$02,$00,$06,$00,$00	; table $01A080
+	dc.b $05,$00,$00,$02,$00,$06,$00,$00,$05,$00,$00,$02,$00,$06,$00,$00	; table $01A090
+	dc.b $05,$00,$00,$02,$00,$06,$00,$00,$05,$00,$00,$02,$00,$06,$00,$00	; table $01A0A0
+	dc.b $F3,$00,$00,$01,$00,$06,$00,$04,$FE,$06,$12,$02,$00,$07,$00,$00	; table $01A0B0
+	dc.b $FE,$08,$12,$02,$00,$08,$00,$00,$FB,$00,$00,$02,$00,$07,$00,$00	; table $01A0C0
+	dc.b $05,$00,$00,$02,$00,$08,$00,$00,$FB,$00,$00,$02,$00,$07,$00,$00	; table $01A0D0
+	dc.b $05,$00,$00,$02,$00,$08,$00,$00,$FB,$00,$00,$02,$00,$07,$00,$00	; table $01A0E0
+	dc.b $05,$00,$00,$02,$00,$08,$00,$00,$FB,$00,$00,$02,$00,$07,$00,$00	; table $01A0F0
+	dc.b $FB,$00,$00,$02,$00,$08,$00,$00,$06,$00,$00,$00,$00,$73,$00,$01	; table $01A100
+	dc.b $06,$00,$00,$00,$00,$74,$00,$01,$06,$00,$00,$00,$00,$75,$00,$01	; table $01A110
+	dc.b $06,$00,$00,$00,$00,$76,$00,$01,$06,$00,$00,$00,$00,$77,$00,$01	; table $01A120
+	dc.b $06,$00,$00,$00,$00,$78,$00,$01,$F3,$00,$00,$02,$00,$08,$00,$10	; table $01A130
+	dc.b $FC,$01,$FF,$02,$00,$08,$00,$00,$F3,$00,$00,$00,$00,$01,$00,$18	; table $01A140
+	dc.b $F3,$00,$00,$01,$00,$00,$00,$14,$F3,$00,$00,$03,$00,$05,$00,$14	; table $01A150
+	dc.b $F3,$00,$00,$01,$00,$06,$00,$14,$FA,$00,$00,$00,$00,$79,$00,$01	; table $01A160
+	dc.b $F9,$00,$00,$00,$00,$03,$00,$00,$07,$00,$00,$00,$00,$07,$00,$00	; table $01A170
+	dc.b $F3,$00,$00,$02,$00,$08,$00,$10,$FC,$01,$FF,$02,$00,$08,$00,$00	; table $01A180
+	dc.b $F3,$00,$00,$00,$00,$01,$00,$18,$F3,$00,$00,$01,$00,$00,$00,$14	; table $01A190
+	dc.b $07,$00,$00,$00,$00,$06,$00,$00,$F9,$00,$00,$00,$00,$05,$00,$00	; table $01A1A0
+	dc.b $F8,$00,$00,$00,$00,$01,$00,$00,$06,$00,$00,$00,$00,$7C,$00,$08	; table $01A1B0
+	dc.b $F9,$00,$00,$00,$00,$08,$00,$00,$06,$00,$00,$0D,$00,$7A,$00,$FF	; table $01A1C0
+	dc.b $F7,$00,$00,$00,$00,$A4,$00,$7A,$F5,$00,$00,$00,$00,$00,$00,$00	; table $01A1D0
+	dc.b $F5,$00,$00,$00,$00,$01,$00,$00,$F5,$00,$00,$01,$00,$06,$00,$00	; table $01A1E0
+	dc.b $F5,$00,$00,$00,$00,$02,$00,$00,$F5,$00,$00,$00,$00,$03,$00,$00	; table $01A1F0
+	dc.b $F5,$00,$00,$00,$00,$04,$00,$00,$F5,$00,$00,$00,$00,$05,$00,$00	; table $01A200
+	dc.b $F6,$00,$00,$00,$00,$00,$00,$00,$06,$01,$00,$0D,$00,$7B,$00,$FF	; table $01A210
+	dc.b $00,$00,$00,$00,$00,$00,$00,$41	; table $01A220
+	; incbin finish phase 2 (#307): menu-screen-script
+tbl_menu_screen_1:
 L01A228:
-	; data $01A228-$01A397
-	incbin "rop-original.gen",$01A228,$170
+	dc.b $FF,$06,$11,$00,$00,$00,$00,$00,$FD,$09,$11,$00,$00,$01,$00,$00	; table $01A228
+	dc.b $F9,$00,$00,$00,$00,$02,$00,$00,$FD,$0A,$18,$00,$00,$03,$00,$00	; table $01A238
+	dc.b $F3,$00,$00,$03,$00,$03,$00,$04,$FD,$0A,$1A,$00,$00,$05,$00,$00	; table $01A248
+	dc.b $F3,$00,$00,$03,$00,$05,$00,$04,$FE,$06,$19,$01,$00,$06,$00,$00	; table $01A258
+	dc.b $FE,$04,$18,$01,$00,$07,$00,$00,$02,$04,$19,$01,$00,$08,$00,$00	; table $01A268
+	dc.b $FB,$00,$00,$03,$00,$01,$00,$00,$05,$00,$00,$02,$00,$00,$00,$00	; table $01A278
+	dc.b $FB,$00,$00,$02,$00,$01,$00,$00,$05,$00,$00,$02,$00,$00,$00,$00	; table $01A288
+	dc.b $FB,$00,$00,$02,$00,$01,$00,$00,$05,$00,$00,$02,$00,$00,$00,$00	; table $01A298
+	dc.b $FB,$00,$00,$02,$00,$01,$00,$00,$05,$00,$00,$02,$00,$00,$00,$00	; table $01A2A8
+	dc.b $FB,$00,$00,$02,$00,$01,$00,$00,$05,$00,$00,$02,$00,$00,$00,$00	; table $01A2B8
+	dc.b $FB,$00,$00,$02,$00,$01,$00,$00,$05,$00,$00,$02,$00,$00,$00,$00	; table $01A2C8
+	dc.b $FB,$00,$00,$02,$00,$01,$00,$00,$05,$00,$00,$02,$00,$00,$00,$00	; table $01A2D8
+	dc.b $FB,$00,$00,$02,$00,$01,$00,$00,$FB,$00,$00,$02,$00,$00,$00,$00	; table $01A2E8
+	dc.b $0D,$00,$00,$01,$00,$00,$00,$04,$05,$00,$00,$02,$00,$01,$00,$00	; table $01A2F8
+	dc.b $05,$00,$00,$02,$00,$01,$00,$00,$F3,$00,$00,$00,$00,$01,$00,$04	; table $01A308
+	dc.b $FA,$00,$00,$00,$00,$7D,$00,$01,$06,$00,$00,$00,$00,$7E,$00,$01	; table $01A318
+	dc.b $06,$00,$00,$00,$00,$7F,$00,$01,$F3,$00,$00,$03,$00,$01,$00,$10	; table $01A328
+	dc.b $04,$01,$FF,$03,$00,$01,$00,$00,$F3,$00,$00,$03,$00,$01,$00,$10	; table $01A338
+	dc.b $04,$01,$FF,$03,$00,$01,$00,$00,$F3,$00,$00,$03,$00,$01,$00,$10	; table $01A348
+	dc.b $04,$01,$FF,$03,$00,$01,$00,$00,$F3,$00,$00,$03,$00,$01,$00,$10	; table $01A358
+	dc.b $FC,$01,$FF,$03,$00,$01,$00,$00,$06,$00,$00,$00,$00,$80,$00,$01	; table $01A368
+	dc.b $06,$00,$00,$00,$00,$81,$00,$01,$F6,$00,$00,$00,$00,$00,$00,$00	; table $01A378
+	dc.b $06,$00,$00,$24,$00,$82,$00,$FF,$00,$00,$00,$00,$00,$00,$00,$19	; table $01A388
+	; incbin finish phase 2 (#307): menu-screen-script
+tbl_menu_screen_2:
 L01A398:
-	; data $01A398-$01A3AF
-	incbin "rop-original.gen",$01A398,$18
+	dc.b $06,$00,$00,$00,$01,$6E,$00,$F1,$06,$00,$00,$00,$01,$6F,$00,$F1	; table $01A398
+	dc.b $00,$00,$00,$00,$00,$01,$00,$00	; table $01A3A8
+	; incbin finish phase 2 (#307): menu-screen-script
+tbl_menu_screen_3:
 L01A3B0:
-	; data $01A3B0-$01A3B7
-	incbin "rop-original.gen",$01A3B0,$8
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00	; table $01A3B0
+	; incbin finish phase 2 (#307): menu-screen-script
+tbl_menu_screen_4:
 L01A3B8:
-	; data $01A3B8-$01A4BF
-	incbin "rop-original.gen",$01A3B8,$108
+	dc.b $FF,$06,$01,$00,$00,$00,$00,$00,$FD,$05,$03,$00,$01,$85,$00,$00	; table $01A3B8
+	dc.b $06,$00,$00,$00,$01,$97,$01,$85,$FB,$00,$00,$03,$01,$85,$00,$00	; table $01A3C8
+	dc.b $05,$00,$00,$02,$00,$00,$00,$00,$FB,$00,$00,$00,$01,$85,$00,$00	; table $01A3D8
+	dc.b $05,$00,$00,$02,$00,$00,$00,$00,$FB,$00,$00,$00,$01,$85,$00,$00	; table $01A3E8
+	dc.b $05,$00,$00,$03,$00,$00,$00,$00,$FB,$00,$00,$00,$01,$85,$00,$00	; table $01A3F8
+	dc.b $05,$00,$00,$02,$00,$00,$00,$00,$0D,$00,$00,$01,$01,$85,$00,$04	; table $01A408
+	dc.b $F5,$00,$00,$00,$00,$4F,$00,$00,$F5,$00,$00,$01,$00,$50,$00,$00	; table $01A418
+	dc.b $05,$00,$00,$02,$00,$00,$00,$00,$05,$00,$00,$02,$00,$00,$00,$00	; table $01A428
+	dc.b $0B,$00,$00,$00,$00,$51,$00,$00,$05,$00,$00,$02,$00,$00,$00,$00	; table $01A438
+	dc.b $0D,$00,$00,$00,$00,$00,$00,$04,$0F,$00,$00,$00,$00,$00,$00,$00	; table $01A448
+	dc.b $FE,$06,$01,$02,$00,$DA,$00,$00,$05,$00,$00,$02,$00,$DA,$00,$00	; table $01A458
+	dc.b $05,$00,$00,$02,$00,$DA,$00,$00,$05,$00,$00,$03,$00,$DA,$00,$00	; table $01A468
+	dc.b $FA,$00,$00,$4B,$01,$98,$00,$FF,$F5,$00,$00,$01,$00,$51,$00,$00	; table $01A478
+	dc.b $0D,$00,$00,$02,$00,$DA,$00,$04,$05,$00,$00,$01,$00,$DA,$00,$00	; table $01A488
+	dc.b $05,$00,$00,$00,$00,$DA,$00,$00,$05,$00,$00,$00,$00,$DA,$00,$00	; table $01A498
+	dc.b $0D,$00,$00,$03,$00,$DA,$00,$04,$07,$00,$00,$00,$00,$DA,$00,$00	; table $01A4A8
+	dc.b $00,$00,$00,$00,$00,$00,$01,$F4	; table $01A4B8
+	; incbin finish phase 2 (#307): menu-screen-script
+tbl_menu_screen_5:
 L01A4C0:
-	; data $01A4C0-$01A4E7
-	incbin "rop-original.gen",$01A4C0,$28
+	dc.b $06,$00,$00,$00,$01,$D5,$00,$00,$06,$00,$00,$00,$01,$D6,$00,$C1	; table $01A4C0
+	dc.b $06,$00,$00,$00,$01,$D7,$00,$00,$06,$00,$00,$00,$01,$D8,$00,$C1	; table $01A4D0
+	dc.b $00,$00,$00,$00,$00,$01,$00,$00	; table $01A4E0
+	; incbin finish phase 2 (#307): menu-screen-script
+tbl_menu_screen_6:
 L01A4E8:
-	; data $01A4E8-$01A51F
-	incbin "rop-original.gen",$01A4E8,$38
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$06,$00,$00,$00,$02,$1E,$00,$00	; table $01A4E8
+	dc.b $06,$00,$00,$00,$02,$1F,$01,$56,$FA,$00,$00,$0D,$02,$20,$00,$FF	; table $01A4F8
+	dc.b $0B,$00,$00,$01,$00,$64,$00,$00,$06,$00,$00,$00,$02,$21,$01,$56	; table $01A508
+	dc.b $00,$00,$00,$00,$00,$01,$00,$00	; table $01A518
+	; incbin finish phase 2 (#307): menu-screen-script
+tbl_menu_screen_7:
 L01A520:
-	; data $01A520-$01A58F
-	incbin "rop-original.gen",$01A520,$70
+	dc.b $06,$00,$00,$00,$02,$3B,$01,$A8,$06,$00,$00,$00,$02,$3C,$01,$A8	; table $01A520
+	dc.b $06,$00,$00,$00,$02,$3D,$01,$A8,$06,$00,$00,$00,$02,$3E,$01,$A8	; table $01A530
+	dc.b $06,$00,$00,$00,$02,$3F,$01,$A8,$06,$00,$00,$00,$02,$40,$01,$A8	; table $01A540
+	dc.b $06,$00,$00,$00,$02,$41,$01,$A8,$06,$00,$00,$00,$02,$42,$01,$A8	; table $01A550
+	dc.b $06,$00,$00,$00,$02,$43,$01,$A8,$06,$00,$00,$00,$02,$44,$00,$00	; table $01A560
+	dc.b $06,$00,$00,$00,$02,$45,$00,$00,$06,$00,$00,$00,$02,$46,$01,$A8	; table $01A570
+	dc.b $06,$00,$00,$00,$02,$47,$01,$A8,$00,$00,$00,$00,$00,$01,$00,$00	; table $01A580
+	; incbin finish phase 2 (#307): menu-screen-script
+tbl_menu_screen_8:
 L01A590:
-	; data $01A590-$01A5B7
-	incbin "rop-original.gen",$01A590,$28
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$0C,$00,$00,$00,$00,$00,$00,$00	; table $01A590
+	dc.b $0C,$00,$00,$00,$00,$00,$00,$00,$0C,$00,$00,$00,$00,$00,$00,$00	; table $01A5A0
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00	; table $01A5B0
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01a5b8:
 L01A5B8:
-	; data $01A5B8-$01A5BF
-	incbin "rop-original.gen",$01A5B8,$8
+	dc.b $00,$00,$00,$00,$00,$00,$00,$32	; table $01A5B8
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01a5c0:
 L01A5C0:
-	; data $01A5C0-$01A63F
-	incbin "rop-original.gen",$01A5C0,$80
+	dc.b $00,$00,$00,$01,$00,$03,$00,$02,$00,$04,$00,$05,$00,$06,$00,$07	; table $01A5C0
+	dc.b $00,$08,$00,$09,$00,$0B,$00,$0A,$00,$0F,$00,$0E,$00,$0D,$00,$0C	; table $01A5D0
+	dc.b $00,$10,$00,$11,$00,$12,$00,$13,$00,$14,$00,$15,$00,$18,$00,$17	; table $01A5E0
+	dc.b $00,$16,$00,$19,$00,$1C,$00,$1B,$00,$1A,$00,$1D,$00,$1E,$00,$1F	; table $01A5F0
+	dc.b $00,$20,$00,$21,$00,$22,$00,$23,$00,$24,$00,$25,$00,$26,$00,$27	; table $01A600
+	dc.b $00,$28,$00,$29,$00,$2A,$00,$2B,$00,$2C,$00,$2D,$00,$2E,$00,$2F	; table $01A610
+	dc.b $00,$30,$00,$31,$00,$32,$00,$33,$00,$34,$00,$35,$00,$36,$00,$37	; table $01A620
+	dc.b $00,$38,$00,$39,$00,$3A,$00,$3B,$00,$3C,$00,$3D,$00,$3E,$00,$3F	; table $01A630
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01a640:
 L01A640:
-	; data $01A640-$01A70F
-	incbin "rop-original.gen",$01A640,$D0
+	dc.b $00,$00,$01,$02,$01,$02,$03,$03,$03,$03,$04,$04,$04,$04,$05,$05	; table $01A640
+	dc.b $06,$06,$06,$06,$06,$06,$08,$08,$09,$09,$08,$08,$06,$06,$06,$06	; table $01A650
+	dc.b $06,$06,$06,$06,$0A,$0B,$0B,$0B,$0B,$0B,$0B,$06,$06,$06,$06,$FF	; table $01A660
+	dc.b $07,$07,$07,$07,$07,$07,$07,$07,$07,$07,$07,$07,$07,$07,$07,$07	; table $01A670
+	dc.b $FF,$FF,$FF,$FF,$0D,$0D,$0D,$0D,$FF,$0D,$0D,$0E,$07,$07,$0F,$10	; table $01A680
+	dc.b $FF,$FF,$FF,$FF,$11,$11,$12,$12,$13,$00,$1E,$1E,$15,$15,$15,$FF	; table $01A690
+	dc.b $16,$17,$17,$17,$17,$18,$18,$06,$06,$06,$06,$16,$16,$16,$19,$1A	; table $01A6A0
+	dc.b $19,$1A,$19,$19,$1A,$1A,$1A,$1A,$19,$19,$1B,$0F,$0F,$0F,$FF,$FF	; table $01A6B0
+	dc.b $10,$10,$0F,$0F,$0F,$0F,$1C,$1C,$15,$15,$0F,$1D,$1D,$FF,$00,$00	; table $01A6C0
+	dc.b $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF	; table $01A6D0
+	dc.b $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$1E,$1E,$07,$07	; table $01A6E0
+	dc.b $FF,$FF,$15,$39,$39,$13,$14,$14,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF	; table $01A6F0
+	dc.b $FF,$FF,$20,$1F,$1F,$1F,$0E,$16,$0F,$0D,$0D,$0F,$FF,$FF,$0C,$FF	; table $01A700
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01a710:
 L01A710:
-	; data $01A710-$01A793
-	incbin "rop-original.gen",$01A710,$84
+	dc.b $55,$6E,$74,$72,$61,$69,$6E,$65,$64,$00,$00,$00,$53,$6F,$72,$63	; table $01A710
+	dc.b $65,$72,$65,$72,$00,$00,$00,$00,$4B,$6E,$69,$67,$68,$74,$00,$00	; table $01A720
+	dc.b $00,$00,$00,$00,$41,$72,$63,$68,$65,$72,$00,$00,$00,$00,$00,$00	; table $01A730
+	dc.b $4E,$65,$63,$72,$6F,$6D,$61,$6E,$63,$65,$72,$00,$45,$6E,$63,$68	; table $01A740
+	dc.b $61,$6E,$74,$65,$72,$00,$00,$00,$43,$6F,$6E,$6A,$75,$72,$65,$72	; table $01A750
+	dc.b $00,$00,$00,$00,$43,$6F,$72,$70,$73,$65,$00,$00,$00,$00,$00,$00	; table $01A760
+	dc.b $50,$72,$69,$65,$73,$74,$00,$00,$00,$00,$00,$00,$54,$6F,$77,$6E	; table $01A770
+	dc.b $73,$6D,$61,$6E,$00,$00,$00,$00,$54,$6F,$77,$6E,$73,$77,$6F,$6D	; table $01A780
+	dc.b $61,$6E,$00,$00	; table $01A790
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01a794:
 L01A794:
-	; data $01A794-$01A7BF
-	incbin "rop-original.gen",$01A794,$2C
+	dc.b $55,$6E,$00,$00,$53,$6F,$00,$00,$4B,$6E,$00,$00,$41,$72,$00,$00	; table $01A794
+	dc.b $4E,$65,$00,$00,$45,$6E,$00,$00,$43,$6F,$00,$00,$43,$70,$00,$00	; table $01A7A4
+	dc.b $50,$72,$00,$00,$54,$6F,$00,$00,$54,$6F,$00,$00	; table $01A7B4
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01a7c0:
 L01A7C0:
-	; data $01A7C0-$01A7EF
-	incbin "rop-original.gen",$01A7C0,$30
+	dc.b $79,$6F,$75,$72,$00,$00,$00,$00,$61,$00,$00,$00,$00,$00,$00,$00	; table $01A7C0
+	dc.b $66,$65,$65,$6C,$69,$6E,$67,$00,$6C,$6F,$6F,$6B,$73,$00,$00,$00	; table $01A7D0
+	dc.b $59,$6F,$75,$72,$00,$00,$00,$00,$54,$68,$65,$69,$72,$00,$00,$00	; table $01A7E0
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01a7f0:
 L01A7F0:
-	; data $01A7F0-$01A8BF
-	incbin "rop-original.gen",$01A7F0,$D0
+	dc.b $73,$69,$78,$20,$66,$65,$65,$74,$20,$75,$6E,$64,$65,$72,$00,$00	; table $01A7F0
+	dc.b $6F,$6E,$20,$64,$65,$61,$74,$68,$27,$73,$20,$64,$6F,$6F,$72,$00	; table $01A800
+	dc.b $62,$61,$72,$65,$6C,$79,$20,$61,$6C,$69,$76,$65,$00,$00,$00,$00	; table $01A810
+	dc.b $61,$6C,$6C,$20,$68,$61,$63,$6B,$65,$64,$20,$75,$70,$00,$00,$00	; table $01A820
+	dc.b $62,$6C,$6F,$6F,$64,$79,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A830
+	dc.b $62,$61,$74,$74,$65,$72,$65,$64,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A840
+	dc.b $62,$72,$75,$69,$73,$65,$64,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A850
+	dc.b $61,$63,$68,$69,$6E,$67,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A860
+	dc.b $73,$61,$74,$69,$73,$66,$61,$63,$74,$6F,$72,$79,$00,$00,$00,$00	; table $01A870
+	dc.b $70,$72,$65,$74,$74,$79,$20,$68,$65,$61,$6C,$74,$68,$79,$00,$00	; table $01A880
+	dc.b $68,$65,$61,$6C,$74,$68,$79,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A890
+	dc.b $69,$6E,$20,$67,$72,$65,$61,$74,$20,$68,$65,$61,$6C,$74,$68,$00	; table $01A8A0
+	dc.b $69,$6E,$20,$70,$65,$61,$6B,$20,$66,$6F,$72,$6D,$00,$00,$00,$00	; table $01A8B0
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01a8c0:
 L01A8C0:
-	; data $01A8C0-$01A98F
-	incbin "rop-original.gen",$01A8C0,$D0
+	dc.b $70,$6F,$77,$65,$72,$6C,$65,$73,$73,$00,$00,$00,$00,$00,$00,$00	; table $01A8C0
+	dc.b $62,$75,$73,$68,$65,$64,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A8D0
+	dc.b $62,$65,$61,$74,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A8E0
+	dc.b $66,$61,$74,$69,$67,$75,$65,$64,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A8F0
+	dc.b $76,$65,$72,$79,$20,$74,$69,$72,$65,$64,$00,$00,$00,$00,$00,$00	; table $01A900
+	dc.b $67,$72,$6F,$67,$67,$79,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A910
+	dc.b $74,$69,$72,$65,$64,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A920
+	dc.b $77,$69,$6E,$64,$65,$64,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A930
+	dc.b $6F,$75,$74,$20,$6F,$66,$20,$62,$72,$65,$61,$74,$68,$00,$00,$00	; table $01A940
+	dc.b $61,$77,$61,$72,$65,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A950
+	dc.b $63,$68,$69,$70,$70,$65,$72,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A960
+	dc.b $65,$6E,$65,$72,$67,$65,$74,$69,$63,$00,$00,$00,$00,$00,$00,$00	; table $01A970
+	dc.b $66,$75,$6C,$6C,$20,$6F,$66,$20,$76,$69,$67,$6F,$72,$00,$00,$00	; table $01A980
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01a990:
 L01A990:
-	; data $01A990-$01AA5F
-	incbin "rop-original.gen",$01A990,$D0
+	dc.b $76,$69,$6F,$6C,$65,$6E,$74,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A990
+	dc.b $66,$75,$72,$69,$6F,$75,$73,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A9A0
+	dc.b $65,$6E,$72,$61,$67,$65,$64,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A9B0
+	dc.b $68,$6F,$73,$74,$69,$6C,$65,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A9C0
+	dc.b $61,$6E,$67,$72,$79,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A9D0
+	dc.b $69,$72,$72,$69,$74,$61,$74,$65,$64,$00,$00,$00,$00,$00,$00,$00	; table $01A9E0
+	dc.b $63,$6F,$6C,$64,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01A9F0
+	dc.b $70,$6F,$73,$69,$74,$69,$76,$65,$00,$00,$00,$00,$00,$00,$00,$00	; table $01AA00
+	dc.b $70,$6C,$65,$61,$73,$61,$6E,$74,$00,$00,$00,$00,$00,$00,$00,$00	; table $01AA10
+	dc.b $63,$68,$65,$65,$72,$66,$75,$6C,$00,$00,$00,$00,$00,$00,$00,$00	; table $01AA20
+	dc.b $66,$72,$69,$65,$6E,$64,$6C,$79,$00,$00,$00,$00,$00,$00,$00,$00	; table $01AA30
+	dc.b $62,$72,$6F,$74,$68,$65,$72,$6C,$79,$00,$00,$00,$00,$00,$00,$00	; table $01AA40
+	dc.b $77,$6F,$72,$73,$68,$69,$70,$66,$75,$6C,$00,$00,$00,$00,$00,$00	; table $01AA50
+	; incbin finish phase 2 (#307): str-order-name
+str_order_name:
 L01AA60:
-	; data $01AA60-$01ADE3
-	incbin "rop-original.gen",$01AA60,$384
+	dc.b $42,$72,$61,$69,$6E,$00,$00,$00,$00,$00,$52,$65,$61,$73,$6F,$6E	; table $01AA60
+	dc.b $00,$00,$00,$00,$4C,$6F,$67,$69,$63,$00,$00,$00,$00,$00,$49,$6E	; table $01AA70
+	dc.b $74,$65,$6C,$6C,$65,$63,$74,$00,$47,$65,$6E,$69,$75,$73,$00,$00	; table $01AA80
+	dc.b $00,$00,$49,$6E,$66,$6C,$75,$65,$6E,$63,$65,$00,$57,$69,$6C,$6C	; table $01AA90
+	dc.b $00,$00,$00,$00,$00,$00,$54,$68,$6F,$75,$67,$68,$74,$00,$00,$00	; table $01AAA0
+	dc.b $49,$6E,$74,$75,$69,$74,$69,$6F,$6E,$00,$53,$74,$61,$62,$62,$65	; table $01AAB0
+	dc.b $72,$00,$00,$00,$43,$75,$74,$74,$65,$72,$00,$00,$00,$00,$53,$6C	; table $01AAC0
+	dc.b $61,$73,$68,$65,$72,$00,$00,$00,$43,$6C,$65,$61,$76,$65,$72,$00	; table $01AAD0
+	dc.b $00,$00,$53,$6C,$69,$63,$65,$72,$00,$00,$00,$00,$53,$70,$6C,$69	; table $01AAE0
+	dc.b $74,$74,$65,$72,$00,$00,$53,$65,$76,$65,$72,$65,$72,$00,$00,$00	; table $01AAF0
+	dc.b $53,$75,$6E,$64,$65,$72,$65,$72,$00,$00,$44,$69,$76,$69,$64,$65	; table $01AB00
+	dc.b $72,$00,$00,$00,$4D,$6F,$76,$65,$72,$00,$00,$00,$00,$00,$50,$75	; table $01AB10
+	dc.b $73,$68,$65,$72,$00,$00,$00,$00,$50,$61,$73,$73,$65,$72,$00,$00	; table $01AB20
+	dc.b $00,$00,$53,$74,$72,$69,$6B,$65,$72,$00,$00,$00,$44,$69,$72,$65	; table $01AB30
+	dc.b $63,$74,$65,$72,$00,$00,$57,$61,$76,$65,$72,$00,$00,$00,$00,$00	; table $01AB40
+	dc.b $44,$69,$73,$74,$61,$6E,$63,$65,$72,$00,$53,$65,$65,$6B,$65,$72	; table $01AB50
+	dc.b $00,$00,$00,$00,$41,$64,$76,$61,$6E,$63,$65,$72,$00,$00,$52,$65	; table $01AB60
+	dc.b $6D,$61,$69,$6E,$73,$00,$00,$00,$43,$61,$72,$63,$61,$73,$73,$00	; table $01AB70
+	dc.b $00,$00,$43,$61,$64,$61,$76,$65,$72,$00,$00,$00,$4D,$75,$6D,$6D	; table $01AB80
+	dc.b $79,$00,$00,$00,$00,$00,$53,$6B,$65,$6C,$65,$74,$6F,$6E,$00,$00	; table $01AB90
+	dc.b $42,$6F,$6E,$65,$73,$00,$00,$00,$00,$00,$53,$74,$69,$66,$66,$00	; table $01ABA0
+	dc.b $00,$00,$00,$00,$44,$65,$63,$65,$61,$73,$65,$64,$00,$00,$43,$6F	; table $01ABB0
+	dc.b $72,$70,$73,$65,$00,$00,$00,$00,$41,$6C,$74,$65,$72,$00,$00,$00	; table $01ABC0
+	dc.b $00,$00,$43,$6F,$6E,$76,$65,$72,$74,$00,$00,$00,$52,$65,$76,$69	; table $01ABD0
+	dc.b $73,$65,$00,$00,$00,$00,$44,$65,$76,$69,$61,$74,$65,$00,$00,$00	; table $01ABE0
+	dc.b $4D,$6F,$64,$69,$66,$79,$00,$00,$00,$00,$50,$65,$72,$6D,$75,$74	; table $01ABF0
+	dc.b $65,$00,$00,$00,$44,$69,$73,$74,$69,$6E,$63,$74,$00,$00,$4D,$75	; table $01AC00
+	dc.b $74,$61,$74,$69,$6F,$6E,$00,$00,$56,$61,$72,$69,$61,$74,$69,$6F	; table $01AC10
+	dc.b $6E,$00,$46,$65,$74,$63,$68,$00,$00,$00,$00,$00,$47,$61,$74,$65	; table $01AC20
+	dc.b $00,$00,$00,$00,$00,$00,$41,$73,$73,$65,$6D,$62,$6C,$65,$00,$00	; table $01AC30
+	dc.b $42,$72,$69,$6E,$67,$00,$00,$00,$00,$00,$50,$65,$72,$66,$65,$63	; table $01AC40
+	dc.b $74,$00,$00,$00,$49,$64,$65,$61,$6C,$00,$00,$00,$00,$00,$50,$6C	; table $01AC50
+	dc.b $61,$74,$6F,$00,$00,$00,$00,$00,$45,$76,$6F,$63,$61,$74,$69,$6F	; table $01AC60
+	dc.b $6E,$00,$43,$61,$6C,$6C,$69,$6E,$67,$00,$00,$00,$55,$6E,$64,$65	; table $01AC70
+	dc.b $61,$64,$00,$00,$00,$00,$53,$6B,$65,$6C,$65,$74,$6F,$6E,$00,$00	; table $01AC80
+	dc.b $5A,$6F,$6D,$62,$69,$65,$00,$00,$00,$00,$47,$68,$6F,$75,$6C,$00	; table $01AC90
+	dc.b $00,$00,$00,$00,$47,$68,$6F,$73,$74,$00,$00,$00,$00,$00,$57,$72	; table $01ACA0
+	dc.b $61,$69,$74,$68,$00,$00,$00,$00,$47,$68,$61,$73,$74,$00,$00,$00	; table $01ACB0
+	dc.b $00,$00,$53,$68,$61,$64,$65,$00,$00,$00,$00,$00,$4C,$69,$63,$68	; table $01ACC0
+	dc.b $00,$00,$00,$00,$00,$00,$49,$6E,$69,$74,$69,$61,$74,$65,$00,$00	; table $01ACD0
+	dc.b $42,$72,$6F,$74,$68,$65,$72,$00,$00,$00,$50,$61,$73,$74,$6F,$72	; table $01ACE0
+	dc.b $00,$00,$00,$00,$50,$72,$65,$61,$63,$68,$65,$72,$00,$00,$41,$62	; table $01ACF0
+	dc.b $62,$6F,$74,$00,$00,$00,$00,$00,$42,$69,$73,$68,$6F,$70,$00,$00	; table $01AD00
+	dc.b $00,$00,$43,$61,$72,$64,$69,$6E,$61,$6C,$00,$00,$47,$6F,$64,$6D	; table $01AD10
+	dc.b $69,$6E,$64,$00,$00,$00,$47,$6F,$64,$6D,$69,$6E,$64,$00,$00,$00	; table $01AD20
+	dc.b $42,$65,$67,$67,$61,$72,$00,$00,$00,$00,$43,$69,$74,$69,$7A,$65	; table $01AD30
+	dc.b $6E,$00,$00,$00,$53,$68,$6F,$70,$6B,$65,$65,$70,$00,$00,$50,$69	; table $01AD40
+	dc.b $6C,$67,$72,$69,$6D,$00,$00,$00,$54,$68,$69,$65,$66,$00,$00,$00	; table $01AD50
+	dc.b $00,$00,$57,$61,$72,$72,$69,$6F,$72,$00,$00,$00,$47,$75,$61,$72	; table $01AD60
+	dc.b $64,$00,$00,$00,$00,$00,$4B,$69,$6E,$67,$00,$00,$00,$00,$00,$00	; table $01AD70
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01AD80
+	; incbin finish phase 2 (#307): str-fixed10-table
+str_npc_class_name:
+	dc.b $42,$65,$67,$67,$61,$72,$00,$00,$00,$00,$43,$69,$74,$69,$7A,$65	; table $01AD8A
+	dc.b $6E,$00,$00,$00,$42,$61,$72,$6D,$61,$69,$64,$00,$00,$00,$50,$69	; table $01AD9A
+	dc.b $6C,$67,$72,$69,$6D,$00,$00,$00,$54,$68,$69,$65,$66,$00,$00,$00	; table $01ADAA
+	dc.b $00,$00,$41,$6D,$61,$7A,$6F,$6E,$00,$00,$00,$00,$47,$75,$61,$72	; table $01ADBA
+	dc.b $64,$00,$00,$00,$00,$00,$51,$75,$65,$65,$6E,$00,$00,$00,$00,$00	; table $01ADCA
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00	; table $01ADDA
+	; incbin finish phase 2 (#307): zero-fill
+region_01ade2:
+	dc.b $00,$00	; table $01ADE2
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01ade4:
 L01ADE4:
-	; data $01ADE4-$01ADE4
-	incbin "rop-original.gen",$01ADE4,$1
+	dc.b $00	; table $01ADE4
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01ade5:
 L01ADE5:
-	; data $01ADE5-$01AE37
-	incbin "rop-original.gen",$01ADE5,$53
+	dc.b $00,$01,$01,$FF,$01,$00,$02,$02,$02,$FE,$02,$00,$00,$01,$FF,$FF	; table $01ADE5
+	dc.b $FF,$FF,$00,$01,$01,$FF,$01,$00,$00,$01,$01,$FF,$01,$00,$01,$01	; table $01ADF5
+	dc.b $02,$FF,$02,$07,$00,$08,$04,$08,$FC,$04,$00,$02,$FB,$02,$05,$05	; table $01AE05
+	dc.b $00,$06,$04,$06,$FC,$03,$00,$02,$FB,$02,$05,$05,$00,$05,$03,$05	; table $01AE15
+	dc.b $FD,$03,$00,$02,$FC,$02,$04,$00,$00,$01,$01,$FF,$01,$00,$01,$01	; table $01AE25
+	dc.b $02,$FF,$02	; table $01AE35
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01ae38:
 L01AE38:
-	; data $01AE38-$01AE97
-	incbin "rop-original.gen",$01AE38,$60
+	dc.b $00,$01,$02,$03,$00,$01,$03,$02,$00,$02,$01,$03,$00,$02,$03,$01	; table $01AE38
+	dc.b $00,$03,$01,$02,$00,$03,$02,$01,$01,$00,$02,$03,$01,$00,$03,$02	; table $01AE48
+	dc.b $01,$02,$00,$03,$01,$02,$03,$00,$01,$03,$00,$02,$01,$03,$02,$00	; table $01AE58
+	dc.b $02,$01,$00,$03,$02,$01,$03,$00,$02,$00,$01,$03,$02,$00,$03,$01	; table $01AE68
+	dc.b $02,$03,$01,$00,$02,$03,$00,$01,$03,$01,$02,$00,$03,$01,$00,$02	; table $01AE78
+	dc.b $03,$02,$01,$00,$03,$02,$00,$01,$03,$00,$01,$02,$03,$00,$02,$01	; table $01AE88
+	; incbin finish phase 2 (#307): word-lookup-table
+tbl_word_lut_01ae98:
 L01AE98:
-	; data $01AE98-$01B297
-	incbin "rop-original.gen",$01AE98,$400
+	dc.b $00,$00,$00,$00,$0C,$0C,$08,$08,$04,$04,$0C,$0C,$14,$14,$10,$10	; table $01AE98
+	dc.b $15,$15,$11,$11,$17,$17,$13,$13,$16,$16,$12,$12,$20,$20,$23,$23	; table $01AEA8
+	dc.b $24,$24,$25,$25,$2C,$28,$2C,$28,$2E,$29,$2E,$29,$31,$32,$31,$32	; table $01AEB8
+	dc.b $30,$30,$30,$30,$33,$33,$33,$33,$34,$34,$34,$34,$3B,$3B,$3B,$3B	; table $01AEC8
+	dc.b $38,$38,$38,$38,$3A,$39,$3A,$39,$40,$40,$4F,$4F,$4F,$4F,$4C,$4C	; table $01AED8
+	dc.b $4C,$4C,$4D,$4E,$4D,$4E,$45,$4A,$45,$4A,$44,$48,$44,$48,$50,$50	; table $01AEE8
+	dc.b $54,$58,$54,$58,$5D,$5D,$5D,$5D,$5C,$5F,$5C,$5F,$5E,$5E,$5E,$5E	; table $01AEF8
+	dc.b $58,$58,$58,$58,$54,$54,$54,$54,$54,$54,$54,$54,$58,$58,$58,$58	; table $01AF08
+	dc.b $3C,$3C,$3F,$3F,$3C,$3C,$3F,$3F,$64,$60,$64,$60,$60,$64,$60,$64	; table $01AF18
+	dc.b $50,$50,$60,$64,$60,$64,$68,$68,$24,$24,$24,$24,$70,$6C,$75,$75	; table $01AF28
+	dc.b $50,$50,$50,$50,$C8,$C8,$C8,$C8,$80,$80,$83,$83,$84,$84,$84,$84	; table $01AF38
+	dc.b $7C,$7C,$81,$81,$03,$03,$88,$88,$18,$18,$18,$18,$18,$18,$8C,$8C	; table $01AF48
+	dc.b $90,$90,$9C,$9C,$9C,$9C,$9F,$9F,$9F,$9F,$9D,$9E,$9D,$9E,$98,$94	; table $01AF58
+	dc.b $98,$94,$9A,$95,$9A,$95,$91,$91,$BC,$BC,$BD,$BD,$A8,$A8,$A4,$A4	; table $01AF68
+	dc.b $A0,$A0,$A8,$A8,$B0,$B0,$AC,$AC,$B1,$B1,$AD,$AD,$B2,$B2,$AE,$AE	; table $01AF78
+	dc.b $B3,$B3,$AF,$AF,$E8,$E8,$78,$78,$79,$79,$7A,$7A,$C0,$C0,$C4,$C4	; table $01AF88
+	dc.b $74,$77,$76,$76,$70,$70,$6C,$6C,$6C,$6C,$70,$70,$70,$70,$6C,$6C	; table $01AF98
+	dc.b $6C,$64,$6C,$64,$70,$6C,$24,$24,$C8,$C8,$CC,$D0,$C4,$C4,$C0,$C0	; table $01AFA8
+	dc.b $C8,$C8,$C8,$C8,$D0,$CC,$D4,$D8,$C8,$C8,$E0,$DC,$D8,$D4,$C0,$C0	; table $01AFB8
+	dc.b $E0,$DC,$DC,$E0,$C4,$C4,$20,$20,$68,$68,$D4,$D8,$E4,$E4,$E4,$E4	; table $01AFC8
+	dc.b $C8,$C8,$C8,$C8,$D8,$D4,$D8,$D4,$D8,$D4,$D8,$D4,$D8,$D4,$D8,$D4	; table $01AFD8
+	dc.b $D4,$D8,$D4,$D8,$1C,$1C,$1C,$1C,$78,$78,$20,$20,$B8,$B4,$B8,$B4	; table $01AFE8
+	dc.b $F5,$F4,$F5,$F4,$80,$80,$20,$20,$21,$21,$7F,$7F,$88,$88,$88,$88	; table $01AFF8
+	dc.b $18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18,$18	; table $01B008
+	dc.b $34,$34,$34,$34,$C0,$C4,$FA,$F9,$F8,$F8,$FB,$FB,$68,$68,$93,$93	; table $01B018
+	dc.b $78,$78,$18,$18,$18,$18,$D8,$D4,$D0,$CC,$80,$80,$20,$20,$D8,$D4	; table $01B028
+	dc.b $00,$00,$00,$00,$00,$00,$78,$78,$00,$00,$78,$78,$78,$78,$00,$00	; table $01B038
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B048
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B058
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B068
+	dc.b $24,$24,$24,$24,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B078
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$18,$18,$00,$00,$00,$00	; table $01B088
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B098
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B0A8
+	dc.b $50,$50,$50,$50,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B0B8
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$18,$18,$00,$00,$00,$00,$68,$68	; table $01B0C8
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B0D8
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B0E8
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B0F8
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B108
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B118
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B128
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B138
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B148
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B158
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B168
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B178
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B188
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B198
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B1A8
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B1B8
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B1C8
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B1D8
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B1E8
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B1F8
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B208
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B218
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B228
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$B8,$B4,$B8,$B4,$B8,$B4	; table $01B238
+	dc.b $B8,$B4,$B8,$B4,$B8,$B4,$B8,$B4,$B8,$B4,$00,$00,$00,$00,$00,$00	; table $01B248
+	dc.b $D4,$D8,$D4,$D8,$D4,$D8,$CC,$D0,$D8,$D4,$64,$60,$EC,$EC,$F0,$F0	; table $01B258
+	dc.b $C0,$C4,$60,$64,$D0,$CC,$D0,$CC,$78,$78,$78,$78,$00,$00,$00,$00	; table $01B268
+	dc.b $D8,$D8,$D8,$D8,$D8,$D8,$D8,$D8,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B278
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B288
 L01B298:
 	; data $01B298-$01B298
 	dcb.b $1,$FF	; $01B298
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01b299:
 L01B299:
-	; data $01B299-$01B2DF
-	incbin "rop-original.gen",$01B299,$47
+	dc.b $FF,$FF,$FF,$02,$11,$03,$0E,$04,$0A,$05,$06,$07,$04,$08,$0D,$06	; table $01B299
+	dc.b $05,$00,$FF,$09,$02,$FF,$03,$FF,$FF,$FF,$FF,$0A,$0E,$0B,$0D,$06	; table $01B2A9
+	dc.b $05,$0F,$02,$FF,$FF,$FF,$13,$12,$0B,$FF,$0D,$FF,$08,$FF,$FF,$12	; table $01B2B9
+	dc.b $07,$FF,$09,$11,$10,$0D,$08,$0E,$03,$13,$14,$10,$14,$14,$04,$FF	; table $01B2C9
+	dc.b $02,$FF,$FF,$FF,$02,$FF,$FF	; table $01B2D9
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01b2e0:
 L01B2E0:
-	; data $01B2E0-$01B2E1
-	incbin "rop-original.gen",$01B2E0,$2
+	dc.b $00,$01	; table $01B2E0
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01b2e2:
 L01B2E2:
-	; data $01B2E2-$01B31F
-	incbin "rop-original.gen",$01B2E2,$3E
+	dc.b $00,$6A,$00,$6C,$00,$19,$00,$4A,$00,$45,$00,$6D,$00,$99,$00,$8B	; table $01B2E2
+	dc.b $00,$D1,$00,$EC,$00,$3F,$01,$10,$00,$7F,$01,$58,$00,$A0,$00,$00	; table $01B2F2
+	dc.b $00,$01,$00,$01,$00,$00,$00,$01,$00,$01,$00,$00,$FF,$FF,$FF,$FF	; table $01B302
+	dc.b $00,$00,$FF,$FF,$FF,$FF,$FF,$FF,$00,$01,$00,$01,$FF,$FF	; table $01B312
+	; incbin finish phase 2 (#307): intro-data
+tbl_intro_data_01b320:
 L01B320:
-	; data $01B320-$01B445
-	incbin "rop-original.gen",$01B320,$126
+	dc.b $20,$20,$20,$20,$4C,$49,$43,$45,$4E,$53,$45,$44,$20,$42,$59,$20	; table $01B320
+	dc.b $53,$45,$47,$41,$20,$45,$4E,$54,$45,$52,$50,$52,$49,$53,$45,$53	; table $01B330
+	dc.b $20,$4C,$54,$44,$2E,$20,$20,$20,$00,$00,$20,$20,$20,$20,$20,$20	; table $01B340
+	dc.b $41,$20,$4E,$41,$55,$47,$48,$54,$59,$20,$44,$4F,$47,$20,$49,$4E	; table $01B350
+	dc.b $43,$2E,$20,$50,$52,$4F,$44,$55,$43,$54,$49,$4F,$4E,$20,$20,$20	; table $01B360
+	dc.b $20,$20,$00,$00,$20,$20,$44,$45,$53,$49,$47,$4E,$2D,$20,$41,$2E	; table $01B370
+	dc.b $20,$47,$41,$56,$49,$4E,$2C,$20,$4A,$2E,$20,$52,$55,$42,$49,$4E	; table $01B380
+	dc.b $2C,$20,$56,$2E,$20,$50,$41,$4E,$44,$45,$20,$20,$00,$00,$20,$20	; table $01B390
+	dc.b $50,$52,$4F,$47,$52,$41,$4D,$4D,$49,$4E,$47,$2D,$20,$41,$4E,$44	; table $01B3A0
+	dc.b $59,$20,$47,$41,$56,$49,$4E,$2C,$20,$56,$49,$4A,$41,$59,$20,$50	; table $01B3B0
+	dc.b $41,$4E,$44,$45,$20,$20,$00,$00,$20,$20,$20,$20,$20,$20,$20,$20	; table $01B3C0
+	dc.b $53,$45,$47,$41,$20,$56,$45,$52,$53,$49,$4F,$4E,$2D,$20,$41,$4E	; table $01B3D0
+	dc.b $44,$59,$20,$47,$41,$56,$49,$4E,$20,$20,$20,$20,$20,$20,$20,$20	; table $01B3E0
+	dc.b $00,$00,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$41,$52	; table $01B3F0
+	dc.b $54,$2D,$20,$4A,$41,$53,$4F,$4E,$20,$52,$55,$42,$49,$4E,$20,$20	; table $01B400
+	dc.b $20,$20,$20,$20,$20,$20,$20,$20,$20,$20,$00,$00,$20,$20,$20,$20	; table $01B410
+	dc.b $4D,$55,$53,$49,$43,$20,$41,$4E,$44,$20,$53,$4F,$55,$4E,$44,$2D	; table $01B420
+	dc.b $20,$41,$4C,$45,$58,$41,$4E,$44,$45,$52,$20,$48,$49,$4E,$44,$53	; table $01B430
+	dc.b $20,$20,$20,$20,$00,$00	; table $01B440
+	; incbin finish phase 2 (#307): menu-format-data
+tbl_menu_format_data_01b446:
 L01B446:
-	; data $01B446-$01B463
-	incbin "rop-original.gen",$01B446,$1E
+	dc.b $40,$00,$01,$47,$01,$35,$40,$02,$01,$41,$01,$46,$58,$00,$01,$20	; table $01B446
+	dc.b $01,$49,$58,$02,$01,$25,$01,$37,$40,$00,$00,$01,$01,$16	; table $01B456
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01b464:
 L01B464:
-	; data $01B464-$01B46D
-	incbin "rop-original.gen",$01B464,$A
+	dc.b $01,$02,$03,$04,$02,$01,$00,$00,$00,$00	; table $01B464
+	; incbin finish phase 2 (#307): text-glyph-width
+tbl_text_glyph_width_01b46e:
 L01B46E:
-	; data $01B46E-$01B4D1
-	incbin "rop-original.gen",$01B46E,$64
+	dc.b $01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01	; table $01B46E
+	dc.b $02,$01,$02,$02,$02,$02,$02,$02,$02,$02,$01,$01,$01,$01,$01,$01	; table $01B47E
+	dc.b $01,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02	; table $01B48E
+	dc.b $02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$02,$01,$02	; table $01B49E
+	dc.b $02,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$02,$01,$01	; table $01B4AE
+	dc.b $01,$01,$01,$01,$01,$01,$01,$02,$01,$01,$01,$02,$01,$01,$01,$01	; table $01B4BE
+	dc.b $01,$01,$01,$01	; table $01B4CE
+	; incbin finish phase 2 (#307): vdp-scaled-table
+tbl_vdp_scaled_table_01b4d2:
 L01B4D2:
-	; data $01B4D2-$01B4ED
-	incbin "rop-original.gen",$01B4D2,$1C
+	dc.b $28,$23,$40,$25,$4B,$3E,$3C,$3A,$26,$2D,$32,$37,$55,$33,$29,$2F	; table $01B4D2
+	dc.b $3F,$2B,$28,$43,$39,$2F,$53,$35,$3A,$25,$3C,$39	; table $01B4E2
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_01b4ee:
 L01B4EE:
-	; data $01B4EE-$01B4EE
-	incbin "rop-original.gen",$01B4EE,$1
+	dc.b $07	; table $01B4EE
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_01b4ef:
 L01B4EF:
-	; data $01B4EF-$01B4EF
-	incbin "rop-original.gen",$01B4EF,$1
+	dc.b $03	; table $01B4EF
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_01b4f0:
 L01B4F0:
-	; data $01B4F0-$01B4F0
-	incbin "rop-original.gen",$01B4F0,$1
+	dc.b $04	; table $01B4F0
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01b4f1:
 L01B4F1:
-	; data $01B4F1-$01B50D
-	incbin "rop-original.gen",$01B4F1,$1D
+	dc.b $01,$1C,$06,$01,$06,$13,$1D,$09,$09,$0F,$16,$13,$0B,$06,$12,$16	; table $01B4F1
+	dc.b $1C,$01,$17,$0C,$18,$0B,$0C,$09,$1A,$0E,$11,$19,$09	; table $01B501
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01b50e:
 L01B50E:
-	; data $01B50E-$01B51F
-	incbin "rop-original.gen",$01B50E,$12
+	dc.b $00,$7A,$00,$48,$00,$24,$00,$D0,$00,$10,$01,$10,$00,$1C,$01,$10	; table $01B50E
+	dc.b $01,$10	; table $01B51E
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01b520:
 L01B520:
-	; data $01B520-$01B531
-	incbin "rop-original.gen",$01B520,$12
+	dc.b $00,$00,$00,$00,$01,$10,$00,$10,$00,$00,$00,$24,$01,$EF,$01,$10	; table $01B520
+	dc.b $01,$10	; table $01B530
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01b532:
 L01B532:
-	; data $01B532-$01B543
-	incbin "rop-original.gen",$01B532,$12
+	dc.b $00,$00,$00,$10,$00,$00,$00,$10,$00,$00,$00,$D0,$00,$00,$00,$00	; table $01B532
+	dc.b $00,$00	; table $01B542
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01b544:
 L01B544:
-	; data $01B544-$01B555
-	incbin "rop-original.gen",$01B544,$12
+	dc.b $00,$06,$00,$0F,$00,$15,$00,$06,$00,$11,$00,$13,$00,$1E,$00,$06	; table $01B544
+	dc.b $00,$02	; table $01B554
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01b556:
 L01B556:
-	; data $01B556-$01B55F
-	incbin "rop-original.gen",$01B556,$A
+	dc.b $15,$15,$15,$02,$29,$03,$03,$27,$27,$00	; table $01B556
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01b560:
 L01B560:
-	; data $01B560-$01B571
-	incbin "rop-original.gen",$01B560,$12
+	dc.b $00,$00,$00,$10,$00,$10,$00,$00,$01,$EF,$00,$00,$01,$10,$00,$00	; table $01B560
+	dc.b $01,$10	; table $01B570
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01b572:
 L01B572:
-	; data $01B572-$01B583
-	incbin "rop-original.gen",$01B572,$12
+	dc.b $00,$02,$00,$06,$00,$1E,$00,$29,$00,$03,$00,$06,$00,$04,$00,$1E	; table $01B572
+	dc.b $00,$06	; table $01B582
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01b584:
 L01B584:
-	; data $01B584-$01B595
-	incbin "rop-original.gen",$01B584,$12
+	dc.b $00,$0F,$00,$13,$00,$11,$00,$2B,$00,$11,$00,$2B,$00,$00,$00,$13	; table $01B584
+	dc.b $00,$11	; table $01B594
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01b596:
 L01B596:
-	; data $01B596-$01B5B9
-	incbin "rop-original.gen",$01B596,$24
+	dc.b $00,$00,$00,$0F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$11,$00,$13	; table $01B596
+	dc.b $00,$11,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $01B5A6
+	dc.b $00,$00,$00,$00	; table $01B5B6
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01b5ba:
 L01B5BA:
-	; data $01B5BA-$01B5CB
-	incbin "rop-original.gen",$01B5BA,$12
+	dc.b $01,$20,$01,$20,$01,$30,$01,$30,$01,$C0,$01,$C0,$01,$A0,$01,$C0	; table $01B5BA
+	dc.b $01,$20	; table $01B5CA
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01b5cc:
 L01B5CC:
-	; data $01B5CC-$01B5D5
-	incbin "rop-original.gen",$01B5CC,$A
+	dc.b $63,$00,$32,$00,$00,$00,$00,$00,$00,$00	; table $01B5CC
 	; code $01B5D6-$01B917
 new_game_init:
 	link.w a6,#$fff4	; $01B5D6
@@ -20859,9 +22379,10 @@ L01BE3C:
 	jsr map_animated_tile.l	; $01BE7A
 	lea.l $a(a7),a7	; $01BE80
 	bra.b L01BEA0	; $01BE84
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01be86:
 L01BE86:
-	; data $01BE86-$01BE8D
-	incbin "rop-original.gen",$01BE86,$8
+	dc.b $FE,$BC,$FF,$08,$FF,$54,$FF,$9E	; table $01BE86
 	; code $01BE8E-$01C0A7
 L01BE8E:
 	cmp.l #$4,d0	; $01BE8E
@@ -21034,9 +22555,10 @@ L01C05E:
 	jsr map_animated_tile.l	; $01C09C
 	lea.l $a(a7),a7	; $01C0A2
 	bra.b L01C0C2	; $01C0A6
+	; incbin finish phase 2 (#307): map-chunk-data
+tbl_map_chunk_data_01c0a8:
 L01C0A8:
-	; data $01C0A8-$01C0AF
-	incbin "rop-original.gen",$01C0A8,$8
+	dc.b $FE,$16,$FE,$62,$FF,$54,$FF,$9E	; table $01C0A8
 	; code $01C0B0-$01C0EB
 L01C0B0:
 	cmp.l #$4,d0	; $01C0B0
@@ -21630,9 +23152,10 @@ L01C752:
 	tst.w d4	; $01C7B4
 	bgt.b L01C750	; $01C7B6
 	bra.b L01C7D4	; $01C7B8
+	; incbin finish phase 2 (#307): npc-spawn-data
+tbl_npc_spawn_data_01c7ba:
 L01C7BA:
-	; data $01C7BA-$01C7C1
-	incbin "rop-original.gen",$01C7BA,$8
+	dc.b $FB,$56,$FD,$AC,$FC,$80,$FE,$CC	; table $01C7BA
 	; code $01C7C2-$01C801
 L01C7C2:
 	cmp.l #$4,d0	; $01C7C2
@@ -22832,9 +24355,14 @@ L01D734:
 L01D736:
 	move.w #$1,-$a(a6)	; $01D736
 	bra.b L01D796	; $01D73C
+	; incbin finish phase 2 (#307): word-offset-table
+region_01d73e:
 L01D73E:
-	; data $01D73E-$01D783
-	incbin "rop-original.gen",$01D73E,$46
+	dc.b $F7,$EE,$F8,$28,$F8,$50,$F8,$82,$F8,$BE,$F8,$D6,$F9,$04,$F9,$32	; table $01D73E
+	dc.b $F9,$60,$F9,$80,$F9,$D6,$FA,$48,$FA,$BA,$FA,$D2,$FA,$EA,$FB,$02	; table $01D74E
+	dc.b $FB,$1A,$FB,$28,$FB,$8A,$FB,$C8,$FC,$16,$FC,$46,$FC,$82,$FC,$BE	; table $01D75E
+	dc.b $FC,$FA,$FD,$36,$FD,$9A,$FD,$FE,$FE,$62,$FE,$C6,$FE,$CE,$FE,$FA	; table $01D76E
+	dc.b $FF,$2C,$FF,$5E,$FF,$8E	; table $01D77E
 	; code $01D784-$01D9BB
 L01D784:
 	cmp.l #$23,d0	; $01D784
@@ -23477,9 +25005,10 @@ L01E076:
 	movea.l $a(a6),a0	; $01E07C
 	clr.w $2(a0)	; $01E080
 	bra.b L01E0A0	; $01E084
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_01e086:
 L01E086:
-	; data $01E086-$01E08D
-	incbin "rop-original.gen",$01E086,$8
+	dc.b $FF,$90,$FF,$A2,$FF,$B4,$FF,$C6	; table $01E086
 	; code $01E08E-$01E0A3
 L01E08E:
 	cmp.l #$4,d0	; $01E08E
@@ -23513,9 +25042,10 @@ L01E0BE:
 L01E0C2:
 	moveq #$4,d0	; $01E0C2
 	bra.b L01E0B2	; $01E0C4
+	; incbin finish phase 2 (#307): world-dir-table
+tbl_world_dir_table_01e0c6:
 L01E0C6:
-	; data $01E0C6-$01E0CF
-	incbin "rop-original.gen",$01E0C6,$A
+	dc.b $FF,$D0,$FF,$DA,$FF,$D6,$FF,$DE,$FF,$E2	; table $01E0C6
 	; code $01E0D0-$01E0E3
 L01E0D0:
 	cmp.l #$5,d0	; $01E0D0
@@ -23545,9 +25075,10 @@ L01E0FA:
 L01E0FE:
 	moveq #$0,d0	; $01E0FE
 	bra.b L01E0F2	; $01E100
+	; incbin finish phase 2 (#307): world-dir-table
+tbl_world_dir_table_01e102:
 L01E102:
-	; data $01E102-$01E109
-	incbin "rop-original.gen",$01E102,$8
+	dc.b $FF,$D6,$FF,$E0,$FF,$DC,$FF,$E4	; table $01E102
 	; code $01E10A-$01E11D
 L01E10A:
 	cmp.l #$4,d0	; $01E10A
@@ -23577,9 +25108,10 @@ L01E134:
 L01E138:
 	moveq #$2,d0	; $01E138
 	bra.b L01E12C	; $01E13A
+	; incbin finish phase 2 (#307): world-dir-table
+tbl_world_dir_table_01e13c:
 L01E13C:
-	; data $01E13C-$01E143
-	incbin "rop-original.gen",$01E13C,$8
+	dc.b $FF,$D6,$FF,$E0,$FF,$DC,$FF,$E4	; table $01E13C
 	; code $01E144-$01E157
 L01E144:
 	cmp.l #$4,d0	; $01E144
@@ -24775,42 +26307,54 @@ L01EEB4:
 	movem.l (a7)+,d4-d7/a3-a4	; $01EEBA
 	unlk a6	; $01EEBE
 	rts	; $01EEC0
+	; incbin finish phase 2 (#307): word-record-table
+tbl_word_record_table_01eec2:
 L01EEC2:
-	; data $01EEC2-$01EEC3
-	incbin "rop-original.gen",$01EEC2,$2
+	dc.b $5B,$00	; table $01EEC2
+	; incbin finish phase 2 (#307): word-record-table
+tbl_word_record_table_01eec4:
 L01EEC4:
-	; data $01EEC4-$01EEC5
-	incbin "rop-original.gen",$01EEC4,$2
+	dc.b $5D,$00	; table $01EEC4
+	; incbin finish phase 2 (#307): word-record-table
+tbl_word_record_table_01eec6:
 L01EEC6:
-	; data $01EEC6-$01EEC7
-	incbin "rop-original.gen",$01EEC6,$2
+	dc.b $5B,$00	; table $01EEC6
+	; incbin finish phase 2 (#307): word-record-table
+tbl_word_record_table_01eec8:
 L01EEC8:
-	; data $01EEC8-$01EEC9
-	incbin "rop-original.gen",$01EEC8,$2
+	dc.b $5D,$00	; table $01EEC8
+	; incbin finish phase 2 (#307): word-record-table
+tbl_word_record_table_01eeca:
 L01EECA:
-	; data $01EECA-$01EECD
-	incbin "rop-original.gen",$01EECA,$4
+	dc.b $23,$6F,$66,$00	; table $01EECA
+	; incbin finish phase 2 (#307): word-record-table
+tbl_word_record_table_01eece:
 L01EECE:
-	; data $01EECE-$01EECF
-	incbin "rop-original.gen",$01EECE,$2
+	dc.b $5B,$00	; table $01EECE
+	; incbin finish phase 2 (#307): word-record-table
+tbl_word_record_table_01eed0:
 L01EED0:
-	; data $01EED0-$01EED1
-	incbin "rop-original.gen",$01EED0,$2
+	dc.b $2B,$00	; table $01EED0
+	; incbin finish phase 2 (#307): word-record-table
+tbl_word_record_table_01eed2:
 L01EED2:
-	; data $01EED2-$01EED3
-	incbin "rop-original.gen",$01EED2,$2
+	dc.b $5D,$00	; table $01EED2
+	; incbin finish phase 2 (#307): word-record-table
+tbl_word_record_table_01eed4:
 L01EED4:
-	; data $01EED4-$01EEDA
-	incbin "rop-original.gen",$01EED4,$7
+	dc.b $43,$68,$6F,$6F,$73,$65,$00	; table $01EED4
+	; incbin finish phase 2 (#307): word-record-table
+tbl_word_record_table_01eedb:
 L01EEDB:
-	; data $01EEDB-$01EEE0
-	incbin "rop-original.gen",$01EEDB,$6
+	dc.b $70,$61,$72,$74,$79,$00	; table $01EEDB
+	; incbin finish phase 2 (#307): word-record-table
+tbl_word_record_table_01eee1:
 L01EEE1:
-	; data $01EEE1-$01EEE7
-	incbin "rop-original.gen",$01EEE1,$7
+	dc.b $6D,$65,$6D,$62,$65,$72,$00	; table $01EEE1
+	; incbin finish phase 2 (#307): word-record-table
+tbl_word_record_table_01eee8:
 L01EEE8:
-	; data $01EEE8-$01EEED
-	incbin "rop-original.gen",$01EEE8,$6
+	dc.b $62,$65,$6C,$6F,$77,$00	; table $01EEE8
 	; code $01EEEE-$01F295
 cmd10_handler:
 	link.w a6,#$fff6	; $01EEEE
@@ -25634,9 +27178,11 @@ L01FAB0:
 	adda.l -$4(a6),a0	; $01FACE
 	move.b $c(a0),ram_sys_verb_bb6f.l	; $01FAD2
 	bra.b L01FB00	; $01FADA
+	; incbin finish phase 2 (#307): verb-table
+tbl_verb_table_01fadc:
 L01FADC:
-	; data $01FADC-$01FAED
-	incbin "rop-original.gen",$01FADC,$12
+	dc.b $00,$02,$FF,$2E,$FF,$50,$FF,$72,$FF,$92,$00,$02,$00,$02,$00,$02	; table $01FADC
+	dc.b $FF,$B2	; table $01FAEC
 	; code $01FAEE-$0207D7
 L01FAEE:
 	cmp.l #$9,d0	; $01FAEE
@@ -26875,9 +28421,10 @@ L020C2A:
 L020C32:
 	move.w #$17,-$2(a6)	; $020C32
 	bra.b L020C56	; $020C38
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_020c3a:
 L020C3A:
-	; data $020C3A-$020C43
-	incbin "rop-original.gen",$020C3A,$A
+	dc.b $FF,$B6,$FF,$BE,$FF,$C6,$FF,$CE,$FF,$D6	; table $020C3A
 	; code $020C44-$020C5D
 L020C44:
 	cmp.l #$5,d0	; $020C44
@@ -27622,9 +29169,10 @@ L021532:
 L02153E:
 	moveq #$0,d0	; $02153E
 	bra.b L0214FC	; $021540
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_021542:
 L021542:
-	; data $021542-$021549
-	incbin "rop-original.gen",$021542,$8
+	dc.b $FF,$9A,$FF,$AA,$FF,$C0,$FF,$D8	; table $021542
 	; code $02154A-$02155D
 L02154A:
 	cmp.l #$4,d0	; $02154A
@@ -28064,9 +29612,10 @@ L021B22:
 L021B46:
 	clr.w -$6(a6)	; $021B46
 	bra.b L021B66	; $021B4A
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_021b4c:
 L021B4C:
-	; data $021B4C-$021B53
-	incbin "rop-original.gen",$021B4C,$8
+	dc.b $FF,$5E,$FF,$86,$FF,$A2,$FF,$BE	; table $021B4C
 	; code $021B54-$021FE5
 L021B54:
 	cmp.l #$4,d0	; $021B54
@@ -29562,9 +31111,11 @@ L022EEA:
 	addq.w #$4,a7	; $022F02
 L022F04:
 	bra.b L022F34	; $022F04
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_022f06:
 L022F06:
-	; data $022F06-$022F21
-	incbin "rop-original.gen",$022F06,$1C
+	dc.b $FB,$2C,$00,$02,$00,$02,$00,$02,$00,$02,$FC,$36,$FC,$36,$00,$02	; table $022F06
+	dc.b $00,$02,$FF,$98,$00,$02,$FB,$C8,$00,$02,$FE,$A4	; table $022F16
 	; code $022F22-$023075
 L022F22:
 	cmp.l #$e,d0	; $022F22
@@ -29663,9 +31214,10 @@ L023016:
 	clr.w ram_sys_field_010c.l	; $02306E
 L023074:
 	bra.b L023094	; $023074
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_023076:
 L023076:
-	; data $023076-$023081
-	incbin "rop-original.gen",$023076,$C
+	dc.b $00,$02,$FF,$46,$FF,$66,$FF,$56,$FF,$76,$FF,$84	; table $023076
 	; code $023082-$0231D7
 L023082:
 	cmp.l #$6,d0	; $023082
@@ -30356,9 +31908,11 @@ L0238C0:
 	blt.b L0238C0	; $023932
 	unlk a6	; $023934
 	rts	; $023936
+	; incbin finish phase 2 (#307): str-format-block
+str_format_stat_line:
 L023938:
-	; data $023938-$023957
-	incbin "rop-original.gen",$023938,$20
+	dc.b $53,$70,$3A,$25,$69,$20,$44,$69,$72,$3A,$25,$69,$20,$41,$63,$3A	; table $023938
+	dc.b $25,$69,$20,$53,$74,$3A,$25,$69,$20,$44,$72,$3A,$25,$69,$0A,$00	; table $023948
 	; code $023958-$023A8F
 map_grid_dump:
 	link.w a6,#$fffa	; $023958
@@ -30450,18 +32004,16 @@ L023A56:
 	blt.w L0239F8	; $023A88
 	unlk a6	; $023A8C
 	rts	; $023A8E
+	; incbin finish phase 2 (#307): str-format-block
+str_format_grid_dump:
 L023A90:
-	; data $023A90-$023A94
-	incbin "rop-original.gen",$023A90,$5
+	dc.b $25,$30,$32,$69,$00	; table $023A90
 L023A95:
-	; data $023A95-$023A96
-	incbin "rop-original.gen",$023A95,$2
+	dc.b $0A,$00	; table $023A95
 L023A97:
-	; data $023A97-$023A9B
-	incbin "rop-original.gen",$023A97,$5
+	dc.b $25,$30,$32,$69,$00	; table $023A97
 L023A9C:
-	; data $023A9C-$023A9D
-	incbin "rop-original.gen",$023A9C,$2
+	dc.b $0A,$00	; table $023A9C
 	; code $023A9E-$023ADF
 shop_merchant_init:
 	link.w a6,#$fffe	; $023A9E
@@ -31917,9 +33469,10 @@ L024EA6:
 L024EAE:
 	move.w #$24,-$32(a6)	; $024EAE
 	bra.b L024ED2	; $024EB4
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_024eb6:
 L024EB6:
-	; data $024EB6-$024EBD
-	incbin "rop-original.gen",$024EB6,$8
+	dc.b $FF,$B0,$FF,$D6,$FF,$C6,$FF,$CE	; table $024EB6
 	; code $024EBE-$02513D
 L024EBE:
 	subq.l #$2,d0	; $024EBE
@@ -32295,9 +33848,10 @@ L025388:
 	addq.w #$6,a7	; $02539A
 L02539C:
 	bra.b L0253BA	; $02539C
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_02539e:
 L02539E:
-	; data $02539E-$0253A7
-	incbin "rop-original.gen",$02539E,$A
+	dc.b $FE,$54,$FE,$B4,$FE,$70,$FE,$98,$FE,$DC	; table $02539E
 	; code $0253A8-$0253FD
 L0253A8:
 	cmp.l #$5,d0	; $0253A8
@@ -33026,9 +34580,10 @@ L025CFE:
 	move.w d4,d0	; $025CFE
 	add.w #$202,d0	; $025D00
 	bra.b L025CDC	; $025D04
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_025d06:
 L025D06:
-	; data $025D06-$025D0D
-	incbin "rop-original.gen",$025D06,$8
+	dc.b $FF,$B6,$FF,$CE,$FF,$D8,$FF,$E0	; table $025D06
 	; code $025D0E-$025D2D
 L025D0E:
 	cmp.l #$4,d0	; $025D0E
@@ -33072,9 +34627,10 @@ L025D5E:
 L025D62:
 	moveq #$3,d0	; $025D62
 	bra.b L025D52	; $025D64
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_025d66:
 L025D66:
-	; data $025D66-$025D6D
-	incbin "rop-original.gen",$025D66,$8
+	dc.b $FF,$C2,$FF,$DC,$FF,$E0,$FF,$E4	; table $025D66
 	; code $025D6E-$025D8D
 L025D6E:
 	cmp.l #$4,d0	; $025D6E
@@ -33112,9 +34668,10 @@ L025DB4:
 L025DB8:
 	moveq #$7,d0	; $025DB8
 	bra.b L025DAC	; $025DBA
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_025dbc:
 L025DBC:
-	; data $025DBC-$025DC3
-	incbin "rop-original.gen",$025DBC,$8
+	dc.b $FF,$CC,$FF,$DC,$FF,$E0,$FF,$E4	; table $025DBC
 	; code $025DC4-$025DE3
 L025DC4:
 	cmp.l #$4,d0	; $025DC4
@@ -34767,9 +36324,10 @@ L027460:
 	jsr strcpy.l	; $027468
 	addq.w #$8,a7	; $02746E
 	bra.b L02748C	; $027470
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_027472:
 L027472:
-	; data $027472-$027479
-	incbin "rop-original.gen",$027472,$8
+	dc.b $FF,$A0,$FF,$B2,$FF,$C4,$FF,$D6	; table $027472
 	; code $02747A-$027521
 L02747A:
 	cmp.l #$4,d0	; $02747A
@@ -34816,69 +36374,90 @@ L0274FC:
 	lea.l $10(a7),a7	; $02751A
 L02751E:
 	bra.w L026EB0	; $02751E
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_027522:
 L027522:
-	; data $027522-$027529
-	incbin "rop-original.gen",$027522,$8
+	dc.b $48,$65,$6C,$70,$20,$4F,$6E,$00	; table $027522
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_02752a:
 L02752A:
-	; data $02752A-$027532
-	incbin "rop-original.gen",$02752A,$9
+	dc.b $48,$65,$6C,$70,$20,$4F,$66,$66,$00	; table $02752A
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_027533:
 L027533:
-	; data $027533-$02753A
-	incbin "rop-original.gen",$027533,$8
+	dc.b $44,$69,$72,$65,$63,$74,$3A,$00	; table $027533
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_02753b:
 L02753B:
-	; data $02753B-$027540
-	incbin "rop-original.gen",$02753B,$6
+	dc.b $4C,$65,$66,$74,$79,$00	; table $02753B
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_027541:
 L027541:
-	; data $027541-$027547
-	incbin "rop-original.gen",$027541,$7
+	dc.b $52,$69,$67,$68,$74,$79,$00	; table $027541
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_027548:
 L027548:
-	; data $027548-$027550
-	incbin "rop-original.gen",$027548,$9
+	dc.b $44,$69,$61,$67,$73,$20,$4F,$6E,$00	; table $027548
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_027551:
 L027551:
-	; data $027551-$02755A
-	incbin "rop-original.gen",$027551,$A
+	dc.b $44,$69,$61,$67,$73,$20,$4F,$66,$66,$00	; table $027551
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_02755b:
 L02755B:
-	; data $02755B-$027562
-	incbin "rop-original.gen",$02755B,$8
+	dc.b $43,$6F,$6D,$62,$61,$74,$3A,$00	; table $02755B
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_027563:
 L027563:
-	; data $027563-$027569
-	incbin "rop-original.gen",$027563,$7
+	dc.b $4D,$61,$6E,$75,$61,$6C,$00	; table $027563
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_02756a:
 L02756A:
-	; data $02756A-$02756E
-	incbin "rop-original.gen",$02756A,$5
+	dc.b $41,$75,$74,$6F,$00	; table $02756A
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_02756f:
 L02756F:
-	; data $02756F-$027574
-	incbin "rop-original.gen",$02756F,$6
+	dc.b $46,$6F,$6F,$64,$3A,$00	; table $02756F
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_027575:
 L027575:
-	; data $027575-$02757B
-	incbin "rop-original.gen",$027575,$7
+	dc.b $57,$61,$74,$65,$72,$3A,$00	; table $027575
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_02757c:
 L02757C:
-	; data $02757C-$02757D
-	incbin "rop-original.gen",$02757C,$2
+	dc.b $25,$00	; table $02757C
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_02757e:
 L02757E:
-	; data $02757E-$027583
-	incbin "rop-original.gen",$02757E,$6
+	dc.b $4D,$6F,$6F,$64,$3A,$00	; table $02757E
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_027584:
 L027584:
-	; data $027584-$027588
-	incbin "rop-original.gen",$027584,$5
+	dc.b $57,$61,$72,$79,$00	; table $027584
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_027589:
 L027589:
-	; data $027589-$02758D
-	incbin "rop-original.gen",$027589,$5
+	dc.b $48,$6F,$6C,$64,$00	; table $027589
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_02758e:
 L02758E:
-	; data $02758E-$027594
-	incbin "rop-original.gen",$02758E,$7
+	dc.b $41,$64,$76,$6E,$63,$65,$00	; table $02758E
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_027595:
 L027595:
-	; data $027595-$02759B
-	incbin "rop-original.gen",$027595,$7
+	dc.b $42,$65,$72,$7A,$72,$6B,$00	; table $027595
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_02759c:
 L02759C:
-	; data $02759C-$0275A3
-	incbin "rop-original.gen",$02759C,$8
+	dc.b $43,$6F,$6D,$62,$61,$74,$3A,$00	; table $02759C
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_0275a4:
 L0275A4:
-	; data $0275A4-$0275AA
-	incbin "rop-original.gen",$0275A4,$7
+	dc.b $4D,$61,$6E,$75,$61,$6C,$00	; table $0275A4
+	; incbin finish phase 2 (#307): panel-arg-data
+tbl_panel_arg_data_0275ab:
 L0275AB:
-	; data $0275AB-$0275AF
-	incbin "rop-original.gen",$0275AB,$5
+	dc.b $41,$75,$74,$6F,$00	; table $0275AB
 	; code $0275B0-$028137
 text_event_message:
 	link.w a6,#$ff10	; $0275B0
@@ -35699,9 +37278,12 @@ L028126:
 	jsr strcpy.l	; $02812E
 	addq.w #$8,a7	; $028134
 	bra.b L028174	; $028136
+	; incbin finish phase 2 (#307): word-offset-table
+region_028138:
 L028138:
-	; data $028138-$02815B
-	incbin "rop-original.gen",$028138,$24
+	dc.b $FF,$30,$FF,$44,$FF,$58,$FF,$6C,$FF,$B4,$FF,$B4,$FF,$B4,$FF,$B4	; table $028138
+	dc.b $FF,$B4,$FF,$B4,$FF,$B4,$FF,$08,$FE,$9C,$FF,$B4,$FF,$B4,$FF,$80	; table $028148
+	dc.b $FE,$D2,$FF,$1C	; table $028158
 	; code $02815C-$028399
 L02815C:
 	sub.l #$5a,d0	; $02815C
@@ -35865,9 +37447,10 @@ L028362:
 	lea.l $10(a7),a7	; $028394
 L028398:
 	bra.b L0283BC	; $028398
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_02839a:
 L02839A:
-	; data $02839A-$0283A9
-	incbin "rop-original.gen",$02839A,$10
+	dc.b $FF,$A8,$FE,$8C,$FE,$B2,$FE,$B2,$FE,$B2,$FE,$B2,$FF,$84,$FF,$84	; table $02839A
 	; code $0283AA-$029333
 L0283AA:
 	cmp.l #$8,d0	; $0283AA
@@ -36983,9 +38566,12 @@ L029296:
 	bra.b L029368	; $029330
 L029332:
 	bra.b L029368	; $029332
+	; incbin finish phase 2 (#307): word-offset-table
+region_029334:
 L029334:
-	; data $029334-$029355
-	incbin "rop-original.gen",$029334,$22
+	dc.b $FF,$CC,$E4,$22,$E4,$46,$F2,$FA,$EB,$F0,$FB,$64,$E9,$00,$FD,$C2	; table $029334
+	dc.b $EB,$EC,$F2,$FE,$EB,$E2,$F7,$DC,$F8,$BE,$F9,$A0,$FA,$82,$F5,$C0	; table $029344
+	dc.b $E7,$A2	; table $029354
 	; code $029356-$02936F
 L029356:
 	cmp.l #$11,d0	; $029356
@@ -36997,300 +38583,222 @@ L029368:
 	movem.l (a7)+,d4-d7/a3-a4	; $029368
 	unlk a6	; $02936C
 	rts	; $02936E
+	; incbin finish phase 2 (#307): ascii
+region_029370:
 L029370:
-	; data $029370-$029373
-	incbin "rop-original.gen",$029370,$4
+	dc.b $7C,$7D,$7E,$00	; table $029370
 L029374:
-	; data $029374-$029377
-	incbin "rop-original.gen",$029374,$4
+	dc.b $7C,$7D,$7E,$00	; table $029374
 L029378:
-	; data $029378-$02937A
-	incbin "rop-original.gen",$029378,$3
+	dc.b $2C,$20,$00	; table $029378
 L02937B:
-	; data $02937B-$02937C
-	incbin "rop-original.gen",$02937B,$2
+	dc.b $20,$00	; table $02937B
 L02937D:
-	; data $02937D-$02938E
-	incbin "rop-original.gen",$02937D,$12
+	dc.b $20,$6F,$66,$20,$74,$68,$65,$20,$6F,$72,$64,$65,$72,$20,$6F,$66	; table $02937D
+	dc.b $20,$00	; table $02938D
 L02938F:
-	; data $02938F-$029394
-	incbin "rop-original.gen",$02938F,$6
+	dc.b $2C,$20,$69,$73,$20,$00	; table $02938F
 L029395:
-	; data $029395-$02939A
-	incbin "rop-original.gen",$029395,$6
+	dc.b $20,$61,$6E,$64,$20,$00	; table $029395
 L02939B:
-	; data $02939B-$02939C
-	incbin "rop-original.gen",$02939B,$2
+	dc.b $20,$00	; table $02939B
 L02939D:
-	; data $02939D-$02939F
-	incbin "rop-original.gen",$02939D,$3
+	dc.b $2E,$20,$00	; table $02939D
 L0293A0:
-	; data $0293A0-$0293AB
-	incbin "rop-original.gen",$0293A0,$C
+	dc.b $27,$73,$20,$6D,$6F,$6F,$64,$20,$69,$73,$20,$00	; table $0293A0
 L0293AC:
-	; data $0293AC-$0293AE
-	incbin "rop-original.gen",$0293AC,$3
+	dc.b $2E,$20,$00	; table $0293AC
 L0293AF:
-	; data $0293AF-$0293BB
-	incbin "rop-original.gen",$0293AF,$D
+	dc.b $20,$68,$61,$73,$20,$65,$61,$72,$6E,$65,$64,$20,$00	; table $0293AF
 L0293BC:
-	; data $0293BC-$0293CE
-	incbin "rop-original.gen",$0293BC,$13
+	dc.b $20,$65,$78,$70,$65,$72,$69,$65,$6E,$63,$65,$20,$70,$6F,$69,$6E	; table $0293BC
+	dc.b $74,$73,$00	; table $0293CC
 L0293CF:
-	; data $0293CF-$0293D0
-	incbin "rop-original.gen",$0293CF,$2
+	dc.b $2E,$00	; table $0293CF
 L0293D1:
-	; data $0293D1-$0293E2
-	incbin "rop-original.gen",$0293D1,$12
+	dc.b $43,$6F,$6E,$67,$72,$61,$74,$75,$6C,$61,$74,$69,$6F,$6E,$73,$2C	; table $0293D1
+	dc.b $20,$00	; table $0293E1
 L0293E3:
-	; data $0293E3-$0293EF
-	incbin "rop-original.gen",$0293E3,$D
+	dc.b $20,$68,$61,$73,$20,$65,$61,$72,$6E,$65,$64,$20,$00	; table $0293E3
 L0293F0:
-	; data $0293F0-$029423
-	incbin "rop-original.gen",$0293F0,$34
+	dc.b $20,$65,$78,$70,$65,$72,$69,$65,$6E,$63,$65,$20,$70,$6F,$69,$6E	; table $0293F0
+	dc.b $74,$73,$20,$74,$68,$65,$72,$65,$66,$6F,$72,$65,$20,$72,$65,$61	; table $029400
+	dc.b $63,$68,$69,$6E,$67,$20,$74,$68,$65,$20,$6F,$72,$64,$65,$72,$20	; table $029410
+	dc.b $6F,$66,$20,$00	; table $029420
 L029424:
-	; data $029424-$02943C
-	incbin "rop-original.gen",$029424,$19
+	dc.b $2E,$20,$4D,$61,$78,$69,$6D,$75,$6D,$20,$48,$65,$61,$6C,$74,$68	; table $029424
+	dc.b $20,$69,$73,$20,$6E,$6F,$77,$20,$00	; table $029434
 L02943D:
-	; data $02943D-$02945A
-	incbin "rop-original.gen",$02943D,$1E
+	dc.b $20,$70,$6F,$69,$6E,$74,$73,$20,$61,$6E,$64,$20,$4D,$61,$78,$69	; table $02943D
+	dc.b $6D,$75,$6D,$20,$50,$6F,$77,$65,$72,$20,$69,$73,$20,$00	; table $02944D
 L02945B:
-	; data $02945B-$029463
-	incbin "rop-original.gen",$02945B,$9
+	dc.b $20,$70,$6F,$69,$6E,$74,$73,$2E,$00	; table $02945B
 L029464:
-	; data $029464-$029476
-	incbin "rop-original.gen",$029464,$13
+	dc.b $42,$61,$74,$74,$6C,$65,$20,$73,$75,$63,$63,$65,$73,$73,$66,$75	; table $029464
+	dc.b $6C,$2E,$00	; table $029474
 L029477:
-	; data $029477-$029482
-	incbin "rop-original.gen",$029477,$C
+	dc.b $59,$6F,$75,$20,$65,$61,$72,$6E,$65,$64,$20,$00	; table $029477
 L029483:
-	; data $029483-$0294AD
-	incbin "rop-original.gen",$029483,$2B
+	dc.b $20,$65,$78,$70,$65,$72,$69,$65,$6E,$63,$65,$20,$70,$65,$72,$20	; table $029483
+	dc.b $70,$65,$72,$73,$6F,$6E,$2E,$20,$59,$6F,$75,$20,$61,$6C,$73,$6F	; table $029493
+	dc.b $20,$63,$61,$70,$74,$75,$72,$65,$64,$20,$00	; table $0294A3
 L0294AE:
-	; data $0294AE-$0294BA
-	incbin "rop-original.gen",$0294AE,$D
+	dc.b $20,$67,$6F,$6C,$64,$20,$70,$69,$65,$63,$65,$73,$00	; table $0294AE
 L0294BB:
-	; data $0294BB-$0294C2
-	incbin "rop-original.gen",$0294BB,$8
+	dc.b $20,$61,$6E,$64,$20,$61,$20,$00	; table $0294BB
 L0294C3:
-	; data $0294C3-$0294C5
-	incbin "rop-original.gen",$0294C3,$3
+	dc.b $20,$28,$00	; table $0294C3
 L0294C6:
-	; data $0294C6-$0294C7
-	incbin "rop-original.gen",$0294C6,$2
+	dc.b $29,$00	; table $0294C6
 L0294C8:
-	; data $0294C8-$0294C9
-	incbin "rop-original.gen",$0294C8,$2
+	dc.b $2E,$00	; table $0294C8
 L0294CA:
-	; data $0294CA-$0294D4
-	incbin "rop-original.gen",$0294CA,$B
+	dc.b $59,$6F,$75,$20,$66,$6F,$75,$6E,$64,$3A,$00	; table $0294CA
 L0294D5:
-	; data $0294D5-$0294D7
-	incbin "rop-original.gen",$0294D5,$3
+	dc.b $4E,$6F,$00	; table $0294D5
 L0294D8:
-	; data $0294D8-$0294E4
-	incbin "rop-original.gen",$0294D8,$D
+	dc.b $20,$67,$6F,$6C,$64,$20,$70,$69,$65,$63,$65,$73,$00	; table $0294D8
 L0294E5:
-	; data $0294E5-$0294EA
-	incbin "rop-original.gen",$0294E5,$6
+	dc.b $20,$61,$6E,$64,$20,$00	; table $0294E5
 L0294EB:
-	; data $0294EB-$0294EC
-	incbin "rop-original.gen",$0294EB,$2
+	dc.b $20,$00	; table $0294EB
 L0294ED:
-	; data $0294ED-$0294FA
-	incbin "rop-original.gen",$0294ED,$E
+	dc.b $72,$61,$69,$73,$65,$73,$20,$61,$74,$74,$61,$63,$6B,$00	; table $0294ED
 L0294FB:
-	; data $0294FB-$029504
-	incbin "rop-original.gen",$0294FB,$A
+	dc.b $61,$64,$76,$61,$6E,$74,$61,$67,$65,$00	; table $0294FB
 L029505:
-	; data $029505-$029513
-	incbin "rop-original.gen",$029505,$F
+	dc.b $72,$61,$69,$73,$65,$73,$20,$64,$65,$66,$65,$6E,$73,$65,$00	; table $029505
 L029514:
-	; data $029514-$02951D
-	incbin "rop-original.gen",$029514,$A
+	dc.b $61,$64,$76,$61,$6E,$74,$61,$67,$65,$00	; table $029514
 L02951E:
-	; data $02951E-$02952A
-	incbin "rop-original.gen",$02951E,$D
+	dc.b $62,$69,$6E,$64,$73,$20,$74,$61,$72,$67,$65,$74,$00	; table $02951E
 L02952B:
-	; data $02952B-$029537
-	incbin "rop-original.gen",$02952B,$D
+	dc.b $66,$72,$65,$65,$73,$20,$74,$61,$72,$67,$65,$74,$00	; table $02952B
 L029538:
-	; data $029538-$029546
-	incbin "rop-original.gen",$029538,$F
+	dc.b $73,$68,$69,$65,$6C,$64,$73,$20,$74,$61,$72,$67,$65,$74,$00	; table $029538
 L029547:
-	; data $029547-$029554
-	incbin "rop-original.gen",$029547,$E
+	dc.b $62,$72,$65,$61,$6B,$73,$20,$73,$68,$69,$65,$6C,$64,$00	; table $029547
 L029555:
-	; data $029555-$029563
-	incbin "rop-original.gen",$029555,$F
+	dc.b $72,$65,$6D,$6F,$76,$65,$73,$20,$70,$6F,$69,$73,$6F,$6E,$00	; table $029555
 L029564:
-	; data $029564-$029572
-	incbin "rop-original.gen",$029564,$F
+	dc.b $70,$6F,$69,$73,$6F,$6E,$73,$20,$74,$61,$72,$67,$65,$74,$00	; table $029564
 L029573:
-	; data $029573-$02957D
-	incbin "rop-original.gen",$029573,$B
+	dc.b $63,$72,$65,$61,$74,$65,$73,$20,$61,$6E,$00	; table $029573
 L02957E:
-	; data $02957E-$029587
-	incbin "rop-original.gen",$02957E,$A
+	dc.b $61,$64,$76,$61,$6E,$74,$61,$67,$65,$00	; table $02957E
 L029588:
-	; data $029588-$029596
-	incbin "rop-original.gen",$029588,$F
+	dc.b $73,$70,$65,$6C,$6C,$65,$64,$20,$74,$61,$72,$67,$65,$74,$00	; table $029588
 L029597:
-	; data $029597-$02959C
-	incbin "rop-original.gen",$029597,$6
+	dc.b $66,$6C,$65,$65,$73,$00	; table $029597
 L02959D:
-	; data $02959D-$0295A5
-	incbin "rop-original.gen",$02959D,$9
+	dc.b $61,$64,$76,$61,$6E,$63,$65,$73,$00	; table $02959D
 L0295A6:
-	; data $0295A6-$0295AB
-	incbin "rop-original.gen",$0295A6,$6
+	dc.b $63,$61,$73,$74,$73,$00	; table $0295A6
 L0295AC:
-	; data $0295AC-$0295B0
-	incbin "rop-original.gen",$0295AC,$5
+	dc.b $63,$6C,$61,$77,$00	; table $0295AC
 L0295B1:
-	; data $0295B1-$0295B9
-	incbin "rop-original.gen",$0295B1,$9
+	dc.b $72,$65,$74,$72,$65,$61,$74,$73,$00	; table $0295B1
 L0295BA:
-	; data $0295BA-$0295C7
-	incbin "rop-original.gen",$0295BA,$E
+	dc.b $69,$73,$20,$73,$70,$65,$6C,$6C,$62,$6F,$75,$6E,$64,$00	; table $0295BA
 L0295C8:
-	; data $0295C8-$0295CD
-	incbin "rop-original.gen",$0295C8,$6
+	dc.b $45,$6E,$65,$6D,$79,$00	; table $0295C8
 L0295CE:
-	; data $0295CE-$0295D4
-	incbin "rop-original.gen",$0295CE,$7
+	dc.b $20,$6C,$6F,$73,$74,$20,$00	; table $0295CE
 L0295D5:
-	; data $0295D5-$0295DA
-	incbin "rop-original.gen",$0295D5,$6
+	dc.b $20,$67,$6F,$74,$20,$00	; table $0295D5
 L0295DB:
-	; data $0295DB-$0295E3
-	incbin "rop-original.gen",$0295DB,$9
+	dc.b $20,$6D,$61,$78,$20,$70,$74,$73,$00	; table $0295DB
 L0295E4:
-	; data $0295E4-$0295EA
-	incbin "rop-original.gen",$0295E4,$7
+	dc.b $20,$74,$6F,$6F,$6B,$20,$00	; table $0295E4
 L0295EB:
-	; data $0295EB-$0295F3
-	incbin "rop-original.gen",$0295EB,$9
+	dc.b $20,$68,$69,$74,$20,$70,$74,$73,$00	; table $0295EB
 L0295F4:
-	; data $0295F4-$0295F9
-	incbin "rop-original.gen",$0295F4,$6
+	dc.b $20,$67,$6F,$74,$20,$00	; table $0295F4
 L0295FA:
-	; data $0295FA-$029602
-	incbin "rop-original.gen",$0295FA,$9
+	dc.b $20,$68,$69,$74,$20,$70,$74,$73,$00	; table $0295FA
 L029603:
-	; data $029603-$02960B
-	incbin "rop-original.gen",$029603,$9
+	dc.b $20,$6D,$69,$73,$63,$61,$73,$74,$00	; table $029603
 L02960C:
-	; data $02960C-$029615
-	incbin "rop-original.gen",$02960C,$A
+	dc.b $59,$6F,$75,$20,$68,$61,$76,$65,$20,$00	; table $02960C
 L029616:
-	; data $029616-$02963A
-	incbin "rop-original.gen",$029616,$25
+	dc.b $20,$67,$6F,$6C,$64,$20,$70,$69,$65,$63,$65,$73,$20,$77,$69,$74	; table $029616
+	dc.b $68,$20,$77,$68,$69,$63,$68,$20,$74,$6F,$20,$70,$75,$72,$63,$68	; table $029626
+	dc.b $61,$73,$65,$20,$00	; table $029636
 L02963B:
-	; data $02963B-$02963D
-	incbin "rop-original.gen",$02963B,$3
+	dc.b $2E,$20,$00	; table $02963B
 L02963E:
-	; data $02963E-$029649
-	incbin "rop-original.gen",$02963E,$C
+	dc.b $20,$77,$69,$6C,$6C,$20,$63,$6F,$73,$74,$20,$00	; table $02963E
 L02964A:
-	; data $02964A-$029650
-	incbin "rop-original.gen",$02964A,$7
+	dc.b $20,$67,$6F,$6C,$64,$2E,$00	; table $02964A
 L029651:
-	; data $029651-$029680
-	incbin "rop-original.gen",$029651,$30
+	dc.b $7B,$20,$53,$6F,$72,$72,$79,$20,$79,$6F,$75,$20,$64,$6F,$6E,$27	; table $029651
+	dc.b $74,$20,$68,$61,$76,$65,$20,$65,$6E,$6F,$75,$67,$68,$20,$67,$6F	; table $029661
+	dc.b $6C,$64,$20,$74,$6F,$20,$62,$75,$79,$20,$74,$68,$61,$74,$2E,$00	; table $029671
 L029681:
-	; data $029681-$0296AA
-	incbin "rop-original.gen",$029681,$2A
+	dc.b $7B,$20,$53,$6F,$72,$72,$79,$20,$79,$6F,$75,$20,$61,$6C,$72,$65	; table $029681
+	dc.b $61,$64,$79,$20,$68,$61,$76,$65,$20,$65,$6E,$6F,$75,$67,$68,$20	; table $029691
+	dc.b $6F,$66,$20,$74,$68,$6F,$73,$65,$2E,$00	; table $0296A1
 L0296AB:
-	; data $0296AB-$0296AD
-	incbin "rop-original.gen",$0296AB,$3
+	dc.b $7B,$20,$00	; table $0296AB
 L0296AE:
-	; data $0296AE-$0296B9
-	incbin "rop-original.gen",$0296AE,$C
+	dc.b $20,$70,$75,$72,$63,$68,$61,$73,$65,$64,$21,$00	; table $0296AE
 L0296BA:
-	; data $0296BA-$0296C8
-	incbin "rop-original.gen",$0296BA,$F
+	dc.b $49,$27,$6C,$6C,$20,$67,$69,$76,$65,$20,$79,$6F,$75,$20,$00	; table $0296BA
 L0296C9:
-	; data $0296C9-$0296D8
-	incbin "rop-original.gen",$0296C9,$10
+	dc.b $20,$67,$6F,$6C,$64,$20,$66,$6F,$72,$20,$65,$61,$63,$68,$20,$00	; table $0296C9
 L0296D9:
-	; data $0296D9-$0296E4
-	incbin "rop-original.gen",$0296D9,$C
+	dc.b $2E,$20,$59,$6F,$75,$20,$68,$61,$76,$65,$20,$00	; table $0296D9
 L0296E5:
-	; data $0296E5-$0296EF
-	incbin "rop-original.gen",$0296E5,$B
+	dc.b $20,$67,$6F,$6C,$64,$20,$6E,$6F,$77,$2E,$00	; table $0296E5
 L0296F0:
-	; data $0296F0-$0296F2
-	incbin "rop-original.gen",$0296F0,$3
+	dc.b $7B,$20,$00	; table $0296F0
 L0296F3:
-	; data $0296F3-$0296F9
-	incbin "rop-original.gen",$0296F3,$7
+	dc.b $20,$73,$6F,$6C,$64,$21,$00	; table $0296F3
 L0296FA:
-	; data $0296FA-$029718
-	incbin "rop-original.gen",$0296FA,$1F
+	dc.b $7B,$20,$53,$6F,$72,$72,$79,$20,$49,$20,$63,$61,$6E,$27,$74,$20	; table $0296FA
+	dc.b $62,$75,$79,$20,$74,$68,$61,$74,$20,$62,$61,$63,$6B,$2E,$00	; table $02970A
 L029719:
-	; data $029719-$029721
-	incbin "rop-original.gen",$029719,$9
+	dc.b $20,$75,$73,$65,$64,$2E,$20,$28,$00	; table $029719
 L029722:
-	; data $029722-$029723
-	incbin "rop-original.gen",$029722,$2
+	dc.b $29,$00	; table $029722
 L029724:
-	; data $029724-$02972D
-	incbin "rop-original.gen",$029724,$A
+	dc.b $20,$74,$61,$6B,$65,$6E,$2E,$20,$28,$00	; table $029724
 L02972E:
-	; data $02972E-$02972F
-	incbin "rop-original.gen",$02972E,$2
+	dc.b $29,$00	; table $02972E
 L029730:
-	; data $029730-$029739
-	incbin "rop-original.gen",$029730,$A
+	dc.b $20,$66,$6F,$75,$6E,$64,$2E,$20,$28,$00	; table $029730
 L02973A:
-	; data $02973A-$02973B
-	incbin "rop-original.gen",$02973A,$2
+	dc.b $29,$00	; table $02973A
 L02973C:
-	; data $02973C-$029744
-	incbin "rop-original.gen",$02973C,$9
+	dc.b $20,$6C,$6F,$73,$74,$2E,$20,$28,$00	; table $02973C
 L029745:
-	; data $029745-$029746
-	incbin "rop-original.gen",$029745,$2
+	dc.b $29,$00	; table $029745
 L029747:
-	; data $029747-$02974D
-	incbin "rop-original.gen",$029747,$7
+	dc.b $20,$70,$61,$72,$74,$79,$00	; table $029747
 L02974E:
-	; data $02974E-$029756
-	incbin "rop-original.gen",$02974E,$9
+	dc.b $20,$68,$61,$73,$20,$6E,$6F,$20,$00	; table $02974E
 L029757:
-	; data $029757-$029762
-	incbin "rop-original.gen",$029757,$C
+	dc.b $20,$68,$61,$73,$20,$74,$68,$65,$73,$65,$20,$00	; table $029757
 L029763:
-	; data $029763-$029764
-	incbin "rop-original.gen",$029763,$2
+	dc.b $2E,$00	; table $029763
 L029765:
-	; data $029765-$029766
-	incbin "rop-original.gen",$029765,$2
+	dc.b $3A,$00	; table $029765
 L029767:
-	; data $029767-$029776
-	incbin "rop-original.gen",$029767,$10
+	dc.b $52,$6F,$64,$20,$6F,$66,$20,$43,$72,$65,$61,$74,$69,$6F,$6E,$00	; table $029767
 L029777:
-	; data $029777-$02977B
-	incbin "rop-original.gen",$029777,$5
+	dc.b $47,$6F,$6C,$64,$00	; table $029777
 L02977C:
-	; data $02977C-$029782
-	incbin "rop-original.gen",$02977C,$7
+	dc.b $24,$20,$20,$20,$20,$20,$00	; table $02977C
 L029783:
-	; data $029783-$029787
-	incbin "rop-original.gen",$029783,$5
+	dc.b $54,$69,$6D,$65,$00	; table $029783
 L029788:
-	; data $029788-$02978C
-	incbin "rop-original.gen",$029788,$5
+	dc.b $20,$50,$4D,$20,$00	; table $029788
 L02978D:
-	; data $02978D-$029791
-	incbin "rop-original.gen",$02978D,$5
+	dc.b $20,$41,$4D,$20,$00	; table $02978D
 L029792:
-	; data $029792-$029795
-	incbin "rop-original.gen",$029792,$4
+	dc.b $46,$2F,$57,$00	; table $029792
 L029796:
-	; data $029796-$029799
-	incbin "rop-original.gen",$029796,$4
+	dc.b $20,$20,$20,$00	; table $029796
 	; code $02979A-$0297CB
 world_party_member_at:
 	link.w a6,#$fffe	; $02979A
@@ -37800,9 +39308,11 @@ L029D66:
 	move.w d0,ram_sys_ff02ae.l	; $029D98
 L029D9E:
 	bra.b L029DC6	; $029D9E
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_029da0:
 L029DA0:
-	; data $029DA0-$029DB3
-	incbin "rop-original.gen",$029DA0,$14
+	dc.b $FE,$F4,$FF,$12,$00,$02,$FF,$52,$FF,$52,$FF,$52,$FF,$52,$FF,$52	; table $029DA0
+	dc.b $FE,$E4,$FF,$72	; table $029DB0
 	; code $029DB4-$029F89
 L029DB4:
 	cmp.l #$a,d0	; $029DB4
@@ -37943,9 +39453,11 @@ L029F32:
 	lea.l $a(a7),a7	; $029F7E
 	move.w #$ffff,-$e(a6)	; $029F82
 	bra.b L029FBA	; $029F88
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_029f8a:
 L029F8A:
-	; data $029F8A-$029FA7
-	incbin "rop-original.gen",$029F8A,$1E
+	dc.b $FF,$7A,$FC,$96,$00,$02,$FC,$DC,$00,$02,$FC,$5C,$FB,$54,$FC,$00	; table $029F8A
+	dc.b $00,$02,$FF,$54,$FE,$72,$FC,$B8,$FB,$22,$FB,$3C,$FE,$12	; table $029F9A
 	; code $029FA8-$02A1ED
 L029FA8:
 	cmp.l #$f,d0	; $029FA8
@@ -38133,9 +39645,11 @@ L02A1DE:
 L02A1E6:
 	move.w #$ffff,-$c(a6)	; $02A1E6
 	bra.b L02A21C	; $02A1EC
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_02a1ee:
 L02A1EE:
-	; data $02A1EE-$02A209
-	incbin "rop-original.gen",$02A1EE,$1C
+	dc.b $FD,$C6,$FE,$1A,$FF,$CC,$FF,$80,$FF,$62,$FF,$CC,$FF,$CC,$FF,$00	; table $02A1EE
+	dc.b $FE,$D6,$FE,$AA,$FF,$CC,$FE,$42,$FE,$6C,$FE,$8C	; table $02A1FE
 	; code $02A20A-$02A229
 L02A20A:
 	cmp.l #$e,d0	; $02A20A
@@ -38994,9 +40508,10 @@ L02ADDC:
 L02ADE4:
 	move.w #$1,-$6(a6)	; $02ADE4
 	bra.b L02AE06	; $02ADEA
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_02adec:
 L02ADEC:
-	; data $02ADEC-$02ADF3
-	incbin "rop-original.gen",$02ADEC,$8
+	dc.b $FF,$C8,$FF,$D0,$FF,$D8,$FF,$E0	; table $02ADEC
 	; code $02ADF4-$02AF71
 L02ADF4:
 	cmp.l #$4,d0	; $02ADF4
@@ -39999,9 +41514,10 @@ L02BBA6:
 	addq.w #$2,a7	; $02BBB0
 L02BBB2:
 	bra.b L02BBCE	; $02BBB2
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_02bbb4:
 L02BBB4:
-	; data $02BBB4-$02BBBB
-	incbin "rop-original.gen",$02BBB4,$8
+	dc.b $FD,$EC,$FB,$70,$FC,$02,$FC,$94	; table $02BBB4
 	; code $02BBBC-$02BBD1
 L02BBBC:
 	cmp.l #$4,d0	; $02BBBC
@@ -40642,9 +42158,10 @@ L02C3DA:
 	lea.l $e(a7),a7	; $02C41A
 	move.w d0,-$a(a6)	; $02C41E
 	bra.b L02C43E	; $02C422
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_02c424:
 L02C424:
-	; data $02C424-$02C42B
-	incbin "rop-original.gen",$02C424,$8
+	dc.b $FE,$BC,$FF,$08,$FF,$54,$FF,$9E	; table $02C424
 	; code $02C42C-$02C88D
 L02C42C:
 	cmp.l #$4,d0	; $02C42C
@@ -40954,9 +42471,10 @@ L02C870:
 	addq.w #$2,a7	; $02C88A
 L02C88C:
 	bra.b L02C8AA	; $02C88C
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_02c88e:
 L02C88E:
-	; data $02C88E-$02C897
-	incbin "rop-original.gen",$02C88E,$A
+	dc.b $FB,$CC,$FC,$3A,$FD,$98,$FE,$52,$FE,$B8	; table $02C88E
 	; code $02C898-$02C8C3
 L02C898:
 	cmp.l #$5,d0	; $02C898
@@ -40974,9 +42492,11 @@ L02C8AC:
 	jsr inv_apply_resource(pc)	; $02C8BC
 	addq.w #$8,a7	; $02C8C0
 	bra.b L02C8EE	; $02C8C2
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_02c8c4:
 L02C8C4:
-	; data $02C8C4-$02C8D5
-	incbin "rop-original.gen",$02C8C4,$12
+	dc.b $F5,$5E,$F7,$BA,$F7,$D2,$F8,$02,$F9,$26,$FB,$7E,$F7,$EA,$FF,$C0	; table $02C8C4
+	dc.b $F6,$8A	; table $02C8D4
 	; code $02C8D6-$02C8F1
 L02C8D6:
 	sub.l #$b,d0	; $02C8D6
@@ -41188,9 +42708,10 @@ L02CB6A:
 L02CB74:
 	moveq #$0,d0	; $02CB74
 	bra.w L02CA14	; $02CB76
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_02cb7a:
 L02CB7A:
-	; data $02CB7A-$02CB87
-	incbin "rop-original.gen",$02CB7A,$E
+	dc.b $FF,$1A,$FF,$20,$FF,$34,$FF,$5C,$FF,$D6,$FF,$94,$FF,$48	; table $02CB7A
 	; code $02CB88-$02CBA3
 L02CB88:
 	sub.l #$b,d0	; $02CB88
@@ -41960,9 +43481,11 @@ L02D46E:
 L02D47C:
 	unlk a6	; $02D47C
 	rts	; $02D47E
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_02d480:
 L02D480:
-	; data $02D480-$02D493
-	incbin "rop-original.gen",$02D480,$14
+	dc.b $FF,$46,$FF,$56,$FF,$66,$FF,$76,$FF,$84,$FF,$92,$FF,$A0,$FF,$AE	; table $02D480
+	dc.b $FF,$BC,$FF,$CA	; table $02D490
 	; code $02D494-$02D50B
 L02D494:
 	cmp.l #$a,d0	; $02D494
@@ -42466,9 +43989,11 @@ sys_event_op14_step:
 	jsr world_step_tile.l	; $02DBAE
 	addq.w #$4,a7	; $02DBB4
 	bra.b L02DBEA	; $02DBB6
+	; incbin finish phase 2 (#307): word-offset-table
+region_02dbb8:
 L02DBB8:
-	; data $02DBB8-$02DBD7
-	incbin "rop-original.gen",$02DBB8,$20
+	dc.b $F9,$EC,$FC,$1A,$FC,$AA,$FC,$6A,$FD,$0C,$FB,$EE,$FD,$7C,$FE,$22	; table $02DBB8
+	dc.b $FE,$56,$FE,$CC,$FE,$EC,$FF,$1E,$FF,$42,$FF,$46,$FF,$A0,$FA,$94	; table $02DBC8
 	; code $02DBD8-$02DC0B
 L02DBD8:
 	cmp.l #$10,d0	; $02DBD8
@@ -43367,9 +44892,12 @@ L02E81C:
 	move.w #$1,-$c(a6)	; $02E81C
 	clr.w $c(a6)	; $02E822
 	bra.b L02E866	; $02E826
+	; incbin finish phase 2 (#307): word-offset-table
+region_02e828:
 L02E828:
-	; data $02E828-$02E851
-	incbin "rop-original.gen",$02E828,$2A
+	dc.b $F8,$B2,$00,$02,$00,$02,$FF,$12,$00,$02,$00,$02,$00,$02,$F9,$4C	; table $02E828
+	dc.b $FA,$CC,$00,$02,$00,$02,$00,$02,$00,$02,$FB,$78,$FB,$E4,$00,$02	; table $02E838
+	dc.b $00,$02,$F8,$12,$FC,$50,$FC,$50,$FD,$E6	; table $02E848
 	; code $02E852-$02E8C7
 L02E852:
 	subq.l #$4,d0	; $02E852
@@ -43864,9 +45392,10 @@ L02EE16:
 	movem.l (a7)+,d4-d6	; $02EE20
 	unlk a6	; $02EE24
 	rts	; $02EE26
+	; incbin finish phase 2 (#307): word-const-arg
+word_const_02ee28:
 L02EE28:
-	; data $02EE28-$02EE29
-	incbin "rop-original.gen",$02EE28,$2
+	dc.b $7B,$00	; table $02EE28
 	; code $02EE2A-$02EE6B
 sys_direct_apply:
 	link.w a6,#$0	; $02EE2A
@@ -46902,117 +48431,83 @@ L0317AE:
 L0317DE:
 	unlk a6	; $0317DE
 	rts	; $0317E0
+	; incbin finish phase 2 (#307): str-text-block
+str_text_block_0317e2:
 L0317E2:
-	; data $0317E2-$0317F4
-	incbin "rop-original.gen",$0317E2,$13
+	dc.b $53,$65,$61,$72,$63,$68,$20,$72,$65,$70,$6F,$72,$74,$20,$73,$69	; table $0317E2
+	dc.b $72,$3A,$00	; table $0317F2
 L0317F5:
-	; data $0317F5-$0317FC
-	incbin "rop-original.gen",$0317F5,$8
+	dc.b $20,$70,$65,$72,$73,$6F,$6E,$00	; table $0317F5
 L0317FD:
-	; data $0317FD-$031804
-	incbin "rop-original.gen",$0317FD,$8
+	dc.b $20,$70,$65,$6F,$70,$6C,$65,$00	; table $0317FD
 L031805:
-	; data $031805-$031809
-	incbin "rop-original.gen",$031805,$5
+	dc.b $20,$69,$6E,$20,$00	; table $031805
 L03180A:
-	; data $03180A-$031812
-	incbin "rop-original.gen",$03180A,$9
+	dc.b $20,$70,$61,$72,$74,$69,$65,$73,$00	; table $03180A
 L031813:
-	; data $031813-$031819
-	incbin "rop-original.gen",$031813,$7
+	dc.b $20,$70,$61,$72,$74,$79,$00	; table $031813
 L03181A:
-	; data $03181A-$031823
-	incbin "rop-original.gen",$03181A,$A
+	dc.b $6E,$6F,$20,$70,$65,$6F,$70,$6C,$65,$00	; table $03181A
 L031824:
-	; data $031824-$031826
-	incbin "rop-original.gen",$031824,$3
+	dc.b $6E,$6F,$00	; table $031824
 L031827:
-	; data $031827-$03182D
-	incbin "rop-original.gen",$031827,$7
+	dc.b $20,$63,$72,$61,$66,$74,$00	; table $031827
 L03182E:
-	; data $03182E-$03182F
-	incbin "rop-original.gen",$03182E,$2
+	dc.b $73,$00	; table $03182E
 L031830:
-	; data $031830-$03183D
-	incbin "rop-original.gen",$031830,$E
+	dc.b $73,$65,$78,$74,$61,$6E,$74,$3A,$6C,$6F,$6E,$67,$2D,$00	; table $031830
 L03183E:
-	; data $03183E-$03183F
-	incbin "rop-original.gen",$03183E,$2
+	dc.b $27,$00	; table $03183E
 L031840:
-	; data $031840-$031846
-	incbin "rop-original.gen",$031840,$7
+	dc.b $22,$2C,$6C,$61,$74,$2D,$00	; table $031840
 L031847:
-	; data $031847-$031848
-	incbin "rop-original.gen",$031847,$2
+	dc.b $27,$00	; table $031847
 L031849:
-	; data $031849-$03184A
-	incbin "rop-original.gen",$031849,$2
+	dc.b $22,$00	; table $031849
 L03184B:
-	; data $03184B-$03184D
-	incbin "rop-original.gen",$03184B,$3
+	dc.b $6E,$6F,$00	; table $03184B
 L03184E:
-	; data $03184E-$031853
-	incbin "rop-original.gen",$03184E,$6
+	dc.b $20,$69,$74,$65,$6D,$00	; table $03184E
 L031854:
-	; data $031854-$031855
-	incbin "rop-original.gen",$031854,$2
+	dc.b $73,$00	; table $031854
 L031856:
-	; data $031856-$03185B
-	incbin "rop-original.gen",$031856,$6
+	dc.b $20,$64,$6F,$6F,$72,$00	; table $031856
 L03185C:
-	; data $03185C-$03185D
-	incbin "rop-original.gen",$03185C,$2
+	dc.b $73,$00	; table $03185C
 L03185E:
-	; data $03185E-$03185F
-	incbin "rop-original.gen",$03185E,$2
+	dc.b $2C,$00	; table $03185E
 L031860:
-	; data $031860-$031865
-	incbin "rop-original.gen",$031860,$6
+	dc.b $20,$6F,$70,$6E,$2C,$00	; table $031860
 L031866:
-	; data $031866-$03186C
-	incbin "rop-original.gen",$031866,$7
+	dc.b $20,$63,$6C,$73,$64,$2C,$00	; table $031866
 L03186D:
-	; data $03186D-$031872
-	incbin "rop-original.gen",$03186D,$6
+	dc.b $20,$6C,$63,$6B,$64,$00	; table $03186D
 L031873:
-	; data $031873-$03187B
-	incbin "rop-original.gen",$031873,$9
+	dc.b $6E,$6F,$20,$64,$6F,$6F,$72,$73,$00	; table $031873
 L03187C:
-	; data $03187C-$031882
-	incbin "rop-original.gen",$03187C,$7
+	dc.b $20,$63,$68,$65,$73,$74,$00	; table $03187C
 L031883:
-	; data $031883-$031884
-	incbin "rop-original.gen",$031883,$2
+	dc.b $73,$00	; table $031883
 L031885:
-	; data $031885-$031886
-	incbin "rop-original.gen",$031885,$2
+	dc.b $2C,$00	; table $031885
 L031887:
-	; data $031887-$03188C
-	incbin "rop-original.gen",$031887,$6
+	dc.b $20,$6F,$70,$6E,$2C,$00	; table $031887
 L03188D:
-	; data $03188D-$031893
-	incbin "rop-original.gen",$03188D,$7
+	dc.b $20,$63,$6C,$73,$64,$2C,$00	; table $03188D
 L031894:
-	; data $031894-$031899
-	incbin "rop-original.gen",$031894,$6
+	dc.b $20,$6C,$63,$6B,$64,$00	; table $031894
 L03189A:
-	; data $03189A-$0318A3
-	incbin "rop-original.gen",$03189A,$A
+	dc.b $6E,$6F,$20,$63,$68,$65,$73,$74,$73,$00	; table $03189A
 L0318A4:
-	; data $0318A4-$0318AE
-	incbin "rop-original.gen",$0318A4,$B
+	dc.b $20,$75,$70,$20,$6C,$61,$64,$64,$65,$72,$00	; table $0318A4
 L0318AF:
-	; data $0318AF-$0318B0
-	incbin "rop-original.gen",$0318AF,$2
+	dc.b $73,$00	; table $0318AF
 L0318B1:
-	; data $0318B1-$0318B3
-	incbin "rop-original.gen",$0318B1,$3
+	dc.b $2C,$20,$00	; table $0318B1
 L0318B4:
-	; data $0318B4-$0318B9
-	incbin "rop-original.gen",$0318B4,$6
+	dc.b $20,$64,$6F,$77,$6E,$00	; table $0318B4
 L0318BA:
-	; data $0318BA-$0318C5
-	incbin "rop-original.gen",$0318BA,$C
+	dc.b $6E,$6F,$20,$6C,$61,$64,$64,$65,$72,$73,$00,$00	; table $0318BA
 	; code $0318C6-$031945
 combat_damage_party:
 	link.w a6,#$fffe	; $0318C6
@@ -47253,9 +48748,10 @@ L031B96:
 	adda.l -$4(a6),a0	; $031BA0
 	andi.w #$1fff,(a0)	; $031BA4
 	bra.b L031BC6	; $031BA8
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_031baa:
 L031BAA:
-	; data $031BAA-$031BB3
-	incbin "rop-original.gen",$031BAA,$A
+	dc.b $FF,$82,$FF,$96,$FF,$AA,$FF,$BE,$FF,$D2	; table $031BAA
 	; code $031BB4-$031C4B
 L031BB4:
 	cmp.l #$5,d0	; $031BB4
@@ -47314,9 +48810,10 @@ L031C34:
 	andi.w #$1fff,(a0)	; $031C42
 	ori.w #$2000,(a0)	; $031C46
 	bra.b L031C68	; $031C4A
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_031c4c:
 L031C4C:
-	; data $031C4C-$031C55
-	incbin "rop-original.gen",$031C4C,$A
+	dc.b $FF,$6E,$FF,$86,$FF,$9E,$FF,$B6,$FF,$CE	; table $031C4C
 	; code $031C56-$031F29
 L031C56:
 	cmp.l #$5,d0	; $031C56
@@ -47588,9 +49085,10 @@ L031F0E:
 	andi.w #$1fff,(a0)	; $031F22
 	or.w d0,(a0)	; $031F26
 	bra.b L031F48	; $031F28
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_031f2a:
 L031F2A:
-	; data $031F2A-$031F35
-	incbin "rop-original.gen",$031F2A,$C
+	dc.b $FD,$30,$FD,$B0,$FE,$30,$FE,$B0,$FF,$30,$FF,$AE	; table $031F2A
 	; code $031F36-$031F65
 L031F36:
 	cmp.l #$6,d0	; $031F36
@@ -47769,9 +49267,10 @@ L032100:
 	andi.w #$1fff,(a0)	; $032114
 	or.w d0,(a0)	; $032118
 	bra.b L032138	; $03211A
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_03211c:
 L03211C:
-	; data $03211C-$032125
-	incbin "rop-original.gen",$03211C,$A
+	dc.b $FE,$D2,$FF,$0A,$FF,$42,$FF,$7A,$FF,$B0	; table $03211C
 	; code $032126-$03213B
 L032126:
 	cmp.l #$5,d0	; $032126
@@ -47879,9 +49378,10 @@ L032248:
 	and.w #$7,d1	; $03225A
 	move.w d1,d0	; $03225E
 	bra.b L0321F6	; $032260
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_032262:
 L032262:
-	; data $032262-$03226B
-	incbin "rop-original.gen",$032262,$A
+	dc.b $FF,$62,$FF,$7E,$FF,$98,$FF,$B2,$FF,$CC	; table $032262
 	; code $03226C-$032283
 L03226C:
 	cmp.l #$5,d0	; $03226C
@@ -48191,9 +49691,10 @@ L03261A:
 	move.w #$ffff,ram_world_field_0124.l	; $032660
 L032668:
 	bra.b L03268A	; $032668
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_03266a:
 L03266A:
-	; data $03266A-$032677
-	incbin "rop-original.gen",$03266A,$E
+	dc.b $00,$02,$FC,$38,$FC,$CE,$00,$02,$FE,$9C,$FE,$EE,$FF,$92	; table $03266A
 	; code $032678-$03268D
 L032678:
 	cmp.l #$7,d0	; $032678
@@ -48413,9 +49914,10 @@ L0328BC:
 	addq.w #$2,a7	; $0328F8
 L0328FA:
 	bra.b L03291A	; $0328FA
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_0328fc:
 L0328FC:
-	; data $0328FC-$032905
-	incbin "rop-original.gen",$0328FC,$A
+	dc.b $FE,$54,$FE,$D8,$00,$02,$FF,$0C,$FF,$A4	; table $0328FC
 	; code $032906-$032921
 L032906:
 	subq.l #$2,d0	; $032906
@@ -48683,9 +50185,10 @@ L032BAC:
 L032BAE:
 	move.w d6,d7	; $032BAE
 	bra.b L032BD4	; $032BB0
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_032bb2:
 L032BB2:
-	; data $032BB2-$032BC1
-	incbin "rop-original.gen",$032BB2,$10
+	dc.b $00,$02,$FF,$40,$FF,$50,$FF,$70,$FF,$82,$FF,$A0,$FF,$BE,$FF,$DC	; table $032BB2
 	; code $032BC2-$032C17
 L032BC2:
 	cmp.l #$8,d0	; $032BC2
@@ -48863,9 +50366,10 @@ L032D9E:
 	adda.l #$a,a1	; $032DD4
 	move.w (a1)+,(a0)+	; $032DDA
 	bra.b L032DFC	; $032DDC
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_032dde:
 L032DDE:
-	; data $032DDE-$032DE9
-	incbin "rop-original.gen",$032DDE,$C
+	dc.b $00,$02,$FF,$8E,$FF,$96,$FF,$A4,$FF,$80,$FF,$A4	; table $032DDE
 	; code $032DEA-$032E91
 L032DEA:
 	cmp.l #$6,d0	; $032DEA
@@ -48926,9 +50430,10 @@ L032E84:
 	jsr error_show.l	; $032E88
 	addq.w #$2,a7	; $032E8E
 	bra.b L032EB0	; $032E90
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_032e92:
 L032E92:
-	; data $032E92-$032E9D
-	incbin "rop-original.gen",$032E92,$C
+	dc.b $FF,$D6,$FF,$5C,$FF,$72,$FF,$8C,$FF,$C6,$FF,$86	; table $032E92
 	; code $032E9E-$032F5D
 L032E9E:
 	cmp.l #$6,d0	; $032E9E
@@ -49443,9 +50948,10 @@ L033498:
 	move.w #$1,-$a(a6)	; $0334C2
 L0334C8:
 	bra.b L0334EE	; $0334C8
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_0334ca:
 L0334CA:
-	; data $0334CA-$0334D5
-	incbin "rop-original.gen",$0334CA,$C
+	dc.b $FE,$AA,$FE,$DC,$FF,$0E,$FF,$44,$FF,$7A,$FF,$AC	; table $0334CA
 	; code $0334D6-$0337CF
 L0334D6:
 	sub.l #$fa,d0	; $0334D6
@@ -50746,9 +52252,12 @@ L0346B8:
 	or.w d0,(a0)	; $0346EE
 L0346F0:
 	bra.b L03472A	; $0346F0
+	; incbin finish phase 2 (#307): word-offset-table
+region_0346f2:
 L0346F2:
-	; data $0346F2-$034715
-	incbin "rop-original.gen",$0346F2,$24
+	dc.b $F2,$1C,$F9,$76,$F2,$78,$F7,$D2,$F9,$76,$F2,$7C,$F9,$76,$F9,$76	; table $0346F2
+	dc.b $F9,$76,$F9,$76,$F9,$76,$F6,$60,$F7,$08,$F5,$64,$F9,$76,$F9,$76	; table $034702
+	dc.b $F9,$76,$F4,$64	; table $034712
 	; code $034716-$0348E1
 L034716:
 	cmp.l #$12,d0	; $034716
@@ -50892,9 +52401,10 @@ L0348D8:
 	clr.w -$12(a6)	; $0348D8
 	clr.w -$14(a6)	; $0348DC
 	bra.b L0348FC	; $0348E0
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_0348e2:
 L0348E2:
-	; data $0348E2-$0348E9
-	incbin "rop-original.gen",$0348E2,$8
+	dc.b $FE,$8C,$FF,$36,$FE,$E0,$FF,$8C	; table $0348E2
 	; code $0348EA-$034B4F
 L0348EA:
 	cmp.l #$4,d0	; $0348EA
@@ -51567,9 +53077,10 @@ L03522A:
 	clr.w -$a(a6)	; $03522A
 	clr.w -$c(a6)	; $03522E
 	bra.b L03524E	; $035232
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_035234:
 L035234:
-	; data $035234-$03523B
-	incbin "rop-original.gen",$035234,$8
+	dc.b $FE,$1A,$FE,$FC,$FE,$8A,$FF,$6E	; table $035234
 	; code $03523C-$0352C3
 L03523C:
 	cmp.l #$4,d0	; $03523C
@@ -54359,9 +55870,11 @@ L037876:
 	jsr spell_set_status_hi(pc)	; $037884
 	addq.w #$4,a7	; $037888
 	bra.b L0378B6	; $03788A
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_03788c:
 L03788C:
-	; data $03788C-$0378A3
-	incbin "rop-original.gen",$03788C,$18
+	dc.b $00,$02,$FF,$A8,$FF,$A8,$FF,$A8,$FF,$A8,$00,$02,$FF,$BC,$00,$02	; table $03788C
+	dc.b $FF,$C2,$FF,$C2,$FF,$C2,$FF,$C2	; table $03789C
 	; code $0378A4-$0378B9
 L0378A4:
 	cmp.l #$c,d0	; $0378A4
@@ -55483,9 +56996,10 @@ L038626:
 	move.w #$2,-$2(a6)	; $03862E
 L038634:
 	bra.b L038654	; $038634
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_038636:
 L038636:
-	; data $038636-$03863F
-	incbin "rop-original.gen",$038636,$A
+	dc.b $FF,$48,$FF,$60,$FF,$78,$FF,$D4,$FF,$30	; table $038636
 	; code $038640-$03865B
 L038640:
 	subq.l #$2,d0	; $038640
@@ -55591,9 +57105,10 @@ L038776:
 	move.w d0,-$2(a6)	; $038782
 L038786:
 	bra.b L0387A6	; $038786
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_038788:
 L038788:
-	; data $038788-$038791
-	incbin "rop-original.gen",$038788,$A
+	dc.b $FF,$28,$FF,$72,$FF,$88,$00,$02,$FF,$40	; table $038788
 	; code $038792-$0387AD
 L038792:
 	subq.l #$2,d0	; $038792
@@ -55847,9 +57362,10 @@ L038A6E:
 	movea.l $e(a6),a0	; $038A76
 	move.w #$1,(a0)	; $038A7A
 	bra.b L038A9A	; $038A7E
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_038a80:
 L038A80:
-	; data $038A80-$038A87
-	incbin "rop-original.gen",$038A80,$8
+	dc.b $FF,$A8,$FF,$C6,$FF,$B8,$FF,$D6	; table $038A80
 	; code $038A88-$038AB1
 L038A88:
 	cmp.l #$4,d0	; $038A88
@@ -55889,9 +57405,10 @@ L038AD4:
 	movea.l $e(a6),a0	; $038ADA
 	clr.w (a0)	; $038ADE
 	bra.b L038AFC	; $038AE0
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_038ae2:
 L038AE2:
-	; data $038AE2-$038AE9
-	incbin "rop-original.gen",$038AE2,$8
+	dc.b $FF,$B8,$FF,$D0,$FF,$C8,$FF,$DA	; table $038AE2
 	; code $038AEA-$038AFF
 L038AEA:
 	cmp.l #$4,d0	; $038AEA
@@ -56652,9 +58169,10 @@ L039496:
 	jsr spell_effect_start.l	; $03949A
 	addq.w #$2,a7	; $0394A0
 	bra.b L0394C4	; $0394A2
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_0394a4:
 L0394A4:
-	; data $0394A4-$0394B1
-	incbin "rop-original.gen",$0394A4,$E
+	dc.b $00,$02,$FF,$82,$FF,$AA,$FF,$B8,$FF,$C6,$00,$02,$FF,$D4	; table $0394A4
 	; code $0394B2-$03977F
 L0394B2:
 	cmp.l #$7,d0	; $0394B2
@@ -57722,9 +59240,10 @@ L03A214:
 	cmp.w #$6,d4	; $03A216
 	blt.w L03A194	; $03A21A
 	bra.b L03A23A	; $03A21E
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_03a220:
 L03A220:
-	; data $03A220-$03A227
-	incbin "rop-original.gen",$03A220,$8
+	dc.b $FE,$2A,$FE,$2A,$FF,$0C,$FF,$0C	; table $03A220
 	; code $03A228-$03A2E3
 L03A228:
 	cmp.l #$4,d0	; $03A228
@@ -57834,9 +59353,10 @@ L03A31C:
 	lea.l -$1ff(a6),a0	; $03A348
 	move.b #$1,(a0,d0.l)	; $03A34C
 	bra.b L03A36E	; $03A352
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_03a354:
 L03A354:
-	; data $03A354-$03A35B
-	incbin "rop-original.gen",$03A354,$8
+	dc.b $FF,$78,$FF,$78,$FF,$B0,$FF,$B0	; table $03A354
 	; code $03A35C-$03A4A1
 L03A35C:
 	cmp.l #$4,d0	; $03A35C
@@ -58074,9 +59594,10 @@ L03A5BA:
 	cmp.w #$b,d5	; $03A5C6
 	blt.w L03A53C	; $03A5CA
 	bra.b L03A5EA	; $03A5CE
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_03a5d0:
 L03A5D0:
-	; data $03A5D0-$03A5D7
-	incbin "rop-original.gen",$03A5D0,$8
+	dc.b $FE,$BA,$FE,$BA,$FF,$52,$FF,$52	; table $03A5D0
 	; code $03A5D8-$03A62D
 L03A5D8:
 	cmp.l #$4,d0	; $03A5D8
@@ -59393,9 +60914,10 @@ L03B682:
 	andi.w #$ff00,(a0)	; $03B698
 	or.w d0,(a0)	; $03B69C
 	bra.b L03B6BA	; $03B69E
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_03b6a0:
 L03B6A0:
-	; data $03B6A0-$03B6A7
-	incbin "rop-original.gen",$03B6A0,$8
+	dc.b $FF,$70,$FF,$8E,$FF,$AC,$FF,$CA	; table $03B6A0
 	; code $03B6A8-$03B6BF
 L03B6A8:
 	cmp.l #$4,d0	; $03B6A8
@@ -61043,9 +62565,10 @@ L03CA96:
 	cmp.w d0,d1	; $03CAA6
 	blt.w L03CA12	; $03CAA8
 	bra.b L03CACE	; $03CAAC
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_03caae:
 L03CAAE:
-	; data $03CAAE-$03CABB
-	incbin "rop-original.gen",$03CAAE,$E
+	dc.b $00,$02,$FC,$00,$FC,$A6,$FD,$4C,$FD,$F2,$FE,$98,$FF,$3E	; table $03CAAE
 	; code $03CABC-$03CAD1
 L03CABC:
 	cmp.l #$7,d0	; $03CABC
@@ -67842,9 +69365,10 @@ L0428EE:
 	sub.w #$30,d0	; $0428F4
 	move.w d0,-$c(a6)	; $0428F8
 	bra.b L04291E	; $0428FC
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_0428fe:
 L0428FE:
-	; data $0428FE-$042905
-	incbin "rop-original.gen",$0428FE,$8
+	dc.b $FF,$B2,$FF,$BA,$FF,$C2,$FF,$CA	; table $0428FE
 	; code $042906-$0429F9
 L042906:
 	sub.l #$39,d0	; $042906
@@ -67913,9 +69437,10 @@ L0429EA:
 	sub.w #$40,d0	; $0429F0
 	move.w d0,-$c(a6)	; $0429F4
 	bra.b L042A1A	; $0429F8
+	; incbin finish phase 2 (#307): jump-table
+tbl_jump_table_0429fa:
 L0429FA:
-	; data $0429FA-$042A01
-	incbin "rop-original.gen",$0429FA,$8
+	dc.b $FF,$B2,$FF,$BA,$FF,$C2,$FF,$CA	; table $0429FA
 	; code $042A02-$042E33
 L042A02:
 	sub.l #$49,d0	; $042A02
@@ -68676,18 +70201,91 @@ L0433B0:
 	move.w #$8144,(a0)	; $0433BA
 L0433BE:
 	bra.b L0433BE	; $0433BE
+	; incbin finish phase 2 (#307): lut-nibble-expand
+tbl_lut_nibble_0433c0:
 L0433C0:
-	; data $0433C0-$0434BF
-	incbin "rop-original.gen",$0433C0,$100
+	dc.b $FF,$F0,$F0,$F0,$F0,$F0,$F0,$F0,$F0,$F0,$F0,$F0,$F0,$F0,$F0,$F0	; table $0433C0
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0433D0
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0433E0
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0433F0
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $043400
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $043410
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $043420
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $043430
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $043440
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $043450
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $043460
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $043470
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $043480
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $043490
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0434A0
+	dc.b $0F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0434B0
+	; incbin finish phase 2 (#307): lut-nibble-expand
+tbl_lut_nibble_0434c0:
 L0434C0:
-	; data $0434C0-$0435BF
-	incbin "rop-original.gen",$0434C0,$100
+	dc.b $00,$10,$20,$30,$40,$50,$60,$70,$80,$90,$A0,$B0,$C0,$D0,$E0,$F0	; table $0434C0
+	dc.b $01,$11,$21,$31,$41,$51,$61,$71,$81,$91,$A1,$B1,$C1,$D1,$E1,$F1	; table $0434D0
+	dc.b $02,$12,$22,$32,$42,$52,$62,$72,$82,$92,$A2,$B2,$C2,$D2,$E2,$F2	; table $0434E0
+	dc.b $03,$13,$23,$33,$43,$53,$63,$73,$83,$93,$A3,$B3,$C3,$D3,$E3,$F3	; table $0434F0
+	dc.b $04,$14,$24,$34,$44,$54,$64,$74,$84,$94,$A4,$B4,$C4,$D4,$E4,$F4	; table $043500
+	dc.b $05,$15,$25,$35,$45,$55,$65,$75,$85,$95,$A5,$B5,$C5,$D5,$E5,$F5	; table $043510
+	dc.b $06,$16,$26,$36,$46,$56,$66,$76,$86,$96,$A6,$B6,$C6,$D6,$E6,$F6	; table $043520
+	dc.b $07,$17,$27,$37,$47,$57,$67,$77,$87,$97,$A7,$B7,$C7,$D7,$E7,$F7	; table $043530
+	dc.b $08,$18,$28,$38,$48,$58,$68,$78,$88,$98,$A8,$B8,$C8,$D8,$E8,$F8	; table $043540
+	dc.b $09,$19,$29,$39,$49,$59,$69,$79,$89,$99,$A9,$B9,$C9,$D9,$E9,$F9	; table $043550
+	dc.b $0A,$1A,$2A,$3A,$4A,$5A,$6A,$7A,$8A,$9A,$AA,$BA,$CA,$DA,$EA,$FA	; table $043560
+	dc.b $0B,$1B,$2B,$3B,$4B,$5B,$6B,$7B,$8B,$9B,$AB,$BB,$CB,$DB,$EB,$FB	; table $043570
+	dc.b $0C,$1C,$2C,$3C,$4C,$5C,$6C,$7C,$8C,$9C,$AC,$BC,$CC,$DC,$EC,$FC	; table $043580
+	dc.b $0D,$1D,$2D,$3D,$4D,$5D,$6D,$7D,$8D,$9D,$AD,$BD,$CD,$DD,$ED,$FD	; table $043590
+	dc.b $0E,$1E,$2E,$3E,$4E,$5E,$6E,$7E,$8E,$9E,$AE,$BE,$CE,$DE,$EE,$FE	; table $0435A0
+	dc.b $0F,$1F,$2F,$3F,$4F,$5F,$6F,$7F,$8F,$9F,$AF,$BF,$CF,$DF,$EF,$FF	; table $0435B0
+	; incbin finish phase 2 (#307): lut-nibble-expand
+tbl_lut_nibble_0435c0:
 L0435C0:
-	; data $0435C0-$0436DF
-	incbin "rop-original.gen",$0435C0,$120
+	dc.b $00,$00,$00,$01,$00,$02,$00,$03,$00,$20,$00,$21,$00,$22,$00,$23	; table $0435C0
+	dc.b $00,$40,$00,$41,$00,$42,$00,$43,$00,$60,$00,$61,$00,$62,$00,$63	; table $0435D0
+	dc.b $00,$80,$00,$81,$00,$82,$00,$83,$00,$A0,$00,$A1,$00,$A2,$00,$A3	; table $0435E0
+	dc.b $00,$C0,$00,$C1,$00,$C2,$00,$C3,$00,$E0,$00,$E1,$00,$E2,$00,$E3	; table $0435F0
+	dc.b $01,$00,$01,$01,$01,$02,$01,$03,$01,$20,$01,$21,$01,$22,$01,$23	; table $043600
+	dc.b $01,$40,$01,$41,$01,$42,$01,$43,$01,$60,$01,$61,$01,$62,$01,$63	; table $043610
+	dc.b $01,$80,$01,$81,$01,$82,$01,$83,$01,$A0,$01,$A1,$01,$A2,$01,$A3	; table $043620
+	dc.b $01,$C0,$01,$C1,$01,$C2,$01,$C3,$01,$E0,$01,$E1,$01,$E2,$01,$E3	; table $043630
+	dc.b $02,$00,$02,$01,$02,$02,$02,$03,$02,$20,$02,$21,$02,$22,$02,$23	; table $043640
+	dc.b $02,$40,$02,$41,$02,$42,$02,$43,$02,$60,$02,$61,$02,$62,$02,$63	; table $043650
+	dc.b $02,$80,$02,$81,$02,$82,$02,$83,$02,$A0,$02,$A1,$02,$A2,$02,$A3	; table $043660
+	dc.b $02,$C0,$02,$C1,$02,$C2,$02,$C3,$02,$E0,$02,$E1,$02,$E2,$02,$E3	; table $043670
+	dc.b $03,$00,$03,$01,$03,$02,$03,$03,$03,$20,$03,$21,$03,$22,$03,$23	; table $043680
+	dc.b $03,$40,$03,$41,$03,$42,$03,$43,$03,$60,$03,$61,$03,$62,$03,$63	; table $043690
+	dc.b $03,$80,$03,$81,$03,$82,$03,$83,$03,$A0,$03,$A1,$03,$A2,$03,$A3	; table $0436A0
+	dc.b $03,$C0,$03,$C1,$03,$C2,$03,$C3,$03,$E0,$03,$E1,$03,$E2,$03,$E3	; table $0436B0
+	dc.b $04,$00,$04,$01,$04,$02,$04,$03,$04,$20,$04,$21,$04,$22,$04,$23	; table $0436C0
+	dc.b $04,$40,$04,$41,$04,$42,$04,$43,$04,$60,$04,$61,$04,$62,$04,$63	; table $0436D0
+	; incbin finish phase 2 (#307): lut-nibble-expand
+tbl_lut_nibble_0436e0:
 L0436E0:
-	; data $0436E0-$04384F
-	incbin "rop-original.gen",$0436E0,$170
+	dc.b $00,$00,$00,$04,$00,$08,$00,$0C,$00,$10,$00,$14,$00,$18,$00,$1C	; table $0436E0
+	dc.b $04,$80,$04,$84,$04,$88,$04,$8C,$04,$90,$04,$94,$04,$98,$04,$9C	; table $0436F0
+	dc.b $09,$00,$09,$04,$09,$08,$09,$0C,$09,$10,$09,$14,$09,$18,$09,$1C	; table $043700
+	dc.b $0D,$80,$0D,$84,$0D,$88,$0D,$8C,$0D,$90,$0D,$94,$0D,$98,$0D,$9C	; table $043710
+	dc.b $12,$00,$12,$04,$12,$08,$12,$0C,$12,$10,$12,$14,$12,$18,$12,$1C	; table $043720
+	dc.b $16,$80,$16,$84,$16,$88,$16,$8C,$16,$90,$16,$94,$16,$98,$16,$9C	; table $043730
+	dc.b $1B,$00,$1B,$04,$1B,$08,$1B,$0C,$1B,$10,$1B,$14,$1B,$18,$1B,$1C	; table $043740
+	dc.b $1F,$80,$1F,$84,$1F,$88,$1F,$8C,$1F,$90,$1F,$94,$1F,$98,$1F,$9C	; table $043750
+	dc.b $24,$00,$24,$04,$24,$08,$24,$0C,$24,$10,$24,$14,$24,$18,$24,$1C	; table $043760
+	dc.b $28,$80,$28,$84,$28,$88,$28,$8C,$28,$90,$28,$94,$28,$98,$28,$9C	; table $043770
+	dc.b $2D,$00,$2D,$04,$2D,$08,$2D,$0C,$2D,$10,$2D,$14,$2D,$18,$2D,$1C	; table $043780
+	dc.b $31,$80,$31,$84,$31,$88,$31,$8C,$31,$90,$31,$94,$31,$98,$31,$9C	; table $043790
+	dc.b $36,$00,$36,$04,$36,$08,$36,$0C,$36,$10,$36,$14,$36,$18,$36,$1C	; table $0437A0
+	dc.b $3A,$80,$3A,$84,$3A,$88,$3A,$8C,$3A,$90,$3A,$94,$3A,$98,$3A,$9C	; table $0437B0
+	dc.b $3F,$00,$3F,$04,$3F,$08,$3F,$0C,$3F,$10,$3F,$14,$3F,$18,$3F,$1C	; table $0437C0
+	dc.b $43,$80,$43,$84,$43,$88,$43,$8C,$43,$90,$43,$94,$43,$98,$43,$9C	; table $0437D0
+	dc.b $48,$00,$48,$04,$48,$08,$48,$0C,$48,$10,$48,$14,$48,$18,$48,$1C	; table $0437E0
+	dc.b $4C,$80,$4C,$84,$4C,$88,$4C,$8C,$4C,$90,$4C,$94,$4C,$98,$4C,$9C	; table $0437F0
+	dc.b $51,$00,$51,$04,$51,$08,$51,$0C,$51,$10,$51,$14,$51,$18,$51,$1C	; table $043800
+	dc.b $55,$80,$55,$84,$55,$88,$55,$8C,$55,$90,$55,$94,$55,$98,$55,$9C	; table $043810
+	dc.b $5A,$00,$5A,$04,$5A,$08,$5A,$0C,$5A,$10,$5A,$14,$5A,$18,$5A,$1C	; table $043820
+	dc.b $5E,$80,$5E,$84,$5E,$88,$5E,$8C,$5E,$90,$5E,$94,$5E,$98,$5E,$9C	; table $043830
+	dc.b $63,$00,$63,$04,$63,$08,$63,$0C,$63,$10,$63,$14,$63,$18,$63,$1C	; table $043840
 	; table $043850-$044227: 252 records x 5 words
 chunk_rec_00:
 L043850:
@@ -145620,12 +147218,370 @@ map_chunk_251:
 	dc.b $22	; chunk $05EDBF lit $22
 	dc.b $AF,$72	; chunk $05EDC0 match off $7AF len 5
 	dc.b $C0,$71	; chunk $05EDC2 match off $7C0 len 4
+	; incbin finish phase 2 (#307): map-terrain-grid
+map_terrain_grid:
 L05EDC4:
-	; data $05EDC4-$05F523
-	incbin "rop-original.gen",$05EDC4,$760
+	dc.b $14,$01,$19,$01,$19,$01,$19,$01,$19,$01,$19,$01,$19,$01,$19,$01	; table $05EDC4
+	dc.b $19,$01,$19,$01,$19,$01,$19,$01,$19,$01,$19,$01,$1C,$01,$1C,$01	; table $05EDD4
+	dc.b $06,$08,$04,$48,$06,$08,$04,$48,$06,$08,$04,$48,$72,$01,$70,$41	; table $05EDE4
+	dc.b $6E,$08,$6C,$48,$66,$01,$64,$41,$02,$08,$00,$48,$52,$08,$50,$48	; table $05EDF4
+	dc.b $52,$08,$50,$48,$52,$08,$50,$48,$18,$09,$66,$09,$64,$49,$6E,$08	; table $05EE04
+	dc.b $6C,$48,$72,$09,$70,$49,$06,$08,$04,$48,$06,$08,$04,$48,$10,$87	; table $05EE14
+	dc.b $0E,$01,$0C,$41,$56,$01,$54,$41,$5A,$01,$58,$41,$5E,$01,$5C,$41	; table $05EE24
+	dc.b $0F,$01,$0D,$41,$0B,$01,$09,$41,$0B,$01,$09,$41,$0F,$01,$0D,$41	; table $05EE34
+	dc.b $10,$01,$10,$01,$12,$01,$10,$41,$2D,$01,$2D,$01,$2A,$01,$28,$41	; table $05EE44
+	dc.b $3C,$0C,$2A,$81,$28,$C1,$30,$81,$06,$01,$04,$41,$24,$01,$24,$01	; table $05EE54
+	dc.b $10,$87,$10,$87,$10,$95,$10,$96,$20,$01,$20,$01,$18,$01,$18,$01	; table $05EE64
+	dc.b $1C,$01,$1C,$01,$1C,$01,$44,$01,$24,$0D,$24,$0D,$24,$0D,$30,$81	; table $05EE74
+	dc.b $48,$01,$6E,$08,$6C,$48,$66,$01,$64,$01,$72,$01,$70,$41,$06,$08	; table $05EE84
+	dc.b $04,$48,$06,$08,$04,$48,$4D,$01,$4C,$01,$4C,$01,$4D,$01,$4D,$01	; table $05EE94
+	dc.b $4D,$01,$4D,$01,$4D,$01,$4D,$01,$4D,$01,$4D,$01,$4D,$01,$4D,$01	; table $05EEA4
+	dc.b $4D,$01,$4D,$01,$14,$81,$24,$0D,$24,$0D,$24,$0D,$10,$81,$10,$81	; table $05EEB4
+	dc.b $24,$01,$24,$01,$25,$01,$25,$01,$25,$01,$25,$01,$24,$81,$24,$81	; table $05EEC4
+	dc.b $26,$01,$24,$41,$24,$01,$40,$01,$24,$01,$3C,$81,$28,$01,$2C,$01	; table $05EED4
+	dc.b $3C,$81,$3C,$84,$38,$81,$34,$81,$30,$82,$3C,$81,$3C,$81,$10,$01	; table $05EEE4
+	dc.b $34,$81,$38,$81,$10,$01,$10,$81,$40,$81,$30,$83,$12,$0E,$10,$4E	; table $05EEF4
+	dc.b $10,$8E,$10,$BE,$11,$15,$11,$16,$11,$15,$11,$15,$11,$15,$11,$15	; table $05EF04
+	dc.b $36,$85,$34,$C5,$42,$81,$40,$C1,$24,$01,$78,$01,$0A,$81,$08,$C1	; table $05EF14
+	dc.b $12,$81,$10,$C1,$10,$0A,$21,$01,$21,$01,$1C,$01,$46,$01,$44,$41	; table $05EF24
+	dc.b $24,$0D,$24,$0D,$10,$2D,$10,$8D,$10,$0D,$10,$01,$24,$01,$24,$01	; table $05EF34
+	dc.b $12,$81,$10,$C1,$11,$8F,$48,$01,$48,$01,$48,$01,$48,$81,$4C,$01	; table $05EF44
+	dc.b $24,$01,$26,$01,$24,$41,$11,$81,$30,$81,$11,$81,$20,$01,$11,$81	; table $05EF54
+	dc.b $11,$8D,$11,$BE,$10,$8D,$24,$BF,$11,$8C,$24,$0D,$24,$0D,$10,$AD	; table $05EF64
+	dc.b $24,$0D,$24,$0D,$24,$0D,$24,$0D,$24,$0D,$25,$0D,$24,$0D,$24,$0D	; table $05EF74
+	dc.b $7C,$8D,$7C,$8D,$13,$8D,$11,$CD,$11,$8D,$80,$8D,$7D,$0D,$11,$8D	; table $05EF84
+	dc.b $7D,$8D,$7D,$8D,$7D,$0D,$7D,$0D,$7D,$8D,$10,$0D,$7D,$0D,$81,$0D	; table $05EF94
+	dc.b $7E,$0D,$7C,$4D,$11,$8D,$7D,$8D,$24,$0D,$24,$0D,$24,$0D,$7C,$8D	; table $05EFA4
+	dc.b $7C,$8D,$87,$0D,$85,$4D,$7C,$8D,$7C,$8D,$7C,$8D,$7C,$8D,$10,$0D	; table $05EFB4
+	dc.b $7D,$0D,$11,$0D,$7D,$0D,$13,$8D,$10,$4D,$81,$8D,$81,$8D,$80,$8D	; table $05EFC4
+	dc.b $81,$0D,$86,$8D,$84,$CD,$84,$8D,$85,$8D,$85,$0D,$84,$8D,$84,$8D	; table $05EFD4
+	dc.b $87,$01,$85,$7E,$10,$0D,$24,$0D,$24,$0D,$24,$0D,$24,$0D,$24,$0D	; table $05EFE4
+	dc.b $24,$0D,$24,$0D,$88,$0D,$88,$0D,$19,$0D,$12,$0D,$10,$CD,$24,$BF	; table $05EFF4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F004
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F014
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F024
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F034
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F044
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F054
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F064
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F074
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F084
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F094
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F0A4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F0B4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F0C4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F0D4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F0E4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F0F4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F104
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F114
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F124
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F134
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F144
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F154
+	dc.b $12,$81,$10,$C1,$26,$01,$24,$41,$11,$8D,$32,$81,$30,$C1,$12,$BF	; table $05F164
+	dc.b $10,$FF,$12,$08,$04,$48,$12,$BF,$04,$FF,$4D,$01,$4D,$01,$11,$86	; table $05F174
+	dc.b $10,$BE,$10,$BE,$10,$BE,$41,$9B,$30,$BE,$40,$11,$10,$90,$10,$90	; table $05F184
+	dc.b $11,$98,$40,$19,$11,$1C,$11,$1D,$4D,$01,$4D,$01,$00,$01,$24,$0B	; table $05F194
+	dc.b $10,$92,$10,$92,$10,$92,$10,$92,$10,$8D,$10,$8D,$12,$81,$10,$E1	; table $05F1A4
+	dc.b $12,$81,$10,$C1,$12,$81,$10,$C1,$26,$01,$24,$41,$26,$01,$24,$41	; table $05F1B4
+	; incbin finish phase 2 (#307): map-terrain-grid
+map_terrain_grid_ext:
+	dc.b $00,$01,$00,$01,$00,$01,$00,$01,$00,$01,$00,$01,$00,$01,$00,$01	; table $05F1C4
+	dc.b $00,$01,$00,$01,$00,$01,$00,$01,$00,$01,$00,$01,$00,$01,$00,$01	; table $05F1D4
+	dc.b $00,$01,$00,$01,$00,$01,$00,$01,$00,$01,$00,$01,$00,$01,$00,$01	; table $05F1E4
+	dc.b $00,$01,$00,$01,$00,$01,$00,$01,$00,$01,$00,$01,$00,$01,$00,$01	; table $05F1F4
+	dc.b $00,$21,$30,$11,$10,$90,$10,$90,$00,$2A,$00,$2A,$10,$18,$00,$21	; table $05F204
+	dc.b $00,$21,$3C,$19,$10,$21,$10,$1C,$10,$3C,$10,$1C,$10,$1D,$00,$01	; table $05F214
+	dc.b $00,$1E,$10,$A1,$00,$A1,$10,$A1,$10,$A1,$00,$21,$10,$BE,$10,$BE	; table $05F224
+	dc.b $41,$9B,$10,$21,$30,$1E,$00,$02,$00,$1E,$10,$1F,$00,$21,$00,$1F	; table $05F234
+	dc.b $00,$21,$30,$11,$10,$90,$10,$90,$00,$2A,$00,$2A,$10,$18,$00,$21	; table $05F244
+	dc.b $00,$21,$3C,$19,$10,$21,$10,$3C,$10,$3C,$10,$1C,$10,$1D,$00,$01	; table $05F254
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F264
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F274
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F284
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F294
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F2A4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F2B4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F2C4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F2D4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F2E4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F2F4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F304
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F314
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F324
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F334
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F344
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F354
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F364
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F374
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F384
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F394
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F3A4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F3B4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F3C4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F3D4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F3E4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F3F4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F404
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F414
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F424
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F434
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F444
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F454
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F464
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F474
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F484
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F494
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F4A4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F4B4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F4C4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F4D4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F4E4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F4F4
+	dc.b $24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B,$24,$0B	; table $05F504
+	dc.b $24,$0B,$24,$0B,$24,$0B,$15,$6C,$34,$80,$00,$05,$34,$80,$15,$6C	; table $05F514
+	; incbin finish phase 2 (#307): map-terrain-stream-offsets
+map_terrain_stream_offsets:
 L05F524:
-	; data $05F524-$0603E3
-	incbin "rop-original.gen",$05F524,$EC0
+	dc.b $00,$00,$00,$00,$00,$00,$00,$95,$00,$00,$01,$2A,$00,$00,$01,$D4	; table $05F524
+	dc.b $00,$00,$02,$7E,$00,$00,$03,$59,$00,$00,$04,$34,$00,$00,$04,$C9	; table $05F534
+	dc.b $00,$00,$05,$73,$00,$00,$06,$1D,$00,$00,$06,$EA,$00,$00,$07,$A9	; table $05F544
+	dc.b $00,$00,$08,$84,$00,$00,$09,$5F,$00,$00,$0A,$56,$00,$00,$0A,$EC	; table $05F554
+	dc.b $00,$00,$0B,$81,$00,$00,$0C,$1B,$00,$00,$0C,$B5,$00,$00,$0D,$4D	; table $05F564
+	dc.b $00,$00,$0D,$E4,$00,$00,$0E,$7E,$00,$00,$0F,$18,$00,$00,$0F,$B0	; table $05F574
+	dc.b $00,$00,$10,$47,$00,$00,$10,$DC,$00,$00,$11,$71,$00,$00,$12,$0B	; table $05F584
+	dc.b $00,$00,$12,$A5,$00,$00,$13,$3E,$00,$00,$13,$D7,$00,$00,$14,$71	; table $05F594
+	dc.b $00,$00,$15,$0B,$00,$00,$15,$A5,$00,$00,$16,$3E,$00,$00,$16,$D7	; table $05F5A4
+	dc.b $00,$00,$17,$71,$00,$00,$18,$06,$00,$00,$18,$A0,$00,$00,$19,$3A	; table $05F5B4
+	dc.b $00,$00,$19,$CF,$00,$00,$1A,$64,$00,$00,$1A,$FC,$00,$00,$1B,$93	; table $05F5C4
+	dc.b $00,$00,$1C,$2D,$00,$00,$1C,$C7,$00,$00,$1D,$5E,$00,$00,$1D,$F6	; table $05F5D4
+	dc.b $00,$00,$1E,$D8,$00,$00,$1F,$6D,$00,$00,$20,$02,$00,$00,$20,$97	; table $05F5E4
+	dc.b $00,$00,$21,$2C,$00,$00,$21,$C1,$00,$00,$22,$56,$00,$00,$22,$EB	; table $05F5F4
+	dc.b $00,$00,$23,$80,$00,$00,$24,$2A,$00,$00,$24,$D4,$00,$00,$25,$7E	; table $05F604
+	dc.b $00,$00,$26,$28,$00,$00,$27,$03,$00,$00,$27,$DE,$00,$00,$28,$B9	; table $05F614
+	dc.b $00,$00,$29,$94,$00,$00,$2A,$39,$00,$00,$2A,$DB,$00,$00,$2B,$80	; table $05F624
+	dc.b $00,$00,$2C,$2A,$00,$00,$2C,$EB,$00,$00,$2D,$86,$00,$00,$2E,$1B	; table $05F634
+	dc.b $00,$00,$2E,$B0,$00,$00,$2F,$92,$00,$00,$30,$5D,$00,$00,$31,$28	; table $05F644
+	dc.b $00,$00,$32,$1F,$00,$00,$32,$B9,$00,$00,$33,$53,$00,$00,$33,$E8	; table $05F654
+	dc.b $00,$00,$34,$7D,$00,$00,$35,$72,$00,$00,$36,$79,$00,$00,$37,$70	; table $05F664
+	dc.b $00,$00,$38,$67,$00,$00,$39,$5E,$00,$00,$3A,$4A,$00,$00,$3B,$24	; table $05F674
+	dc.b $00,$00,$3C,$1F,$00,$00,$3C,$EE,$00,$00,$3D,$99,$00,$00,$3E,$3B	; table $05F684
+	dc.b $00,$00,$3F,$12,$00,$00,$3F,$A7,$00,$00,$40,$3C,$00,$00,$40,$D3	; table $05F694
+	dc.b $00,$00,$41,$D8,$00,$00,$42,$6D,$00,$00,$43,$02,$00,$00,$43,$97	; table $05F6A4
+	dc.b $00,$00,$44,$31,$00,$00,$44,$CB,$00,$00,$45,$64,$00,$00,$45,$FB	; table $05F6B4
+	dc.b $00,$00,$46,$93,$00,$00,$47,$2A,$00,$00,$47,$C4,$00,$00,$48,$5E	; table $05F6C4
+	dc.b $00,$00,$48,$F3,$00,$00,$49,$BF,$00,$00,$4A,$70,$00,$00,$4B,$1A	; table $05F6D4
+	dc.b $00,$00,$4B,$C4,$00,$00,$4C,$9F,$00,$00,$4D,$7A,$00,$00,$4E,$0F	; table $05F6E4
+	dc.b $00,$00,$4E,$B9,$00,$00,$4F,$63,$00,$00,$50,$30,$00,$00,$51,$0B	; table $05F6F4
+	dc.b $00,$00,$52,$02,$00,$00,$52,$C1,$00,$00,$53,$9C,$00,$00,$54,$93	; table $05F704
+	dc.b $00,$00,$55,$28,$00,$00,$55,$BD,$00,$00,$56,$52,$00,$00,$56,$FC	; table $05F714
+	dc.b $00,$00,$57,$A7,$00,$00,$58,$3C,$00,$00,$58,$D1,$00,$00,$59,$7B	; table $05F724
+	dc.b $00,$00,$5A,$25,$00,$00,$5B,$00,$00,$00,$5B,$DB,$00,$00,$5C,$D2	; table $05F734
+	dc.b $00,$00,$5D,$C9,$00,$00,$5E,$67,$00,$00,$5F,$05,$00,$00,$5F,$CE	; table $05F744
+	dc.b $00,$00,$60,$83,$00,$00,$61,$18,$00,$00,$62,$17,$00,$00,$62,$BA	; table $05F754
+	dc.b $00,$00,$63,$5D,$00,$00,$64,$54,$00,$00,$65,$4B,$00,$00,$66,$43	; table $05F764
+	dc.b $00,$00,$67,$43,$00,$00,$68,$4F,$00,$00,$69,$4F,$00,$00,$6A,$58	; table $05F774
+	dc.b $00,$00,$6A,$F7,$00,$00,$6B,$F0,$00,$00,$6C,$E8,$00,$00,$6D,$87	; table $05F784
+	dc.b $00,$00,$6E,$4F,$00,$00,$6F,$46,$00,$00,$70,$52,$00,$00,$71,$36	; table $05F794
+	dc.b $00,$00,$72,$1A,$00,$00,$73,$11,$00,$00,$74,$08,$00,$00,$74,$B2	; table $05F7A4
+	dc.b $00,$00,$75,$94,$00,$00,$76,$4A,$00,$00,$77,$00,$00,$00,$77,$E2	; table $05F7B4
+	dc.b $00,$00,$78,$C5,$00,$00,$79,$C3,$00,$00,$7A,$C3,$00,$00,$7B,$7E	; table $05F7C4
+	dc.b $00,$00,$7C,$48,$00,$00,$7C,$DD,$00,$00,$7D,$80,$00,$00,$7E,$77	; table $05F7D4
+	; incbin finish phase 2 (#307): map-terrain-stream-offsets
+map_terrain_stream_offsets_2:
+	dc.b $00,$00,$7F,$6E,$00,$00,$80,$20,$00,$00,$80,$CA,$00,$00,$81,$C4	; table $05F7E4
+	dc.b $00,$00,$82,$93,$00,$00,$83,$6B,$00,$00,$84,$4D,$00,$00,$85,$07	; table $05F7F4
+	dc.b $00,$00,$85,$C3,$00,$00,$86,$58,$00,$00,$87,$1E,$00,$00,$87,$C8	; table $05F804
+	dc.b $00,$00,$88,$9B,$00,$00,$89,$3E,$00,$00,$89,$D3,$00,$00,$8A,$68	; table $05F814
+	dc.b $00,$00,$8A,$FD,$00,$00,$8B,$DD,$00,$00,$8C,$BD,$00,$00,$8D,$43	; table $05F824
+	dc.b $00,$00,$8D,$D8,$00,$00,$8E,$6D,$00,$00,$8F,$02,$00,$00,$8F,$F9	; table $05F834
+	dc.b $00,$00,$90,$8F,$00,$00,$91,$24,$00,$00,$91,$B9,$00,$00,$92,$4E	; table $05F844
+	dc.b $00,$00,$93,$36,$00,$00,$94,$14,$00,$00,$94,$E7,$00,$00,$95,$94	; table $05F854
+	dc.b $00,$00,$96,$44,$00,$00,$97,$4B,$00,$00,$98,$51,$00,$00,$99,$48	; table $05F864
+	dc.b $00,$00,$9A,$3F,$00,$00,$9B,$46,$00,$00,$9B,$DB,$00,$00,$9C,$70	; table $05F874
+	dc.b $00,$00,$9D,$77,$00,$00,$9E,$0C,$00,$00,$9E,$A1,$00,$00,$9F,$36	; table $05F884
+	dc.b $00,$00,$9F,$CB,$00,$00,$A0,$60,$00,$00,$A1,$11,$00,$00,$A1,$A6	; table $05F894
+	dc.b $00,$00,$A2,$3B,$00,$00,$A3,$1F,$00,$00,$A3,$E5,$00,$00,$A4,$EC	; table $05F8A4
+	dc.b $00,$00,$A5,$F3,$00,$00,$A6,$CD,$00,$00,$A7,$76,$00,$00,$A8,$3E	; table $05F8B4
+	dc.b $00,$00,$A9,$03,$00,$00,$A9,$F3,$00,$00,$AA,$E2,$00,$00,$AB,$B8	; table $05F8C4
+	dc.b $00,$00,$AC,$7A,$00,$00,$AD,$55,$00,$00,$AE,$23,$00,$00,$AE,$BF	; table $05F8D4
+	dc.b $00,$00,$AF,$AE,$00,$00,$B0,$59,$00,$00,$B1,$05,$00,$00,$B1,$E4	; table $05F8E4
+	dc.b $00,$00,$B2,$CF,$00,$00,$B3,$64,$00,$00,$B3,$F9,$00,$00,$B4,$8E	; table $05F8F4
+	dc.b $00,$00,$B5,$83,$00,$00,$B6,$7A,$00,$00,$B7,$3B,$00,$00,$B7,$FC	; table $05F904
+	dc.b $00,$00,$B8,$DA,$00,$00,$B9,$83,$00,$00,$BA,$7A,$00,$00,$BB,$71	; table $05F914
+	dc.b $00,$00,$BC,$2B,$00,$00,$BD,$2F,$00,$00,$BE,$29,$00,$00,$BE,$FA	; table $05F924
+	dc.b $00,$00,$BF,$CA,$00,$00,$C0,$9A,$00,$00,$C1,$55,$00,$00,$C2,$26	; table $05F934
+	dc.b $00,$00,$C2,$F6,$00,$00,$C3,$EC,$00,$00,$C4,$B7,$00,$00,$C5,$82	; table $05F944
+	dc.b $00,$00,$C6,$6B,$00,$00,$C7,$42,$00,$00,$C8,$09,$00,$00,$C8,$EB	; table $05F954
+	dc.b $00,$00,$C9,$A8,$00,$00,$CA,$82,$00,$00,$CB,$56,$00,$00,$CC,$28	; table $05F964
+	dc.b $00,$00,$CD,$00,$00,$00,$CD,$95,$00,$00,$CE,$2A,$00,$00,$CE,$BF	; table $05F974
+	dc.b $00,$00,$CF,$54,$00,$00,$CF,$E9,$00,$00,$D0,$7E,$00,$00,$D1,$47	; table $05F984
+	dc.b $00,$00,$D2,$10,$00,$00,$D3,$0D,$00,$00,$D3,$F4,$00,$00,$D4,$DB	; table $05F994
+	dc.b $00,$00,$D5,$D2,$00,$00,$D6,$E3,$00,$00,$D7,$F9,$00,$00,$D9,$04	; table $05F9A4
+	dc.b $00,$00,$DA,$34,$00,$00,$DB,$41,$00,$00,$DC,$8C,$00,$00,$DD,$83	; table $05F9B4
+	dc.b $00,$00,$DE,$91,$00,$00,$DF,$8D,$00,$00,$E0,$91,$00,$00,$E1,$95	; table $05F9C4
+	dc.b $00,$00,$E2,$CB,$00,$00,$E3,$CB,$00,$00,$E5,$0C,$00,$00,$E6,$0A	; table $05F9D4
+	dc.b $00,$00,$E7,$13,$00,$00,$E8,$10,$00,$00,$E9,$0B,$00,$00,$EA,$09	; table $05F9E4
+	dc.b $00,$00,$EB,$3B,$00,$00,$EC,$39,$00,$00,$ED,$23,$00,$00,$EE,$12	; table $05F9F4
+	dc.b $00,$00,$EF,$09,$00,$00,$F0,$01,$00,$00,$F0,$F8,$00,$00,$F1,$F1	; table $05FA04
+	dc.b $00,$00,$F3,$1B,$00,$00,$F4,$11,$00,$00,$F5,$07,$00,$00,$F5,$FA	; table $05FA14
+	dc.b $00,$00,$F6,$ED,$00,$00,$F8,$60,$00,$00,$F9,$CF,$00,$00,$FB,$3C	; table $05FA24
+	dc.b $00,$00,$FC,$94,$00,$00,$FD,$D8,$00,$00,$FF,$52,$00,$01,$00,$B9	; table $05FA34
+	dc.b $00,$01,$02,$04,$00,$01,$03,$69,$00,$01,$04,$CF,$00,$01,$06,$36	; table $05FA44
+	dc.b $00,$01,$07,$9A,$00,$01,$08,$E1,$00,$01,$0A,$4B,$00,$01,$0B,$AC	; table $05FA54
+	dc.b $00,$01,$0D,$02,$00,$01,$0E,$0B,$00,$01,$0F,$19,$00,$01,$10,$6C	; table $05FA64
+	dc.b $00,$01,$11,$83,$00,$01,$12,$84,$00,$01,$13,$DA,$00,$01,$14,$D0	; table $05FA74
+	dc.b $00,$01,$15,$D3,$00,$01,$16,$C5,$00,$01,$17,$B2,$00,$01,$18,$E7	; table $05FA84
+	dc.b $00,$01,$19,$F7,$00,$01,$1A,$E1,$00,$01,$1C,$16,$00,$01,$1D,$0A	; table $05FA94
+	dc.b $00,$01,$1E,$0E,$00,$01,$1F,$14,$00,$01,$20,$19,$00,$01,$20,$FF	; table $05FAA4
+	dc.b $00,$01,$22,$0A,$00,$01,$23,$02,$00,$01,$24,$22,$00,$01,$25,$0C	; table $05FAB4
+	dc.b $00,$01,$26,$07,$00,$01,$26,$FE,$00,$01,$27,$F5,$00,$01,$28,$D2	; table $05FAC4
+	dc.b $00,$01,$29,$CF,$00,$01,$2A,$C8,$00,$01,$2B,$E0,$00,$01,$2C,$DD	; table $05FAD4
+	dc.b $00,$01,$2D,$CA,$00,$01,$2E,$D6,$00,$01,$2F,$E2,$00,$01,$31,$30	; table $05FAE4
+	dc.b $00,$01,$32,$95,$00,$01,$33,$BA,$00,$01,$34,$D5,$00,$01,$35,$DB	; table $05FAF4
+	dc.b $00,$01,$36,$E4,$00,$01,$37,$E5,$00,$01,$38,$E6,$00,$01,$3A,$32	; table $05FB04
+	dc.b $00,$01,$3B,$98,$00,$01,$3C,$C1,$00,$01,$3D,$E7,$00,$01,$3E,$F1	; table $05FB14
+	dc.b $00,$01,$3F,$FA,$00,$01,$41,$0B,$00,$01,$42,$21,$00,$01,$43,$2C	; table $05FB24
+	dc.b $00,$01,$44,$5C,$00,$01,$45,$69,$00,$01,$46,$B4,$00,$01,$47,$AB	; table $05FB34
+	dc.b $00,$01,$48,$B9,$00,$01,$49,$B5,$00,$01,$4A,$B9,$00,$01,$4B,$BD	; table $05FB44
+	dc.b $00,$01,$4C,$F3,$00,$01,$4D,$F3,$00,$01,$4F,$34,$00,$01,$50,$32	; table $05FB54
+	dc.b $00,$01,$51,$3B,$00,$01,$52,$47,$00,$01,$53,$53,$00,$01,$54,$87	; table $05FB64
+	dc.b $00,$01,$55,$C3,$00,$01,$57,$10,$00,$01,$58,$32,$00,$01,$59,$3F	; table $05FB74
+	dc.b $00,$01,$5A,$47,$00,$01,$5B,$47,$00,$01,$5C,$47,$00,$01,$5D,$6E	; table $05FB84
+	dc.b $00,$01,$5E,$A8,$00,$01,$5F,$F4,$00,$01,$61,$13,$00,$01,$62,$1D	; table $05FB94
+	dc.b $00,$01,$63,$27,$00,$01,$64,$1C,$00,$01,$65,$14,$00,$01,$66,$02	; table $05FBA4
+	dc.b $00,$01,$66,$FC,$00,$01,$67,$F2,$00,$01,$69,$23,$00,$01,$6A,$0B	; table $05FBB4
+	dc.b $00,$01,$6B,$1C,$00,$01,$6C,$15,$00,$01,$6D,$12,$00,$01,$6D,$FF	; table $05FBC4
+	dc.b $00,$01,$6E,$FF,$00,$01,$6F,$EE,$00,$01,$71,$1F,$00,$01,$72,$03	; table $05FBD4
+	dc.b $00,$01,$73,$04,$00,$01,$74,$10,$00,$01,$75,$1C,$00,$01,$76,$37	; table $05FBE4
+	dc.b $00,$01,$77,$77,$00,$01,$78,$93,$00,$01,$79,$CA,$00,$01,$7A,$D4	; table $05FBF4
+	dc.b $00,$01,$7B,$DE,$00,$01,$7C,$DC,$00,$01,$7D,$DD,$00,$01,$7E,$EE	; table $05FC04
+	dc.b $00,$01,$80,$2F,$00,$01,$81,$40,$00,$01,$82,$7B,$00,$01,$83,$7A	; table $05FC14
+	dc.b $00,$01,$84,$79,$00,$01,$85,$A5,$00,$01,$86,$D0,$00,$01,$87,$DB	; table $05FC24
+	dc.b $00,$01,$88,$F0,$00,$01,$89,$A7,$00,$01,$8A,$61,$00,$01,$8B,$1E	; table $05FC34
+	dc.b $00,$01,$8B,$DE,$00,$01,$8D,$57,$00,$01,$8E,$CD,$00,$01,$90,$3F	; table $05FC44
+	dc.b $00,$01,$91,$AE,$00,$01,$93,$11,$00,$01,$94,$1A,$00,$01,$95,$83	; table $05FC54
+	dc.b $00,$01,$96,$A2,$00,$01,$97,$AA,$00,$01,$98,$B3,$00,$01,$99,$48	; table $05FC64
+	dc.b $00,$01,$99,$DD,$00,$01,$9A,$C0,$00,$01,$9B,$B7,$00,$01,$9C,$AE	; table $05FC74
+	dc.b $00,$01,$9D,$A5,$00,$01,$9E,$9C,$00,$01,$9F,$7F,$00,$01,$A0,$72	; table $05FC84
+	dc.b $00,$01,$A1,$6E,$00,$01,$A2,$67,$00,$01,$A3,$23,$00,$01,$A3,$CB	; table $05FC94
+	dc.b $00,$01,$A4,$65,$00,$01,$A5,$65,$00,$01,$A6,$5D,$00,$01,$A7,$55	; table $05FCA4
+	dc.b $00,$01,$A8,$22,$00,$01,$A9,$22,$00,$01,$A9,$E5,$00,$01,$AA,$D0	; table $05FCB4
+	dc.b $00,$01,$AB,$BB,$00,$01,$AC,$73,$00,$01,$AD,$14,$00,$01,$AD,$BE	; table $05FCC4
+	dc.b $00,$01,$AE,$A0,$00,$01,$AF,$82,$00,$01,$B0,$25,$00,$01,$B0,$26	; table $05FCD4
+	dc.b $00,$01,$B0,$27,$00,$01,$B1,$1C,$00,$01,$B1,$F1,$00,$01,$B3,$02	; table $05FCE4
+	dc.b $00,$01,$B3,$D7,$00,$01,$B4,$DE,$00,$01,$B5,$E5,$00,$01,$B6,$C1	; table $05FCF4
+	dc.b $00,$01,$B7,$A2,$00,$01,$B8,$B3,$00,$01,$B9,$C4,$00,$01,$BA,$A3	; table $05FD04
+	dc.b $00,$01,$BB,$79,$00,$01,$BC,$0E,$00,$01,$BC,$A3,$00,$01,$BD,$38	; table $05FD14
+	dc.b $00,$01,$BD,$CD,$00,$01,$BE,$32,$00,$01,$BE,$97,$00,$01,$BF,$1D	; table $05FD24
+	dc.b $00,$01,$BF,$AA,$00,$01,$C0,$25,$00,$01,$C0,$FB,$00,$01,$C1,$85	; table $05FD34
+	dc.b $00,$01,$C2,$87,$00,$01,$C3,$1E,$00,$01,$C3,$B7,$00,$01,$C3,$EF	; table $05FD44
+	dc.b $00,$01,$C4,$3B,$00,$01,$C4,$88,$00,$01,$C4,$D6,$00,$01,$C5,$33	; table $05FD54
+	dc.b $00,$01,$C5,$91,$00,$01,$C5,$B4,$00,$01,$C5,$D7,$00,$01,$C6,$10	; table $05FD64
+	dc.b $00,$01,$C6,$4B,$00,$01,$C6,$A8,$00,$01,$C7,$03,$00,$01,$C7,$25	; table $05FD74
+	dc.b $00,$01,$C7,$48,$00,$01,$C7,$CE,$00,$01,$C8,$D6,$00,$01,$CA,$00	; table $05FD84
+	dc.b $00,$01,$CA,$C3,$00,$01,$CB,$21,$00,$01,$CB,$7D,$00,$01,$CB,$A0	; table $05FD94
+	dc.b $00,$01,$CB,$EA,$00,$01,$CC,$52,$00,$01,$CD,$04,$00,$01,$CD,$98	; table $05FDA4
+	dc.b $00,$01,$CE,$19,$00,$01,$CE,$7E,$00,$01,$CE,$DF,$00,$01,$CF,$AB	; table $05FDB4
+	dc.b $00,$01,$D0,$77,$00,$01,$D0,$D0,$00,$01,$D1,$29,$00,$01,$D1,$5F	; table $05FDC4
+	dc.b $00,$01,$D1,$94,$00,$01,$D1,$C8,$00,$01,$D2,$00,$00,$01,$D2,$78	; table $05FDD4
+	dc.b $00,$01,$D3,$09,$00,$01,$D3,$BA,$00,$01,$D4,$6B,$00,$01,$D5,$1C	; table $05FDE4
+	dc.b $00,$01,$D5,$CD,$00,$01,$D6,$7E,$00,$01,$D6,$FF,$00,$01,$D7,$B0	; table $05FDF4
+	dc.b $00,$01,$D8,$61,$00,$01,$D9,$12,$00,$01,$D9,$93,$00,$01,$D9,$94	; table $05FE04
+	dc.b $00,$01,$DA,$45,$00,$01,$DA,$F6,$00,$01,$DB,$A7,$00,$01,$DC,$28	; table $05FE14
+	dc.b $00,$01,$DC,$D9,$00,$01,$DD,$6D,$00,$01,$DE,$1E,$00,$01,$DE,$1F	; table $05FE24
+	dc.b $00,$01,$DE,$20,$00,$01,$DE,$D1,$00,$01,$DF,$82,$00,$01,$DF,$83	; table $05FE34
+	dc.b $00,$01,$E0,$04,$00,$01,$E0,$8E,$00,$01,$E0,$8F,$00,$01,$E1,$40	; table $05FE44
+	dc.b $00,$01,$E1,$F1,$00,$01,$E2,$A2,$00,$01,$E2,$A3,$00,$01,$E2,$A4	; table $05FE54
+	dc.b $00,$01,$E2,$A5,$00,$01,$E3,$AB,$00,$01,$E4,$AF,$00,$01,$E5,$B1	; table $05FE64
+	dc.b $00,$01,$E6,$F2,$00,$01,$E7,$F7,$00,$01,$E8,$E7,$00,$01,$E9,$DA	; table $05FE74
+	dc.b $00,$01,$EA,$D9,$00,$01,$EB,$D1,$00,$01,$EC,$C8,$00,$01,$ED,$C1	; table $05FE84
+	dc.b $00,$01,$EE,$F1,$00,$01,$EF,$E9,$00,$01,$F0,$DF,$00,$01,$F1,$D5	; table $05FE94
+	dc.b $00,$01,$F2,$C8,$00,$01,$F4,$3B,$00,$01,$F5,$AA,$00,$01,$F7,$17	; table $05FEA4
+	dc.b $00,$01,$F8,$6F,$00,$01,$F9,$B3,$00,$01,$FB,$2D,$00,$01,$FC,$94	; table $05FEB4
+	dc.b $00,$01,$FD,$DF,$00,$01,$FF,$44,$00,$02,$00,$AA,$00,$02,$02,$12	; table $05FEC4
+	dc.b $00,$02,$03,$77,$00,$02,$04,$BE,$00,$02,$06,$2C,$00,$02,$07,$8E	; table $05FED4
+	dc.b $00,$02,$08,$E7,$00,$02,$09,$F5,$00,$02,$0B,$03,$00,$02,$0C,$51	; table $05FEE4
+	dc.b $00,$02,$0D,$68,$00,$02,$0E,$69,$00,$02,$0F,$C0,$00,$02,$10,$B9	; table $05FEF4
+	dc.b $00,$02,$11,$BC,$00,$02,$12,$AF,$00,$02,$13,$9D,$00,$02,$14,$D2	; table $05FF04
+	dc.b $00,$02,$15,$E3,$00,$02,$16,$CD,$00,$02,$18,$04,$00,$02,$18,$F9	; table $05FF14
+	dc.b $00,$02,$19,$FD,$00,$02,$1B,$04,$00,$02,$1C,$0A,$00,$02,$1C,$F1	; table $05FF24
+	dc.b $00,$02,$1D,$FE,$00,$02,$1E,$F8,$00,$02,$20,$17,$00,$02,$20,$FB	; table $05FF34
+	dc.b $00,$02,$21,$F8,$00,$02,$22,$EE,$00,$02,$23,$E4,$00,$02,$24,$C0	; table $05FF44
+	dc.b $00,$02,$25,$BC,$00,$02,$26,$B4,$00,$02,$27,$CB,$00,$02,$28,$C7	; table $05FF54
+	dc.b $00,$02,$29,$B3,$00,$02,$2A,$B0,$00,$02,$2B,$AD,$00,$02,$2C,$FB	; table $05FF64
+	dc.b $00,$02,$2E,$60,$00,$02,$2F,$76,$00,$02,$30,$89,$00,$02,$31,$80	; table $05FF74
+	dc.b $00,$02,$32,$7A,$00,$02,$33,$6E,$00,$02,$34,$62,$00,$02,$35,$AE	; table $05FF84
+	dc.b $00,$02,$37,$14,$00,$02,$38,$34,$00,$02,$39,$51,$00,$02,$3A,$4D	; table $05FF94
+	dc.b $00,$02,$3B,$48,$00,$02,$3C,$54,$00,$02,$3D,$60,$00,$02,$3E,$9A	; table $05FFA4
+	dc.b $00,$02,$3F,$D4,$00,$02,$41,$21,$00,$02,$42,$43,$00,$02,$43,$50	; table $05FFB4
+	dc.b $00,$02,$44,$58,$00,$02,$45,$58,$00,$02,$46,$58,$00,$02,$47,$80	; table $05FFC4
+	dc.b $00,$02,$48,$B8,$00,$02,$4A,$04,$00,$02,$4B,$23,$00,$02,$4C,$2D	; table $05FFD4
+	dc.b $00,$02,$4D,$37,$00,$02,$4E,$01,$00,$02,$4E,$E0,$00,$02,$4F,$E7	; table $05FFE4
+	dc.b $00,$02,$50,$B0,$00,$02,$51,$61,$00,$02,$52,$15,$00,$02,$52,$E0	; table $05FFF4
+	dc.b $00,$02,$53,$A9,$00,$02,$54,$74,$00,$02,$55,$46,$00,$02,$56,$4B	; table $060004
+	dc.b $00,$02,$57,$1B,$00,$02,$57,$D5,$00,$02,$58,$86,$00,$02,$59,$4E	; table $060014
+	dc.b $00,$02,$5A,$17,$00,$02,$5B,$26,$00,$02,$5C,$3B,$00,$02,$5D,$68	; table $060024
+	dc.b $00,$02,$5E,$7F,$00,$02,$5F,$91,$00,$02,$60,$DB,$00,$02,$61,$D2	; table $060034
+	dc.b $00,$02,$62,$E0,$00,$02,$63,$DE,$00,$02,$64,$DD,$00,$02,$65,$EF	; table $060044
+	dc.b $00,$02,$67,$02,$00,$02,$68,$05,$00,$02,$69,$3E,$00,$02,$6A,$46	; table $060054
+	dc.b $00,$02,$6B,$5A,$00,$02,$6C,$5B,$00,$02,$6D,$59,$00,$02,$6E,$60	; table $060064
+	dc.b $00,$02,$6F,$46,$00,$02,$70,$49,$00,$02,$71,$56,$00,$02,$72,$3C	; table $060074
+	dc.b $00,$02,$73,$33,$00,$02,$74,$2F,$00,$02,$75,$2B,$00,$02,$76,$2B	; table $060084
+	dc.b $00,$02,$77,$0C,$00,$02,$78,$0F,$00,$02,$79,$1C,$00,$02,$79,$FF	; table $060094
+	dc.b $00,$02,$7A,$F4,$00,$02,$7B,$E3,$00,$02,$7C,$F5,$00,$02,$7D,$D6	; table $0600A4
+	dc.b $00,$02,$7E,$A2,$00,$02,$7F,$93,$00,$02,$80,$62,$00,$02,$81,$66	; table $0600B4
+	dc.b $00,$02,$82,$6E,$00,$02,$83,$5A,$00,$02,$84,$69,$00,$02,$85,$49	; table $0600C4
+	dc.b $00,$02,$86,$14,$00,$02,$87,$03,$00,$02,$87,$D9,$00,$02,$88,$D7	; table $0600D4
+	dc.b $00,$02,$89,$CB,$00,$02,$8A,$B5,$00,$02,$8B,$9D,$00,$02,$8C,$98	; table $0600E4
+	dc.b $00,$02,$8D,$99,$00,$02,$8E,$6C,$00,$02,$8F,$3F,$00,$02,$90,$21	; table $0600F4
+	dc.b $00,$02,$90,$FA,$00,$02,$91,$ED,$00,$02,$92,$DA,$00,$02,$93,$D9	; table $060104
+	dc.b $00,$02,$94,$D5,$00,$02,$95,$AF,$00,$02,$96,$7D,$00,$02,$97,$67	; table $060114
+	dc.b $00,$02,$98,$5D,$00,$02,$99,$42,$00,$02,$9A,$27,$00,$02,$9B,$1F	; table $060124
+	dc.b $00,$02,$9C,$01,$00,$02,$9C,$D8,$00,$02,$9D,$EA,$00,$02,$9E,$E2	; table $060134
+	dc.b $00,$02,$9F,$DA,$00,$02,$A0,$C0,$00,$02,$A1,$A7,$00,$02,$A2,$9E	; table $060144
+	dc.b $00,$02,$A3,$83,$00,$02,$A4,$5A,$00,$02,$A5,$67,$00,$02,$A6,$5F	; table $060154
+	dc.b $00,$02,$A7,$57,$00,$02,$A8,$93,$00,$02,$A9,$D0,$00,$02,$AA,$E5	; table $060164
+	dc.b $00,$02,$AB,$E8,$00,$02,$AC,$FF,$00,$02,$AD,$FC,$00,$02,$AF,$24	; table $060174
+	dc.b $00,$02,$B0,$57,$00,$02,$B1,$8C,$00,$02,$B2,$BF,$00,$02,$B3,$D6	; table $060184
+	dc.b $00,$02,$B4,$D2,$00,$02,$B5,$DF,$00,$02,$B6,$E2,$00,$02,$B7,$FC	; table $060194
+	dc.b $00,$02,$B9,$17,$00,$02,$BA,$7B,$00,$02,$BB,$55,$00,$02,$BC,$9B	; table $0601A4
+	dc.b $00,$02,$BD,$FC,$00,$02,$BF,$57,$00,$02,$C0,$33,$00,$02,$C1,$3D	; table $0601B4
+	dc.b $00,$02,$C2,$98,$00,$02,$C4,$02,$00,$02,$C4,$F0,$00,$02,$C6,$56	; table $0601C4
+	dc.b $00,$02,$C7,$D9,$00,$02,$C9,$25,$00,$02,$CA,$16,$00,$02,$CB,$35	; table $0601D4
+	dc.b $00,$02,$CC,$80,$00,$02,$CD,$99,$00,$02,$CE,$1D,$00,$02,$CF,$2D	; table $0601E4
+	dc.b $00,$02,$CF,$C8,$00,$02,$D0,$A9,$00,$02,$D1,$DC,$00,$02,$D2,$A9	; table $0601F4
+	dc.b $00,$02,$D3,$CC,$00,$02,$D3,$FF,$00,$02,$D4,$2B,$00,$02,$D5,$43	; table $060204
+	dc.b $00,$02,$D6,$24,$00,$02,$D7,$0A,$00,$02,$D7,$BA,$00,$02,$D8,$25	; table $060214
+	dc.b $00,$02,$D8,$D7,$00,$02,$D9,$CB,$00,$02,$DB,$09,$00,$02,$DC,$CC	; table $060224
+	dc.b $00,$02,$DE,$00,$00,$02,$DF,$2D,$00,$02,$E0,$F0,$00,$02,$E2,$B3	; table $060234
+	dc.b $00,$02,$E4,$26,$00,$02,$E5,$BF,$00,$02,$E7,$79,$00,$02,$E8,$75	; table $060244
+	dc.b $00,$02,$E9,$EE,$00,$02,$EB,$B1,$00,$02,$ED,$74,$00,$02,$EE,$F8	; table $060254
+	dc.b $00,$02,$F0,$58,$00,$02,$F1,$A2,$00,$02,$F2,$CD,$00,$02,$F3,$E9	; table $060264
+	dc.b $00,$02,$F5,$A9,$00,$02,$F7,$69,$00,$02,$F8,$6E,$00,$02,$F9,$EB	; table $060274
+	dc.b $00,$02,$FB,$7B,$00,$02,$FD,$1D,$00,$02,$FE,$67,$00,$02,$FF,$00	; table $060284
+	dc.b $00,$03,$00,$1F,$00,$03,$01,$8C,$00,$03,$02,$BF,$00,$03,$04,$0E	; table $060294
+	dc.b $00,$03,$05,$D1,$00,$03,$07,$3C,$00,$03,$08,$CF,$00,$03,$09,$97	; table $0602A4
+	dc.b $00,$03,$0B,$5A,$00,$03,$0C,$A6,$00,$03,$0D,$6B,$00,$03,$0F,$01	; table $0602B4
+	dc.b $00,$03,$10,$36,$00,$03,$11,$79,$00,$03,$12,$AC,$00,$03,$13,$52	; table $0602C4
+	dc.b $00,$03,$13,$F4,$00,$03,$15,$55,$00,$03,$16,$76,$00,$03,$17,$35	; table $0602D4
+	dc.b $00,$03,$17,$DA,$00,$03,$18,$77,$00,$03,$1A,$11,$00,$03,$1B,$AE	; table $0602E4
+	dc.b $00,$03,$1C,$56,$00,$03,$1D,$C2,$00,$03,$1F,$85,$00,$03,$21,$48	; table $0602F4
+	dc.b $00,$03,$22,$C7,$00,$03,$23,$C6,$00,$03,$25,$89,$00,$03,$27,$4C	; table $060304
+	dc.b $00,$03,$28,$58,$00,$03,$29,$88,$00,$03,$2A,$B8,$00,$03,$2C,$42	; table $060314
+	dc.b $00,$03,$2D,$CC,$00,$03,$2F,$63,$00,$03,$31,$16,$00,$03,$32,$A5	; table $060324
+	dc.b $00,$03,$33,$E7,$00,$03,$35,$AA,$00,$03,$36,$DB,$00,$03,$38,$3A	; table $060334
+	dc.b $00,$03,$39,$60,$00,$03,$3A,$85,$00,$03,$3B,$92,$00,$03,$3C,$0B	; table $060344
+	dc.b $00,$03,$3C,$0C,$00,$03,$3C,$0D,$00,$03,$3C,$0E,$00,$03,$3C,$0F	; table $060354
+	dc.b $00,$03,$3C,$10,$00,$03,$3C,$C6,$00,$03,$3E,$6D,$00,$03,$40,$2C	; table $060364
+	dc.b $00,$03,$40,$D8,$00,$03,$42,$45,$00,$03,$44,$08,$00,$03,$45,$CB	; table $060374
+	dc.b $00,$03,$47,$28,$00,$03,$48,$A0,$00,$03,$4A,$63,$00,$03,$4C,$26	; table $060384
+	dc.b $00,$03,$4D,$87,$00,$03,$4D,$D9,$00,$03,$4F,$31,$00,$03,$50,$B3	; table $060394
+	dc.b $00,$03,$51,$25,$00,$03,$51,$F4,$00,$03,$52,$BC,$00,$03,$53,$82	; table $0603A4
+	dc.b $00,$03,$54,$4C,$00,$03,$55,$05,$00,$03,$55,$D1,$00,$03,$56,$79	; table $0603B4
+	dc.b $00,$03,$57,$22,$00,$03,$57,$F1,$00,$03,$58,$B9,$00,$03,$59,$90	; table $0603C4
+	dc.b $00,$03,$5A,$61,$00,$03,$5B,$35,$00,$03,$5B,$DB,$00,$03,$5C,$85	; table $0603D4
 	; terrain streams family 1: 176 streams $0603E4-$068351, offset table $05F524 (#307; docs/terrain-stream-decoding.md)
 L0603E4:
 terrain_stream1_000:
@@ -350054,8 +352010,76 @@ L0CCDB8:
 	dc.b $00,$00,$69,$01,$52,$69,$6E,$67,$73,$00,$00,$00,$00,$00,$00,$00	; table $0CCFC8
 	dc.b $66,$01,$55,$53,$45,$00,$00,$00,$00,$00,$00,$00,$49,$01,$4E,$6F	; table $0CCFD8
 	dc.b $00,$00,$00,$00,$00,$00,$00,$00	; table $0CCFE8
-	; data $0CCFF0-$0CD42F
-	incbin "rop-original.gen",$0CCFF0,$440
+	; incbin finish phase 2 (#307): state-init-table
+tbl_state_init_table_0ccdb8_0ccff0:
+	dc.b $00,$00,$15,$01,$53,$59,$53,$54,$45,$4D,$00,$00,$00,$00,$53,$08	; table $0CCFF0
+	dc.b $4C,$6F,$61,$64,$00,$00,$00,$00,$00,$00,$00,$0E,$00,$01,$53,$61	; table $0CD000
+	dc.b $76,$65,$00,$00,$00,$00,$00,$00,$00,$0F,$00,$01,$43,$6F,$6D,$62	; table $0CD010
+	dc.b $61,$74,$00,$00,$00,$00,$00,$00,$37,$01,$44,$69,$72,$65,$63,$74	; table $0CD020
+	dc.b $00,$00,$00,$00,$00,$00,$14,$01,$44,$69,$61,$67,$73,$00,$00,$00	; table $0CD030
+	dc.b $00,$00,$00,$00,$36,$01,$4D,$75,$73,$69,$63,$00,$00,$00,$00,$00	; table $0CD040
+	dc.b $00,$16,$50,$01,$48,$65,$6C,$70,$00,$00,$00,$00,$00,$00,$00,$00	; table $0CD050
+	dc.b $12,$01,$51,$75,$69,$74,$00,$00,$00,$00,$00,$00,$00,$09,$00,$01	; table $0CD060
+	dc.b $51,$55,$49,$54,$00,$00,$00,$00,$00,$00,$4E,$02,$59,$65,$73,$00	; table $0CD070
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$FE,$01,$4E,$6F,$00,$00,$00,$00	; table $0CD080
+	dc.b $00,$00,$00,$00,$00,$00,$00,$01,$53,$45,$4C,$4C,$00,$00,$00,$00	; table $0CD090
+	dc.b $00,$00,$4C,$01,$4E,$6F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0CD0A0
+	dc.b $1B,$01,$57,$68,$6F,$3F,$00,$00,$00,$00,$00,$00,$43,$01,$57,$68	; table $0CD0B0
+	dc.b $6F,$3F,$00,$00,$00,$00,$00,$00,$00,$0C,$01,$02,$57,$68,$6F,$6D	; table $0CD0C0
+	dc.b $3F,$00,$00,$00,$00,$00,$43,$01,$57,$68,$6F,$6D,$3F,$00,$00,$00	; table $0CD0D0
+	dc.b $00,$00,$00,$00,$02,$04,$45,$78,$69,$74,$3F,$00,$00,$00,$00,$00	; table $0CD0E0
+	dc.b $4E,$02,$59,$65,$73,$00,$00,$00,$00,$00,$00,$00,$00,$00,$FE,$01	; table $0CD0F0
+	dc.b $4E,$6F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$01,$01,$4C,$4F	; table $0CD100
+	dc.b $41,$44,$00,$00,$00,$00,$00,$00,$4E,$02,$59,$65,$73,$00,$00,$00	; table $0CD110
+	dc.b $00,$00,$00,$00,$00,$00,$51,$01,$4E,$6F,$00,$00,$00,$00,$00,$00	; table $0CD120
+	dc.b $00,$00,$00,$00,$00,$01,$53,$41,$56,$45,$00,$00,$00,$00,$00,$00	; table $0CD130
+	dc.b $4E,$02,$59,$65,$73,$00,$00,$00,$00,$00,$00,$00,$00,$00,$52,$01	; table $0CD140
+	dc.b $4E,$6F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$01,$55,$53	; table $0CD150
+	dc.b $45,$00,$00,$00,$00,$00,$00,$00,$49,$01,$4E,$6F,$00,$00,$00,$00	; table $0CD160
+	dc.b $00,$00,$00,$00,$00,$00,$16,$01,$52,$49,$44,$44,$4C,$45,$00,$00	; table $0CD170
+	dc.b $00,$00,$49,$01,$4E,$6F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0CD180
+	dc.b $38,$01,$47,$49,$56,$45,$00,$00,$00,$00,$00,$00,$49,$01,$4E,$6F	; table $0CD190
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$01,$09,$41,$4E,$53,$57	; table $0CD1A0
+	dc.b $45,$52,$00,$00,$00,$00,$4E,$02,$59,$65,$73,$00,$00,$00,$00,$00	; table $0CD1B0
+	dc.b $00,$00,$00,$00,$0D,$01,$4E,$6F,$00,$00,$00,$00,$00,$00,$00,$00	; table $0CD1C0
+	dc.b $00,$00,$0E,$01,$49,$54,$45,$4D,$53,$00,$00,$00,$00,$00,$49,$01	; table $0CD1D0
+	dc.b $4E,$6F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$16,$01,$52,$45	; table $0CD1E0
+	dc.b $41,$44,$00,$00,$00,$00,$00,$00,$49,$01,$4E,$6F,$00,$00,$00,$00	; table $0CD1F0
+	dc.b $00,$00,$00,$00,$00,$00,$1A,$01,$4D,$55,$53,$49,$43,$00,$00,$00	; table $0CD200
+	dc.b $00,$00,$53,$12,$51,$75,$69,$65,$74,$00,$00,$00,$00,$00,$00,$00	; table $0CD210
+	dc.b $00,$08,$52,$69,$6E,$67,$73,$00,$00,$00,$00,$00,$00,$00,$01,$08	; table $0CD220
+	dc.b $57,$69,$6C,$64,$73,$00,$00,$00,$00,$00,$00,$00,$02,$08,$53,$65	; table $0CD230
+	dc.b $61,$73,$00,$00,$00,$00,$00,$00,$00,$00,$11,$08,$54,$6E,$46,$69	; table $0CD240
+	dc.b $6E,$44,$00,$00,$00,$00,$00,$00,$03,$08,$44,$65,$61,$74,$68,$00	; table $0CD250
+	dc.b $00,$00,$00,$00,$00,$00,$04,$08,$51,$75,$65,$73,$74,$00,$00,$00	; table $0CD260
+	dc.b $00,$00,$00,$00,$08,$08,$56,$69,$63,$74,$72,$79,$00,$00,$00,$00	; table $0CD270
+	dc.b $00,$00,$10,$08,$43,$6F,$6D,$62,$61,$74,$00,$00,$00,$00,$00,$00	; table $0CD280
+	dc.b $06,$08,$48,$6F,$75,$73,$65,$00,$00,$00,$00,$00,$00,$00,$09,$08	; table $0CD290
+	dc.b $49,$6E,$73,$69,$64,$65,$00,$00,$00,$00,$00,$00,$0A,$08,$43,$61	; table $0CD2A0
+	dc.b $73,$74,$6C,$65,$00,$00,$00,$00,$00,$00,$0B,$08,$47,$75,$69,$6C	; table $0CD2B0
+	dc.b $64,$73,$00,$00,$00,$00,$00,$00,$07,$08,$53,$6F,$72,$63,$65,$72	; table $0CD2C0
+	dc.b $00,$00,$00,$00,$00,$00,$0D,$08,$4B,$6E,$69,$67,$68,$74,$00,$00	; table $0CD2D0
+	dc.b $00,$00,$00,$00,$05,$08,$41,$72,$63,$68,$65,$72,$00,$00,$00,$00	; table $0CD2E0
+	dc.b $00,$00,$0C,$08,$4E,$65,$63,$72,$6F,$00,$00,$00,$00,$00,$00,$00	; table $0CD2F0
+	dc.b $0E,$08,$43,$6F,$6E,$6A,$75,$72,$00,$00,$00,$00,$00,$00,$0F,$08	; table $0CD300
+	dc.b $54,$41,$4C,$4B,$00,$00,$00,$00,$00,$00,$53,$0B,$4A,$6F,$62,$00	; table $0CD310
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$32,$01,$43,$6C,$61,$73,$73,$00	; table $0CD320
+	dc.b $00,$00,$00,$00,$00,$00,$33,$01,$43,$69,$74,$79,$00,$00,$00,$00	; table $0CD330
+	dc.b $00,$00,$00,$00,$34,$01,$51,$75,$65,$73,$74,$00,$00,$00,$00,$00	; table $0CD340
+	dc.b $00,$00,$35,$01,$2D,$2D,$2D,$2D,$2D,$2D,$00,$00,$00,$00,$00,$32	; table $0CD350
+	dc.b $00,$01,$42,$75,$79,$00,$00,$00,$00,$00,$00,$00,$00,$05,$0D,$08	; table $0CD360
+	dc.b $53,$65,$6C,$6C,$00,$00,$00,$00,$00,$00,$00,$0A,$0E,$08,$53,$68	; table $0CD370
+	dc.b $6F,$77,$00,$00,$00,$00,$00,$00,$00,$00,$17,$01,$42,$72,$69,$62	; table $0CD380
+	dc.b $65,$00,$00,$00,$00,$00,$00,$00,$19,$01,$2D,$2D,$2D,$2D,$2D,$2D	; table $0CD390
+	dc.b $00,$00,$00,$00,$00,$32,$00,$01,$46,$69,$67,$68,$74,$00,$00,$00	; table $0CD3A0
+	dc.b $00,$00,$00,$01,$10,$01,$53,$50,$45,$4C,$4C,$53,$00,$00,$00,$00	; table $0CD3B0
+	dc.b $43,$06,$53,$6F,$72,$63,$00,$00,$00,$00,$00,$00,$00,$19,$01,$08	; table $0CD3C0
+	dc.b $4B,$6E,$69,$67,$68,$74,$00,$00,$00,$00,$00,$19,$02,$08,$41,$72	; table $0CD3D0
+	dc.b $63,$68,$65,$72,$00,$00,$00,$00,$00,$19,$03,$08,$4E,$65,$63,$72	; table $0CD3E0
+	dc.b $6F,$00,$00,$00,$00,$00,$00,$19,$04,$08,$45,$6E,$63,$68,$6E,$74	; table $0CD3F0
+	dc.b $00,$00,$00,$00,$00,$19,$05,$08,$43,$6F,$6E,$6A,$75,$72,$00,$00	; table $0CD400
+	dc.b $00,$00,$00,$19,$06,$08,$50,$49,$43,$4B,$00,$00,$00,$00,$00,$00	; table $0CD410
+	dc.b $49,$01,$4E,$6F,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$08,$01	; table $0CD420
 	; table $0CD430-$0CECEF: 396 records x 8 words
 name16_00:
 L0CD430:
@@ -350853,21 +352877,93 @@ name16_394:
 	dc.w $1164,$6961,$7279,$0000,$0000,$0000,$0000,$0000	; table $0CECD0
 name16_395:
 	dc.w $116D,$656D,$6F00,$0000,$0000,$0000,$0000,$0000	; table $0CECE0
+	; incbin finish phase 2 (#307): entity-spawn-table
+tbl_entity_spawn_table_0cecf0:
 L0CECF0:
-	; data $0CECF0-$0CECF1
-	incbin "rop-original.gen",$0CECF0,$2
+	dc.b $00,$00	; table $0CECF0
 L0CECF2:
-	; data $0CECF2-$0CECF2
-	incbin "rop-original.gen",$0CECF2,$1
+	dc.b $00	; table $0CECF2
 L0CECF3:
-	; data $0CECF3-$0CECF3
-	incbin "rop-original.gen",$0CECF3,$1
+	dc.b $00	; table $0CECF3
 L0CECF4:
-	; data $0CECF4-$0CECF4
-	incbin "rop-original.gen",$0CECF4,$1
+	dc.b $00	; table $0CECF4
 L0CECF5:
-	; data $0CECF5-$0CF1AB
-	incbin "rop-original.gen",$0CECF5,$4B7
+	dc.b $00,$00,$39,$17,$04,$01,$00,$00,$3A,$11,$05,$02,$00,$00,$3D,$14	; table $0CECF5
+	dc.b $05,$03,$00,$00,$3B,$06,$05,$04,$00,$00,$3C,$30,$05,$05,$00,$00	; table $0CED05
+	dc.b $3E,$31,$05,$06,$00,$00,$01,$4C,$06,$09,$00,$00,$01,$4D,$06,$09	; table $0CED15
+	dc.b $00,$00,$02,$02,$07,$0A,$00,$00,$02,$0A,$07,$0A,$00,$00,$01,$3D	; table $0CED25
+	dc.b $1D,$09,$00,$00,$02,$3D,$1D,$0A,$00,$00,$01,$3E,$2C,$09,$00,$00	; table $0CED35
+	dc.b $02,$0B,$2C,$0A,$00,$00,$01,$0C,$06,$09,$04,$00,$01,$2F,$06,$09	; table $0CED45
+	dc.b $04,$00,$01,$37,$32,$09,$04,$00,$01,$00,$12,$09,$03,$00,$01,$4B	; table $0CED55
+	dc.b $33,$09,$02,$00,$01,$3E,$15,$09,$03,$00,$01,$42,$15,$09,$00,$00	; table $0CED65
+	dc.b $01,$3F,$09,$02,$04,$00,$01,$04,$19,$09,$01,$00,$01,$04,$1A,$09	; table $0CED75
+	dc.b $01,$00,$02,$27,$19,$0A,$01,$00,$02,$0B,$1A,$0A,$01,$00,$02,$38	; table $0CED85
+	dc.b $1C,$0A,$02,$00,$02,$4C,$1C,$09,$02,$00,$02,$4E,$1C,$0A,$02,$00	; table $0CED95
+	dc.b $02,$4D,$1C,$09,$02,$00,$01,$04,$1B,$09,$01,$00,$01,$01,$17,$09	; table $0CEDA5
+	dc.b $03,$00,$01,$42,$18,$05,$00,$00,$01,$42,$18,$05,$01,$00,$01,$37	; table $0CEDB5
+	dc.b $24,$09,$02,$00,$01,$4B,$2B,$09,$00,$00,$02,$0B,$2B,$0A,$00,$00	; table $0CEDC5
+	dc.b $46,$2E,$14,$08,$04,$00,$00,$2E,$14,$08,$02,$00,$01,$36,$2D,$08	; table $0CEDD5
+	dc.b $02,$00,$01,$4B,$06,$09,$02,$00,$00,$41,$30,$02,$03,$00,$00,$41	; table $0CEDE5
+	dc.b $30,$02,$05,$00,$00,$54,$25,$08,$01,$00,$00,$54,$25,$08,$02,$00	; table $0CEDF5
+	dc.b $00,$54,$25,$08,$03,$00,$00,$54,$25,$04,$04,$00,$00,$54,$25,$04	; table $0CEE05
+	dc.b $05,$00,$00,$54,$25,$04,$07,$00,$01,$07,$29,$02,$00,$00,$01,$07	; table $0CEE15
+	dc.b $29,$02,$01,$00,$01,$07,$29,$02,$02,$00,$01,$07,$29,$06,$03,$00	; table $0CEE25
+	dc.b $01,$07,$29,$02,$04,$00,$01,$07,$29,$03,$04,$00,$01,$07,$29,$02	; table $0CEE35
+	dc.b $05,$00,$01,$07,$29,$05,$06,$00,$01,$07,$29,$03,$07,$00,$01,$07	; table $0CEE45
+	dc.b $29,$04,$07,$00,$01,$07,$29,$02,$0A,$00,$64,$07,$29,$02,$0C,$00	; table $0CEE55
+	dc.b $01,$08,$02,$02,$04,$00,$01,$08,$02,$02,$01,$00,$01,$08,$02,$02	; table $0CEE65
+	dc.b $04,$00,$01,$08,$02,$02,$07,$00,$01,$4D,$06,$09,$02,$00,$01,$3F	; table $0CEE75
+	dc.b $02,$02,$04,$00,$01,$01,$06,$09,$04,$00,$01,$04,$1B,$09,$03,$00	; table $0CEE85
+	dc.b $01,$08,$02,$02,$04,$00,$4E,$04,$1B,$09,$03,$00,$01,$0C,$02,$02	; table $0CEE95
+	dc.b $04,$00,$01,$3A,$27,$03,$08,$00,$69,$3A,$28,$03,$04,$00,$69,$2E	; table $0CEEA5
+	dc.b $28,$08,$04,$00,$65,$28,$28,$08,$07,$00,$66,$26,$28,$08,$07,$00	; table $0CEEB5
+	dc.b $44,$27,$06,$0A,$01,$00,$01,$0C,$2E,$02,$00,$00,$01,$0C,$2E,$02	; table $0CEEC5
+	dc.b $01,$00,$01,$0C,$2E,$05,$02,$00,$01,$0C,$2E,$02,$04,$00,$01,$0C	; table $0CEED5
+	dc.b $2E,$02,$06,$00,$00,$33,$31,$09,$01,$00,$00,$33,$31,$09,$03,$00	; table $0CEEE5
+	dc.b $00,$33,$31,$09,$05,$00,$00,$33,$31,$09,$0C,$00,$75,$23,$34,$06	; table $0CEEF5
+	dc.b $01,$00,$00,$23,$34,$06,$04,$00,$00,$23,$34,$06,$06,$00,$00,$23	; table $0CEF05
+	dc.b $34,$06,$07,$00,$00,$23,$34,$06,$08,$00,$76,$23,$34,$06,$0A,$00	; table $0CEF15
+	dc.b $4B,$24,$08,$01,$08,$00,$4C,$2B,$08,$01,$04,$00,$4D,$3D,$1D,$09	; table $0CEF25
+	dc.b $01,$00,$4A,$3E,$15,$09,$01,$00,$00,$2B,$08,$01,$07,$00,$00,$2B	; table $0CEF35
+	dc.b $08,$01,$03,$00,$00,$2B,$08,$01,$08,$00,$8D,$32,$16,$01,$00,$00	; table $0CEF45
+	dc.b $8E,$32,$16,$01,$00,$00,$8F,$36,$16,$01,$00,$00,$90,$32,$16,$01	; table $0CEF55
+	dc.b $00,$00,$91,$25,$16,$01,$00,$00,$8E,$32,$08,$01,$03,$00,$8F,$36	; table $0CEF65
+	dc.b $08,$01,$04,$00,$90,$32,$08,$01,$08,$00,$8D,$32,$08,$01,$03,$00	; table $0CEF75
+	dc.b $91,$25,$08,$01,$08,$00,$00,$29,$09,$02,$07,$00,$00,$29,$09,$02	; table $0CEF85
+	dc.b $03,$00,$00,$29,$09,$02,$05,$00,$00,$29,$09,$02,$08,$00,$4F,$29	; table $0CEF95
+	dc.b $09,$02,$07,$00,$3A,$11,$09,$02,$00,$00,$00,$2A,$0A,$03,$07,$00	; table $0CEFA5
+	dc.b $52,$2A,$0A,$03,$04,$00,$00,$2A,$0A,$03,$03,$00,$00,$2A,$0A,$03	; table $0CEFB5
+	dc.b $01,$00,$00,$2A,$0A,$03,$05,$00,$00,$2A,$0A,$03,$08,$00,$50,$2A	; table $0CEFC5
+	dc.b $0A,$03,$07,$00,$3D,$14,$0A,$03,$00,$00,$53,$07,$29,$02,$00,$00	; table $0CEFD5
+	dc.b $51,$4D,$06,$09,$02,$00,$00,$09,$0B,$04,$07,$00,$00,$09,$0B,$04	; table $0CEFE5
+	dc.b $03,$00,$00,$09,$0B,$04,$05,$00,$00,$09,$0B,$04,$08,$00,$3B,$06	; table $0CEFF5
+	dc.b $0B,$04,$00,$00,$54,$09,$0B,$04,$07,$00,$02,$4E,$07,$0A,$01,$00	; table $0CF005
+	dc.b $55,$09,$0B,$04,$03,$00,$00,$2C,$0C,$05,$07,$00,$00,$2C,$0C,$05	; table $0CF015
+	dc.b $03,$00,$00,$2C,$0C,$05,$05,$00,$00,$2C,$0C,$05,$08,$00,$00,$2C	; table $0CF025
+	dc.b $0C,$05,$03,$00,$00,$2C,$0C,$05,$03,$00,$3C,$30,$0C,$05,$00,$00	; table $0CF035
+	dc.b $57,$2C,$0C,$05,$07,$00,$00,$2D,$0D,$06,$07,$00,$00,$2D,$0D,$06	; table $0CF045
+	dc.b $03,$00,$00,$2D,$0D,$06,$05,$00,$00,$2D,$0D,$06,$08,$00,$3E,$31	; table $0CF055
+	dc.b $0D,$06,$00,$00,$59,$2D,$0D,$06,$07,$00,$5A,$4C,$2B,$09,$05,$00	; table $0CF065
+	dc.b $5B,$2D,$0D,$06,$02,$00,$00,$2D,$0D,$06,$04,$00,$00,$2D,$0D,$06	; table $0CF075
+	dc.b $02,$00,$5D,$29,$09,$02,$07,$00,$5C,$29,$09,$02,$06,$00,$5E,$4B	; table $0CF085
+	dc.b $1B,$09,$07,$00,$01,$08,$02,$02,$04,$00,$5F,$27,$2C,$06,$08,$00	; table $0CF095
+	dc.b $02,$38,$2C,$06,$05,$00,$60,$38,$2C,$0A,$00,$00,$60,$27,$07,$0A	; table $0CF0A5
+	dc.b $02,$00,$00,$40,$2F,$05,$01,$00,$00,$40,$2F,$05,$03,$00,$00,$40	; table $0CF0B5
+	dc.b $2F,$05,$05,$00,$7A,$40,$2F,$05,$07,$00,$61,$2A,$0A,$03,$07,$00	; table $0CF0C5
+	dc.b $69,$2F,$28,$07,$04,$00,$01,$2F,$06,$07,$01,$00,$01,$2F,$06,$04	; table $0CF0D5
+	dc.b $03,$00,$01,$2F,$06,$04,$04,$00,$01,$2F,$06,$04,$06,$00,$01,$2F	; table $0CF0E5
+	dc.b $06,$04,$07,$00,$01,$2F,$06,$04,$0A,$00,$62,$09,$0B,$04,$08,$00	; table $0CF0F5
+	dc.b $56,$00,$12,$06,$06,$00,$00,$3F,$09,$02,$01,$00,$00,$3F,$09,$02	; table $0CF105
+	dc.b $03,$00,$00,$3F,$09,$02,$05,$00,$00,$3F,$0A,$03,$01,$00,$00,$3F	; table $0CF115
+	dc.b $0A,$03,$03,$00,$00,$3F,$0A,$03,$05,$00,$00,$3F,$09,$02,$07,$00	; table $0CF125
+	dc.b $01,$01,$36,$09,$03,$00,$02,$0A,$36,$0A,$03,$00,$01,$36,$36,$08	; table $0CF135
+	dc.b $05,$00,$01,$42,$06,$05,$01,$00,$58,$2C,$0C,$05,$0A,$00,$63,$2C	; table $0CF145
+	dc.b $35,$05,$04,$00,$00,$2B,$08,$01,$03,$00,$00,$07,$35,$05,$03,$00	; table $0CF155
+	dc.b $45,$03,$2E,$02,$07,$00,$67,$3E,$2C,$09,$03,$00,$6E,$2F,$0B,$04	; table $0CF165
+	dc.b $0B,$00,$6B,$37,$06,$09,$03,$00,$6A,$4C,$06,$09,$03,$00,$6C,$29	; table $0CF175
+	dc.b $09,$02,$07,$00,$6D,$29,$09,$02,$07,$00,$00,$29,$09,$02,$04,$00	; table $0CF185
+	dc.b $00,$29,$09,$02,$06,$00,$00,$29,$09,$03,$06,$00,$68,$09,$1B,$04	; table $0CF195
+	dc.b $04,$00,$00,$27,$0D,$06,$00	; table $0CF1A5
 	; table $0CF1AC-$0D1CFB: 462 records x 12 words
 tmpl_00:
 L0CF1AC:
@@ -351812,24 +353908,307 @@ tmpl_460:
 	dc.w $0090,$0000,$0000,$0000,$0000,$0000,$0024,$0000,$005A,$5A0B,$301A,$0505	; table $0D1CCC
 tmpl_461:
 	dc.w $0014,$0000,$0000,$0000,$0000,$0000,$0024,$0000,$0028,$280B,$381C,$0507	; table $0D1CE4
+	; incbin finish phase 2 (#307): npc-attitude-table
+tbl_npc_attitude_table_0d1cfc:
 L0D1CFC:
-	; data $0D1CFC-$0D1CFC
-	incbin "rop-original.gen",$0D1CFC,$1
+	dc.b $05	; table $0D1CFC
+	; incbin finish phase 2 (#307): npc-attitude-table
+tbl_npc_attitude_table_0d1cfd:
 L0D1CFD:
-	; data $0D1CFD-$0D1CFF
-	incbin "rop-original.gen",$0D1CFD,$3
+	dc.b $00,$10,$66	; table $0D1CFD
+	; incbin finish phase 2 (#307): world-location-table
+tbl_world_location_table_0d1d00:
 L0D1D00:
-	; data $0D1D00-$0D1D01
-	incbin "rop-original.gen",$0D1D00,$2
+	dc.b $03,$E7	; table $0D1D00
 L0D1D02:
-	; data $0D1D02-$0D1D03
-	incbin "rop-original.gen",$0D1D02,$2
+	dc.b $03,$E7	; table $0D1D02
 L0D1D04:
-	; data $0D1D04-$0D1D04
-	incbin "rop-original.gen",$0D1D04,$1
+	dc.b $37	; table $0D1D04
 L0D1D05:
-	; data $0D1D05-$0D2EC1
-	incbin "rop-original.gen",$0D1D05,$11BD
+	dc.b $1A,$05,$00,$10,$66,$03,$E7,$03,$E7,$37,$1A,$05,$00,$10,$66,$03	; table $0D1D05
+	dc.b $E7,$03,$E7,$37,$1A,$05,$00,$10,$66,$03,$E7,$03,$E7,$37,$1A,$05	; table $0D1D15
+	dc.b $00,$10,$66,$03,$E7,$03,$E7,$37,$1A,$05,$00,$10,$66,$03,$E7,$03	; table $0D1D25
+	dc.b $E7,$37,$1A,$05,$00,$10,$66,$03,$E7,$03,$E7,$31,$13,$05,$00,$10	; table $0D1D35
+	dc.b $66,$03,$E7,$03,$E7,$33,$13,$05,$00,$10,$66,$03,$E7,$03,$E7,$48	; table $0D1D45
+	dc.b $13,$05,$00,$10,$66,$03,$E7,$03,$E7,$37,$1A,$05,$00,$10,$66,$03	; table $0D1D55
+	dc.b $E7,$03,$E7,$45,$1A,$05,$00,$10,$66,$03,$E7,$03,$E7,$35,$1B,$05	; table $0D1D65
+	dc.b $00,$10,$66,$03,$E7,$03,$E7,$35,$1B,$05,$00,$10,$66,$03,$E7,$03	; table $0D1D75
+	dc.b $E7,$35,$1B,$05,$00,$10,$66,$03,$E7,$03,$E7,$43,$1B,$05,$00,$10	; table $0D1D85
+	dc.b $66,$03,$E7,$03,$E7,$43,$1B,$05,$00,$10,$66,$03,$E7,$03,$E7,$34	; table $0D1D95
+	dc.b $19,$05,$00,$10,$66,$03,$E7,$03,$E7,$3F,$19,$05,$00,$10,$66,$03	; table $0D1DA5
+	dc.b $E7,$03,$E7,$36,$53,$05,$00,$10,$66,$03,$E7,$03,$E7,$2B,$0F,$05	; table $0D1DB5
+	dc.b $00,$10,$66,$03,$E7,$03,$E7,$30,$12,$05,$00,$10,$66,$03,$E7,$03	; table $0D1DC5
+	dc.b $E7,$2F,$1D,$05,$00,$10,$66,$03,$E7,$03,$E7,$2D,$0E,$05,$00,$10	; table $0D1DD5
+	dc.b $66,$03,$E7,$03,$E7,$2E,$1C,$05,$00,$10,$66,$03,$E7,$03,$E7,$4A	; table $0D1DE5
+	dc.b $1F,$05,$00,$10,$66,$03,$E7,$03,$E7,$57,$1E,$05,$00,$10,$66,$03	; table $0D1DF5
+	dc.b $E7,$03,$E7,$51,$20,$05,$00,$10,$66,$03,$E7,$03,$E7,$20,$55,$05	; table $0D1E05
+	dc.b $00,$10,$66,$03,$E7,$03,$E7,$42,$1A,$05,$00,$10,$66,$03,$E7,$03	; table $0D1E15
+	dc.b $E7,$1D,$47,$05,$00,$10,$66,$00,$74,$00,$71,$9C,$1D,$05,$00,$10	; table $0D1E25
+	dc.b $66,$00,$77,$00,$71,$2F,$1D,$05,$00,$10,$66,$00,$76,$00,$6E,$32	; table $0D1E35
+	dc.b $1D,$0D,$02,$10,$66,$00,$7B,$00,$70,$35,$1B,$05,$00,$10,$66,$00	; table $0D1E45
+	dc.b $76,$00,$6C,$31,$13,$05,$00,$10,$66,$00,$79,$00,$6B,$33,$13,$09	; table $0D1E55
+	dc.b $02,$10,$66,$00,$76,$00,$71,$37,$1A,$0A,$02,$10,$66,$00,$76,$00	; table $0D1E65
+	dc.b $72,$45,$1A,$05,$00,$10,$66,$00,$78,$00,$73,$37,$1A,$05,$00,$10	; table $0D1E75
+	dc.b $66,$00,$76,$00,$6D,$38,$1A,$05,$00,$10,$66,$00,$7A,$00,$70,$37	; table $0D1E85
+	dc.b $1A,$05,$00,$10,$66,$00,$77,$00,$6B,$38,$1A,$12,$02,$10,$66,$00	; table $0D1E95
+	dc.b $77,$00,$72,$36,$53,$05,$00,$10,$66,$00,$78,$00,$6B,$34,$19,$14	; table $0D1EA5
+	dc.b $02,$10,$66,$00,$79,$00,$70,$30,$12,$13,$02,$10,$66,$00,$7B,$00	; table $0D1EB5
+	dc.b $6C,$2B,$0F,$05,$00,$10,$66,$00,$76,$00,$77,$42,$1A,$05,$00,$10	; table $0D1EC5
+	dc.b $66,$00,$6B,$00,$7B,$9B,$13,$05,$00,$10,$66,$00,$6F,$00,$69,$59	; table $0D1ED5
+	dc.b $53,$05,$00,$10,$66,$00,$90,$00,$69,$1D,$47,$05,$00,$10,$66,$00	; table $0D1EE5
+	dc.b $AC,$00,$72,$26,$10,$16,$03,$10,$66,$00,$A8,$00,$75,$2D,$0E,$16	; table $0D1EF5
+	dc.b $03,$10,$66,$00,$AB,$00,$73,$2D,$0E,$15,$03,$10,$66,$00,$A2,$00	; table $0D1F05
+	dc.b $72,$2F,$1D,$17,$03,$10,$66,$00,$A3,$00,$71,$2E,$1C,$19,$03,$10	; table $0D1F15
+	dc.b $66,$00,$AD,$00,$73,$57,$1E,$18,$03,$10,$66,$00,$A6,$00,$73,$4A	; table $0D1F25
+	dc.b $1F,$05,$00,$10,$66,$00,$AA,$00,$6C,$9D,$18,$13,$03,$10,$66,$00	; table $0D1F35
+	dc.b $A3,$00,$75,$2B,$0F,$13,$03,$10,$66,$00,$A4,$00,$75,$2B,$0F,$06	; table $0D1F45
+	dc.b $03,$10,$66,$00,$A4,$00,$71,$31,$13,$07,$03,$10,$66,$00,$A4,$00	; table $0D1F55
+	dc.b $73,$33,$13,$06,$03,$10,$66,$00,$A8,$00,$73,$31,$13,$07,$03,$10	; table $0D1F65
+	dc.b $66,$00,$AA,$00,$73,$33,$13,$09,$03,$10,$66,$00,$A2,$00,$73,$37	; table $0D1F75
+	dc.b $1A,$09,$03,$10,$66,$00,$A5,$00,$71,$38,$1A,$0A,$03,$10,$66,$00	; table $0D1F85
+	dc.b $A6,$00,$71,$45,$1A,$09,$03,$10,$66,$00,$A7,$00,$75,$37,$1A,$09	; table $0D1F95
+	dc.b $03,$10,$66,$00,$A9,$00,$73,$38,$1A,$0A,$03,$10,$66,$00,$AC,$00	; table $0D1FA5
+	dc.b $75,$45,$1A,$09,$03,$10,$66,$00,$AD,$00,$74,$38,$1A,$14,$03,$10	; table $0D1FB5
+	dc.b $66,$00,$A6,$00,$75,$30,$12,$14,$03,$10,$66,$00,$AA,$00,$75,$30	; table $0D1FC5
+	dc.b $12,$14,$03,$10,$66,$00,$AB,$00,$75,$30,$12,$12,$03,$10,$66,$00	; table $0D1FD5
+	dc.b $A9,$00,$71,$36,$53,$0F,$03,$10,$66,$00,$AA,$00,$69,$43,$1B,$0B	; table $0D1FE5
+	dc.b $03,$10,$66,$00,$AA,$00,$6F,$35,$1B,$05,$00,$10,$66,$00,$AC,$00	; table $0D1FF5
+	dc.b $71,$34,$19,$05,$00,$10,$66,$00,$B2,$00,$6B,$20,$55,$05,$00,$10	; table $0D2005
+	dc.b $66,$00,$B2,$00,$6F,$20,$55,$0B,$04,$10,$66,$00,$06,$00,$52,$35	; table $0D2015
+	dc.b $1B,$0E,$04,$10,$66,$00,$08,$00,$53,$43,$1B,$05,$00,$10,$66,$00	; table $0D2025
+	dc.b $06,$00,$53,$2E,$1C,$05,$00,$10,$66,$00,$0E,$00,$51,$2E,$1C,$05	; table $0D2035
+	dc.b $00,$10,$66,$00,$11,$00,$55,$2E,$1C,$05,$00,$10,$66,$00,$0B,$00	; table $0D2045
+	dc.b $59,$40,$53,$06,$04,$10,$66,$00,$08,$00,$51,$31,$13,$07,$04,$10	; table $0D2055
+	dc.b $66,$00,$10,$00,$51,$33,$13,$14,$04,$10,$66,$00,$08,$00,$5C,$30	; table $0D2065
+	dc.b $12,$13,$04,$10,$66,$00,$0A,$00,$5C,$2B,$0F,$05,$00,$10,$66,$00	; table $0D2075
+	dc.b $12,$00,$51,$44,$53,$11,$04,$10,$66,$00,$0B,$00,$51,$3F,$19,$09	; table $0D2085
+	dc.b $04,$10,$66,$00,$07,$00,$51,$37,$1A,$0A,$04,$10,$66,$00,$0D,$00	; table $0D2095
+	dc.b $5C,$45,$1A,$09,$04,$10,$66,$00,$0F,$00,$51,$38,$1A,$0A,$04,$10	; table $0D20A5
+	dc.b $66,$00,$0F,$00,$54,$45,$1A,$09,$04,$10,$66,$00,$11,$00,$54,$37	; table $0D20B5
+	dc.b $1A,$09,$04,$10,$66,$00,$13,$00,$52,$38,$1A,$05,$00,$10,$66,$00	; table $0D20C5
+	dc.b $0B,$00,$54,$15,$10,$05,$00,$10,$66,$00,$10,$00,$5D,$39,$10,$05	; table $0D20D5
+	dc.b $00,$10,$66,$00,$24,$00,$50,$3D,$21,$65,$05,$10,$66,$00,$97,$00	; table $0D20E5
+	dc.b $B2,$4A,$1F,$65,$05,$10,$66,$00,$99,$00,$B2,$4A,$1F,$65,$05,$10	; table $0D20F5
+	dc.b $66,$00,$91,$00,$AA,$4A,$1F,$05,$00,$10,$66,$00,$9A,$00,$AB,$47	; table $0D2105
+	dc.b $53,$14,$05,$10,$66,$00,$93,$00,$B0,$30,$12,$0F,$05,$10,$66,$00	; table $0D2115
+	dc.b $95,$00,$B5,$43,$1B,$12,$05,$10,$66,$00,$97,$00,$AD,$36,$53,$10	; table $0D2125
+	dc.b $05,$10,$66,$00,$98,$00,$AA,$34,$19,$06,$05,$10,$66,$00,$99,$00	; table $0D2135
+	dc.b $AB,$31,$13,$07,$05,$10,$66,$00,$96,$00,$AF,$33,$13,$13,$05,$10	; table $0D2145
+	dc.b $66,$00,$9B,$00,$AF,$2B,$0F,$08,$05,$10,$66,$00,$89,$00,$BD,$48	; table $0D2155
+	dc.b $13,$14,$05,$10,$66,$00,$8A,$00,$BE,$30,$12,$05,$00,$10,$66,$00	; table $0D2165
+	dc.b $9C,$00,$B7,$4C,$10,$73,$05,$10,$66,$00,$A9,$00,$A6,$0C,$10,$05	; table $0D2175
+	dc.b $00,$10,$66,$00,$A7,$00,$A4,$0C,$10,$73,$05,$10,$66,$00,$98,$00	; table $0D2185
+	dc.b $A6,$0C,$10,$73,$05,$10,$66,$00,$A4,$00,$A8,$0C,$10,$73,$05,$10	; table $0D2195
+	dc.b $66,$00,$92,$00,$A8,$0C,$10,$73,$05,$10,$66,$00,$8F,$00,$AC,$0C	; table $0D21A5
+	dc.b $10,$79,$06,$10,$66,$00,$70,$00,$52,$57,$1E,$79,$06,$10,$66,$00	; table $0D21B5
+	dc.b $70,$00,$56,$57,$1E,$05,$00,$10,$66,$00,$69,$00,$53,$53,$53,$12	; table $0D21C5
+	dc.b $06,$10,$66,$00,$6F,$00,$50,$36,$53,$05,$00,$10,$66,$00,$6A,$00	; table $0D21D5
+	dc.b $50,$58,$19,$13,$06,$10,$66,$00,$6A,$00,$58,$2B,$0F,$14,$06,$10	; table $0D21E5
+	dc.b $66,$00,$6D,$00,$58,$30,$12,$06,$06,$10,$66,$00,$6D,$00,$59,$31	; table $0D21F5
+	dc.b $13,$09,$06,$10,$66,$00,$6F,$00,$59,$38,$1A,$09,$06,$10,$66,$00	; table $0D2205
+	dc.b $70,$00,$53,$37,$1A,$0A,$06,$10,$66,$00,$70,$00,$54,$45,$1A,$09	; table $0D2215
+	dc.b $06,$10,$66,$00,$70,$00,$57,$38,$1A,$1B,$06,$10,$66,$00,$65,$00	; table $0D2225
+	dc.b $43,$20,$55,$1B,$06,$10,$66,$00,$6D,$00,$42,$20,$55,$1B,$06,$10	; table $0D2235
+	dc.b $66,$00,$6E,$00,$4A,$20,$55,$05,$00,$10,$66,$00,$75,$00,$5E,$1D	; table $0D2245
+	dc.b $47,$05,$00,$10,$66,$00,$24,$00,$8B,$4D,$20,$8A,$07,$10,$66,$00	; table $0D2255
+	dc.b $24,$00,$89,$51,$20,$8A,$07,$10,$66,$00,$24,$00,$8D,$51,$20,$13	; table $0D2265
+	dc.b $07,$10,$66,$00,$25,$00,$88,$2B,$0F,$12,$07,$10,$66,$00,$26,$00	; table $0D2275
+	dc.b $88,$36,$53,$05,$00,$10,$66,$00,$28,$00,$88,$52,$13,$0A,$07,$10	; table $0D2285
+	dc.b $66,$00,$2A,$00,$88,$45,$1A,$09,$07,$10,$66,$00,$2B,$00,$88,$38	; table $0D2295
+	dc.b $1A,$14,$07,$10,$66,$00,$2B,$00,$90,$30,$12,$11,$07,$10,$66,$00	; table $0D22A5
+	dc.b $2C,$00,$89,$3F,$19,$09,$07,$10,$66,$00,$2D,$00,$90,$37,$1A,$09	; table $0D22B5
+	dc.b $07,$10,$66,$00,$21,$00,$90,$38,$1A,$0A,$07,$10,$66,$00,$23,$00	; table $0D22C5
+	dc.b $90,$45,$1A,$09,$07,$10,$66,$00,$25,$00,$90,$37,$1A,$09,$07,$10	; table $0D22D5
+	dc.b $66,$00,$27,$00,$90,$38,$1A,$0A,$07,$10,$66,$00,$29,$00,$90,$45	; table $0D22E5
+	dc.b $1A,$0E,$07,$10,$66,$00,$0D,$00,$8A,$43,$1B,$14,$07,$10,$66,$00	; table $0D22F5
+	dc.b $0D,$00,$8C,$30,$12,$05,$00,$10,$66,$00,$52,$00,$36,$42,$1A,$05	; table $0D2305
+	dc.b $00,$10,$66,$00,$42,$00,$D5,$5B,$21,$05,$00,$10,$66,$00,$36,$00	; table $0D2315
+	dc.b $6C,$5A,$21,$05,$00,$10,$66,$01,$02,$00,$98,$6E,$59,$9F,$16,$10	; table $0D2325
+	dc.b $66,$01,$03,$00,$9B,$70,$59,$9F,$16,$10,$66,$01,$04,$00,$9C,$70	; table $0D2335
+	dc.b $59,$9F,$16,$10,$66,$01,$05,$00,$99,$70,$59,$9F,$16,$10,$66,$01	; table $0D2345
+	dc.b $05,$00,$9A,$70,$59,$9F,$16,$10,$66,$01,$06,$00,$9A,$70,$59,$05	; table $0D2355
+	dc.b $00,$10,$66,$01,$0C,$00,$9A,$6B,$59,$A5,$15,$10,$66,$01,$09,$00	; table $0D2365
+	dc.b $99,$6F,$59,$A5,$15,$10,$66,$01,$09,$00,$9B,$6F,$59,$A5,$15,$10	; table $0D2375
+	dc.b $66,$01,$09,$00,$9C,$6F,$59,$A5,$15,$10,$66,$01,$09,$00,$9D,$6F	; table $0D2385
+	dc.b $59,$A5,$15,$10,$66,$01,$0B,$00,$98,$6F,$59,$1D,$20,$10,$66,$01	; table $0D2395
+	dc.b $0E,$00,$84,$1D,$47,$AB,$18,$10,$66,$00,$1E,$00,$D9,$37,$1A,$AB	; table $0D23A5
+	dc.b $18,$10,$66,$00,$1F,$00,$DA,$38,$1A,$AD,$18,$10,$66,$00,$20,$00	; table $0D23B5
+	dc.b $D8,$45,$1A,$AB,$18,$10,$66,$00,$20,$00,$DB,$76,$1A,$AB,$18,$10	; table $0D23C5
+	dc.b $66,$00,$20,$00,$DC,$38,$1A,$AD,$18,$10,$66,$00,$21,$00,$D9,$45	; table $0D23D5
+	dc.b $1A,$AB,$18,$10,$66,$00,$21,$00,$DE,$37,$1A,$B2,$19,$10,$66,$00	; table $0D23E5
+	dc.b $1F,$00,$D7,$37,$1A,$B2,$19,$10,$66,$00,$21,$00,$D6,$38,$1A,$B4	; table $0D23F5
+	dc.b $19,$10,$66,$00,$22,$00,$D6,$45,$1A,$B2,$19,$10,$66,$00,$22,$00	; table $0D2405
+	dc.b $D8,$37,$1A,$B2,$19,$10,$66,$00,$23,$00,$D9,$38,$1A,$B7,$19,$10	; table $0D2415
+	dc.b $66,$00,$23,$00,$DE,$45,$1A,$B2,$19,$10,$66,$00,$24,$00,$D7,$37	; table $0D2425
+	dc.b $1A,$B2,$19,$10,$66,$00,$26,$00,$D7,$38,$1A,$0B,$19,$10,$66,$00	; table $0D2435
+	dc.b $22,$00,$DA,$35,$1B,$10,$19,$10,$66,$00,$25,$00,$D7,$34,$19,$05	; table $0D2445
+	dc.b $00,$10,$66,$00,$78,$00,$85,$74,$1A,$BD,$22,$10,$66,$00,$78,$00	; table $0D2455
+	dc.b $86,$5C,$10,$BD,$22,$10,$66,$00,$78,$00,$87,$5C,$10,$BD,$22,$10	; table $0D2465
+	dc.b $66,$00,$78,$00,$88,$5C,$10,$BD,$22,$10,$66,$00,$78,$00,$89,$5C	; table $0D2475
+	dc.b $10,$BD,$22,$10,$66,$00,$78,$00,$8A,$5C,$10,$BD,$22,$10,$66,$00	; table $0D2485
+	dc.b $79,$00,$89,$5C,$10,$05,$00,$10,$66,$00,$34,$00,$54,$9F,$19,$05	; table $0D2495
+	dc.b $00,$10,$66,$00,$3C,$00,$47,$5D,$18,$14,$0A,$10,$66,$00,$30,$00	; table $0D24A5
+	dc.b $4A,$30,$12,$07,$0A,$10,$66,$00,$31,$00,$45,$33,$13,$12,$0A,$10	; table $0D24B5
+	dc.b $66,$00,$31,$00,$46,$36,$53,$15,$0A,$10,$66,$00,$31,$00,$48,$32	; table $0D24C5
+	dc.b $1D,$16,$0A,$10,$66,$00,$33,$00,$4A,$2D,$0E,$17,$0A,$10,$66,$00	; table $0D24D5
+	dc.b $35,$00,$45,$2E,$1C,$18,$0A,$10,$66,$00,$35,$00,$46,$4A,$1F,$19	; table $0D24E5
+	dc.b $0A,$10,$66,$00,$35,$00,$48,$57,$1E,$1A,$0A,$10,$66,$00,$37,$00	; table $0D24F5
+	dc.b $48,$51,$20,$09,$0A,$10,$66,$00,$3D,$00,$49,$38,$1A,$0A,$0A,$10	; table $0D2505
+	dc.b $66,$00,$37,$00,$4A,$45,$1A,$13,$0A,$10,$66,$00,$38,$00,$45,$2B	; table $0D2515
+	dc.b $0F,$13,$0A,$10,$66,$00,$3B,$00,$4A,$2B,$0F,$0B,$0A,$10,$66,$00	; table $0D2525
+	dc.b $3E,$00,$4A,$35,$1B,$0F,$0A,$10,$66,$00,$3E,$00,$47,$43,$1B,$05	; table $0D2535
+	dc.b $00,$10,$66,$00,$3A,$00,$5A,$37,$1A,$05,$00,$10,$66,$00,$4D,$00	; table $0D2545
+	dc.b $6A,$42,$1A,$05,$00,$10,$66,$00,$83,$00,$9C,$99,$18,$05,$00,$10	; table $0D2555
+	dc.b $66,$00,$80,$00,$9D,$34,$19,$15,$0E,$10,$66,$00,$81,$00,$9C,$2F	; table $0D2565
+	dc.b $1D,$16,$0E,$10,$66,$00,$87,$00,$96,$2D,$0E,$17,$0E,$10,$66,$00	; table $0D2575
+	dc.b $86,$00,$9C,$2E,$1C,$18,$0E,$10,$66,$00,$83,$00,$9F,$4A,$1F,$19	; table $0D2585
+	dc.b $0E,$10,$66,$00,$84,$00,$9F,$57,$1E,$1A,$0E,$10,$66,$00,$85,$00	; table $0D2595
+	dc.b $9C,$51,$20,$14,$0E,$10,$66,$00,$81,$00,$9F,$30,$12,$0E,$0E,$10	; table $0D25A5
+	dc.b $66,$00,$87,$00,$9C,$43,$1B,$0B,$0E,$10,$66,$00,$8B,$00,$9B,$35	; table $0D25B5
+	dc.b $1B,$05,$00,$10,$66,$00,$86,$00,$92,$37,$1A,$09,$0E,$10,$66,$00	; table $0D25C5
+	dc.b $86,$00,$94,$38,$1A,$0A,$0E,$10,$66,$00,$87,$00,$92,$45,$1A,$09	; table $0D25D5
+	dc.b $0E,$10,$66,$00,$87,$00,$95,$37,$1A,$09,$0E,$10,$66,$00,$89,$00	; table $0D25E5
+	dc.b $94,$38,$1A,$0A,$0E,$10,$66,$00,$8A,$00,$99,$45,$1A,$09,$0E,$10	; table $0D25F5
+	dc.b $66,$00,$8B,$00,$9A,$38,$1A,$06,$0E,$10,$66,$00,$87,$00,$99,$31	; table $0D2605
+	dc.b $13,$07,$0E,$10,$66,$00,$88,$00,$93,$33,$13,$13,$0E,$10,$66,$00	; table $0D2615
+	dc.b $89,$00,$98,$2B,$0F,$13,$0E,$10,$66,$00,$8E,$00,$9D,$2B,$0F,$15	; table $0D2625
+	dc.b $20,$10,$66,$00,$91,$00,$12,$2F,$1D,$16,$20,$10,$66,$00,$94,$00	; table $0D2635
+	dc.b $12,$2D,$0E,$18,$20,$10,$66,$00,$9A,$00,$15,$4A,$1F,$0F,$20,$10	; table $0D2645
+	dc.b $66,$00,$9B,$00,$10,$43,$1B,$0B,$20,$10,$66,$00,$93,$00,$12,$35	; table $0D2655
+	dc.b $1B,$06,$20,$10,$66,$00,$92,$00,$12,$31,$13,$06,$20,$10,$66,$00	; table $0D2665
+	dc.b $99,$00,$0E,$31,$13,$12,$20,$10,$66,$00,$94,$00,$11,$36,$53,$14	; table $0D2675
+	dc.b $20,$10,$66,$00,$95,$00,$15,$30,$12,$13,$20,$10,$66,$00,$99,$00	; table $0D2685
+	dc.b $10,$2B,$0F,$11,$20,$10,$66,$00,$96,$00,$0F,$34,$19,$09,$20,$10	; table $0D2695
+	dc.b $66,$00,$96,$00,$13,$37,$1A,$09,$20,$10,$66,$00,$97,$00,$13,$38	; table $0D26A5
+	dc.b $1A,$0A,$20,$10,$66,$00,$98,$00,$13,$45,$1A,$09,$20,$10,$66,$00	; table $0D26B5
+	dc.b $99,$00,$13,$37,$1A,$09,$20,$10,$66,$00,$9A,$00,$13,$38,$1A,$0A	; table $0D26C5
+	dc.b $20,$10,$66,$00,$9C,$00,$0E,$45,$1A,$1B,$20,$10,$66,$00,$A0,$00	; table $0D26D5
+	dc.b $0F,$20,$55,$1B,$20,$10,$66,$00,$A0,$00,$11,$20,$55,$05,$00,$10	; table $0D26E5
+	dc.b $66,$00,$51,$00,$A7,$9A,$53,$05,$00,$10,$66,$00,$4C,$00,$17,$60	; table $0D26F5
+	dc.b $53,$10,$14,$10,$66,$00,$4E,$00,$15,$34,$19,$14,$14,$10,$66,$00	; table $0D2705
+	dc.b $4E,$00,$19,$30,$12,$09,$14,$10,$66,$00,$4F,$00,$15,$37,$1A,$09	; table $0D2715
+	dc.b $14,$10,$66,$00,$4F,$00,$19,$38,$1A,$0A,$14,$10,$66,$00,$51,$00	; table $0D2725
+	dc.b $19,$45,$1A,$09,$14,$10,$66,$00,$52,$00,$19,$37,$1A,$17,$14,$10	; table $0D2735
+	dc.b $66,$00,$50,$00,$15,$2E,$1C,$06,$14,$10,$66,$00,$52,$00,$15,$31	; table $0D2745
+	dc.b $13,$07,$14,$10,$66,$00,$53,$00,$15,$33,$13,$1B,$14,$10,$66,$00	; table $0D2755
+	dc.b $4D,$00,$0F,$20,$55,$05,$00,$10,$66,$00,$DB,$00,$29,$A1,$18,$05	; table $0D2765
+	dc.b $00,$10,$66,$00,$CC,$00,$2E,$71,$53,$06,$0F,$10,$66,$00,$D1,$00	; table $0D2775
+	dc.b $2B,$31,$13,$07,$0F,$10,$66,$00,$D1,$00,$31,$33,$13,$06,$0F,$10	; table $0D2785
+	dc.b $66,$00,$D8,$00,$32,$31,$13,$10,$0F,$10,$66,$00,$D1,$00,$2C,$34	; table $0D2795
+	dc.b $19,$09,$0F,$10,$66,$00,$D1,$00,$2D,$37,$1A,$09,$0F,$10,$66,$00	; table $0D27A5
+	dc.b $D1,$00,$32,$38,$1A,$0A,$0F,$10,$66,$00,$D2,$00,$32,$45,$1A,$09	; table $0D27B5
+	dc.b $0F,$10,$66,$00,$D3,$00,$2D,$37,$1A,$09,$0F,$10,$66,$00,$D3,$00	; table $0D27C5
+	dc.b $32,$38,$1A,$0A,$0F,$10,$66,$00,$D4,$00,$2D,$45,$1A,$09,$0F,$10	; table $0D27D5
+	dc.b $66,$00,$D4,$00,$31,$37,$1A,$09,$0F,$10,$66,$00,$D4,$00,$32,$38	; table $0D27E5
+	dc.b $1A,$0A,$0F,$10,$66,$00,$D8,$00,$33,$45,$1A,$09,$0F,$10,$66,$00	; table $0D27F5
+	dc.b $D8,$00,$34,$37,$1A,$09,$0F,$10,$66,$00,$D9,$00,$34,$38,$1A,$14	; table $0D2805
+	dc.b $0F,$10,$66,$00,$D1,$00,$2F,$30,$12,$14,$0F,$10,$66,$00,$DA,$00	; table $0D2815
+	dc.b $34,$30,$12,$1A,$0F,$10,$66,$00,$D1,$00,$30,$51,$20,$19,$0F,$10	; table $0D2825
+	dc.b $66,$00,$D3,$00,$2C,$57,$1E,$18,$0F,$10,$66,$00,$D4,$00,$2F,$4A	; table $0D2835
+	dc.b $1F,$17,$0F,$10,$66,$00,$D4,$00,$30,$2E,$1C,$13,$0F,$10,$66,$00	; table $0D2845
+	dc.b $D6,$00,$30,$2B,$0F,$0B,$0F,$10,$66,$00,$DC,$00,$30,$35,$1B,$0F	; table $0D2855
+	dc.b $0F,$10,$66,$00,$DC,$00,$34,$35,$1B,$09,$1E,$10,$66,$00,$F8,$00	; table $0D2865
+	dc.b $35,$37,$1A,$09,$1E,$10,$66,$00,$FA,$00,$35,$38,$1A,$0A,$1E,$10	; table $0D2875
+	dc.b $66,$00,$FA,$00,$36,$45,$1A,$09,$1E,$10,$66,$00,$FC,$00,$36,$37	; table $0D2885
+	dc.b $1A,$07,$1E,$10,$66,$00,$F8,$00,$37,$33,$13,$05,$00,$10,$66,$00	; table $0D2895
+	dc.b $FE,$00,$36,$A2,$53,$14,$1E,$10,$66,$00,$FA,$00,$39,$30,$12,$15	; table $0D28A5
+	dc.b $1E,$10,$66,$00,$FB,$00,$36,$2F,$1D,$13,$1E,$10,$66,$00,$FB,$00	; table $0D28B5
+	dc.b $38,$2B,$0F,$08,$22,$10,$66,$00,$CB,$00,$71,$48,$13,$05,$00,$10	; table $0D28C5
+	dc.b $66,$00,$CC,$00,$75,$64,$53,$0E,$11,$10,$66,$00,$EE,$00,$B3,$35	; table $0D28D5
+	dc.b $1B,$0B,$11,$10,$66,$00,$F0,$00,$B0,$35,$1B,$06,$11,$10,$66,$00	; table $0D28E5
+	dc.b $EE,$00,$B6,$31,$13,$10,$11,$10,$66,$00,$EF,$00,$B1,$34,$19,$05	; table $0D28F5
+	dc.b $00,$10,$66,$00,$F3,$00,$B4,$68,$53,$13,$11,$10,$66,$00,$F4,$00	; table $0D2905
+	dc.b $B7,$2B,$0F,$09,$11,$10,$66,$00,$EE,$00,$B2,$37,$1A,$09,$11,$10	; table $0D2915
+	dc.b $66,$00,$EF,$00,$B7,$37,$1A,$09,$11,$10,$66,$00,$F4,$00,$B1,$37	; table $0D2925
+	dc.b $1A,$09,$11,$10,$66,$00,$F5,$00,$B1,$37,$1A,$09,$11,$10,$66,$00	; table $0D2935
+	dc.b $F6,$00,$B2,$37,$1A,$09,$11,$10,$66,$00,$F6,$00,$B6,$37,$1A,$14	; table $0D2945
+	dc.b $11,$10,$66,$00,$F6,$00,$B3,$30,$12,$16,$11,$10,$66,$00,$EE,$00	; table $0D2955
+	dc.b $B4,$2D,$0E,$1A,$11,$10,$66,$00,$F0,$00,$B7,$51,$20,$19,$11,$10	; table $0D2965
+	dc.b $66,$00,$F6,$00,$B4,$57,$1E,$18,$11,$10,$66,$00,$F6,$00,$B5,$4A	; table $0D2975
+	dc.b $1F,$05,$00,$10,$66,$01,$33,$00,$B5,$A4,$18,$05,$00,$10,$66,$00	; table $0D2985
+	dc.b $73,$00,$D7,$A6,$18,$06,$1C,$10,$66,$00,$6B,$00,$C6,$31,$13,$07	; table $0D2995
+	dc.b $1C,$10,$66,$00,$6C,$00,$C6,$33,$13,$13,$1C,$10,$66,$00,$6D,$00	; table $0D29A5
+	dc.b $C6,$2B,$0F,$06,$1C,$10,$66,$00,$74,$00,$D1,$31,$13,$06,$1C,$10	; table $0D29B5
+	dc.b $66,$00,$75,$00,$D5,$31,$13,$16,$1C,$10,$66,$00,$72,$00,$D2,$2D	; table $0D29C5
+	dc.b $0E,$09,$1C,$10,$66,$00,$72,$00,$D3,$37,$1A,$09,$1C,$10,$66,$00	; table $0D29D5
+	dc.b $72,$00,$D4,$38,$1A,$0A,$1C,$10,$66,$00,$75,$00,$D1,$45,$1A,$09	; table $0D29E5
+	dc.b $1C,$10,$66,$00,$75,$00,$D8,$37,$1A,$0F,$1C,$10,$66,$00,$75,$00	; table $0D29F5
+	dc.b $D4,$35,$1B,$14,$1C,$10,$66,$00,$76,$00,$D8,$30,$12,$1B,$1C,$10	; table $0D2A05
+	dc.b $66,$00,$7B,$00,$D1,$20,$55,$05,$00,$10,$66,$00,$AE,$00,$CA,$77	; table $0D2A15
+	dc.b $18,$11,$1B,$10,$66,$00,$B1,$00,$C7,$34,$19,$14,$1B,$10,$66,$00	; table $0D2A25
+	dc.b $AE,$00,$CD,$30,$12,$06,$1B,$10,$66,$00,$AF,$00,$CE,$31,$13,$13	; table $0D2A35
+	dc.b $1B,$10,$66,$00,$B1,$00,$CE,$2B,$0F,$1A,$1B,$10,$66,$00,$B3,$00	; table $0D2A45
+	dc.b $CE,$51,$20,$09,$1B,$10,$66,$00,$B5,$00,$CE,$38,$1A,$0A,$1B,$10	; table $0D2A55
+	dc.b $66,$00,$B7,$00,$CE,$45,$1A,$05,$00,$10,$66,$00,$F8,$00,$8F,$88	; table $0D2A65
+	dc.b $53,$06,$1D,$10,$66,$00,$F1,$00,$8D,$31,$13,$07,$1D,$10,$66,$00	; table $0D2A75
+	dc.b $F1,$00,$8E,$33,$13,$13,$1D,$10,$66,$00,$F1,$00,$8F,$2B,$0F,$14	; table $0D2A85
+	dc.b $1D,$10,$66,$00,$F3,$00,$8B,$30,$12,$1A,$1D,$10,$66,$00,$F4,$00	; table $0D2A95
+	dc.b $8B,$51,$20,$09,$1D,$10,$66,$00,$ED,$00,$88,$37,$1A,$09,$1D,$10	; table $0D2AA5
+	dc.b $66,$00,$F5,$00,$8B,$38,$1A,$0A,$1D,$10,$66,$00,$F6,$00,$8C,$45	; table $0D2AB5
+	dc.b $1A,$09,$1D,$10,$66,$00,$F8,$00,$8D,$38,$1A,$09,$1D,$10,$66,$00	; table $0D2AC5
+	dc.b $F9,$00,$8D,$37,$1A,$05,$00,$10,$66,$00,$EE,$00,$87,$79,$10,$1D	; table $0D2AD5
+	dc.b $20,$10,$66,$00,$EE,$00,$98,$1D,$47,$05,$00,$10,$66,$01,$34,$00	; table $0D2AE5
+	dc.b $7B,$AC,$53,$18,$08,$10,$66,$01,$37,$00,$7C,$4A,$1F,$07,$08,$10	; table $0D2AF5
+	dc.b $66,$01,$31,$00,$7D,$33,$13,$09,$08,$10,$66,$01,$31,$00,$7E,$37	; table $0D2B05
+	dc.b $1A,$09,$08,$10,$66,$01,$32,$00,$7B,$38,$1A,$0A,$08,$10,$66,$01	; table $0D2B15
+	dc.b $34,$00,$7F,$45,$1A,$09,$08,$10,$66,$01,$35,$00,$7A,$37,$1A,$09	; table $0D2B25
+	dc.b $08,$10,$66,$01,$35,$00,$7E,$38,$1A,$0A,$08,$10,$66,$01,$36,$00	; table $0D2B35
+	dc.b $7A,$45,$1A,$1D,$20,$10,$66,$01,$29,$00,$7A,$1D,$47,$05,$00,$10	; table $0D2B45
+	dc.b $66,$00,$F3,$00,$19,$A9,$53,$09,$1A,$10,$66,$01,$32,$00,$1F,$37	; table $0D2B55
+	dc.b $1A,$09,$1A,$10,$66,$01,$33,$00,$1D,$38,$1A,$0A,$1A,$10,$66,$01	; table $0D2B65
+	dc.b $34,$00,$1C,$45,$1A,$09,$1A,$10,$66,$01,$34,$00,$1F,$37,$1A,$09	; table $0D2B75
+	dc.b $1A,$10,$66,$01,$36,$00,$1B,$38,$1A,$0A,$1A,$10,$66,$01,$38,$00	; table $0D2B85
+	dc.b $1B,$45,$1A,$09,$1A,$10,$66,$01,$38,$00,$1C,$37,$1A,$09,$1A,$10	; table $0D2B95
+	dc.b $66,$01,$3A,$00,$1D,$38,$1A,$10,$1A,$10,$66,$01,$35,$00,$19,$34	; table $0D2BA5
+	dc.b $19,$12,$1A,$10,$66,$01,$38,$00,$19,$36,$53,$06,$1A,$10,$66,$01	; table $0D2BB5
+	dc.b $34,$00,$1B,$31,$13,$13,$1A,$10,$66,$01,$3A,$00,$1B,$2B,$0F,$14	; table $0D2BC5
+	dc.b $1A,$10,$66,$01,$35,$00,$1F,$30,$12,$15,$1A,$10,$66,$01,$36,$00	; table $0D2BD5
+	dc.b $20,$2F,$1D,$16,$1A,$10,$66,$01,$38,$00,$1D,$2D,$0E,$17,$1A,$10	; table $0D2BE5
+	dc.b $66,$01,$36,$00,$19,$2E,$1C,$18,$1A,$10,$66,$01,$36,$00,$1C,$4A	; table $0D2BF5
+	dc.b $1F,$1A,$1A,$10,$66,$01,$36,$00,$1D,$51,$20,$19,$1A,$10,$66,$01	; table $0D2C05
+	dc.b $37,$00,$1B,$57,$1E,$0B,$1A,$10,$66,$01,$3C,$00,$20,$35,$1B,$0F	; table $0D2C15
+	dc.b $1A,$10,$66,$01,$3D,$00,$22,$43,$1B,$05,$00,$10,$66,$01,$12,$00	; table $0D2C25
+	dc.b $61,$A3,$53,$05,$00,$10,$66,$01,$38,$00,$52,$AB,$53,$05,$00,$10	; table $0D2C35
+	dc.b $66,$01,$4B,$00,$5B,$7A,$53,$05,$00,$10,$66,$00,$0C,$00,$B8,$AA	; table $0D2C45
+	dc.b $53,$05,$00,$10,$66,$01,$4A,$00,$3E,$9E,$59,$05,$00,$10,$66,$00	; table $0D2C55
+	dc.b $DA,$00,$57,$AD,$21,$05,$00,$10,$66,$00,$88,$00,$2F,$7F,$10,$05	; table $0D2C65
+	dc.b $00,$10,$66,$01,$2F,$00,$76,$81,$21,$05,$00,$10,$66,$01,$06,$00	; table $0D2C75
+	dc.b $06,$0A,$10,$05,$00,$10,$66,$00,$B9,$00,$28,$84,$05,$05,$00,$10	; table $0D2C85
+	dc.b $66,$01,$2D,$00,$36,$27,$49,$05,$00,$10,$66,$00,$84,$00,$11,$8F	; table $0D2C95
+	dc.b $21,$05,$00,$10,$66,$00,$07,$00,$C0,$AE,$21,$05,$00,$10,$66,$01	; table $0D2CA5
+	dc.b $52,$00,$69,$42,$1A,$05,$00,$10,$66,$01,$07,$00,$9A,$8B,$21,$05	; table $0D2CB5
+	dc.b $00,$10,$66,$00,$F4,$00,$D2,$8C,$13,$05,$00,$10,$66,$01,$49,$00	; table $0D2CC5
+	dc.b $B8,$83,$10,$05,$00,$10,$66,$00,$A3,$00,$72,$1E,$10,$05,$00,$10	; table $0D2CD5
+	dc.b $66,$01,$18,$00,$B6,$90,$18,$05,$00,$10,$66,$00,$3C,$00,$B1,$4A	; table $0D2CE5
+	dc.b $1F,$05,$00,$10,$66,$00,$26,$00,$58,$27,$49,$05,$00,$10,$66,$00	; table $0D2CF5
+	dc.b $58,$00,$70,$23,$21,$05,$00,$10,$66,$01,$48,$00,$3B,$28,$59,$05	; table $0D2D05
+	dc.b $00,$10,$66,$01,$47,$00,$38,$29,$59,$05,$00,$10,$66,$01,$42,$00	; table $0D2D15
+	dc.b $37,$28,$59,$05,$00,$10,$66,$01,$42,$00,$3B,$29,$59,$05,$00,$10	; table $0D2D25
+	dc.b $66,$01,$43,$00,$3A,$28,$59,$05,$00,$10,$66,$01,$43,$00,$3D,$29	; table $0D2D35
+	dc.b $59,$05,$00,$10,$66,$01,$45,$00,$3D,$28,$59,$05,$00,$10,$66,$01	; table $0D2D45
+	dc.b $46,$00,$3B,$29,$59,$05,$00,$10,$66,$01,$46,$00,$3D,$28,$59,$05	; table $0D2D55
+	dc.b $00,$10,$66,$01,$46,$00,$3F,$29,$59,$05,$00,$10,$66,$01,$41,$00	; table $0D2D65
+	dc.b $42,$28,$59,$05,$00,$10,$66,$01,$41,$00,$43,$29,$59,$05,$00,$10	; table $0D2D75
+	dc.b $66,$01,$42,$00,$41,$28,$59,$05,$00,$10,$66,$01,$44,$00,$43,$29	; table $0D2D85
+	dc.b $59,$05,$00,$10,$66,$01,$46,$00,$41,$28,$59,$05,$00,$10,$66,$01	; table $0D2D95
+	dc.b $46,$00,$45,$29,$59,$05,$00,$10,$66,$01,$48,$00,$42,$28,$59,$05	; table $0D2DA5
+	dc.b $00,$10,$66,$01,$4B,$00,$44,$29,$59,$05,$00,$10,$66,$01,$4C,$00	; table $0D2DB5
+	dc.b $43,$28,$59,$05,$00,$10,$66,$01,$4C,$00,$44,$29,$59,$05,$00,$10	; table $0D2DC5
+	dc.b $66,$01,$4D,$00,$44,$29,$59,$05,$00,$10,$66,$00,$5A,$00,$9E,$28	; table $0D2DD5
+	dc.b $59,$05,$00,$10,$66,$00,$5B,$00,$9B,$29,$59,$05,$00,$10,$66,$00	; table $0D2DE5
+	dc.b $5F,$00,$99,$28,$59,$05,$00,$10,$66,$00,$60,$00,$9D,$28,$59,$05	; table $0D2DF5
+	dc.b $00,$10,$66,$00,$62,$00,$95,$29,$59,$05,$00,$10,$66,$00,$62,$00	; table $0D2E05
+	dc.b $9F,$28,$59,$05,$00,$10,$66,$00,$63,$00,$93,$29,$59,$05,$00,$10	; table $0D2E15
+	dc.b $66,$00,$63,$00,$95,$28,$59,$05,$00,$10,$66,$00,$64,$00,$97,$29	; table $0D2E25
+	dc.b $59,$05,$00,$10,$66,$00,$64,$00,$98,$28,$59,$05,$00,$10,$66,$00	; table $0D2E35
+	dc.b $64,$00,$9A,$29,$59,$05,$00,$10,$66,$00,$64,$00,$9E,$28,$59,$05	; table $0D2E45
+	dc.b $00,$10,$66,$00,$64,$00,$9F,$29,$59,$05,$00,$10,$66,$00,$65,$00	; table $0D2E55
+	dc.b $94,$28,$59,$05,$00,$10,$66,$00,$66,$00,$98,$29,$59,$05,$00,$10	; table $0D2E65
+	dc.b $66,$00,$66,$00,$9A,$28,$59,$05,$00,$10,$66,$00,$67,$00,$9A,$29	; table $0D2E75
+	dc.b $59,$1C,$13,$10,$66,$00,$37,$00,$3C,$42,$1A,$1C,$13,$10,$66,$00	; table $0D2E85
+	dc.b $43,$00,$79,$42,$1A,$1D,$20,$10,$66,$00,$97,$00,$4B,$1D,$47,$05	; table $0D2E95
+	dc.b $00,$10,$66,$00,$96,$00,$11,$85,$56,$05,$00,$10,$66,$00,$83,$00	; table $0D2EA5
+	dc.b $6C,$85,$56,$05,$00,$10,$66,$01,$30,$00,$B2,$85,$56	; table $0D2EB5
 L0D2EC2:
 	; data $0D2EC2-$0D301D
 	incbin "rop-original.gen",$0D2EC2,$15C
@@ -351839,45 +354218,143 @@ L0D301E:
 L0D3102:
 	; data $0D3102-$0D601D
 	incbin "rop-original.gen",$0D3102,$2F1C
+	; incbin finish phase 2 (#307): enemy-record-table
+tbl_enemy_record_0d601e:
 L0D601E:
-	; data $0D601E-$0D601F
-	incbin "rop-original.gen",$0D601E,$2
+	dc.b $80,$00	; table $0D601E
 L0D6020:
-	; data $0D6020-$0D6021
-	incbin "rop-original.gen",$0D6020,$2
+	dc.b $00,$01	; table $0D6020
 L0D6022:
-	; data $0D6022-$0D6022
-	incbin "rop-original.gen",$0D6022,$1
+	dc.b $00	; table $0D6022
 L0D6023:
-	; data $0D6023-$0D63E3
-	incbin "rop-original.gen",$0D6023,$3C1
+	dc.b $00,$80,$00,$00,$03,$00,$00,$80,$00,$00,$05,$00,$00,$80,$00,$00	; table $0D6023
+	dc.b $06,$00,$00,$80,$00,$00,$07,$00,$00,$80,$00,$00,$08,$00,$00,$00	; table $0D6033
+	dc.b $00,$00,$04,$00,$00,$80,$00,$00,$14,$00,$00,$AB,$50,$00,$14,$01	; table $0D6043
+	dc.b $00,$9B,$00,$30,$1E,$04,$03,$98,$42,$30,$1E,$0B,$04,$10,$64,$30	; table $0D6053
+	dc.b $1E,$07,$03,$A3,$46,$00,$0B,$01,$00,$80,$00,$00,$4B,$00,$00,$80	; table $0D6063
+	dc.b $00,$00,$5B,$00,$00,$AB,$01,$00,$5B,$01,$00,$08,$63,$30,$39,$0F	; table $0D6073
+	dc.b $18,$10,$65,$30,$39,$13,$16,$A3,$41,$00,$11,$01,$00,$88,$63,$30	; table $0D6083
+	dc.b $64,$08,$04,$08,$63,$30,$55,$02,$06,$80,$00,$00,$73,$00,$00,$80	; table $0D6093
+	dc.b $00,$00,$66,$00,$00,$9B,$84,$30,$63,$06,$05,$9C,$80,$30,$68,$03	; table $0D60A3
+	dc.b $07,$08,$63,$20,$68,$04,$04,$08,$66,$30,$68,$02,$04,$B3,$02,$30	; table $0D60B3
+	dc.b $68,$01,$03,$80,$00,$00,$7C,$00,$00,$80,$00,$00,$77,$00,$00,$9C	; table $0D60C3
+	dc.b $80,$30,$7D,$09,$08,$80,$00,$00,$95,$00,$00,$00,$00,$00,$94,$00	; table $0D60D3
+	dc.b $00,$00,$00,$00,$8A,$00,$00,$AB,$53,$00,$8A,$01,$00,$B4,$42,$30	; table $0D60E3
+	dc.b $C3,$01,$1A,$B4,$43,$20,$92,$01,$03,$B3,$49,$20,$5B,$09,$06,$80	; table $0D60F3
+	dc.b $00,$00,$96,$00,$00,$AC,$52,$00,$96,$01,$00,$08,$67,$40,$89,$01	; table $0D6103
+	dc.b $04,$80,$00,$00,$9F,$00,$00,$B4,$44,$40,$89,$06,$09,$B4,$45,$40	; table $0D6113
+	dc.b $89,$02,$02,$80,$00,$00,$AF,$00,$00,$AB,$04,$00,$AF,$01,$00,$80	; table $0D6123
+	dc.b $00,$00,$B0,$00,$00,$AB,$4B,$00,$B0,$01,$00,$10,$68,$30,$9D,$04	; table $0D6133
+	dc.b $02,$A3,$4A,$00,$30,$01,$00,$08,$63,$30,$D6,$11,$12,$08,$72,$30	; table $0D6143
+	dc.b $D6,$0D,$07,$08,$69,$30,$D6,$0C,$0E,$80,$00,$00,$DA,$00,$00,$80	; table $0D6153
+	dc.b $00,$00,$D5,$00,$00,$2B,$4E,$00,$D5,$01,$00,$AB,$0E,$00,$D5,$01	; table $0D6163
+	dc.b $00,$B3,$06,$30,$AB,$05,$01,$08,$6A,$30,$AE,$01,$03,$B3,$4E,$20	; table $0D6173
+	dc.b $AE,$05,$05,$80,$00,$00,$E2,$00,$00,$80,$00,$00,$E4,$00,$00,$80	; table $0D6183
+	dc.b $00,$00,$E5,$00,$00,$AB,$4C,$00,$E5,$01,$00,$80,$00,$00,$E8,$00	; table $0D6193
+	dc.b $00,$B3,$4F,$30,$C2,$0A,$0A,$08,$63,$31,$0B,$1A,$1C,$08,$6B,$21	; table $0D61A3
+	dc.b $0B,$12,$0F,$9B,$07,$21,$0B,$14,$15,$80,$00,$00,$F0,$00,$00,$80	; table $0D61B3
+	dc.b $00,$00,$F1,$00,$00,$AA,$84,$00,$F1,$01,$00,$08,$63,$41,$50,$05	; table $0D61C3
+	dc.b $07,$00,$00,$01,$8A,$00,$00,$B4,$47,$31,$8A,$07,$0E,$B4,$48,$31	; table $0D61D3
+	dc.b $8A,$08,$0E,$80,$00,$01,$40,$00,$00,$08,$63,$31,$65,$1C,$1B,$9A	; table $0D61E3
+	dc.b $86,$31,$65,$03,$05,$80,$00,$01,$85,$00,$00,$00,$00,$01,$86,$00	; table $0D61F3
+	dc.b $00,$88,$63,$61,$87,$05,$04,$B4,$49,$61,$87,$07,$03,$B4,$4A,$61	; table $0D6203
+	dc.b $87,$03,$03,$B4,$4B,$61,$87,$03,$02,$99,$53,$51,$87,$03,$06,$10	; table $0D6213
+	dc.b $6C,$40,$C4,$01,$07,$A4,$4C,$00,$56,$01,$00,$10,$00,$31,$42,$1A	; table $0D6223
+	dc.b $03,$A3,$08,$00,$58,$01,$00,$08,$63,$31,$42,$11,$0F,$80,$00,$01	; table $0D6233
+	dc.b $39,$00,$00,$80,$00,$01,$3A,$00,$00,$9A,$88,$31,$89,$00,$0F,$B4	; table $0D6243
+	dc.b $4D,$31,$2C,$06,$01,$80,$00,$01,$29,$00,$00,$AC,$4E,$01,$29,$01	; table $0D6253
+	dc.b $00,$10,$6E,$10,$A4,$05,$05,$A3,$5B,$00,$61,$01,$00,$80,$00,$01	; table $0D6263
+	dc.b $56,$00,$00,$1A,$8A,$21,$95,$02,$05,$33,$5C,$30,$9E,$05,$05,$B4	; table $0D6273
+	dc.b $57,$31,$2A,$0E,$09,$B4,$56,$30,$C3,$13,$1E,$B4,$55,$40,$89,$07	; table $0D6283
+	dc.b $07,$B3,$55,$31,$8D,$04,$04,$08,$63,$31,$8B,$06,$07,$08,$6D,$31	; table $0D6293
+	dc.b $8C,$08,$01,$9A,$81,$11,$93,$08,$02,$08,$63,$31,$93,$05,$09,$08	; table $0D62A3
+	dc.b $63,$21,$93,$02,$08,$08,$63,$21,$93,$07,$08,$08,$63,$11,$93,$05	; table $0D62B3
+	dc.b $04,$08,$63,$11,$93,$05,$09,$9B,$5F,$31,$98,$02,$00,$9B,$60,$31	; table $0D62C3
+	dc.b $C1,$02,$01,$B4,$60,$30,$C3,$15,$1E,$AB,$95,$00,$49,$01,$00,$AB	; table $0D62D3
+	dc.b $95,$00,$49,$01,$00,$AB,$95,$00,$49,$01,$00,$AB,$95,$00,$49,$01	; table $0D62E3
+	dc.b $00,$AB,$95,$00,$49,$01,$00,$80,$00,$00,$5C,$00,$00,$AC,$51,$00	; table $0D62F3
+	dc.b $5C,$01,$00,$10,$00,$31,$8E,$02,$08,$A3,$57,$00,$7C,$01,$00,$9C	; table $0D6303
+	dc.b $4F,$31,$41,$07,$09,$08,$63,$31,$41,$15,$11,$08,$63,$31,$41,$19	; table $0D6313
+	dc.b $18,$10,$00,$31,$41,$19,$1C,$A3,$5D,$00,$81,$01,$00,$00,$00,$01	; table $0D6323
+	dc.b $4D,$00,$00,$00,$00,$01,$4E,$00,$00,$80,$00,$01,$49,$00,$00,$08	; table $0D6333
+	dc.b $63,$31,$2F,$02,$03,$10,$00,$21,$2F,$03,$03,$A4,$59,$00,$87,$01	; table $0D6343
+	dc.b $00,$9C,$5A,$11,$58,$08,$06,$80,$00,$01,$8E,$00,$00,$00,$00,$00	; table $0D6353
+	dc.b $C1,$00,$00,$AA,$80,$00,$C1,$01,$00,$B3,$58,$31,$91,$11,$11,$08	; table $0D6363
+	dc.b $63,$30,$FF,$1A,$0B,$08,$63,$31,$88,$0F,$1B,$80,$00,$01,$A8,$00	; table $0D6373
+	dc.b $00,$10,$00,$31,$99,$04,$05,$A3,$47,$00,$91,$01,$00,$80,$00,$01	; table $0D6383
+	dc.b $5D,$00,$00,$AC,$5E,$01,$5D,$01,$00,$80,$00,$01,$5E,$00,$00,$AB	; table $0D6393
+	dc.b $0B,$01,$5E,$01,$00,$80,$00,$01,$5F,$00,$00,$AB,$0C,$01,$5F,$01	; table $0D63A3
+	dc.b $00,$80,$00,$01,$61,$00,$00,$AB,$0D,$01,$61,$01,$00,$08,$6F,$31	; table $0D63B3
+	dc.b $97,$01,$03,$08,$70,$41,$97,$09,$03,$9C,$5F,$41,$97,$08,$08,$08	; table $0D63C3
+	dc.b $71,$31,$90,$08,$07,$80,$00,$01,$62,$00,$00,$AA,$85,$01,$62,$01	; table $0D63D3
+	dc.b $00	; table $0D63E3
+	; incbin finish phase 2 (#307): table-location-song
+table_location_song:
 L0D63E4:
-	; data $0D63E4-$0D63E4
-	incbin "rop-original.gen",$0D63E4,$1
+	dc.b $05	; table $0D63E4
 L0D63E5:
-	; data $0D63E5-$0D63E5
-	incbin "rop-original.gen",$0D63E5,$1
+	dc.b $08	; table $0D63E5
 L0D63E6:
-	; data $0D63E6-$0D63E6
-	incbin "rop-original.gen",$0D63E6,$1
+	dc.b $00	; table $0D63E6
 L0D63E7:
-	; data $0D63E7-$0D669F
-	incbin "rop-original.gen",$0D63E7,$2B9
+	dc.b $22,$08,$05,$03,$22,$05,$06,$00,$22,$05,$08,$00,$22,$08,$06,$03	; table $0D63E7
+	dc.b $22,$08,$08,$00,$22,$08,$04,$01,$22,$08,$05,$01,$22,$06,$07,$00	; table $0D63F7
+	dc.b $22,$05,$05,$00,$22,$05,$08,$00,$22,$05,$07,$00,$22,$05,$08,$00	; table $0D6407
+	dc.b $24,$05,$08,$00,$22,$07,$07,$00,$22,$05,$08,$00,$22,$02,$05,$01	; table $0D6417
+	dc.b $22,$06,$08,$00,$22,$05,$08,$00,$22,$05,$08,$00,$22,$07,$08,$00	; table $0D6427
+	dc.b $24,$08,$05,$03,$22,$05,$08,$00,$22,$05,$08,$00,$22,$08,$05,$03	; table $0D6437
+	dc.b $22,$06,$07,$00,$22,$08,$07,$03,$22,$05,$05,$00,$22,$08,$04,$03	; table $0D6447
+	dc.b $22,$07,$08,$00,$22,$08,$05,$03,$22,$05,$08,$00,$22,$0A,$05,$03	; table $0D6457
+	dc.b $0A,$05,$08,$00,$0A,$05,$08,$00,$0A,$05,$09,$00,$04,$04,$04,$00	; table $0D6467
+	dc.b $24,$05,$05,$00,$04,$08,$05,$03,$22,$05,$07,$00,$04,$0A,$06,$03	; table $0D6477
+	dc.b $2A,$0A,$06,$03,$2A,$05,$06,$00,$02,$08,$05,$03,$09,$02,$06,$00	; table $0D6487
+	dc.b $09,$05,$07,$00,$05,$02,$04,$01,$0C,$08,$05,$03,$0D,$08,$05,$03	; table $0D6497
+	dc.b $0A,$08,$05,$03,$09,$05,$08,$00,$0D,$05,$08,$00,$09,$05,$02,$02	; table $0D64A7
+	dc.b $03,$08,$05,$03,$0A,$08,$05,$03,$0B,$05,$08,$00,$0A,$05,$08,$00	; table $0D64B7
+	dc.b $0A,$04,$01,$02,$02,$05,$05,$00,$04,$05,$05,$00,$14,$05,$05,$00	; table $0D64C7
+	dc.b $04,$0A,$04,$03,$24,$05,$05,$00,$14,$05,$01,$02,$03,$02,$0A,$00	; table $0D64D7
+	dc.b $0C,$05,$05,$00,$0C,$05,$08,$00,$07,$05,$09,$00,$0A,$05,$09,$00	; table $0D64E7
+	dc.b $0B,$09,$05,$03,$0A,$05,$05,$00,$0E,$08,$09,$00,$0E,$03,$0A,$00	; table $0D64F7
+	dc.b $09,$05,$05,$00,$09,$01,$09,$01,$0E,$05,$05,$00,$0E,$05,$08,$00	; table $0D6507
+	dc.b $2E,$09,$02,$03,$0F,$05,$05,$00,$0F,$05,$05,$00,$2F,$05,$05,$00	; table $0D6517
+	dc.b $06,$09,$07,$03,$0F,$06,$0A,$00,$09,$09,$03,$03,$07,$05,$05,$00	; table $0D6527
+	dc.b $07,$05,$05,$00,$07,$05,$05,$00,$27,$08,$01,$02,$07,$05,$09,$00	; table $0D6537
+	dc.b $03,$05,$05,$00,$0B,$04,$09,$00,$37,$04,$09,$00,$04,$03,$04,$00	; table $0D6547
+	dc.b $34,$05,$09,$00,$0B,$05,$05,$00,$0B,$09,$05,$03,$0C,$05,$05,$00	; table $0D6557
+	dc.b $0C,$05,$05,$00,$0C,$05,$05,$00,$0C,$05,$05,$00,$0B,$05,$01,$02	; table $0D6567
+	dc.b $0B,$05,$05,$00,$0B,$05,$05,$00,$05,$05,$05,$00,$05,$09,$05,$03	; table $0D6577
+	dc.b $05,$05,$05,$00,$0B,$05,$05,$00,$0B,$01,$04,$01,$0B,$05,$05,$00	; table $0D6587
+	dc.b $0B,$05,$05,$00,$0B,$01,$04,$01,$0B,$01,$05,$01,$2A,$05,$01,$02	; table $0D6597
+	dc.b $2A,$09,$05,$03,$07,$05,$05,$00,$07,$05,$05,$00,$27,$05,$09,$00	; table $0D65A7
+	dc.b $34,$05,$05,$00,$01,$09,$05,$03,$01,$09,$05,$03,$0F,$05,$05,$00	; table $0D65B7
+	dc.b $0F,$05,$09,$00,$22,$05,$09,$00,$07,$05,$05,$00,$07,$05,$05,$00	; table $0D65C7
+	dc.b $07,$05,$05,$00,$07,$05,$05,$00,$0D,$07,$09,$00,$2D,$05,$05,$00	; table $0D65D7
+	dc.b $05,$09,$01,$03,$05,$05,$05,$00,$0F,$04,$01,$02,$2F,$09,$08,$03	; table $0D65E7
+	dc.b $42,$0A,$05,$03,$4B,$05,$05,$00,$0B,$05,$05,$00,$0B,$05,$02,$02	; table $0D65F7
+	dc.b $0B,$05,$05,$00,$0D,$05,$05,$00,$0D,$07,$00,$02,$0D,$01,$05,$01	; table $0D6607
+	dc.b $89,$05,$05,$00,$0E,$05,$05,$00,$0E,$09,$09,$00,$0E,$05,$09,$00	; table $0D6617
+	dc.b $0B,$05,$05,$00,$0B,$05,$05,$00,$0B,$05,$05,$00,$00,$05,$05,$00	; table $0D6627
+	dc.b $00,$05,$05,$00,$00,$05,$05,$00,$00,$05,$05,$00,$00	; table $0D6637
+	; incbin finish phase 2 (#307): table-location-song
+table_location_song_ext:
+	dc.b $05,$05,$00,$00,$11,$1E,$00,$0B,$10,$1E,$00,$0A,$04,$1E,$00,$09	; table $0D6644
+	dc.b $1D,$10,$03,$8D,$1C,$0F,$03,$05,$1F,$0F,$03,$01,$0F,$01,$02,$03	; table $0D6654
+	dc.b $05,$05,$00,$0B,$1F,$0F,$03,$0B,$04,$1D,$00,$0A,$1E,$05,$03,$8A	; table $0D6664
+	dc.b $03,$0F,$01,$0B,$11,$1E,$00,$0B,$1E,$0F,$03,$0B,$0D,$1E,$00,$04	; table $0D6674
+	dc.b $04,$1D,$00,$0A,$0F,$1E,$00,$07,$0F,$1E,$00,$07,$10,$02,$02,$8A	; table $0D6684
+	dc.b $1C,$1E,$00,$0E,$0D,$1E,$00,$34,$01,$01,$00,$04	; table $0D6694
+	; incbin finish phase 2 (#307): table-item-category
+table_item_category_0d66a0:
 L0D66A0:
-	; data $0D66A0-$0D66A0
-	incbin "rop-original.gen",$0D66A0,$1
+	dc.b $06	; table $0D66A0
 L0D66A1:
-	; data $0D66A1-$0D66A1
-	incbin "rop-original.gen",$0D66A1,$1
+	dc.b $44	; table $0D66A1
 L0D66A2:
-	; data $0D66A2-$0D66A2
-	incbin "rop-original.gen",$0D66A2,$1
+	dc.b $00	; table $0D66A2
 L0D66A3:
-	; data $0D66A3-$0D66A3
-	incbin "rop-original.gen",$0D66A3,$1
+	dc.b $00	; table $0D66A3
 L0D66A4:
-	; data $0D66A4-$0D66A5
-	incbin "rop-original.gen",$0D66A4,$2
+	dc.b $00,$01	; table $0D66A4
 	; docs say 20 x 10 = 200 bytes; range is 194; 6-byte discrepancy; split not guessed
 item_category_table:
 L0D66A6:
@@ -352460,11 +354937,16 @@ spell_bounds_04:
 	dc.w $0001,$0305,$080B,$0D0F,$1115	; table $0D6E88
 spell_bounds_05:
 	dc.w $0001,$0305,$0709,$0C0E,$1215	; table $0D6E92
-	; data $0D6E9C-$0D6EB9
-	incbin "rop-original.gen",$0D6E9C,$1E
+	; incbin finish phase 2 (#307): zero-fill
+region_0d6e9c:
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0D6E9C
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0D6EAC
 L0D6EBA:
-	; data $0D6EBA-$0DC0C1
-	incbin "rop-original.gen",$0D6EBA,$5208
+	; data $0D6EBA-$0DC0BF
+	incbin "rop-original.gen",$0D6EBA,$5206
+	; incbin finish phase 2 (#307): dict-gap-ff6f
+dict_gap_ff6f:
+	dc.b $FF,$6F	; table $0DC0C0
 	; table $0DC0C2-$0DDBD7: 3467 records x 1 words
 dict_off_00:
 L0DC0C2:
@@ -375947,8 +378429,15 @@ L0FCB7C:
 	; data $0FCB7C-$0FCE3B
 	incbin "rop-original.gen",$0FCB7C,$2C0
 L0FCE3C:
-	; data $0FCE3C-$0FD07B
-	incbin "rop-original.gen",$0FCE3C,$240
+	; data $0FCE3C-$0FD035
+	incbin "rop-original.gen",$0FCE3C,$1FA
+	; incbin finish phase 2 (#307): word-offset-table
+region_0fd036:
+	dc.b $02,$3C,$02,$B8,$02,$E0,$02,$FA,$03,$14,$03,$2E,$03,$56,$03,$7E	; table $0FD036
+	dc.b $03,$A6,$03,$C0,$03,$DA,$03,$F4,$04,$1C,$04,$36,$04,$50,$05,$58	; table $0FD046
+	dc.b $05,$FE,$06,$5E,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0FD056
+	dc.b $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00	; table $0FD066
+	dc.b $00,$00,$00,$00,$00,$00	; table $0FD076
 	; code $0FD07C-$0FD0CB
 runtime_checksum:
 	moveq #$0,d0	; $0FD07C
