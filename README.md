@@ -73,6 +73,7 @@ The table above is byte counts — it can't track the work that matters now. Wha
 - Buc's walk driver found — event-script engine `sys_event_run` at `$02D56A` (`docs/cutscene-buc.md`).
 - Room 170 "Woman" correction landed: `docs/cutscene-final-animation.md` now states template 28 at anchor 170 is Rashiid and Darius (template 424) is the room-170 occupant (commit 78ef6b9, #275 leftovers).
 - NPC spawn list built, which NPCs spawn in each of the 455 locations (`docs/npc-by-location.md`, machine-readable `docs/npc-locations.json`; placement table `$CF1AC`, 462 records of 24 bytes; 401 locations have NPCs, 54 have none, 50 have nothing at all).
+- Anchor `msg` byte tested: it is a greeting text (dialog record shown on location entry), not a location name; the 22 texts and their anchors are in `docs/npc-by-location.md` (Greeting text section) and `docs/npc-locations.json`. Only 4 of 455 location names are pinned (Academy classroom, Kaos, Mesa inn 2nd floor, Fount of Heaven interior).
 
 ### Still to figure out
 
@@ -81,7 +82,6 @@ Start screen — resolved (#272, `docs/title-menu.md`):
 - Intro story steps mapped: `$123B0` returns 1/2/3 → `$147D0` recs 32 (Intro) / 61 (Citizens) / 59 (Credits); 0 → world. `$123B0` itself is the Naughty Dog logo screen.
 
 NPC locations:
-- Location names: test whether the anchor `msg` byte indexes a location-name text; only 4 of 455 names are pinned (Academy classroom, Kaos, Mesa inn 2nd floor, Fount of Heaven interior).
 - Placement field meanings: decode `w12`, `home`, `b18`, `b19` from `world_enter_location` ($03090A) and their usage sites.
 - Pin the cutscene sites still missing their setup lists: Fezzik's chamber, Tutu's tower (record 389 vs 391).
 

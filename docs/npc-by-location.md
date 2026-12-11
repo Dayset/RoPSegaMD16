@@ -57,13 +57,43 @@ Live-verified findings, issue #273 (2026-11-24; probe logs in `scratch-273/`):
 
 ## Known location names
 
-Only four locations have pinned names in the project docs. Every other anchor is listed by number only, its name is unknown. The anchor record `msg` byte may index a location-name text, that is unpinned.
+Only four locations have pinned names in the project docs. Every other anchor is listed by number only, its name is unknown. The anchor record `msg` byte was tested 2026-12-10 and does NOT index location names; it is a greeting text, see the next section.
 
 - Anchor 30: Academy classroom (dest 156)
 - Anchor 125: Kaos
 - Anchor 347: Mesa inn, 2nd floor (dest 43)
 - Anchor 392: Fount of Heaven interior (dest 170)
 
+## Greeting text (anchor msg byte)
+
+Tested 2026-12-10. The anchor record `msg` byte (byte +5 of the 10-byte `$D1D00` record) is a dialog-corpus text record id, and the game shows it when the party enters a location. `npc_location_greet` (`$026076`) reads the current anchor's `msg` byte and passes it to `text_enqueue_message` as the record id, when `ram_location_mode` is 2 (in-location) and the leader's byte in the `$FF02DD` table (stride `$34`) is `$FF`; the location-entry path in `sys_struct52_flag_test` (`$0265BE`, `msg` read at `$02685C` after `world_location_transition`) does the same. `msg_queue_consume` (`$026CCA`) renders it through `tile_record_load` (`$011AE4`), which decodes the text record via `text_record_dispatch`. The `^` in the signpost texts is the in-game line break.
+
+It does NOT name the location. Only 22 distinct `msg` values exist for 455 anchors, and the texts are descriptions, road signs, or place-type labels, not names. Several anchors carry a text that does not match their location: anchor 30 (Academy classroom) shows 29, "The Lobotomy Club sits atop Cogito Falls"; anchor 347 (Mesa inn, 2nd floor) shows 15, "Behind the waterfall is a hidden cave!"; anchor 392 (Fount of Heaven interior) shows 83, a road sign. The default value 26 ("This impressive structure is the Tower of Kaos") covers 128 anchors, including the placeholder records. So location names cannot be pinned from `msg`; the table below records what each anchor actually shows, as greeting text.
+
+| msg | Anchors | Text |
+| --- | --- | --- |
+| 5 | 1: 398 | An Enchanter's Guild. |
+| 14 | 9: 22, 51-52, 201, 217, 237, 317, 328, 382 | A dark cave. |
+| 15 | 20: 19, 45, 58-59, 89, 111, 126, 140, 208-209, 234-235, 245, 290, 301, 309, 325, 340, 347, 379 | Behind the waterfall is a hidden cave! |
+| 16 | 21: 50, 98-99, 114-120, 189-194, 355, 395, 397, 405-406 | A tall lighthouse guards the harbor entrance. |
+| 18 | 23: 20, 44, 71-73, 88, 105, 113, 127, 145, 154, 197, 222, 244, 258, 284-285, 299, 316, 334, 338, 348, 380 | A center of civic government. |
+| 19 | 40: 6-8, 34-35, 47, 60-63, 86-87, 109-110, 112, 128, 142, 198, 232-233, 241-242, 264-265, 269-271, 297, 302, 306, 323-324, 326-327, 339, 345-346, 359, 378, 404 | A secret temple hidden in the jungle. |
+| 24 | 8: 57, 196, 214, 267, 321-322, 336, 407 | This is the Necromantic Academy -- a chill creeps up your spine. |
+| 25 | 17: 16-17, 43, 77, 91, 108, 125, 146, 187, 195, 215, 246, 257, 272, 307, 337, 376 | The center entrance to this huge building leads to the Conjurors' Guild hall and the Library of Perfection. |
+| 26 | 128: 0-5, 9-10, 28, 36-41, 46, 64-70, 92-97, 129-132, 143-144, 147-152, 155, 171-185, 188, 206-207, 212-213, 225-231, 247-252, 259-262, 273-283, 293-296, 310-315, 329-332, 342-343, 350-354, 360-365, 368-375, 402, 449-450 | This impressive structure is the Tower of Kaos. |
+| 27 | 26: 11-15, 33, 75-76, 80-81, 106, 153, 186, 210-211, 223-224, 239-240, 291-292, 304-305, 333, 387-388 | This Temple is unqiue; it supports both Red Priests and Black Priests. |
+| 28 | 10: 23, 54, 82-84, 202, 218, 263, 289, 383 | This is the world famous Drunken Dragon. |
+| 29 | 10: 21, 30-32, 53, 200, 216, 236, 300, 381 | The Lobotomy Club sits atop Cogito Falls. The sign reads: "Come on in and lose your mind." |
+| 30 | 9: 25, 55, 121-122, 204, 220, 287, 319, 386 | The dreaded Mines of Misery. |
+| 31 | 13: 24, 56, 101-103, 203, 219, 238, 288, 320, 358, 384, 408 | A nice little restaraunt. |
+| 32 | 11: 26, 137-139, 205, 221, 286, 318, 341, 349, 385 | The Great Cathedral of Nexus is the largest Temple in the world. It was built  on the spot where Nexus first appeared. |
+| 33 | 9: 100, 156-157, 394, 396, 400-401, 403, 410 | This Citadel is the home of the Holy Order of Paladins of Nexus. |
+| 71 | 7: 29, 49, 136, 170, 356, 366, 451 | Keep out, Belmont Residence: Private! |
+| 73 | 2: 399, 409 | New Sparta - no one is welcome |
+| 83 | 27: 18, 42, 48, 74, 85, 90, 104, 107, 123-124, 141, 199, 243, 255-256, 268, 298, 303, 308, 344, 357, 367, 377, 389-392 | Speed - 72 klicks south ^Cathedral - 55 north |
+| 85 | 10: 27, 78-79, 133-135, 253-254, 266, 335 | Cathedral - 64 klicks west ^Perfection - 243 east |
+| 86 | 3: 452-454 | Kaos - 235 klicks east^Perfection - 12 west^Fenopolis - 80 south |
+| 89 | 51: 158-169, 393, 411-448 | Fenopolis - 105 north |
 ## Event-gated spawns (kind-0 event gate)
 
 These 49 templates spawn only when their event bit is set in `$FFC326`, or through the seen-ring gate. Initial state comes from `shop_merchant_scan`: SET means the bit starts set, CLEAR means it starts clear and needs its setter. The two pinned cases are ev138 (Mutation Woman) and ev144 (Darius).
