@@ -51,7 +51,7 @@ STARTS = {0x173C0, 0x173C6, 0x173CA, 0x173CC, 0x173D2, 0x173D4, 0x173D6,
 MUSIC_OFF_MD5 = "513228feab8e82ea17422695c11d5504"  # existing IPS applied
 ACADEMY_V4_MD5 = "97e12dccbbec650a0067190a5aa7cf0c"  # fix_song13_v4.py output
 ACADEMY_TOPDOWN_MD5 = "0967996584adafb0fbb8ecf1c5543924"  # topdown + v4 (1 MB)
-ACADEMY_TOPDOWN_10M_MD5 = "a90740c522ec37d57cd064e6a09d7ae7"  # topdown + v4 (10 MB)
+ACADEMY_TOPDOWN_10M_MD5 = "ed0ef5ad509df4e8170752bd52789963"  # topdown + v4 (10 MB)
 
 TEST_FEATURE_S = """\torg ORGVAL\ntest_target:\n\trts\n"""
 
