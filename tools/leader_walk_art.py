@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Leader walk frames: Dayset's 8-frame walk sheet -> Mega Drive figure images.
+
+  leader_walk_art.py [SHEET] [OUT]
+      SHEET  assets/gfx/leader-walk/source-sheet.png (1308x393, 8 cells)
+      OUT    assets/gfx/leader-walk/leader_walk.png (indexed, 8 x 32x32)
+
+Each frame is cut out of its grid cell (background and grid lines off,
+drop shadow off), its thin black outline lines are filled with the colour
+next to them, it is scaled to the original leader's height (30 px for the
+tallest frame, one scale for all eight, columns x1.35 to match the game's
+chunky figures), reduced to the leader's colours of palette line 0 (the
+majority colour of each block, CIELAB nearest, sheet brightened x1.25),
+given a black outline again, and put in a 32x32 cell with its feet on
+line 29 and its hips on column 12, like the game's own east-facing images
+(stream $180 variant 1). The sheet faces south-east on screen, which is
+the leader's E facing; ow_atlas.leader_walk() mirrors it for S.
+
+Needs numpy, scipy, Pillow. Not part of the ROM build: the build reads
+OUT (tools/ow_atlas.py leader_walk).
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+REPO = Path(__file__).resolve().parent.parent
+DIR = REPO / "assets" / "gfx" / "leader-walk"
+# palette line 0 by day (R, G, B, 0-7 each), read from CRAM in play
+PAL3 = [(0, 0, 0), (0, 0, 5), (0, 3, 6), (0, 4, 0), (0, 5, 7), (1, 6, 1),
+        (2, 0, 0), (2, 2, 2), (2, 7, 2), (3, 3, 3), (4, 1, 0), (5, 5, 5),
+        (7, 2, 2), (0, 0, 0), (7, 7, 2), (7, 7, 7)]
+USE = [3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]    # the leader's colours
+CELLS = [(9, 167), (171, 329), (332, 490), (494, 652), (655, 813),
+         (817, 975), (978, 1136), (1140, 1298)]
+H, XS, GAIN, FLAT = 30, 1.35, 1.25, 11
+
+
+def tolab(rgb):
+    c = np.clip(rgb / 255.0, 0, 1)
+    c = np.where(c > 0.04045, ((c + 0.055) / 1.055) ** 2.4, c / 12.92)
+    m = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722],
+                  [0.0193, 0.1192, 0.9505]])
+    xyz = c @ m.T / np.array([0.9505, 1.0, 1.089])
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]),
+                     200 * (f[..., 1] - f[..., 2])], -1)
+
+
+PALRGB = np.array(PAL3, float) * 36
+PL = tolab(PALRGB[USE])
+
+
+def quant(px):
+    d = (((tolab(px)[..., None, :] - PL) ** 2) * np.array([1.0, 1.3, 1.3])).sum(-1)
+    return np.array(USE)[d.argmin(-1)]
+
+
+def frames(sheet):
+    a = np.array(Image.open(sheet).convert("RGB")).astype(float)
+    ai = a.astype(int)
+    grid = np.abs(ai - np.array([55, 60, 75])).sum(2) < 45
+    fg = (np.abs(ai - np.array([25, 29, 38])).sum(2) > 40) & ~grid
+    fg = ndimage.binary_opening(fg, np.ones((3, 3)))
+    masks = []
+    for x0, x1 in CELLS:
+        m = fg[0:332, x0:x1 + 1]
+        lab, n = ndimage.label(m)
+        sizes = ndimage.sum(m, lab, range(1, n + 1))
+        keep = np.isin(lab, [k + 1 for k in range(n) if sizes[k] > 0.02 * sizes.max()])
+        masks.append(ndimage.binary_fill_holes(keep))
+    s = H / max(np.ptp(np.nonzero(m)[0]) + 1 for m in masks)
+    out = []
+    for (x0, x1), m in zip(CELLS, masks):
+        ys, xs = np.nonzero(m)
+        sub = a[ys.min():ys.max() + 1, x0 + xs.min():x0 + xs.max() + 1].copy()
+        mm = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        lum = sub @ np.array([0.30, 0.59, 0.11])
+        dark = (lum < 40) & mm
+        thin = dark & ~ndimage.binary_opening(dark, np.ones((FLAT, FLAT)))
+        _, (iy, ix) = ndimage.distance_transform_edt(~(mm & ~dark), return_indices=True)
+        sub[thin] = sub[iy[thin], ix[thin]]
+        qs = quant(np.clip(sub * GAIN, 0, 255))
+        qs[~mm] = 0
+        h, w = qs.shape
+        th, tw = round(h * s), round(w * s * XS)
+        q = np.zeros((th, tw), np.uint8)
+        for ty in range(th):
+            for tx in range(tw):
+                y0, x0b = int(ty * h / th), int(tx * w / tw)
+                blk = qs[y0:max(y0 + 1, int((ty + 1) * h / th)),
+                         x0b:max(x0b + 1, int((tx + 1) * w / tw))].ravel()
+                cnt = np.bincount(blk, minlength=16)
+                if cnt[0] >= 0.5 * blk.size:
+                    continue
+                cnt[0] = 0
+                q[ty, tx] = cnt.argmax()
+        op = q > 0
+        edge = op & ~ndimage.binary_erosion(op, np.ones((3, 3)))
+        q[edge & (q != 12)] = 13
+        out.append(place(q))
+    return out
+
+
+def place(f, cx=12, base=29):
+    h, w = f.shape
+    xs = np.nonzero(f[h * 2 // 3:].any(0))[0]
+    x0 = int(round(cx - (xs.min() + xs.max()) / 2))
+    o = np.zeros((32, 32), np.uint8)
+    o[base + 1 - h:base + 1, x0:x0 + w] = f
+    return o
+
+
+def main():
+    sheet = Path(sys.argv[1]) if len(sys.argv) > 1 else DIR / "source-sheet.png"
+    dst = Path(sys.argv[2]) if len(sys.argv) > 2 else DIR / "leader_walk.png"
+    im = Image.fromarray(np.concatenate(frames(sheet), 1), "P")
+    im.putpalette([v for c in PALRGB.astype(int) for v in c])
+    im.save(dst)
+    print("wrote", dst)
+
+
+if __name__ == "__main__":
+    main()

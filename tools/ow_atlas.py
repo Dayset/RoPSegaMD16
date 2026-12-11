@@ -1036,9 +1036,39 @@ def figs(rom):
     return bytes(out)
 
 
+LW_KEY = 944                # the leader's 8 walk frames after the streams'
+                            # images (feature.s TA_LWK): key LW_KEY + n,
+                            # variant 0 = S facing, 1 = E facing
+
+
+def leader_walk():
+    """assets/gfx/leader-walk/leader_walk.png (tools/leader_walk_art.py):
+    8 indexed 32x32 frames, E facing -> FIG images, variant 0 the mirror
+    (4 px left, as the game's own variant pairs), variant 1 as drawn."""
+    from PIL import Image
+    png = Path(__file__).resolve().parent.parent / "assets" / "gfx" / "leader-walk" / "leader_walk.png"
+    a = np.array(Image.open(png))
+    assert a.shape == (32, 256), a.shape
+    out = bytearray()
+    for n in range(8):
+        e = a[:, 32 * n:32 * n + 32]
+        s = np.zeros_like(e)
+        s[:, :28] = e[:, ::-1][:, 4:]
+        assert not e[:, ::-1][:, :4].any()
+        for im in (s, e):
+            for c in range(4):
+                for r in range(4):
+                    t = im[8 * r:8 * r + 8, 8 * c:8 * c + 8]
+                    out += bytes((t[:, 0::2] << 4 | t[:, 1::2]).astype(np.uint8).ravel())
+    return bytes(out)
+
+
 def build_all(rom):
     data = bytearray(build(rom))
     f = figs(rom)
+    from e358 import N_STREAMS
+    assert N_STREAMS == LW_KEY
+    f += leader_walk()
     o = FIG - OFFSET
     assert not any(data[o:o + len(f)]) and FIG + len(f) <= HUD
     data[o:o + len(f)] = f

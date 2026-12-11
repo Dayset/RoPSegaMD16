@@ -340,6 +340,10 @@ TA_NX		equ TA_ID+4*TA_N	; next slot + 1 in the bucket
 TA_RC		equ TA_NX+2*TA_N	; cells of the loaded window using the slot
 ATL		equ $210000	; tools/ow_atlas.py
 FIGIMG		equ $6D0000	; tools/ow_atlas.py FIG
+TA_LWK		equ 944		; the leader's 8 drawn walk frames: image keys
+				; 944-951 after the streams' (ow_atlas LW_KEY)
+TA_LWS		equ $180	; Buc on foot's first stream (record +0)
+TA_LWA		equ 2		; walk frames kept ready ahead of the one shown
 	endif
 TD_END2		equ TD_VDIF+8
 TD_ARN		equ TD_END2	; combat arena shown by the game itself
@@ -2496,6 +2500,26 @@ td_figure:
 	adda.w	d0,a0
 	move.w	(a0),d2			; image offset
 	move.w	2(a0),d3		; mirror param
+	ifd	SIZE8M
+	bsr.w	ta_isldr		; the leader walking S / E as Buc on
+	bne.s	.na			; foot: his 8 drawn walk frames, one per
+	tst.w	TA_MOV			; 1/4 cell (a cycle every 2 cells), not
+	bne.s	.lm			; the template's phase poses; also while
+	move.b	$FF0018,d0		; a direction is held (the pauses between
+	andi.b	#$F,d0			; steps keep his frame)
+	beq.s	.na
+.lm:	btst	#3,d2
+	bne.s	.na
+	cmpi.w	#TA_LWS,(a1)
+	bne.s	.na
+	move.w	TA_WPH,d2
+	lsr.w	#6,d2
+	andi.w	#7,d2
+	addi.w	#TA_LWK,d2
+	sub.w	(a1),d2			; (.key adds the record's stream back)
+	bra.w	.key
+.na:
+	endif
 	movea.l	a0,a2			; a template animated by the phase (the
 	suba.w	d1,a2			; dragon's wings, a missile) is drawn as
 	move.w	(a2),d0			; it is: no walk poses (its offsets 6/7
@@ -2551,7 +2575,18 @@ td_figure:
 	ori.w	#$8000,d2		; key bit 15 = mirror
 .k1:	move.w	d2,d6			; key (td_img uses d2)
 	move.w	d2,d0
-	bsr.s	td_img
+	bsr.w	td_img
+	ifd	SIZE8M
+	tst.w	d0
+	bpl.s	.got
+	bsr.w	ta_isldr		; the leader's image not cached: drawn
+	bne.s	.got			; now, also in a no-extraction update
+	move.w	#1,TD_CANX		; (VBlank): on 8 MB it is a copy from
+	move.w	d6,d0			; ROM (td_extract), no game call; his
+	bsr.w	td_img			; walk frames change every 1/4 cell
+	clr.w	TD_CANX
+.got:
+	endif
 	move.w	d7,d1			; this char's last image key
 	add.w	d1,d1
 	lea	TD_CLK+336,a0
@@ -2597,7 +2632,9 @@ td_img:
 	dbra	d1,.f
 	tst.w	TD_CANX			; miss
 	beq.s	.no
-	clr.w	TD_CANX
+	move.w	sr,-(a7)		; (no VBlank update between the slot
+	move.w	#$2700,sr		; chosen and its key written: it may
+	clr.w	TD_CANX			; draw the leader's image there)
 	lea	TD_FC,a0		; least recently used slot
 	move.w	TD_NFCV,d1
 	subq.w	#1,d1
@@ -2618,6 +2655,7 @@ td_img:
 	lea	TD_FC,a0
 	adda.w	d1,a0
 	move.w	d0,(a0)
+	move.w	(a7)+,sr
 .hit:	move.w	TD_STAMP,2(a0)
 	move.w	d2,d0			; tile word
 	bra.s	td_slot
@@ -7672,11 +7710,11 @@ ta_cellift:	; d2/d3 = cell -> d0 = the figure lift there (as td_ilift)
 	rts
 
 ta_pref:	; main loop (ta_stream): the leader's images for his facing
-	; (standing + 4 walk frames) kept in the figure cache: missing ones
+	; (standing, the walk frame shown and the next TA_LWA) kept in the figure cache: missing ones
 	; drawn now (2 a frame), all of them touched so the cache keeps them
 	; (the turn shows at once, no other direction's pose while walking)
 	tst.w	TA_CTL
-	beq.s	.o
+	beq.w	.o
 	movem.l	d2-d7/a2-a3,-(a7)
 	move.w	TA_WHO,d0
 	mulu.w	#$34,d0
@@ -7690,18 +7728,25 @@ ta_pref:	; main loop (ta_stream): the leader's images for his facing
 	adda.w	d0,a2
 	moveq	#5,d7			; drawings left this frame
 	move.w	TA_DFACE,d5		; (d5: the facing ta_lkey uses)
-	moveq	#-1,d6			; the image shown now first:
-	tst.w	TA_MOV			; walk frame or standing
+	moveq	#-1,d6			; the image shown now first: walk
+	tst.w	TA_MOV			; frame (0-7) while he moves or a
+	bne.s	.m			; direction is held (as td_figure),
+	moveq	#$F,d0			; else standing
+	and.b	$FF0018,d0
 	beq.s	.f
-	move.w	TA_WPH,d6
+.m:	move.w	TA_WPH,d6
 	lsr.w	#6,d6
-	andi.w	#3,d6
+	andi.w	#7,d6
 .f:	bsr.s	.one
-	moveq	#-1,d6			; then all five
-.k:	bsr.s	.one
+	move.w	TA_WPH,d6		; then the next walk frames, in order
+	lsr.w	#6,d6			; (.one keeps d5-d7 only)
+	moveq	#TA_LWA-1,d0
+.k:	move.w	d0,-(a7)
 	addq.w	#1,d6
-	cmpi.w	#4,d6
-	blt.s	.k
+	andi.w	#7,d6
+	bsr.s	.one
+	move.w	(a7)+,d0
+	dbra	d0,.k
 	moveq	#3,d5			; and every facing's standing image
 .fl:	moveq	#-1,d6			; (a turn shows at once)
 	bsr.s	.one
@@ -7740,14 +7785,13 @@ ta_lkey:	; a2 = record, d5 = facing, d6 = walk frame (-1 standing) -> d0 =
 	move.w	2(a0),d3
 	tst.w	d6
 	bmi.s	.key
-	move.w	d2,d0
-	andi.w	#6,d0
-	beq.s	.w
-	cmpi.w	#6,d0
+	btst	#3,d2			; S / E, Buc: drawn walk frame d6 (as
+	bne.s	.key			; td_figure); N / W: the phase pose
+	cmpi.w	#TA_LWS,(a2)
 	bne.s	.key
-.w:	andi.w	#8,d2
-	lea	td_walk(pc),a0
-	add.b	(a0,d6.w),d2
+	move.w	d6,d2
+	addi.w	#TA_LWK,d2
+	sub.w	(a2),d2
 .key:	add.w	(a2),d2
 	tst.w	d3
 	beq.s	.k1
