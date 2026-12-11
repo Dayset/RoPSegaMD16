@@ -402,6 +402,7 @@ after it re-links.
 | `$01BA66` | `move.w d4,d0; add.w 8(a6),d0` (cell head) | `jsr ti_cell` (iso: resume column, stop per cell) |
 | `$00D9E6` | `move.w d0,vdp_ctrl` (vdp_ctrl_write) | `jmp td_vctl` (drop our registers on a layout install) |
 | `$0227FC` | `move.w d4,d0; muls.w #$34,d0` (char loop head) | `jsr td_poll` |
+| `$03A6E8` | `bge.w $03A9CA` (`attack_dispatch`: target still reeling, pose ≥ 36) | 2 `nop`s: a shot that lands during the stagger still does its damage and reports; the pose change after it is already gated by `combat_target_check` |
 
 RAM `$FFDC00–$FFE6BF` (+ the iso pool tables at `$FFD2EA–$FFDA07`, the attract buffer) (free in play: the attract buffer ends at
 `$FFDBEA`, the stack low-water mark on the test routes is `$FFE972`;

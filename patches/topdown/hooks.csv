@@ -46,3 +46,4 @@ addr,len,kind,target
 0x01DA7C,6,jsr,td_fadeout
 0x00DC60,6,jmp,tq_addr
 0x00D9F2,6,jmp,tq_data
+0x03A6E8,4,bytes,4E714E71
