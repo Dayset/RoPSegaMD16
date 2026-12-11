@@ -343,7 +343,7 @@ FIGIMG		equ $6D0000	; tools/ow_atlas.py FIG
 TA_LWK		equ 944		; the leader's 8 drawn walk frames: image keys
 				; 944-951 after the streams' (ow_atlas LW_KEY)
 TA_LWS		equ $180	; Buc on foot's first stream (record +0)
-TA_LWA		equ 2		; walk frames kept ready ahead of the one shown
+TA_LWA		equ 4		; walk frames kept ready ahead of the one shown
 	endif
 TD_END2		equ TD_VDIF+8
 TD_ARN		equ TD_END2	; combat arena shown by the game itself
@@ -2632,9 +2632,11 @@ td_img:
 	dbra	d1,.f
 	tst.w	TD_CANX			; miss
 	beq.s	.no
+	ifd	SIZE8M
 	move.w	sr,-(a7)		; (no VBlank update between the slot
 	move.w	#$2700,sr		; chosen and its key written: it may
-	clr.w	TD_CANX			; draw the leader's image there)
+	endif				; draw the leader's image there)
+	clr.w	TD_CANX
 	lea	TD_FC,a0		; least recently used slot
 	move.w	TD_NFCV,d1
 	subq.w	#1,d1
@@ -2655,7 +2657,9 @@ td_img:
 	lea	TD_FC,a0
 	adda.w	d1,a0
 	move.w	d0,(a0)
+	ifd	SIZE8M
 	move.w	(a7)+,sr
+	endif
 .hit:	move.w	TD_STAMP,2(a0)
 	move.w	d2,d0			; tile word
 	bra.s	td_slot
