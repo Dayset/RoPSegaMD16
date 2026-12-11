@@ -323,6 +323,13 @@ TA_HELD		equ TA_RGY+2	; the camera held at the window's edge
 TA_FARN		equ TA_HELD+2	; a far camera target seen (once: not yet)
 TA_INV		equ TA_FARN+2	; ta_stream called by ta_vstream (VBlank)
 TA_MSGT		equ TA_INV+2	; cb_msg: frame of the last combat message
+TD_SCVK		equ TA_MSGT+2	; TD_SCOV (td_gcov) built again for this
+TD_SCVH		equ TA_MSGT+4	; many frames more (0: kept while the game's
+TD_SCVB		equ TA_MSGT+6	; first sprite and table base, these two,
+TD_SCVP		equ TA_MSGT+8	; stay); the game's sprite words: set now
+				; and, if queued, once TQ is empty (SCVP)
+TA_HUDK		equ TA_MSGT+12	; ta_hud: the game wrote the HUD rows
+TA_CEL		equ TA_MSGT+10	; ta_ctl: frames since it last ran (1-3)
 TA_SY		equ TA_SX+2	; a new drawn facing, seen once (2 frames turn it)	; how far a step goes before the game takes it
 TA_OVT		equ 1958	; its 16 tiles: TA_N's last 16 slots
 OVBUF		equ DECBUF+21376	; 512 B scratch (past the slot tables)
@@ -2124,6 +2131,21 @@ td_vctl:
 ;=======================================================================
 tq_addr:	; jmp from $00DC60 (4(a7) = VRAM address)
 	move.l	4(a7),d0
+	ifd	SIZE8M			; a game sprite past sprite 0 rewritten:
+	sub.w	SPRBASE,d0		; td_gcov reads the table again (the
+	subq.w	#8,d0			; words may wait in TQ a few frames)
+	cmpi.w	#79*8,d0
+	bcc.s	.sc
+	move.w	#2,TD_SCVK
+	move.w	#1,TD_SCVP
+.sc:	move.l	4(a7),d0
+	cmpi.w	#$1000+20*128,d0	; the HUD rows (20-25) written: ta_hud
+	bcs.s	.hk			; blanks them again
+	cmpi.w	#$1000+26*128,d0
+	bcc.s	.hk
+	move.w	#1,TA_HUDK
+.hk:
+	endif
 	clr.l	TQ_OPN			; (and TQ_WIN)
 	bsr.w	tq_ok
 	bne.s	.vdp			; queue off: written out, then the VDP
@@ -2163,6 +2185,25 @@ tq_addr:	; jmp from $00DC60 (4(a7) = VRAM address)
 td_gcov:	; the game's own sprites on screen (the dialogue scroll, menu
 	; panels, the portrait frame) -> TD_SCOV: ours come first in the
 	; chain, so td_sprites leaves out a figure that would draw over one
+	ifd	SIZE8M			; (only when it changed: each frame it
+	move.w	TD_SCVK,d0		; cost a tenth of the walk's speed)
+	beq.s	.ck
+	cmpi.w	#2,d0
+	bls.s	.dk
+	moveq	#2,d0
+.dk:	subq.w	#1,d0
+	move.w	d0,TD_SCVK
+	bra.s	.go
+.ck:	move.w	TD_GHEAD,d0
+	cmp.w	TD_SCVH,d0
+	bne.s	.go
+	move.w	SPRBASE,d0
+	cmp.w	TD_SCVB,d0
+	bne.s	.go
+	rts
+.go:	move.w	TD_GHEAD,TD_SCVH
+	move.w	SPRBASE,TD_SCVB
+	endif
 	movem.l	d2-d6/a0-a1,-(a7)
 	lea	TD_SCOV,a1
 	moveq	#28/2-1,d0
@@ -2546,6 +2587,15 @@ qw_core:	; a2 = a queue (TQ, TB: head +2, tail +4, open run +6, runs
 	rts
 .empty:	clr.l	2(a2)			; (head and tail)
 	move.w	#-1,6(a2)
+	ifd	SIZE8M
+	cmpa.l	#TQ,a2			; the game's sprite words all out:
+	bne.s	.e8			; td_gcov reads the table again
+	tst.w	TD_SCVP
+	beq.s	.e8
+	clr.w	TD_SCVP
+	move.w	#1,TD_SCVK
+.e8:
+	endif
 	movea.l	(a7)+,a3
 	rts
 
@@ -4342,6 +4392,9 @@ td_hsrc:	; columns of the game's HUD words, rows 20-25 (lo, hi)
 td_hud:
 	tst.w	TD_MSG
 	bne.w	.out
+	ifd	SIZE8M
+	move.w	#1,TD_SCVK		; (TD_ROW is TD_SCOV: built again)
+	endif
 	movem.l	d2-d7/a2-a3,-(a7)
 	lea	td_hseg(pc),a3
 .seg:	moveq	#0,d2
@@ -4713,8 +4766,7 @@ ta_iframe:	; the pre-drawn view's frame in VBlank (#289): last frame's
 	move.w	#1,TB_NOG
 	bsr.w	td_sprites
 	clr.w	TB_NOG
-	bsr.w	ta_pref			; (his next images: staged as well)
-	clr.w	TP_ON
+	clr.w	TP_ON			; (his next images: ta_pref, main loop)
 	bsr.w	td_gsp
 	cmpi.w	#$5A71,TA_ON
 	bne.s	.x
@@ -7712,6 +7764,12 @@ ta_ctl:
 	move.w	FRAME,d0
 	cmp.w	TA_CFR,d0
 	beq.w	.o
+	move.w	d0,d1			; frames since it last ran: a frame the
+	sub.w	TA_CFR,d1		; picture skipped (VBlank found the main
+	cmpi.w	#3,d1			; loop busy) still moves him, so the walk
+	bls.s	.ce			; keeps its pace (longer: a pause)
+	moveq	#1,d1
+.ce:	move.w	d1,TA_CEL
 	move.w	d0,TA_CFR
 	movem.l	d2-d6/a0,-(a7)
 	bsr.w	ta_who
@@ -7869,7 +7927,7 @@ ta_ctl:
 	bra.s	.sp1
 .sp:	divu.w	TD_PERIOD,d6
 	addq.w	#1,d6
-.sp1:
+.sp1:	mulu.w	TA_CEL,d6		; (the frames it missed too)
 	clr.w	TA_MOV
 	tst.w	d2			; moving along x: y back to 0 first
 	beq.s	.ny
@@ -8897,6 +8955,12 @@ ta_out:	; the pre-drawn view off: records 16-17 and 6 back
 ta_hud:	; no gold, time, food / water words: td_hsrc's cells blank
 	tst.w	TD_MSG			; (unless a message is in those rows)
 	bne.w	.o
+	tst.w	TA_HUDK			; only once the game wrote those rows
+	bne.s	.go			; (and every 16th frame): each frame it
+	move.w	FRAME,d0		; read 13 VRAM words and queued 40 more,
+	andi.w	#15,d0			; in VBlank too
+	bne.w	.o
+.go:
 	movem.l	d2-d3/a2,-(a7)
 	move.w	#$1000+20*128+3*2,d2	; a message shows on row 20 where no
 .m:	move.w	d2,d0			; HUD word goes (portrait cols 3-5,
@@ -8915,6 +8979,7 @@ ta_hud:	; no gold, time, food / water words: td_hsrc's cells blank
 	move.w	#128,d1			; frame)
 	bsr.w	tb_room
 	bhi.w	.x
+	clr.w	TA_HUDK
 	lea	td_hsrc(pc),a2
 	moveq	#20,d2			; row
 .r:	moveq	#0,d3
@@ -8967,7 +9032,7 @@ ta_hud:	; no gold, time, food / water words: td_hsrc's cells blank
 
 ta_spr:	; the game's sprites showing records 16-17 (pad, gauges): off
 	; screen (their tiles are ours here)
-	movem.l	d2-d4,-(a7)
+	movem.l	d1-d4,-(a7)
 	move.w	TD_GHEAD,d2
 	moveq	#80-1,d3
 .l:	tst.w	d2
@@ -8977,12 +9042,14 @@ ta_spr:	; the game's sprites showing records 16-17 (pad, gauges): off
 	add.w	SPRBASE,d4
 	move.w	sr,-(a7)
 	move.w	#$2700,sr
-	move.w	d4,d0			; link and tile in one read
-	addq.w	#2,d0
+	move.w	d4,d0			; y, link and tile in one read
 	bsr.w	td_vcmd
 	move.l	d0,VDP_CTRL
+	move.w	VDP_DATA,d1
 	move.w	VDP_DATA,d2
 	move.w	VDP_DATA,d0
+	tst.w	d1			; off screen already
+	beq.s	.k
 	andi.w	#$7FF,d0
 	cmpi.w	#1834,d0
 	bcs.s	.k
@@ -8991,10 +9058,11 @@ ta_spr:	; the game's sprites showing records 16-17 (pad, gauges): off
 	move.w	d4,d0
 	bsr.w	td_vwrite
 	move.w	#0,VDP_DATA
+	move.w	#1,TD_SCVK		; (off screen now: td_gcov again)
 .k:	move.w	(a7)+,sr
 	andi.w	#$7F,d2
 	dbra	d3,.l
-.o:	movem.l	(a7)+,d2-d4
+.o:	movem.l	(a7)+,d1-d4
 	rts
 
 ta_sgn:	; d2 = sign(d2), a jump of more than one cell -> 0
