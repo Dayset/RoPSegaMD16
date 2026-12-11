@@ -1426,13 +1426,16 @@ td_filt:				; d0 = word -> d0 = word to write
 td_dma:
 	tst.w	TD_OFF
 	beq.s	.skip
+	ifd	SIZE2M			; (a 1 MB build has no room for it)
 	cmpi.w	#$33C0,12(a7)		; the whole picture (828 tiles): only
 	bne.s	.dma			; its changed rows, in VBlank (#289)
 	cmpi.l	#$00FF1EC0,4(a7)
 	beq.s	td_cdma
+	endif
 .dma:	jmp	($00DA04).l		; dma_upload, returns to redraw_check
 .skip:	rts
 
+	ifd	SIZE2M
 ;=======================================================================
 ; td_cdma — the game's picture upload (DECBUF, 828 tiles, 26 KB) where
 ; the game shows its own picture (the combat arena, the original view).
@@ -1510,6 +1513,7 @@ td_cdma:
 	movem.l	(a7)+,d2-d7/a2-a3
 	rts
 
+	endif
 ;=======================================================================
 ; td_pad — joypad_queue_pop ($001352, after its `moveq #0,d0`): the
 ; whole pop, then A+B+C pressed together requests a view switch and is
@@ -1966,6 +1970,7 @@ tq_addr:	; jmp from $00DC60 (4(a7) = VRAM address)
 	clr.l	TQ_OPN			; (and TQ_WIN)
 	bsr.s	tq_ok
 	bne.s	.vdp			; queue off: written out, then the VDP
+	ifd	SIZE2M			; (a 1 MB build has no room for it)
 	tst.w	TD_STAIL		; the game rewrites sprite 0 (menu_format
 	beq.s	.ns			; and others) while ours hang off it?
 	move.w	FRAME,d1		; (a picture update just now)
@@ -1982,6 +1987,7 @@ tq_addr:	; jmp from $00DC60 (4(a7) = VRAM address)
 .s2:	move.w	#2,TQ_S0		; (sprite_write: y first)
 .s1:	move.w	#2,TQ_OPN		; (tq_put hands it to tq_s0)
 .ns:
+	endif
 	cmpi.w	#$1000,d0		; window table (layout G: $1000-$1FFF)
 	bcs.s	.vdp
 	cmpi.w	#$2000,d0
@@ -2034,8 +2040,10 @@ tq_data:	; jmp from $00D9F2 and td_vdw (d0 = word; returns to the caller)
 	rts
 
 tq_put:	; d0 = word -> the open run (keeps all registers)
+	ifd	SIZE2M
 	cmpi.w	#2,TQ_OPN
 	beq.w	tq_s0
+	endif
 	movem.l	d1/a0,-(a7)
 	ifd	VBCNT
 	addq.l	#1,TQ_NQ
@@ -2075,6 +2083,7 @@ tq_w1:	move.w	(a7)+,d2
 	move.w	(a7)+,d0
 	bra.s	tq_ag
 
+	ifd	SIZE2M
 ;=======================================================================
 ; tq_s0 — #289 leader blink: the game's own sprite 0 write (menu_format
 ; and its other callers, not only the hooked one) pointed the chain past
@@ -2117,6 +2126,8 @@ tq_s0:
 .keep:	move.w	d0,VDP_DATA
 .done:	movem.l	(a7)+,d1-d2
 	rts
+
+	endif
 
 tq_flush:	; in VBlank: the queue to VRAM while VBlank lasts (keeps all)
 	move.w	d0,-(a7)
@@ -3016,11 +3027,13 @@ td_sprites:
 	move.w	a0,d0			; its size
 	or.w	d2,d0
 	move.w	d0,VDP_DATA
+	ifd	SIZE2M
 	move.w	a0,d0			; (for tq_s0)
 	andi.w	#$FF00,d0
 	add.w	d6,d0
 	addi.w	#TD_SLOT0-1,d0
 	move.w	d0,TD_STAIL
+	endif
 	moveq	#TD_SLOT0,d2		; sprite 0 -> first of ours
 	bra.s	.lk
 .none:	clr.w	TD_STAIL
