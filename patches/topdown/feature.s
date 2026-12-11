@@ -371,7 +371,11 @@ TA_CHN		equ TD_DKC+18	; next chest, entries of the area's block
 TA_CHA		equ TD_DKC+20	; long: the area's chest block, 0 none
 TA_CHE		equ TD_DKC+24	; long: its entries
 TA_CHS		equ TD_DKC+28	; 80 B: per chest 1 = the other way round
-TD_END		equ TD_DKC+108
+TA_AZ		equ TD_DKC+108	; always zoomed in (A+B+C after the pre-drawn view)
+TA_AZX		equ TD_DKC+110	; world cell az_pad zoomed in at last
+TA_AZY		equ TD_DKC+112
+TA_AZN		equ TD_DKC+114	; 4 B: up/right/down/left of that cell: its close-up, -1 none
+TD_END		equ TD_DKC+118
 	endif
 
 TI_NSLOT	equ 639		; iso tile pool slots (hash table, 24-slot probe)
@@ -474,6 +478,17 @@ td_tick:
 	tst.w	TD_ARN			; (not in the arena)
 	bne.w	.noreq
 	ifd	SIZE8M
+	tst.w	TD_OFF			; pre-drawn view -> the same, always
+	bne.s	.az0			; zoomed in -> original
+	tst.w	TD_ISOU
+	beq.s	.az0
+	tst.w	TA_AZ
+	bne.s	.az0
+	move.w	#1,TA_AZ
+	move.w	#NOPOS,TA_AZX		; (zoom in where he stands)
+	move.l	#-1,TA_AZN
+	bra.w	.noreq
+.az0:	clr.w	TA_AZ
 	cmpi.w	#$5A71,TA_ON		; leaving the pre-drawn view: its plane
 	bne.s	.na			; words off (they would show the next
 	addq.w	#1,TD_BUSY		; view's tiles), records 16-17 and 6
@@ -1599,6 +1614,7 @@ td_pad:
 .got:	move.w	#$2000,sr
 	ifd	SIZE8M
 	bsr.w	ta_padf			; the controller hands out the steps
+	bsr.w	az_pad
 	endif
 	move.b	d0,d1
 	andi.b	#$70,d1
@@ -1612,6 +1628,311 @@ td_pad:
 	rts
 .pass:	clr.b	TD_PADC
 	rts
+
+;=======================================================================
+; Always zoomed in (8M, A+B+C after the pre-drawn view): open terrain is
+; walked in the game's own close-ups (B), one world cell each; walking
+; off a close-up's edge goes on into the next cell's. Towns, buildings
+; and their neighbours, water, and riding keep the world map.
+;=======================================================================
+	ifd	SIZE8M
+az_pad:	; td_pad (d0 = the pad byte): on the walk's own pop on the world
+	; map, on foot, on a cell az_ok allows, hand the game B alone (it
+	; zooms into the cell he stands on), once a cell
+	tst.w	TA_AZ
+	beq.w	.o
+	cmpi.l	#$012FF8,4(a7)
+	bne.w	.o
+	cmpi.w	#1,MODE
+	bne.w	.o
+	cmpi.l	#$FFB08C,GRIDPTR
+	bne.w	.o
+	tst.w	$FF00AC			; (no menu, no combat, no other button)
+	bne.w	.o
+	btst	#0,$FF010F
+	bne.w	.o
+	move.b	d0,d1
+	andi.b	#$E0,d1
+	bne.w	.o
+	movem.l	d0-d7/a0-a6,-(a7)
+	move.w	LEADER,d0
+	mulu.w	#$34,d0
+	lea	CHARS,a0
+	adda.l	d0,a0
+	tst.w	6(a0)
+	bne.s	.n
+	move.w	$C(a0),d2
+	move.w	$E(a0),d3
+	cmp.w	TA_AZX,d2
+	bne.s	.c
+	cmp.w	TA_AZY,d3
+	beq.s	.n
+.c:	move.w	d2,TA_AZX
+	move.w	d3,TA_AZY
+	move.l	#-1,TA_AZN
+	bsr.w	az_ok
+	bmi.s	.n
+	bsr.w	az_nb
+	move.b	#$10,3(a7)		; (d0 saved)
+.n:	movem.l	(a7)+,d0-d7/a0-a6
+.o:	rts
+
+az_nb:	; d2/d3 = world cell (world map shown) -> TA_AZN: its four sides'
+	; close-ups (az_ok), -1 none
+	movem.l	d0-d4/a0-a2,-(a7)
+	lea	TA_AZN,a1
+	lea	.st(pc),a0
+	movea.l	GRIDPTR,a2
+	moveq	#3,d4
+.l:	movem.w	d2-d3,-(a7)
+	move.b	(a0)+,d0
+	ext.w	d0
+	add.w	d0,d2
+	move.b	(a0)+,d0
+	ext.w	d0
+	add.w	d0,d3
+	moveq	#-1,d0
+	cmp.w	(a2),d2
+	bcc.s	.s
+	cmp.w	2(a2),d3
+	bcc.s	.s
+	bsr.w	az_ok
+.s:	move.b	d0,(a1)+
+	movem.w	(a7)+,d2-d3
+	dbra	d4,.l
+	movem.l	(a7)+,d0-d4/a0-a2
+	rts
+.st:	dc.b	0,-1,1,0,0,1,-1,0
+
+az_ok:	; d2/d3 = world cell (world map shown) -> d0 = its close-up
+	; (the game's B choice), -1 (N) none: no close-up, or a location
+	; (town, building) on or next to it
+	movem.l	d1-d4/a0-a1,-(a7)
+	move.w	d3,-(a7)
+	move.w	d2,-(a7)
+	jsr	CELLREAD
+	addq.w	#4,a7
+	movea.l	d0,a0
+	move.w	(a0),d0
+	andi.w	#$1FF,d0
+	cmpi.w	#$D0,d0
+	bcc.s	.no
+	lea	$01A640,a0
+	moveq	#0,d1
+	move.b	(a0,d0.w),d1
+	cmpi.b	#$FF,d1
+	beq.s	.no
+	lea	$0D1D00,a0		; location records (x, y, 6 B)
+	move.w	#$1C7-1,d4
+.l:	move.w	(a0),d0
+	sub.w	d2,d0
+	addq.w	#1,d0
+	cmpi.w	#2,d0
+	bhi.s	.nx
+	move.w	2(a0),d0
+	sub.w	d3,d0
+	addq.w	#1,d0
+	cmpi.w	#2,d0
+	bls.s	.no
+.nx:	lea	10(a0),a0
+	dbf	d4,.l
+	move.w	d1,d0
+	bra.s	.r
+.no:	moveq	#-1,d0
+.r:	movem.l	(a7)+,d1-d4/a0-a1
+	tst.w	d0
+	rts
+
+az_sd:	; d0 = coordinate, d1 = size -> d0 = -1 below, 1 past, 0 inside
+	tst.w	d0
+	bmi.s	.m
+	cmp.w	d1,d0
+	bge.s	.p
+	moveq	#0,d0
+	rts
+.m:	moveq	#-1,d0
+	rts
+.p:	moveq	#1,d0
+	rts
+	endif
+
+az_edge:	; main loop ($00D956): the walker stepped off a map's edge
+	ifd	SIZE8M
+	tst.w	TA_AZ			; a terrain close-up (location bits
+	beq.w	.org			; $3FF), always zoomed in: on into the
+	cmpi.w	#2,MODE			; next cell's close-up
+	bne.w	.org
+	cmpi.l	#$FFB09C,GRIDPTR
+	bne.w	.org
+	move.w	$FF0E92,d0
+	andi.w	#$3FF,d0
+	cmpi.w	#$3FF,d0
+	bne.w	.org
+	btst	#0,$FF010F
+	bne.w	.org
+	movem.l	d0-d7/a0-a6,-(a7)
+	move.w	$FF0E82,d0		; the walker: his cell, the step's
+	mulu.w	#$34,d0			; direction, the side he left by
+	lea	CHARS,a3
+	adda.l	d0,a3
+	move.w	$C(a3),d4
+	move.w	$E(a3),d5
+	movea.w	$A(a3),a5
+	tst.w	TA_CTL			; (the controller's step: the facing
+	beq.s	.fc			; can lag behind it)
+	movea.w	TA_CDIR,a5
+.fc:	subq.w	#4,a7
+	move.l	a7,-(a7)
+	move.w	a5,-(a7)
+	jsr	($01E022).l		; world_get_step_delta(facing, &dx)
+	addq.w	#6,a7
+	movea.l	GRIDPTR,a3
+	move.w	(a7)+,d0
+	add.w	d4,d0
+	move.w	(a3),d1
+	bsr.w	az_sd
+	move.w	d0,d6
+	move.w	(a7)+,d0
+	add.w	d5,d0
+	move.w	2(a3),d1
+	bsr.w	az_sd
+	move.w	d0,d7
+	move.w	d6,d0
+	or.w	d7,d0
+	bne.s	.sd
+	moveq	#-1,d0			; the facing is not the step yet (a
+	add.w	d4,d0			; turn on the edge): the edge he is
+	move.w	(a3),d1			; on
+	subq.w	#2,d1
+	bsr.w	az_sd
+	move.w	d0,d6
+	moveq	#-1,d0
+	add.w	d5,d0
+	move.w	2(a3),d1
+	subq.w	#2,d1
+	bsr.w	az_sd
+	move.w	d0,d7
+	or.w	d6,d0
+	bne.s	.sd
+.r:	movem.l	(a7)+,d0-d7/a0-a6
+.org:	jmp	($026A8C).l		; the original: the world map
+.sd:	moveq	#1,d0			; the side: its close-up, read on the
+	tst.w	d6			; world map (a read here, after the
+	bgt.s	.i0			; map is back, left it black)
+	moveq	#3,d0
+	tst.w	d6
+	bmi.s	.i0
+	moveq	#0,d0
+	tst.w	d7
+	bmi.s	.i
+	moveq	#2,d0
+	bra.s	.i
+.i0:	moveq	#0,d7			; (a corner: across x)
+.i:	lea	TA_AZN,a0
+	move.b	(a0,d0.w),d0
+	ext.w	d0
+	bmi.w	.r
+	movea.w	d0,a4
+	tst.w	d6			; where he comes in: the other side
+	beq.s	.x			; (-(W-1): the far side, clamped to
+	moveq	#0,d4			; the next map below)
+	tst.w	d6
+	bpl.s	.x
+	move.w	(a3),d4
+	subq.w	#1,d4
+	neg.w	d4
+.x:	tst.w	d7
+	beq.s	.y
+	moveq	#0,d5
+	tst.w	d7
+	bpl.s	.y
+	move.w	2(a3),d5
+	subq.w	#1,d5
+	neg.w	d5
+.y:	clr.w	$FF011E
+	clr.w	-(a7)
+	jsr	($020A88).l		; menu_set_mode(0)
+	addq.w	#2,a7
+	move.w	#-1,-(a7)
+	clr.l	-(a7)
+	jsr	($01DA6C).l		; world_location_transition(0, 0, -1)
+	addq.w	#6,a7
+	move.w	LEADER,d0
+	mulu.w	#$34,d0
+	lea	CHARS,a3
+	adda.l	d0,a3
+	move.w	$C(a3),d2
+	add.w	d6,d2
+	move.w	$E(a3),d3
+	add.w	d7,d3
+	movea.l	GRIDPTR,a0
+	cmp.w	(a0),d2
+	bcc.w	.stay
+	cmp.w	2(a0),d3
+	bcc.w	.stay
+	tst.w	6(a3)			; (on foot)
+	bne.w	.stay
+	move.w	a4,d6
+	bsr.w	az_nb
+	move.w	d2,TA_AZX
+	move.w	d3,TA_AZY
+	move.w	d3,-(a7)		; the leader onto that cell, zoomed in
+	move.w	d2,-(a7)		; there (as B: $0265BE)
+	move.w	LEADER,-(a7)
+	jsr	($02570A).l		; sys_struct52_assign
+	addq.w	#6,a7
+	ori.w	#$3FF,$FF0E92
+	move.w	#-1,-(a7)
+	move.w	d6,-(a7)
+	move.w	#1,-(a7)
+	jsr	($01DA6C).l		; world_location_transition(1, area, -1)
+	addq.w	#6,a7
+	movea.l	GRIDPTR,a0		; the walker in at the side he came
+	tst.w	d4			; from, facing on
+	bpl.s	.x1
+	neg.w	d4
+	cmp.w	(a0),d4
+	bcs.s	.x1
+	move.w	(a0),d4
+	subq.w	#1,d4
+.x1:	tst.w	d5
+	bpl.s	.y1
+	neg.w	d5
+	cmp.w	2(a0),d5
+	bcs.s	.y1
+	move.w	2(a0),d5
+	subq.w	#1,d5
+.y1:	move.w	d5,-(a7)
+	move.w	d4,-(a7)
+	move.w	$FF0E82,-(a7)
+	jsr	($02570A).l		; sys_struct52_assign
+	addq.w	#6,a7
+	move.w	a5,-(a7)
+	moveq	#-1,d0
+	move.l	d0,-(a7)
+	move.l	d0,-(a7)
+	move.w	d0,-(a7)
+	clr.w	-(a7)
+	move.w	$FF0E82,-(a7)
+	jsr	($025456).l		; npc_leader_init (as the stairs)
+	lea	16(a7),a7
+	jsr	($026076).l		; npc_location_greet
+	bra.w	.done
+.stay:	clr.l	-(a7)			; a town, water, riding or the map's
+	clr.w	-(a7)			; end there: the world map stays (the
+	move.w	#7,-(a7)		; original's message)
+	move.w	6(a3),-(a7)
+	jsr	($020BFE).l		; world_get_mode_portrait
+	addq.w	#2,a7
+	move.w	d0,-(a7)
+	jsr	($026B58).l		; text_enqueue_message
+	lea	10(a7),a7
+	move.w	#4,$FF011C
+.done:	movem.l	(a7)+,d0-d7/a0-a6
+	rts
+	else
+	jmp	($026A8C).l
+	endif
 
 ;=======================================================================
 ; td_restore — back to the original view: unhook our sprites, zero the
@@ -2258,7 +2579,9 @@ tq_put:	; d0 = word -> the open run (keeps all registers)
 	addq.l	#1,TQ_NQ
 	endif
 	lea	TQ_BUF,a0
-tq_ag:	move.w	TQ_TL,d1
+tq_ag:	move.w	sr,-(a7)		; (no VBlank flush between: it read a
+	move.w	#$2700,sr		; run half made, a count of 0 at the
+	move.w	TQ_TL,d1		; head stopped the queue for good)
 	tst.w	TQ_RUN
 	bpl.s	.in
 	cmpi.w	#TQ_SZ-6,d1		; a new run: address, count, word
@@ -2276,15 +2599,15 @@ tq_ag:	move.w	TQ_TL,d1
 	move.w	TQ_RUN,d1
 	addq.w	#1,2(a0,d1.w)
 	addq.w	#2,TQ_ADR
+	move.w	(a7)+,sr
 	movem.l	(a7)+,d1/a0
 	rts
-.full:	move.w	d2,-(a7)		; full: wait here for VBlank to empty it
-	move.w	#30000,d2		; (bound: about 6 frames)
-tq_w0:	move.w	TQ_TL,d1
+.full:	move.w	(a7)+,sr		; full: wait here for VBlank to empty it
+	move.w	#30000,d1		; (bound: about 6 frames)
+tq_w0:	tst.w	TQ_TL
 	beq.s	tq_w1
-	dbra	d2,tq_w0
-tq_w1:	move.w	(a7)+,d2
-	tst.w	TQ_TL
+	dbra	d1,tq_w0
+tq_w1:	tst.w	TQ_TL
 	beq.s	tq_ag
 	move.w	d0,-(a7)		; no update came: write it out here
 	moveq	#-1,d0

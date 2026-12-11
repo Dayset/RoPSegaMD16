@@ -97,6 +97,18 @@ Genesis Plus GX, flash carts and SRAM repro boards run it as is.
 - HUD, messages and menus are the game's own window-plane drawing,
   unchanged. While a menu is open the blobs are taken off.
 
+## Always zoomed in (8 MB+)
+
+A+B+C after the pre-drawn view: the world is shown as the game's own
+terrain close-ups only. Each step onto open land zooms in (`az_pad`
+presses B on the walk's own pad pop); walking off a close-up's edge goes
+straight into the next cell's close-up, the walker entering at the far
+side (`az_edge`, hook `$00D956`). Towns, buildings and their neighbours,
+water, terrain with no close-up and riding show the world map, as does C
+until the next step. The four sides' close-ups are read on the world map
+(`TA_AZN`): a cell read after the world map is back left it black. The
+next A+B+C goes back to the original view.
+
 ## Smooth iso view (#252)
 
 ![](../../docs/img/iso-view.png)
@@ -402,6 +414,7 @@ after it re-links.
 | `$01BA66` | `move.w d4,d0; add.w 8(a6),d0` (cell head) | `jsr ti_cell` (iso: resume column, stop per cell) |
 | `$00D9E6` | `move.w d0,vdp_ctrl` (vdp_ctrl_write) | `jmp td_vctl` (drop our registers on a layout install) |
 | `$0227FC` | `move.w d4,d0; muls.w #$34,d0` (char loop head) | `jsr td_poll` |
+| `$00D956` | `jsr npc_show_greeting` (walked off a map's edge) | `jsr az_edge` (always zoomed in: the next close-up) |
 
 RAM `$FFDC00–$FFE6BF` (+ the iso pool tables at `$FFD2EA–$FFDA07`, the attract buffer) (free in play: the attract buffer ends at
 `$FFDBEA`, the stack low-water mark on the test routes is `$FFE972`;
