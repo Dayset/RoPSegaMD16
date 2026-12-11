@@ -1375,7 +1375,9 @@ td_vwl:	; [start, end) of game routines with no VDP access of their own
 	dc.l	$024676,$024916		; map_grid_place_chars
 	dc.l	$00E358,$01107A		; map_terrain_tile_lookup (iso render)
 	dc.l	ti_clear,ti_fend	; its fast form (ti_fast) + our clear
-	dc.l	ISOFAST,ISOFAST+$100000	; the fast form's stubs (2 MB ROM)
+	dc.l	ISOFAST,ISOFAST+$F0000	; the fast form's stubs (2 MB ROM), up to
+					; the code room $1F0000: our own code there
+					; (tq_put, tq_write) is not VDP-free
 	dc.l	$011DE8,$011E06		; clear_decode_buffer
 	dc.l	$00D98A,$00D996		; main_loop's 10,000-count delay loop
 	dc.l	$01BA4E,$01C0EC		; map_chunk_pos
