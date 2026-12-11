@@ -75,15 +75,13 @@ The table above is byte counts — it can't track the work that matters now. Wha
 - NPC spawn list built, which NPCs spawn in each of the 455 locations (`docs/npc-by-location.md`, machine-readable `docs/npc-locations.json`; placement table `$CF1AC`, 462 records of 24 bytes; 401 locations have NPCs, 54 have none, 50 have nothing at all).
 - Anchor `msg` byte tested: it is a greeting text (dialog record shown on location entry), not a location name; the 22 texts and their anchors are in `docs/npc-by-location.md` (Greeting text section) and `docs/npc-locations.json`. Only 4 of 455 location names are pinned (Academy classroom, Kaos, Mesa inn 2nd floor, Fount of Heaven interior).
 - Placement fields decoded: `w12` is the merchant id (0-35, 36 = sentinel taking `$FFC408`), `home` is the signed base attitude, `b18` is the influence % (attitude weight and char +0x26 rate), `b19` is the level (`docs/npc-by-location.md`, Placement field meanings section; `docs/npc-locations.json` carries all four per entry).
+- Cutscene setup lists pinned: Fezzik's chamber is anchor 405 (Fezzik template 342, ev100 Ring ground item) and Tutu's tower is anchor 391 (Tutu templates 389/390, ev85 ground item, ev81 tile event); record 389 is a separate room, not the tower (`docs/cutscene-fezzik.md` and `docs/cutscene-tutu.md`, Setup list sections).
 
 ### Still to figure out
 
 Start screen — resolved (#272, `docs/title-menu.md`):
 - Player-visible flow documented: attract → Naughty Dog logo (`$123B0`) → crawl → title menu (Continue/Start/Intro/Citizens/Credits, `$15012`, words at ROM `0x15BB8`) → story screens (`$147D0`) / new game / demo mode. New Game / Continue pinned: Continue → LOAD `$2F896`; Start → `$1B5D6`; confirm → fade loop → "The Adventure Begins" card (tileset rec 38, not a text string).
 - Intro story steps mapped: `$123B0` returns 1/2/3 → `$147D0` recs 32 (Intro) / 61 (Citizens) / 59 (Credits); 0 → world. `$123B0` itself is the Naughty Dog logo screen.
-
-NPC locations:
-- Pin the cutscene sites still missing their setup lists: Fezzik's chamber, Tutu's tower (record 389 vs 391).
 
 Cutscenes:
 - Live-prove the dialog of cases 3, 4, 5, 6 (only cases 2 and 7 are live-proven; needs saves beyond `slot_0`).

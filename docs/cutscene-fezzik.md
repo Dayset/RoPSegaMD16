@@ -288,6 +288,25 @@ not the trap room. Note that record 405's key (329,184) is close in X to the
 Temple of Variation's record 393 (key (330,62)) but far in Y — they are
 different rooms.
 
+### Setup list (anchor 405, the trap room)
+
+From `docs/npc-by-location.md` (rendered from the ROM) and the live probe
+(`scratch-273/probe_273_t405.log.txt`). The trap room is anchor 405, key
+(329,184), dest 131, msg 16, chunk 208 (11x11); the party enters at song
+rec 131: (4,1) dir 2 song 15.
+
+- Template 342, Fezzik, floor nibble 2, at (3,8) dir 2. Gate ev99, init
+  SET. Spawn list [108, 113, 121, 130, 137, 145] = Fezzik + five
+  Nobodies. Home 60, w12 34, b18 90, b19 2.
+- Location event at 405: ev100 (kind 3, nibble 2) spawns a mode-5 ground
+  item, code 650 (Ring of Perfctin), at (2,5) when bit 100 is set
+  (live-proven, renders as a gold key). The bit is set by the scene's
+  op-11 `$1A508`; the Ring appears on entry after the scene, it is not
+  granted by the script.
+- ev99's kind-0 tile gate is anchor 342, not the trap room, so the op-11
+  call has no tile effect at 405; ev99 matters here only as Fezzik's
+  spawn gate.
+
 ## 9. Live-proven vs static-only
 
 **Live-proven (2026-11-24, issue #273).** The 405 spawn is verified

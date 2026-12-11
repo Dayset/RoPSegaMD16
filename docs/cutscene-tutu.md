@@ -27,8 +27,7 @@ the tile-change events it fires.
   negative `byte0` chains to the next record, non-negative `byte0` pauses.
   Pointer `$FFC384`, engine `sys_event_run` (`$02D56A`, dispatch `$02DBB8`,
   relative jump table, base `$02DBE8`).
-- **Location:** Tutu's tower — the exact `$D1D00` record is unpinned (see
-  §8); the scene's event calls are gated on records 389, 390 and 391.
+- **Location:** Tutu's tower, anchor 391 (resolved 2026-11-24, issue #273; see §8). The scene's event calls are gated on records 389, 390 and 391 (see §8 for what each one is).
 - **Entry:** TALK to Tutu, pick the menu option that yields event 406 in
   `npc_attitude_positive` (`$0298D2`) → case 4 in `menu_select_screen`
   (`$02D3DC`).
@@ -211,13 +210,7 @@ and chunk.
 | `$1A438` w4=81, b3=0 | ev81: w0=`0x8863` kind 1, loc 391, chunk 6, b4=5, b5=4 | Bit 81 set. If at location 391: tile `0x107`+0 = **263** at offset (5,4). |
 | `$1A480` w4=81, b3=1 | ev81 (same record) | Bit 81 set (again). If at location 391: tile `0x107`+1 = **264** at offset (5,4). |
 
-The scene fires all three events in sequence, but only the one whose
-location gate matches the scene's actual location changes a tile; the
-others only set their bitmap bit. Which location the scene is at is
-open (§8) — location 390 is the Lunatic Asylum, so the tower is most
-likely 389 or 391, and at most one of the four tile writes takes
-effect. What tiles 274/275 and 263/264 depict (door? cell bars?) is
-open — it needs the tile/terrain lookup.
+The scene fires all three events in sequence. The scene is at anchor 391 (§8), so only ev81's tile writes take effect: the op-11 calls write tile 263 then 264 at (5,4) (kind-1 base 0x107 in `npc_attitude_event_apply`); ev79 and ev80 only set their bitmap bits, their tile gates are anchors 389 and 390, and kind-0 events have no entry effect in the 3rd loop. Note the two paths disagree on the base: re-entering anchor 391 nibble 6 with bit 81 set writes tile 275 at (5,4) through the 3rd loop's kind-1 base 0x112 (bit set), or 274 if the bit is clear. What tiles 274/275 and 263/264 depict (door? cell bars?) is open — it needs the tile/terrain lookup.
 
 ### The op-15 resolve — `$02D67C`
 
@@ -285,8 +278,34 @@ op-11 `$1A420`, b3=1). Live probe entering 391 nibble 5 spawns Tutu
 
 Template 389's `+16` = 70 is the home **attitude** (signed word), not
 a location — the earlier "home location (`+16`) is record 70" was the
-same error as in the Fezzik doc. No chunk number is known for the tower
-room beyond dest 122 (chunk 199).
+same error as in the Fezzik doc.
+
+### Setup list (anchor 391, Tutu's tower)
+
+From `docs/npc-by-location.md` (rendered from the ROM) and the live probe
+(`scratch-273/probe_273_t391.log.txt`). The tower is anchor 391, key
+(331,91), dest 122, msg 83, chunk 199 (11x11); the party enters at song
+rec 122: (5,9) dir 0 song 7.
+
+- Template 390, Tutu, floor nibble 5, at (5,4) dir 0. Gate ev80, init
+  CLEAR, set by the Tutu script's op-11 `$1A420` (b3=1). Spawn list
+  [186, 138, 137, 137] = Tutu + three Nobodies. Home 65466 (signed -70),
+  w12 19, b18 10, b19 5.
+- Template 389, Tutu, floor nibble 6, at (5,3) dir 0. Gate ev79, init
+  SET, cleared by the Tutu script's op-11 `$1A418` (b3=0). Spawn list
+  [186] = Tutu. Home 70, w12 19, b18 90, b19 2.
+- The first meeting shows template 389 (ev79 starts set, ev80 starts
+  clear); after the scene runs, ev79 is clear and ev80 is set, so later
+  entries show template 390 instead. The two Tutus never appear together.
+- Location events at 391: ev85 (kind 3, nibble 5) spawns a mode-5 ground
+  item, code 339, at (3,6) when bit 85 is set (live-proven, renders as a
+  small red tablet); ev81 (kind 1, nibble 6) is the tile event at (5,4),
+  see §5.
+- Records 389 and 390 are separate rooms, not the tower: 389 is key
+  (274,97), dest 163, chunk 240 (32x32), with eight seen-ring-gated Man
+  templates at nibble 3; 390 is the Lunatic Asylum, key (312,82), dest
+  171, chunk 248 (32x32), with Man templates at nibble 3. The script's
+  "id 389" is template 389 (Tutu), not anchor 389.
 
 ## 9. Live-proven vs static-only
 
