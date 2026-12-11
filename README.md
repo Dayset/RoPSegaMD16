@@ -84,6 +84,8 @@ The table above is byte counts — it can't track the work that matters now. Wha
 - Incbin finish, phase 4 (#307 text): the dictionary blob (3,466 words, one dc.b line per word), the 1,184 dialogue records (10 bytes each, pointer/length/type in the comment), the 44,378 B of word-index arrays (cut at record boundaries), and the record tables (pick 58 x 6 B, lookup 38 x 6 B, event 1,005 x 12 B) are now structured `; text` dc.b source; incbin 89,852 to 0, rebuilt ROM byte-identical.
 - Void death message pinned: no single trigger, the screen is the generic fatal-error display via `error_show` ($12FA0) from 36 deterministic guard sites; N in "in a mere N seconds" is the error code (26 possible values), not a timer, countdown, or elapsed time; a real CPU fault never shows it (all fault vectors are $00000000, a fault hangs); the CouchSoup 0.04% per-step claim is false as a designed mechanic; the only live normal-play candidates are the seven $6D-$71 combat-movement sites, with $6D live as case 0 of the `npc_place_char` switch (`docs/void-death-message.md`, `docs/error-codes.md`).
 - Dead code checked, 9 candidates: `L0339A4` is live (case 5 of the same `npc_place_char` switch); 8 `FUN_` labels are dead (`FUN_00dd1a` stubbed third-controller pad read, `FUN_00df00` unused division wrapper, five 2-byte `bra` gap fillers, `FUN_038850` orphaned loop continuation in `combat_set_target`); a name-reference scan cannot prove dead code, switch arms are reached through offset tables, and the 362 orphaned `L` labels are mostly live arms (`docs/dead-code.md`).
+- Ring of Perfection hack compared (toby v4, 4 MB, MD5 `7ae0e32e32760f35d23255945c5d20fd`): first 1 MB 32.91% changed, the 68k code only 3.76%; audio wiped (Z80 driver, songs, SFX all `0xFF`, the hack is silent); art redrawn and repointed into the extra 3 MB (all 80 sprite records, 7 tilesets, 419 terrain streams); maps and dialogue byte-identical; save path changed from EEPROM to SRAM; level 4 and VBlank vectors redirected into the extra 3 MB (`docs/ring-of-perfection/COMPARISON.md`).
+- Ring of Perfection streaming explained: the original uploads map tiles from the main loop at an arbitrary scanline; the hack NOPed that upload out and uploads only inside a new VBlank handler at `$3CEC20`, with DMA setup masked and DMA busy polled; the redrawn terrain programs are not cheaper (+1.7% bytes, same profile), so cheaper terrain is not the reason; the docs call the mechanism the redraw-flag system, not "dirty cell" (`docs/ring-of-perfection/STREAMING.md`).
 
 ### Still to figure out
 
@@ -110,6 +112,14 @@ Final animation (game completed, 11 rings found):
 
 Vessels:
 - Harbour general store vessel purchase (Dayset, 2026-12-11, open): each harbour except the starter one has a general store selling ships, and after purchase the ship or dino waits outside the store. Not verified against the shop buy code: the price table proves the goods exist, the USE dispatch proves using one does nothing, what the purchase itself does is open.
+
+Ring of Perfection:
+- Emulator test pending: run both ROMs on the same movement path, frame-stepped, and count torn frames (the direct test of the VBlank-upload claim in `docs/ring-of-perfection/STREAMING.md`).
+- Disassemble the extra 3 MB code: VBlank handler `$3CEC20`, level 4 handler `$1B217E`, the DMA hooks, the `$3CFxxx` staging helpers, the RAM code at `$FFF46` and `$FF584`, and the `$111A50` alt renderer.
+- The 6 dead tilesets (`$96120` records 18, 20, 27, 28, 29, 30, 41,632 decompressed bytes gone, no replacement): unused by the hack's game flow, or breaking scenes that load them.
+- The `$96120` length-field wrinkle on records 37-40: the table carries the compressed size instead of the decompressed size the original table always held; whether the loader trusts the table length or the stream header was not traced.
+- Which words changed in the 3 touched dialogue records, and what the entity template word `0x0002` to `0x1603` means.
+- Why three location song bytes changed from 13 to 1 when every song is wiped.
 
 Rendering and the first mod:
 - Port the approved chain to features (#241), then move the room picture off the window plane (#242).
