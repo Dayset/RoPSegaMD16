@@ -12,9 +12,10 @@ tallest frame, one scale for all eight, columns x1.35 to match the game's
 chunky figures), reduced to the leader's colours of palette line 0 (the
 majority colour of each block, CIELAB nearest, sheet brightened x1.25),
 its legs and boots widened (the user asked for thicker ones), given a
-black outline again, and put in a 32x32 cell with its feet on
+black outline again (and black lines between the sheet's parts), put in a 32x32 cell with its feet on
 line 29 and its hips on column 12, like the game's own east-facing images
-(stream $180 variant 1). The sheet faces south-east on screen, which is
+(stream $180 variant 1), and given the original leader's thick hood,
+grey belt and grey boots (oldstyle). The sheet faces south-east on screen, which is
 the leader's E facing; ow_atlas.leader_walk() mirrors it for S.
 
 Needs numpy, scipy, Pillow. Not part of the ROM build: the build reads
@@ -37,6 +38,7 @@ USE = [3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]    # the leader's colours
 CELLS = [(9, 167), (171, 329), (332, 490), (494, 652), (655, 813),
          (817, 975), (978, 1136), (1140, 1298)]
 H, XS, GAIN, FLAT = 30, 1.35, 1.25, 11
+PART = 0.01               # a part: 1 % of the figure or more
 LEGS = (0.56, 0.84)      # legs from 56 % of the height widened 1 px a side,
                          # boots (from 84 %) 1 px more
 
@@ -87,20 +89,29 @@ def frames(sheet):
         sub[thin] = sub[iy[thin], ix[thin]]
         qs = quant(np.clip(sub * GAIN, 0, 255))
         qs[~mm] = 0
+        pl, n = ndimage.label(mm & ~dark)         # parts the sheet's black
+        big = ndimage.sum(mm, pl, range(1, n + 1)) > PART * mm.sum()   # lines
+        pl[~np.isin(pl, 1 + np.nonzero(big)[0])] = 0                   # part
         h, w = qs.shape
         th, tw = round(h * s), round(w * s * XS)
         q = np.zeros((th, tw), np.uint8)
+        L = np.zeros((th, tw), int)
         for ty in range(th):
             for tx in range(tw):
                 y0, x0b = int(ty * h / th), int(tx * w / tw)
-                blk = qs[y0:max(y0 + 1, int((ty + 1) * h / th)),
-                         x0b:max(x0b + 1, int((tx + 1) * w / tw))].ravel()
+                sl = (slice(y0, max(y0 + 1, int((ty + 1) * h / th))),
+                      slice(x0b, max(x0b + 1, int((tx + 1) * w / tw))))
+                blk = qs[sl].ravel()
                 cnt = np.bincount(blk, minlength=16)
                 if cnt[0] >= 0.5 * blk.size:
                     continue
                 cnt[0] = 0
                 q[ty, tx] = cnt.argmax()
+                lb = pl[sl].ravel()
+                if lb.any():
+                    L[ty, tx] = np.bincount(lb[lb > 0]).argmax()
         q = np.pad(q, ((0, 0), (2, 2)))           # legs and boots wider
+        L = np.pad(L, ((0, 0), (2, 2)))
         for leg in LEGS:                          # each side (skin not)
             src = (q > 0) & (q != 12)
             src[:int(th * leg)] = False
@@ -110,12 +121,19 @@ def frames(sheet):
             right = np.where(src[ys, np.minimum(xs + 1, q.shape[1] - 1)],
                              q[ys, np.minimum(xs + 1, q.shape[1] - 1)], 0)
             q[ys, xs] = np.where(left > 0, left, right)
-        q = q[:, q.any(0)]
+            L[ys, xs] = np.where(left > 0, L[ys, xs - 1],
+                                 L[ys, np.minimum(xs + 1, q.shape[1] - 1)])
+        keep = q.any(0)
+        q, L = q[:, keep], L[:, keep]
         op = q > 0
         edge = op & ~ndimage.binary_erosion(op, np.ones((3, 3)))
         q[edge & (q != 12)] = 13
+        cut = np.zeros_like(op)                   # a black line between the
+        cut[:, :-1] |= (L[:, :-1] != L[:, 1:]) & (L[:, 1:] > 0) & (L[:, :-1] > 0)
+        cut[:-1] |= (L[:-1] != L[1:]) & (L[1:] > 0) & (L[:-1] > 0)
+        q[cut & op & (q != 12)] = 13              # parts (legs, arms, hood)
         face(q)
-        out.append(place(q))
+        out.append(oldstyle(place(q)))
     return out
 
 
@@ -135,6 +153,36 @@ def face(q):
     for y, x, c in ((y0 + 1, x1 - 1, 13), (y0 + 1, x1 - 3, 13), (y0 + 3, x1 - 2, 6)):
         if y < q.shape[0] and x >= 0 and q[y, x] == 12:
             q[y, x] = c
+
+
+def oldstyle(o):
+    """The original leader's look (the user asked for it): hood 1 px
+    thicker, the back leg dark grey and the front one light, grey boots
+    under a black line, a grey belt between two black lines."""
+    o = o.copy()
+    rows = np.arange(32)[:, None]
+    tt = int(np.argmax((o == 10).sum(1) >= 4))          # torso top
+    by = [y for y in range(32) if (o[y] == 15).any()][0]   # belt
+    feet = max(y for y in range(32) if o[y].any())
+    hood = np.isin(o, (3, 5, 7, 8, 9, 11)) & (rows < tt)
+    o[ndimage.binary_dilation(hood, np.ones((3, 3))) & np.isin(o, (0, 13)) &
+      (rows < tt) & ~ndimage.binary_dilation(o == 12, np.ones((3, 3)))] = 3
+    lo = (rows > by + 1) & (o > 0) & (o != 13) & (o != 12)
+    dark = lo & np.isin(o, (3, 5, 6, 7, 9, 10))
+    o[lo] = 11
+    o[dark] = 7
+    for x in set(np.nonzero(lo)[1]):
+        b = np.nonzero(lo[:, x])[0].max()
+        if b >= feet - 3:
+            o[b - 1:b + 1, x][o[b - 1:b + 1, x] == 7] = 9
+            if b - 2 > by + 1 and lo[b - 2, x]:
+                o[b - 2, x] = 13
+    for y, c in ((by - 1, 13), (by, 9), (by + 1, 13)):
+        r = o[y]
+        r[(r > 0) & ~np.isin(r, (12, 13, 15))] = c
+    op = o > 0
+    o[op & ~ndimage.binary_erosion(op, np.ones((3, 3))) & (o != 12)] = 13
+    return o
 
 
 def place(f, cx=12, base=29):
