@@ -71,6 +71,7 @@ The table above is byte counts — it can't track the work that matters now. Wha
 - Tribute remake started in 2D — Esenthel skeleton and asset pipeline live (#023, #024, PR #237).
 - Vessel spawner proven dead code — Ship and Dino unobtainable; statues are the live source (#221).
 - Buc's walk driver found — event-script engine `sys_event_run` at `$02D56A` (`docs/cutscene-buc.md`).
+- Room 170 "Woman" correction landed: `docs/cutscene-final-animation.md` now states template 28 at anchor 170 is Rashiid and Darius (template 424) is the room-170 occupant (commit 78ef6b9, #275 leftovers).
 - NPC spawn list built, which NPCs spawn in each of the 455 locations (`docs/npc-by-location.md`, machine-readable `docs/npc-locations.json`; placement table `$CF1AC`, 462 records of 24 bytes; 401 locations have NPCs, 54 have none, 50 have nothing at all).
 
 ### Still to figure out
@@ -80,7 +81,6 @@ Start screen — resolved (#272, `docs/title-menu.md`):
 - Intro story steps mapped: `$123B0` returns 1/2/3 → `$147D0` recs 32 (Intro) / 61 (Citizens) / 59 (Credits); 0 → world. `$123B0` itself is the Naughty Dog logo screen.
 
 NPC locations:
-- Room 170 doc correction: `docs/cutscene-final-animation.md` says the room 170 NPC is 'Woman'; the render proves template 28 at anchor 170 is Rashiid (spawn-table record 28 belongs to template 443 at placeholder anchor 11).
 - Location names: test whether the anchor `msg` byte indexes a location-name text; only 4 of 455 names are pinned (Academy classroom, Kaos, Mesa inn 2nd floor, Fount of Heaven interior).
 - Placement field meanings: decode `w12`, `home`, `b18`, `b19` from `world_enter_location` ($03090A) and their usage sites.
 - Pin the cutscene sites still missing their setup lists: Fezzik's chamber, Tutu's tower (record 389 vs 391).
@@ -98,6 +98,8 @@ Final animation (game completed, 11 rings found):
 - Find the fight trigger after Darius's monologue, and who says text 680.
 - Trace the 4 unaccounted ring grants: Intuitin (642), Division (643), Mutation (647), Calling (649).
 - Find what happens inside room 170: who the "Woman" is, what TALK to her does (texts 1121/1122).
+- Render note: the spawn-table-28 Woman (template 443) spawns via branch 2 at anchors 76, 80, 186, 210, 224, 240, 291, 305, 387, seen-ring gated; no placement in room 170.
+- O6: fix the $0217AA claim in `docs/cutscene-final-animation.md`, it shows text 1105 ("Your Dino is hungry and thirsty..."), not 1122 (verified from code: the call resolves via `sys_set_flag_bit3_add44d(4)` = 4 + $44D = 1105).
 - Live-prove any of it (no completed-game save exists).
 
 Rendering and the first mod:
