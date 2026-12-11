@@ -349,7 +349,9 @@ TD_END2		equ TD_VDIF+8
 TD_ARN		equ TD_END2	; combat arena shown by the game itself
 TD_RLAST	equ TD_ARN+2	; frame td_tick last handed back to the game
 TD_RPER		equ TD_RLAST+2	; frames its ticks take (peak, slow decay)
-TD_HB1		equ TD_RPER+2	; 32 B: a half-width tile doubled (ta_up)
+TD_FDK		equ TD_RPER+2	; $FDA5: td_fdstep's faded palette (TD_FDP) waits for
+TD_FDP		equ TD_FDK+2	; td_vint to write it first thing in VBlank (long)
+TD_HB1		equ TD_FDP+4	; 32 B: a half-width tile doubled (ta_up)
 TD_HB2		equ TD_HB1+32	; 32 B: the same for ta_occ
 TD_DK		equ TD_HB2+32	; display dark (ta_dark): 1
 TD_DKC		equ TD_DK+2	; the backdrop colour it saved
@@ -1167,6 +1169,69 @@ td_fdcap:	; palette -> (a0), 64 words, inside a VBlank
 	movem.l	(a7)+,d0/d6
 	rts
 
+	ifd	SIZE2M
+td_fdstep:	; (a0) palette at level d1 (0-8) -> CRAM at the start of the
+	; next VBlank (td_vint, before its picture update: written after
+	; that, a step landed mid-picture or a frame late, #289)
+	movem.l	d0/d2-d6/a1-a3,-(a7)
+	lea	-128(a7),a7
+	lea	td_fdt(pc),a1
+	move.w	d1,d0
+	lsl.w	#3,d0
+	adda.w	d0,a1
+	movea.l	a0,a2
+	movea.l	a7,a3
+	moveq	#63,d0
+.l:	move.w	(a2)+,d2
+	move.w	d2,d3			; red, bits 1-3
+	lsr.w	#1,d3
+	andi.w	#7,d3
+	move.b	(a1,d3.w),d3
+	add.w	d3,d3
+	move.w	d2,d4			; green, bits 5-7
+	lsr.w	#5,d4
+	andi.w	#7,d4
+	move.b	(a1,d4.w),d4
+	lsl.w	#5,d4
+	or.w	d4,d3
+	lsr.w	#8,d2			; blue, bits 9-11
+	lsr.w	#1,d2
+	andi.w	#7,d2
+	move.b	(a1,d2.w),d2
+	lsl.w	#8,d2
+	add.w	d2,d2
+	or.w	d2,d3
+	move.w	d3,(a3)+
+	dbra	d0,.l
+	move.l	a7,TD_FDP
+	move.w	FRAME,d0		; (bound: two VBlanks)
+	addq.w	#2,d0
+	move.w	#$FDA5,TD_FDK
+.w:	cmpi.w	#$FDA5,TD_FDK
+	bne.s	.d
+	cmp.w	FRAME,d0
+	bne.s	.w
+	move.w	sr,d6			; no VBlank took it: written here
+	move.w	#$2700,sr
+	bsr.s	td_fdw
+	move.w	d6,sr
+.d:	lea	128(a7),a7
+	movem.l	(a7)+,d0/d2-d6/a1-a3
+	rts
+
+td_fdw:	; TD_FDP's 64 words -> CRAM (interrupts masked or in VBlank)
+	movem.l	d0/a0,-(a7)
+	clr.w	TD_FDK
+	movea.l	TD_FDP,a0
+	move.w	#$8F02,VDP_CTRL
+	move.l	#$C0000000,VDP_CTRL	; CRAM write from 0
+	moveq	#31,d0
+.c:	move.l	(a0)+,VDP_DATA
+	dbra	d0,.c
+	movem.l	(a7)+,d0/a0
+	rts
+
+	else				; (1 MB: no room; written mid-frame)
 td_fdstep:	; (a0) palette at level d1 (0-8) -> CRAM, one VBlank
 	movem.l	d0/d2-d6/a1-a2,-(a7)
 	lea	td_fdt(pc),a1
@@ -1206,6 +1271,7 @@ td_fdstep:	; (a0) palette at level d1 (0-8) -> CRAM, one VBlank
 	move.w	d6,sr
 	movem.l	(a7)+,d0/d2-d6/a1-a2
 	rts
+	endif
 
 ;=======================================================================
 ; td_poll — combat_turn_run char-loop head: picture update if a new
@@ -1286,6 +1352,12 @@ td_poll_pgc:
 ; hold the picture. Elsewhere the main-thread polls do it.
 td_vint:
 	addq.l	#1,$FF0010
+	ifd	SIZE2M
+	cmpi.w	#$FDA5,TD_FDK		; a fade step first (td_fdstep waits)
+	bne.s	.nf
+	bsr.w	td_fdw
+.nf:
+	endif
 					; (loading in the dark: td_vctl keeps the
 					; display off. A register write here cut
 					; the game's VDP sequences: the fight's
@@ -1390,7 +1462,13 @@ td_vwl:	; [start, end) of game routines with no VDP access of their own
 	dc.l	$024676,$024916		; map_grid_place_chars
 	dc.l	$00E358,$01107A		; map_terrain_tile_lookup (iso render)
 	dc.l	ti_clear,ti_fend	; its fast form (ti_fast) + our clear
-	dc.l	ISOFAST,ISOFAST+$100000	; the fast form's stubs (2 MB ROM)
+	if	ORGVAL>=ISOFAST		; the fast form's stubs (2 MB ROM), not this
+	dc.l	ISOFAST,ORGVAL		; code after them, which writes the VDP (an
+	dc.l	td_wv,td_wv1		; update here moved the main thread's open
+	dc.l	ta_pathc,td_hud_glyph	; sequence: a stray dialogue box, #289);
+	else				; wait_vblank's loop and the path step are
+	dc.l	ISOFAST,ISOFAST+$100000	; VDP-free
+	endif
 	dc.l	$011DE8,$011E06		; clear_decode_buffer
 	dc.l	$00D98A,$00D996		; main_loop's 10,000-count delay loop
 	dc.l	$01BA4E,$01C0EC		; map_chunk_pos
@@ -1429,6 +1507,7 @@ td_poll_vb:
 td_wv:
 .w:	tst.w	$FF0016
 	bne.s	.w
+td_wv1:
 	movem.l	d0-d7/a0-a6,-(a7)
 	cmpi.w	#$7D7D,TD_MAGIC
 	bne.s	.skip
