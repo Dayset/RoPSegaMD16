@@ -369,7 +369,8 @@ TD_PWM1		equ TD_DKC+6	; pool probe window - 1 (23; a whole room: 95)
 TA_ON		equ TD_DKC+8	; (always 0: the pre-drawn view is 8M only)
 TA_LOST		equ TD_DKC+10
 TA_MSGT		equ TD_DKC+12
-TD_END		equ TD_DKC+14
+TA_RES		equ TD_DKC+14	; cb_rset: resisted target + 1, 0 none
+TD_END		equ TD_DKC+16
 	else
 TA_SW		equ TD_DKC+8	; shallow water: colours 2 / 4 swapped (0/1)
 TA_SWT		equ TD_DKC+10	; frame of the last swap
@@ -380,7 +381,8 @@ TA_CHN		equ TD_DKC+18	; next chest, entries of the area's block
 TA_CHA		equ TD_DKC+20	; long: the area's chest block, 0 none
 TA_CHE		equ TD_DKC+24	; long: its entries
 TA_CHS		equ TD_DKC+28	; 80 B: per chest 1 = the other way round
-TD_END		equ TD_DKC+108
+TA_RES		equ TD_DKC+108	; cb_rset: resisted target + 1, 0 none
+TD_END		equ TD_DKC+110
 	endif
 
 TI_NSLOT	equ 639		; iso tile pool slots (hash table, 24-slot probe)
@@ -985,6 +987,75 @@ cb_msg:
 .go:	link.w	a6,#-$F0
 	movem.l	d4-d7/a3-a4,-(a7)
 	jmp	($0275B8).l
+
+; cb_bolt / cb_spell / cb_rmsg — a resisted shot or spell says so: the
+; game showed only the target's raised arms and printed nothing
+	ifd	SIZE2M			; (2 / 8 MB only: hooks2m.csv)
+cb_rset:				; d0 = target; in a combat arena, the next
+	cmpi.l	#$FFB0BC,GRIDPTR	; message is "<target> resists"
+	bne.s	.x
+	addq.w	#1,d0
+	move.w	d0,TA_RES
+	subq.w	#1,d0
+	move.w	#$FFFF,$FF009A		; ram_redraw_message
+.x:	rts
+cb_bolt:				; $03A93A attack_dispatch, the shot's hit
+	tst.w	-$16(a6)		; flag clear (resisted at launch)
+	beq.s	.r
+	jmp	($03A940).l		; a spell bolt: the spell tells
+.r:	move.w	d0,-(a7)
+	move.w	-$a(a6),d0
+	bsr.s	cb_rset
+	move.w	(a7)+,d0
+	jmp	($03A952).l
+cb_spell:				; $03B03E spell_apply_target, the roll
+	tst.w	-6(a6)
+	beq.s	.h
+	move.w	d0,-(a7)
+	move.w	8(a6),d0
+	bsr.s	cb_rset
+	move.w	(a7)+,d0
+	jmp	($03B044).l
+.h:	jmp	($03B07E).l
+cb_rmsg:				; $0283BC text_event_message, the hit
+	move.w	TA_RES,d0		; line: a resist told when no hit is
+	beq.s	.dmg			; waiting to be told
+	clr.w	TA_RES
+	cmpi.w	#$FFFF,$FFC37C		; ram_msg_target
+	bne.s	.dmg
+	move.w	$FF010E,d1		; ram_combat_flags bit 9: "Enemy"
+	btst	#9,d1
+	beq.s	.nm
+	pea	($0295C8).l
+	bra.s	.cp
+.nm:	subq.w	#1,d0
+	muls.w	#$34,d0
+	lea	$FF02B4,a0
+	move.w	$14(a0,d0.l),d0
+	ext.l	d0
+	asl.l	#4,d0
+	addi.l	#$0CD431,d0
+	move.l	d0,-(a7)
+.cp:	pea	-$D2(a6)
+	jsr	($00DE30).l		; strcpy
+	addq.w	#8,a7
+	pea	cb_rtxt(pc)
+	pea	-$D2(a6)
+	jsr	($00DE3E).l		; strcat
+	addq.w	#8,a7
+	move.w	#$D7,-(a7)
+	move.w	#$FC,-(a7)
+	move.w	#$B6,-(a7)
+	move.w	#$7A,-(a7)
+	pea	-$D2(a6)
+	jsr	($011624).l		; text_box
+	lea	$C(a7),a7
+	jmp	($028612).l
+.dmg:	lea	$FF010E,a0		; the displaced lea ram_combat_flags
+	jmp	($0283C2).l
+cb_rtxt:	dc.b	" resists",0
+	even
+	endif
 
 ; s_beh — a character's behaviour switch ($022F22): everyone but the
 ; party and scripted moves (0 follow, 9 go/attack) stands still: no
