@@ -2579,9 +2579,7 @@ tq_put:	; d0 = word -> the open run (keeps all registers)
 	addq.l	#1,TQ_NQ
 	endif
 	lea	TQ_BUF,a0
-tq_ag:	move.w	sr,-(a7)		; (no VBlank flush between: it read a
-	move.w	#$2700,sr		; run half made, a count of 0 at the
-	move.w	TQ_TL,d1		; head stopped the queue for good)
+tq_ag:	move.w	TQ_TL,d1
 	tst.w	TQ_RUN
 	bpl.s	.in
 	cmpi.w	#TQ_SZ-6,d1		; a new run: address, count, word
@@ -2599,15 +2597,15 @@ tq_ag:	move.w	sr,-(a7)		; (no VBlank flush between: it read a
 	move.w	TQ_RUN,d1
 	addq.w	#1,2(a0,d1.w)
 	addq.w	#2,TQ_ADR
-	move.w	(a7)+,sr
 	movem.l	(a7)+,d1/a0
 	rts
-.full:	move.w	(a7)+,sr		; full: wait here for VBlank to empty it
-	move.w	#30000,d1		; (bound: about 6 frames)
-tq_w0:	tst.w	TQ_TL
+.full:	move.w	d2,-(a7)		; full: wait here for VBlank to empty it
+	move.w	#30000,d2		; (bound: about 6 frames)
+tq_w0:	move.w	TQ_TL,d1
 	beq.s	tq_w1
-	dbra	d1,tq_w0
-tq_w1:	tst.w	TQ_TL
+	dbra	d2,tq_w0
+tq_w1:	move.w	(a7)+,d2
+	tst.w	TQ_TL
 	beq.s	tq_ag
 	move.w	d0,-(a7)		; no update came: write it out here
 	moveq	#-1,d0
