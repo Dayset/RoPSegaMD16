@@ -71,6 +71,7 @@ The table above is byte counts — it can't track the work that matters now. Wha
 - Tribute remake started in 2D — Esenthel skeleton and asset pipeline live (#023, #024, PR #237).
 - Vessel spawner proven dead code — Ship and Dino unobtainable; statues are the live source (#221).
 - Buc's walk driver found — event-script engine `sys_event_run` at `$02D56A` (`docs/cutscene-buc.md`).
+- NPC spawn list built, which NPCs spawn in each of the 455 locations (`docs/npc-by-location.md`, machine-readable `docs/npc-locations.json`; placement table `$CF1AC`, 462 records of 24 bytes; 401 locations have NPCs, 54 have none, 50 have nothing at all).
 
 ### Still to figure out
 
@@ -79,7 +80,9 @@ Start screen — resolved (#272, `docs/title-menu.md`):
 - Intro story steps mapped: `$123B0` returns 1/2/3 → `$147D0` recs 32 (Intro) / 61 (Citizens) / 59 (Credits); 0 → world. `$123B0` itself is the Naughty Dog logo screen.
 
 NPC locations:
-- Build the list: which NPCs spawn in each of the 455 locations (`$CF1C0` placement table rendered per location; no list exists yet).
+- Room 170 doc correction: `docs/cutscene-final-animation.md` says the room 170 NPC is 'Woman'; the render proves template 28 at anchor 170 is Rashiid (spawn-table record 28 belongs to template 443 at placeholder anchor 11).
+- Location names: test whether the anchor `msg` byte indexes a location-name text; only 4 of 455 names are pinned (Academy classroom, Kaos, Mesa inn 2nd floor, Fount of Heaven interior).
+- Placement field meanings: decode `w12`, `home`, `b18`, `b19` from `world_enter_location` ($03090A) and their usage sites.
 - Pin the cutscene sites still missing their setup lists: Fezzik's chamber, Tutu's tower (record 389 vs 391).
 
 Cutscenes:
