@@ -2117,8 +2117,10 @@ td_figure:
 	beq.s	.lw
 	cmpi.w	#6,d0
 	bne.s	.key
-.lw:	move.w	TA_WPH,d0		; 4 frames a cell
-	lsr.w	#6,d0
+.lw:	moveq	#0,d0			; #289: steady pose, no walk bob (the 4
+					; poses 0,6,1,7 rise/dip the body; the
+					; leader is screen-centred so that reads
+					; as up-down jitter) -> smooth linear slide
 	bra.s	.wf
 .nw:
 	endif
