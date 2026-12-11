@@ -2575,8 +2575,8 @@ td_figure:
 	ori.w	#$8000,d2		; key bit 15 = mirror
 .k1:	move.w	d2,d6			; key (td_img uses d2)
 	move.w	d2,d0
-	bsr.w	td_img
 	ifd	SIZE8M
+	bsr.w	td_img
 	tst.w	d0
 	bpl.s	.got
 	bsr.w	ta_isldr		; the leader's image not cached: drawn
@@ -2586,6 +2586,8 @@ td_figure:
 	bsr.w	td_img			; walk frames change every 1/4 cell
 	clr.w	TD_CANX
 .got:
+	else
+	bsr.s	td_img
 	endif
 	move.w	d7,d1			; this char's last image key
 	add.w	d1,d1
