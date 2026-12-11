@@ -52,12 +52,9 @@
 	org ORGVAL
 
 ; ---- tuning ----------------------------------------------------------
-	ifd	SIZE8M			; pre-drawn view: steadier walk (#289): ~2x
-				; slower so the camera ease (<=3 px/frame) and
-				; the window streamer (1 col/frame) keep up with
-				; each cell step (no flat-fill edge triangles)
-TD_T1		equ 20		; frames per world tick, overworld (orig avg 26.5)
-TD_T2		equ 16		; frames per world tick, rooms (orig 17.0)
+	ifd	SIZE8M			; pre-drawn view: a quicker walk (#308)
+TD_T1		equ 10		; frames per world tick, overworld (orig avg 26.5)
+TD_T2		equ 8		; frames per world tick, rooms (orig 17.0)
 	else
 TD_T1		equ 26		; frames per world tick, overworld (orig avg 26.5)
 TD_T2		equ 17		; frames per world tick, rooms (orig 17.0)
@@ -66,7 +63,7 @@ TD_TC		equ 2		; combat arena tick period (frames)
 TD_TF		equ 22		; overworld on the dragon (orig attract flight 22.0)
 TD_TS		equ 10		; boat / ship (orig over open sea 17-19)
 	ifd	SIZE8M
-TD_TB		equ 16		; big rooms: steadier walk (#289), ~2x slower
+TD_TB		equ 8		; big rooms: no render to wait for in the
 	else			; pre-drawn view (and the grid search is fast)
 TD_TB		equ 22		; big (32x32) rooms (orig room 156: 22)
 	endif
@@ -8426,6 +8423,8 @@ ta_chest:	; main loop: 4 chests a call: the game's cell (tile 0x107 closed,
 
 ta_chdraw:	; d3 = chest, a2 = the block: its cells in the window again
 	movem.l	d2-d7/a0-a3,-(a7)
+	bsr.w	ta_vbw			; (its cells are on show: change them in
+					; VBlank, not while the beam draws them)
 	movea.l	TA_CHE,a3
 	move.w	TA_CHN,d6
 	beq.s	.x
@@ -8492,6 +8491,8 @@ ta_shim:	; main loop: every 20 frames the shallow water (tile ids from
 	lea	TA_RC,a1
 	tst.w	(a1,d1.w)
 	beq.s	.k
+	btst	#3,VDP_CTRL+1		; (the beam is drawing: the rest of the
+	beq.s	.s			; sweep next frame, not a wait here)
 	move.w	d3,d0
 	bsr.w	ta_up
 	subq.w	#1,d5
@@ -9311,6 +9312,22 @@ ta_t7:	move.l	d1,d2			; d1 = ROM address -> a0 (slot 7)
 	addi.l	#$380000,d1
 	movea.l	d1,a0
 	rts
+
+ta_vbw:	; wait for VBlank before changing what is on show (the Perfection
+	; hack uploads only in VBlank; #289). Keeps all registers.
+	btst	#3,VDP_CTRL+1
+	bne.s	.x
+	tst.w	TA_INV			; (from the VBlank handler: no waiting)
+	bne.s	.x
+	ifd	VBCNT
+	addq.l	#1,$FF7E50
+	endif
+	move.w	d1,-(a7)
+	move.w	#20000,d1		; (bound: a frame is about 6000 turns)
+.w:	btst	#3,VDP_CTRL+1
+	dbne	d1,.w
+	move.w	(a7)+,d1
+.x:	rts
 
 ta_up:	; slot d0 <- the 32 bytes of tile d4 (keeps d0)
 	movem.l	d0/d2/a2,-(a7)
