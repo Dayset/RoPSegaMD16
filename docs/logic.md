@@ -1034,6 +1034,48 @@ water = base_water(mode) + terrain_water(type, mode)
   `rand_next(3)` (1/3 of ticks, not 1/8), orthogonal-only, and it cannot
   board a vessel in normal play (it scans d4's own cell; vessels
   dispatch to SKIP).
+  **Transport goods and the USE dispatch (verified 2026-12-11):**
+  the price table has transport goods as well as the stones. Records
+  211-214 are Ship (scaled value 500), Boat (120), Dino (20), Dragon
+  (370), category 15 crafts (base 211, `disasm/logic/price_table.txt`).
+  They are goods, distinct from the stones at records 208-210
+  (`DragSt` 500, `BoatSt` 320, `BrigSt` 170). Goods index is price
+  record minus 186, so the transports are goods idx 25-28. The USE
+  dispatch in `sys_dispatch_action_2dcce` (`$02DCCE`) cannot use them:
+  its head at `L02E852` requires arg minus 4 to be below 21 (arg 4-24)
+  and jumps through the offset table at `L02E828`. Args 22 and 23 land
+  on `$02E4B4` (the statue summon: 23 `BoatSt` spawns mode 2 Boat,
+  otherwise mode 4 Dragon), arg 24 lands on `$02E64A` (the `BrigSt`
+  bridge arm). Args 25-28 are out of range, the dispatch exits at
+  `L02E866` and using a Ship, Boat, Dino, or Dragon good does nothing.
+  So the statue-use path summons only Boat and Dragon, from the stones.
+  **Vehicle Depot text (dictionary blob, spaces restored):** "Sir!
+  Vehicle Depot manage depot deal boats ships beasts. Everyone needs
+  transportation several ways foot beast sea-going vessel two types
+  beasts: land called Dinos winged Dragons open terrain handle forests
+  mountains fly clearing. Finally craft: rivers shallows deep maintain
+  make sure light stays. It is important passing will not wreck upon
+  rocks terrible disaster 422 when storm drove three onto killing
+  scores men." The depot's own words call the beasts Dinos and
+  Dragons and the craft boats and ships, which is the same naming the
+  player meets in the manual. **Manual Ship (official manual,
+  `docs/research/official-manual-transcript.md`):** "Ship, Deep water
+  only, Deep 1/1 + gold passage, Fast; equipped with cannons; paid via
+  passage rates", and "fire cannons (on ship) or breathe fire (on Dino
+  or Dragon)". The manual describes the Ship as obtainable and usable,
+  with cannons and a per-passage gold cost. The code agrees on the
+  systems (boarding from a Boat, sailing, gold drain on the step path)
+  and disagrees only on the spawn: nothing in the shipped ROM creates
+  a Ship. **Harbour general store vessel purchase, OPEN (Dayset,
+  2026-12-11, not verified):** "Each harbour except the starter one a
+  general store sells ships. You dialogue with the merchant and after
+  a purchase ship or dino is waiting outside the store." Whether buying
+  a Ship or Dino good at a harbour general store spawns the vessel
+  outside is NOT yet verified against the shop buy code. The price
+  table proves the goods exist with prices; the USE dispatch proves
+  using one does nothing; what the purchase itself does is the open
+  question. It needs a read of the shop buy path, or a live play
+  check at a harbour store.
   **Dino tension — OPEN, needs a live trace:** a boarded map Dino sets
   leader `+0x06` = 1, so the next A press FIRES. Dayset: first A
   engages auto-walk, second A while running fires. The code as read

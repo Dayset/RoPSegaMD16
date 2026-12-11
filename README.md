@@ -70,6 +70,7 @@ The table above is byte counts — it can't track the work that matters now. Wha
 - Deterministic playtest harness — input replay, frozen routes, metrics (#240).
 - Tribute remake started in 2D — Esenthel skeleton and asset pipeline live (#023, #024, PR #237).
 - Vessel spawner proven dead code — Ship and Dino unobtainable; statues are the live source (#221).
+- Vessels and transports refined: the price table has transport goods Ship (500), Boat (120), Dino (20), Dragon (370) at records 211-214, distinct from the stones (DragSt/BoatSt/BrigSt, records 208-210); the USE dispatch table at `L02E828` routes args 22/23 to the statue summon and 24 to the bridge arm, while args 25-28 are out of range, so using a Ship/Boat/Dino/Dragon good does nothing; the Vehicle Depot text and the manual's Ship (cannons, gold passage) are recorded (`docs/logic.md` section 3.7).
 - Buc's walk driver found — event-script engine `sys_event_run` at `$02D56A` (`docs/cutscene-buc.md`).
 - Room 170 "Woman" correction landed: `docs/cutscene-final-animation.md` now states template 28 at anchor 170 is Rashiid and Darius (template 424) is the room-170 occupant (commit 78ef6b9, #275 leftovers).
 - NPC spawn list built, which NPCs spawn in each of the 455 locations (`docs/npc-by-location.md`, machine-readable `docs/npc-locations.json`; placement table `$CF1AC`, 462 records of 24 bytes; 401 locations have NPCs, 54 have none, 50 have nothing at all).
@@ -105,6 +106,9 @@ Final animation (game completed, 11 rings found):
 - Render note: the spawn-table-28 Woman (template 443) spawns via branch 2 at anchors 76, 80, 186, 210, 224, 240, 291, 305, 387, seen-ring gated; no placement in room 170.
 - O6: fix the $0217AA claim in `docs/cutscene-final-animation.md`, it shows text 1105 ("Your Dino is hungry and thirsty..."), not 1122 (verified from code: the call resolves via `sys_set_flag_bit3_add44d(4)` = 4 + $44D = 1105).
 - Live-prove any of it (no completed-game save exists).
+
+Vessels:
+- Harbour general store vessel purchase (Dayset, 2026-12-11, open): each harbour except the starter one has a general store selling ships, and after purchase the ship or dino waits outside the store. Not verified against the shop buy code: the price table proves the goods exist, the USE dispatch proves using one does nothing, what the purchase itself does is open.
 
 Rendering and the first mod:
 - Port the approved chain to features (#241), then move the room picture off the window plane (#242).
