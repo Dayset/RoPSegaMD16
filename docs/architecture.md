@@ -473,9 +473,11 @@ papered over.
   water by 57 (1/step here) and fired 7 × −4 gold drains (drain
   `jsr inv_apply_resource` at `$024FE2`, args leader 0, `$400`, −4,
   1; 7/57 ≈ 12%, consistent with the 1-in-10 roll at `$024FB8–
-  $024FEA`). Caveat: Ship is unobtainable in normal play (vessel
-  spawner is dead code), so this proves the code executes as written
-  when its preconditions hold, not a real Ship voyage. Probe logs:
+  $024FEA`). Caveat corrected 2026-12-11: a Ship is buyable for 500
+  gold from a crafts merchant (the shop buy block reaches the vessel
+  spawner `$02C212`), so a real Ship voyage is possible in normal play;
+  the forced-mode probe still only proves the code executes as written
+  when its preconditions hold. Probe logs:
   `scratch/probe2_log.txt` in the #276 worktree.
 - Earlier dead ends, kept for the record: `$170DA` is a palette
   routine, **not** the consumption routine (the `$FF0E16`/18

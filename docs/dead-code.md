@@ -212,9 +212,12 @@ genuinely dead block. Only the table decode settles it.
 ## Previously documented dead code (index)
 
 - Vessel spawner: `world_ensure_location_entity` (`$02C212`, the Q15
-  block) is dead code. Ship and Dino have no live spawn; statues are
-  the live source. See `docs/logic.md` section 3.7 and the README
-  (#221).
+  block) is LIVE, not dead code. It is reached through the shop buy
+  block (`$01FDC4` → `inv_apply_resource`, category-15 codes 960-963,
+  jump table `$02C8C4`), so Ship and Dino are buyable from crafts
+  merchants. The earlier dead-code verdict (2026-11-12) was wrong: it
+  checked only event/grant sources, and no Q15 code is producible from
+  those. See `docs/logic.md` section 3.7 and the README (#221).
 - Handler `$1E5A0`: the command-23 dispatch entry (`$D566`, which
   calls `$1E5A0`) is dead code, so the handler is unreachable
   (static, resolved 2026-11-10). See `docs/architecture.md`.

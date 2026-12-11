@@ -729,9 +729,7 @@ live-proven); 680 is a hostile TALK bark (`$D3102` idx 584 + 96). See
 > 1122: "An aura permeates this place, you can not use magic or attack anyone."
 
 Texts 1121/1122 sit immediately after 1119/1120 in the corpus and read
-like post-entry lines, but **their callers are unpinned** — no
-`text_show_message` call with `$a=20`/`21` and no `$D3102` record with a
-room-170 context has been tied to them yet (open item O6).
+like post-entry lines. **Their callers are pinned (2026-11-24, issue #275 work):** 1121 from `$03E07C` inside `spell_effect_step` mode-9 arm (live-proven, post-victory step greeting in room 170, not a TALK result); 1122 from `$035A74` inside `combat_battle_end` (run A live-proven, run B not live-observed). Neither fires in room 170 in normal play (1122: room 170's byte 3 is `0x07`, bit clear). Texts 1121/1122 cannot come from `$D3102`. `$0217AA` shows text 1105, not 1122 (see O6 below).
 
 ## Effects
 
@@ -966,20 +964,23 @@ filenames — check generated names after sed.
 - **O6 — What happens inside room 170: partly closed statically
   (2026-11-24); the room-170 aftermath is still open.** Closed: leader
   `$02BA` is char struct `+0x06`, the packed vessel value; `+0x06` ==
-  1 means travel mode 1 = Dino. The `$0217AA` text-1122 path is in
+  1 means travel mode 1 = Dino. The `$0217AA` text-1105 path is in
   `world_tick` (`$02155E`): every 50 ticks (`$FF0144 % 50 == 0`), in
   the out-of-bounds/edge block keyed on `$FFC364`/`$FFC366`, if
-  leader+`0x06` == 1 → `text_show_message(0x15, 0x04)` → text 1122,
+  leader+`0x06` == 1 → `text_show_message(0x15, 0x04)` → text 1105
+  ("Your Dino is hungry and thirsty, so he's run away to forage."),
   followed by `npc_leader_init` + `npc_spawn_adjacent` + song pick +
-  SFX 20 (a leader respawn/teleport sequence). The sibling check at
+  SFX 20 (a leader respawn/teleport sequence). Corrected 2026-12-11:
+  the text is 1105, not 1122, the call resolves via
+  `sys_set_flag_bit3_add44d(4)` = 4 + `$44D` = 1105; see
+  `docs/logic.md`, Dino forage `$02175E` to `$02182E` (food/water ≤ 1,
+  leader on a Dino, Dino re-placed adjacent). The sibling check at
   `$021676` (`leader+0x06 - 4 == 0` → Dragon) plays SFX 36. Per
-  `docs/logic.md`, no live Dino spawn exists from any save in the
-  shipped ROM (the Q15 vessel block `$02C212` is dead code; live
-  vessels come only from statues: DragSt → Dragon `+0x06`=4, BoatSt →
-  Boat `+0x06`=2), so the `$0217AA` 1122 path is effectively unreachable
-  in normal play — reachable only via a fabricated state forcing
-  `+0x06`=1 (or a mode-2 Dino spawn). That is the answer with its
-  caveat, not a live proof. TALK-to-Darius repeat: nothing in the
+  `docs/logic.md` (corrected 2026-12-11), a Dino is buyable for 20 gold
+  from any crafts merchant (the shop buy block reaches the vessel
+  spawner `$02C212`), so the `$0217AA` 1105 path is reachable in
+  normal play: ride a bought Dino until food/water hits 1. No live play
+  check has run it yet. TALK-to-Darius repeat: nothing in the
   case-7 script sets a "done" bit (no op-11); greeting 666 (rec570)
   re-wins scoring on repeat TALK (ident match 2472→424) and
   `menu_select_screen(7)` re-arms the monologue each time, until the
