@@ -139,6 +139,10 @@ TQ_S0		equ TD+$3E	; words to go to the game's sprite 0 link word
 TD_LIST		equ TD+$40	; TD_NSLOT x (px.w, py.w, tile.w, kind.w) = 96 B
 TD_CHR		equ TD+$A0	; 56 x 10: lx, ly (target cell), fpx, fpy (from px), t0
 TD_ROW		equ TD+$2E0	; 36-word window row buffer
+TD_SCOV		equ TD_ROW	; 28 x (lo.b, hi.b): cells lo..hi-1 of the row are
+				; under a game sprite, hi 0 none (td_gcov, built
+				; and read inside td_sprites; td_hud's TD_ROW use
+				; runs with TD_BUSY set, so never meanwhile)
 TD_FC		equ TD+$328	; TD_NFC x (key.w, stamp.w): figure image cache
 TD_UPTXT	equ TD+$328+4*TD_NFC	; window rows above the band hold text
 TD_BAND		equ TD_UPTXT+2	; HUD band mode active
@@ -394,6 +398,41 @@ TD_CINV		equ TD_CSUM+92	; sum per 36-tile row; 1: sums invalid
 TQ_NSYNC	equ TD_CINV+2	; long (VBCNT): words written out at any line
 TQ_BUD		equ 64		; words written before the picture update
 				; (ends $FFDBE6, below the attract buffer's end)
+; map queue (#289, pre-drawn view): its tile uploads and plane, HUD and
+; overlay words, staged here by the main thread and written in VBlank
+; after the picture (tb_*, the Ring of Perfection's way). DECBUF's tail
+; past the debug words: a decode that reaches it wiped TA_ON first.
+TB		equ $FF7F00
+TB_ON		equ TB+0	; $7152: in use (as TQ: head, tail, open run,
+TB_HD		equ TB+2	; its address; qw_core writes it out)
+TB_TL		equ TB+4
+TB_RUN		equ TB+6
+TB_ADR		equ TB+8
+TB_FL		equ TB+10	; the window as of the queue last empty (the
+TB_FT		equ TB+12	; camera stays inside it too): left, top
+TB_MK		equ TB+14	; a line in, still queued: the tail then (0:
+TB_ML		equ TB+16	; none), and the window with it, shown
+TB_MT		equ $FF7ED2	; once the head is past (tb_flush)
+TB_PK		equ TB+18	; a line under way: 1 right 2 left 3 down 4 up
+TB_PI		equ TB+20	; its next cell
+TB_BUF		equ TB+22
+TB_SZ		equ 1416	; (then TP, to $FF853E: DECBUF's end)
+TP		equ TB_BUF+TB_SZ	; the picture's writes, staged by ta_iframe's
+TP_ON		equ TP+0		; work after VBlank and written first next
+TP_PF		equ TP+2		; VBlank (tp_flush): 1 sprites, 2 scroll
+TP_N		equ TP+4		; our sprites in TP_SAT
+TP_SCV		equ TP+6		; VSRAM word
+TP_SCH		equ TP+8		; H-scroll word
+TP_NI		equ TP+10	; leader images staged: TP_MAXI x
+TP_IM		equ TP+12	; (ROM address.l, VRAM address.w, 0.w)
+TP_MAXI		equ 4
+TP_SAT		equ TP_IM+8*TP_MAXI	; 14 x 8 B: slots TD_SLOT0..
+TB_NOG		equ $FF7ED4	; 1: td_sprites leaves td_gsp to ta_iframe
+TB_HMK		equ $FF7ED6	; the HUD's words queued: the tail then
+TB_DIR		equ $FF7ED0	; 1: written directly (the screen off)
+TB_CAP		equ 800		; words a VBlank at most
+TB_IDLE		equ 640		; water and prefetch only while the queue
+				; holds less (the walk's lines first)
 TI_EDGE		equ 784		; bank offset of the frame edge tiles (44)
 TI_NFC		equ 8		; figure images cached in iso (tiles 273-400) ...
 TI_NFCR		equ 16		; ... in rooms: 8 more in the pool's last 128
@@ -1055,6 +1094,8 @@ td_fdin_poll:	; main loop head
 	bcc.s	.go
 	cmpi.w	#TD_DKMIN,d0
 	bcs.s	.no
+	tst.w	TD_OFF			; the game's own picture (the fight):
+	bne.s	.go			; nothing of ours to wait for
 	tst.w	TD_VALID
 	beq.s	.no
 	ifd	PAGES
@@ -1072,6 +1113,26 @@ td_fdin_poll:	; main loop head
 	endif
 .go:	bsr.w	td_fadein
 .no:	movem.l	(a7)+,d0-d1
+.x:	rts
+
+td_nospell:	; $013AF8: the fight's SPELL label (sprite $3B) takes the
+	cmpi.w	#$FF,-$C(a6)		; game's own hidden branch in the 8 MB
+	ifd	SIZE8M			; ROM's arena; the button still works
+	beq.s	.x
+	tst.w	TD_ARN
+	beq.s	.x
+	cmp.w	d0,d0			; Z set: hidden
+	endif
+.x:	rts
+
+td_nomenu:	; $013C06: the fight's MENU label (sprite $3E), likewise
+	tst.w	$FF00AC
+	ifd	SIZE8M
+	bne.s	.x
+	tst.w	TD_ARN
+	beq.s	.x
+	andi.b	#$FB,ccr		; Z clear: hidden
+	endif
 .x:	rts
 
 td_fdcap:	; palette -> (a0), 64 words, inside a VBlank
@@ -1210,10 +1271,10 @@ td_poll_pgc:
 ; hold the picture. Elsewhere the main-thread polls do it.
 td_vint:
 	addq.l	#1,$FF0010
-	cmpi.w	#1,TD_DK		; loading in the dark: display stays off
-	bne.s	tdv_nd
-	move.w	#$8134,VDP_CTRL
-tdv_nd:
+					; (loading in the dark: td_vctl keeps the
+					; display off. A register write here cut
+					; the game's VDP sequences: the fight's
+					; floor row lost its second half, #289)
 	ifd	HELDPC			; debug: where VBlank found the main
 	move.l	6(a7),($FF7EC0).l	; thread (tools/md_held.py)
 	move.w	$FF0012,($FF7EC4).l
@@ -1230,7 +1291,7 @@ tdv_nd:
 	cmpi.w	#$7D7D,TD_MAGIC		; cheap exits first (game timing)
 	bne.w	.q
 	tst.w	TD_BUSY
-	bne.s	.q
+	bne.w	.q
 	tst.w	TD_VALID
 	beq.s	.q
 	movem.l	d0-d7/a0-a6,-(a7)
@@ -1274,6 +1335,7 @@ tdv_nd:
 .ns:	bsr.w	td_frame_ns
 	ifd	SIZE8M
 	bsr.w	ta_vstream
+	bsr.w	tb_flush		; (its line, if VBlank lasts)
 	endif
 .out:	movem.l	(a7)+,d0-d7/a0-a6
 .q:	rts
@@ -1706,6 +1768,9 @@ td_fwrap:
 	addq.w	#1,TD_BUSY
 	bsr.s	td_frame_go
 	subq.w	#1,TD_BUSY
+	ifd	SIZE8M
+	bsr.w	tb_flush		; the map's writes next (the picture
+	endif				; first: leader images, sprites)
 	bra.w	tq_flush		; the game's window words in what is left
 					; of VBlank (the picture first, #289)
 td_frame_go:
@@ -1730,6 +1795,9 @@ td_frame_go:
 	tst.w	d0
 	bne.w	.bad
 	move.w	#$8F02,VDP_CTRL
+	ifd	SIZE8M
+	bsr.w	tp_flush		; last frame's picture first (ta_iframe)
+	endif
 	; menu open ($FF00AC): the world pauses under the game's own panels;
 	; blobs are taken off so they never sit on top of a panel
 	tst.w	$FF00AC
@@ -1936,6 +2004,16 @@ td_unlay:
 ; registers, so no other screen inherits them.
 td_vctl:
 	clr.l	TQ_OPN			; (and TQ_WIN) a new VDP address: not ours
+	cmpi.w	#1,TD_DK		; loading in the dark: the game's display
+	bne.s	.lit			; on stays off until td_fadein
+	cmpi.w	#$7D7D,TD_MAGIC
+	bne.s	.lit
+	move.w	d0,-(a7)
+	andi.w	#$FF00,(a7)
+	cmpi.w	#$8100,(a7)+
+	bne.s	.lit
+	andi.w	#$FFBF,d0
+.lit:
 	tst.w	TD_LAY
 	beq.s	.go
 	move.w	d1,-(a7)
@@ -1968,7 +2046,7 @@ td_vctl:
 tq_addr:	; jmp from $00DC60 (4(a7) = VRAM address)
 	move.l	4(a7),d0
 	clr.l	TQ_OPN			; (and TQ_WIN)
-	bsr.s	tq_ok
+	bsr.w	tq_ok
 	bne.s	.vdp			; queue off: written out, then the VDP
 	ifd	SIZE2M			; (a 1 MB build has no room for it)
 	tst.w	TD_STAIL		; the game rewrites sprite 0 (menu_format
@@ -2001,6 +2079,137 @@ tq_addr:	; jmp from $00DC60 (4(a7) = VRAM address)
 	endif
 .vdp:	move.w	d0,d1			; vdp_set_write_addr's own code
 	jmp	($00DC66).l
+
+	ifd	SIZE2M			; (a 1 MB build has no room for it)
+td_gcov:	; the game's own sprites on screen (the dialogue scroll, menu
+	; panels, the portrait frame) -> TD_SCOV: ours come first in the
+	; chain, so td_sprites leaves out a figure that would draw over one
+	movem.l	d2-d6/a0-a1,-(a7)
+	lea	TD_SCOV,a1
+	moveq	#28/2-1,d0
+.cl:	clr.l	(a1)+
+	dbra	d0,.cl
+	lea	TD_SCOV,a1
+	move.w	TD_GHEAD,d4
+	moveq	#TD_SLOT0-1,d5		; (bound)
+.w:	andi.w	#$7F,d4
+	beq.w	.x
+	cmpi.w	#TD_SLOT0,d4
+	bcc.w	.x
+	move.w	d4,d0			; entry: y, size | link, tile, x
+	lsl.w	#3,d0
+	add.w	SPRBASE,d0
+	bsr.w	td_vcmd
+	lea	VDP_DATA,a0
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	move.l	d0,VDP_CTRL
+	move.w	(a0),d1
+	move.w	(a0),d4
+	move.w	(a0),d6
+	move.w	(a0),d2
+	move.w	(a7)+,sr
+	sub.w	FONTBLK,d6		; the font blank: shows nothing
+	andi.w	#$7FF,d6
+	beq.w	.nx
+	andi.w	#$3FF,d1
+	sub.w	#128,d1			; top
+	andi.w	#$1FF,d2
+	sub.w	#128,d2			; left
+	move.w	d4,d3
+	lsr.w	#5,d3
+	move.w	d3,d6
+	andi.w	#3*8,d3			; height - 8
+	add.w	d1,d3
+	addq.w	#7,d3			; bottom
+	lsr.w	#2,d6
+	andi.w	#3*8,d6			; width - 8
+	add.w	d2,d6
+	addq.w	#7,d6			; right
+	tst.w	d3			; off screen
+	bmi.s	.nx
+	cmpi.w	#224,d1
+	bge.s	.nx
+	tst.w	d6
+	bmi.s	.nx
+	cmpi.w	#320,d2
+	bge.s	.nx
+	asr.w	#3,d1			; cells: rows d1..d3, columns d2..d6-1
+	bpl.s	.t
+	moveq	#0,d1
+.t:	asr.w	#3,d3
+	cmpi.w	#27,d3
+	ble.s	.b
+	moveq	#27,d3
+.b:	asr.w	#3,d2
+	bpl.s	.l
+	moveq	#0,d2
+.l:	asr.w	#3,d6
+	addq.w	#1,d6
+.r:	move.w	d1,d0			; widen each row's span
+	add.w	d0,d0
+	tst.b	1(a1,d0.w)
+	bne.s	.m
+	move.b	d2,(a1,d0.w)
+	move.b	d6,1(a1,d0.w)
+	bra.s	.rn
+.m:	cmp.b	(a1,d0.w),d2
+	bcc.s	.h
+	move.b	d2,(a1,d0.w)
+.h:	cmp.b	1(a1,d0.w),d6
+	bls.s	.rn
+	move.b	d6,1(a1,d0.w)
+.rn:	addq.w	#1,d1
+	cmp.w	d3,d1
+	ble.s	.r
+.nx:	dbra	d5,.w
+.x:	movem.l	(a7)+,d2-d6/a0-a1
+	rts
+
+td_wcov:	; d2/d3 = a figure's screen x/y, a3 its size ($0500 16x16,
+	; else 32x32) -> Z clear when a TD_SCOV span meets its cells
+	movem.l	d1-d5/a0,-(a7)
+	moveq	#15,d4
+	cmpa.w	#$0500,a3
+	beq.s	.s
+	moveq	#31,d4
+.s:	move.w	d2,d5
+	add.w	d4,d5
+	add.w	d3,d4
+	asr.w	#3,d2			; columns d2..d5, rows d3..d4
+	asr.w	#3,d5
+	asr.w	#3,d3
+	asr.w	#3,d4
+	tst.w	d2
+	bpl.s	.c0
+	moveq	#0,d2
+.c0:	tst.w	d3
+	bpl.s	.r0
+	moveq	#0,d3
+.r0:	cmpi.w	#27,d4
+	ble.s	.r1
+	moveq	#27,d4
+.r1:	lea	TD_SCOV,a0
+.lp:	cmp.w	d4,d3
+	bgt.s	.no
+	move.w	d3,d0
+	add.w	d0,d0
+	moveq	#0,d1
+	move.b	1(a0,d0.w),d1		; hi (0: none)
+	cmp.w	d2,d1
+	bls.s	.nx
+	move.b	(a0,d0.w),d1		; lo
+	cmp.w	d5,d1
+	ble.s	.yes
+.nx:	addq.w	#1,d3
+	bra.s	.lp
+.no:	moveq	#0,d0
+	bra.s	.x
+.yes:	moveq	#1,d0
+.x:	movem.l	(a7)+,d1-d5/a0
+	rts
+
+	endif
 
 tq_ok:	; -> Z set when the queue is in use (keeps d0, uses d1); a queue
 	; left over from the top-down view is written out first
@@ -2139,75 +2348,371 @@ tq_flush:	; in VBlank: the queue to VRAM while VBlank lasts (keeps all)
 tq_write:	; d0 = 0: stop where VBlank ends, -1: all of it, n > 0: n-1
 	; words at most, stopping where VBlank ends too (uses d0)
 	cmpi.w	#$7151,TQ_ON
-	bne.w	.x
+	bne.s	.x
 	tst.w	TQ_TL
-	beq.w	.x
-	movem.l	d1-d4/a0-a1,-(a7)
+	beq.s	.x
+	movem.l	d1-d4/a0-a2,-(a7)
+	lea	TQ,a2
+	bsr.s	qw_core
+	movem.l	(a7)+,d1-d4/a0-a2
+.x:	rts
+
+qw_core:	; a2 = a queue (TQ, TB: head +2, tail +4, open run +6, runs
+	; from +22), d0 as tq_write: its runs to VRAM (uses d0-d4/a0-a1).
+	; A run's words go out in one tight loop, as many as the lines left
+	; of VBlank have time for (qw_time); TB's runs of ROM tiles (count
+	; bit 15: bank, address, the tiles copied from ROM) the same way
+	move.l	a3,-(a7)
 	move.w	d0,d4
-	lea	TQ_BUF,a0
+	lea	22(a2),a0
 	lea	VDP_DATA,a1
-	move.w	TQ_HD,d2
-.run:	cmp.w	TQ_TL,d2
+	move.w	2(a2),d2
+.run:	cmp.w	4(a2),d2
 	bcc.w	.empty
-	tst.w	d4
-	bmi.s	.go
-	bne.s	.rb
-	btst	#3,VDP_CTRL+1
+	move.w	2(a0,d2.w),d1		; words (bit 15: ROM tiles)
+	move.w	d1,d3
+	bclr	#15,d3
+	beq.s	.wds
+	lsl.w	#4,d3			; (a tile: 16 words of time)
+.wds:	tst.w	d4
+	bmi.s	.go			; -1: all of it
+	beq.s	.tm
+	cmpi.w	#1,d4			; n: n-1 words at most
 	beq.w	.stop
-	bra.s	.go
-.rb:	cmpi.w	#1,d4
+	move.w	d4,d0
+	subq.w	#1,d0
+	cmp.w	d0,d3
+	bls.s	.tm
+	move.w	d0,d3
+.tm:	bsr.w	qw_time			; and what VBlank has time for
+	cmp.w	d0,d3
+	bls.s	.go
+	move.w	d0,d3
+.go:
+	ifd	SIZE8M			; (TB's ROM tiles: 8 MB only)
+	tst.w	d1
+	bmi.w	.rom
+	endif
+	tst.w	d3			; d3 = words now
 	beq.w	.stop
-.go:	move.w	d2,d3			; d3 = this run's header
 	move.w	(a0,d2.w),d0		; address
-	move.w	2(a0,d2.w),d1		; words
-	addq.w	#4,d2
+	bsr.w	qw_addr
+	lea	4(a0,d2.w),a3
+	move.w	d3,d0
+	subq.w	#1,d0
+.cp:	move.w	(a3)+,(a1)
+	dbra	d0,.cp
+	ifd	VBCNT
+	bsr.w	qw_cnt
+	endif
+	tst.w	d4
+	ble.s	.b0
+	sub.w	d3,d4
+.b0:	cmp.w	d3,d1
+	beq.s	.whole
+	move.w	(a0,d2.w),d0		; part of it: the rest becomes a run of
+	sub.w	d3,d1			; its own, its header right before it
+	add.w	d3,d3
+	add.w	d3,d0
+	cmp.w	6(a2),d2		; (the open run moves with its header)
+	bne.s	.p2
+	add.w	d3,6(a2)
+.p2:	add.w	d3,d2
+	move.w	d0,(a0,d2.w)
+	move.w	d1,2(a0,d2.w)
+	bra.w	.stop
+.whole:	add.w	d1,d1
+	addq.w	#4,d1
+	add.w	d1,d2
+	bra.w	.run
+	ifd	SIZE8M
+.rom:	lsr.w	#4,d3			; tiles now
+	beq.s	.stop
+	andi.w	#$7FFF,d1
+	move.w	(a0,d2.w),d0
+	bsr.w	qw_addr
+	move.b	5(a0,d2.w),$A130FF	; the tiles' bank in slot 7
+	movea.l	6(a0,d2.w),a3
+	move.w	d3,d0
+	subq.w	#1,d0
+.rt:	rept	8
+	move.l	(a3)+,(a1)
+	endr
+	dbra	d0,.rt
+	move.b	TA_B7+1,$A130FF		; slot 7 back
+	ifd	VBCNT
+	lsl.w	#4,d3
+	bsr.w	qw_cnt
+	lsr.w	#4,d3
+	endif
+	tst.w	d4
+	ble.s	.r0
+	move.w	d3,d0
+	lsl.w	#4,d0
+	sub.w	d0,d4
+.r0:	cmp.w	d3,d1
+	bne.s	.rp
+	add.w	#10,d2
+	bra.w	.run
+.rp:	sub.w	d3,d1			; the rest stays: same header, on
+	ori.w	#$8000,d1
+	move.w	d1,2(a0,d2.w)
+	lsl.w	#5,d3
+	add.w	d3,(a0,d2.w)
+	ext.l	d3
+	add.l	d3,6(a0,d2.w)
+	endif
+.stop:	move.w	d2,2(a2)
+	movea.l	(a7)+,a3
+	rts
+.empty:	clr.l	2(a2)			; (head and tail)
+	move.w	#-1,6(a2)
+	movea.l	(a7)+,a3
+	rts
+
+qw_addr:	; d0 = VRAM address: VRAM write there (uses d0)
 	move.w	d0,-(a7)
 	andi.w	#$3FFF,d0
 	ori.w	#$4000,d0
 	move.w	d0,VDP_CTRL
-	move.w	(a7),d0
+	move.w	(a7)+,d0
 	rol.w	#2,d0
 	andi.w	#3,d0
 	move.w	d0,VDP_CTRL
-	move.w	(a7)+,d0
-.wd:	tst.w	d4
-	bmi.s	.put
-	bne.s	.bud
+	rts
+
+	ifd	SIZE2M
+qw_time:	; -> d0 = words VBlank still has time for (12 a line, the
+	; current line and the last two not counted: a run's own work;
+	; NTSC lines $E0-$EA then $E5-$FF: one of $E5-$EA read as the
+	; later); the screen off: 64
 	btst	#3,VDP_CTRL+1
-	beq.w	.part
-	bra.s	.put
-.bud:	subq.w	#1,d4			; budget spent: the rest stays queued
-	beq.w	.part
-	btst	#3,VDP_CTRL+1		; (or VBlank over)
-	beq.w	.part
-.put:
-	ifd	VBCNT
-	tst.w	d4
-	bpl.s	.ns
-	addq.l	#1,TQ_NSYNC
-.ns:	btst	#3,VDP_CTRL+1
-	bne.s	.vb
-	addq.l	#1,TQ_NMID
-.vb:
+	beq.s	.z
+	moveq	#0,d0
+	move.b	($C00008).l,d0
+	cmpi.w	#$E0,d0
+	bcs.s	.off
+	cmpi.w	#$E5,d0
+	bcc.s	.p2
+	neg.w	d0
+	add.w	#$EA+25,d0
+	bra.s	.k
+.p2:	neg.w	d0
+	add.w	#$FD,d0
+	bmi.s	.z
+.k:	mulu.w	#12,d0
+	rts
+.off:	moveq	#64,d0
+	rts
+.z:	moveq	#0,d0
+	rts
+	else				; 1 MB (no room): 64 words while
+qw_time:	moveq	#0,d0		; VBlank lasts
+	btst	#3,VDP_CTRL+1
+	beq.s	.z
+	moveq	#64,d0
+.z:	rts
 	endif
-	move.w	(a0,d2.w),(a1)
-	addq.w	#2,d2
-	addq.w	#2,d0
-	subq.w	#1,d1
-	bne.s	.wd
-	bra.w	.run
-.part:	subq.w	#4,d2			; VBlank ended in a run: its rest
-	move.w	d0,(a0,d2.w)		; becomes a run of its own
-	move.w	d1,2(a0,d2.w)
-	cmp.w	TQ_RUN,d3
-	bne.w	.stop
-	move.w	d2,TQ_RUN
-.stop:	move.w	d2,TQ_HD
-	bra.s	.out
-.empty:	clr.l	TQ_HD			; (and TQ_TL)
-	move.w	#-1,TQ_RUN
-.out:	movem.l	(a7)+,d1-d4/a0-a1
+
+	ifd	VBCNT
+qw_cnt:	; d3 words just written: counted (TQ: all, and mid-frame; TB:
+	; mid-frame) if VBlank ended before they were
+	moveq	#0,d0
+	move.w	d3,d0
+	btst	#3,VDP_CTRL+1
+	bne.s	.vb
+	cmpa.l	#TQ,a2
+	bne.s	.b
+	add.l	d0,TQ_NMID
+	bra.s	.vb
+.b:	add.l	d0,($FF7EA0+16).l
+.vb:	cmpa.l	#TQ,a2
+	bne.s	.x
+	add.l	d0,TQ_NSYNC
 .x:	rts
+	endif
+
+	ifd	SIZE8M
+;=======================================================================
+; tb_* — the pre-drawn view's VRAM writes (tile uploads; plane, HUD and
+; overlay words) go to a queue the VBlank handler writes out after the
+; picture update (TB_CAP words, stopping where VBlank ends). The main
+; loop never waits: a line of the walk that finds the queue short of
+; room goes on next frame, and the camera stays inside the window as
+; it was when the queue was last empty (TB_FL / TB_FT, ta_clamp).
+;=======================================================================
+tb_q:	; -> Z set: writes go to the queue (keeps all)
+	cmpi.w	#$5A71,TA_ON
+	bne.s	.x
+	cmpi.w	#$7152,TB_ON
+	bne.s	.x
+	tst.w	TB_DIR
+.x:	rts
+
+tb_room:	; d1 = bytes -> bhi: the queue lacks them (uses d1)
+	bsr.s	tb_q
+	bne.s	.y
+	add.w	TB_TL,d1
+	cmpi.w	#TB_SZ,d1
+	rts
+.y:	cmp.w	d1,d1			; (written directly: always room)
+	rts
+
+tb_drop:	; the queue empty, unwritten (all drawn again from scratch)
+	move.l	#$71520000,TB_ON	; (and TB_HD)
+	clr.w	TB_TL
+	move.w	#-1,TB_RUN
+	clr.w	TB_PK
+	clr.w	TB_MK
+	clr.w	TB_HMK
+	clr.w	TB_DIR
+	move.w	#$8000,TB_FL
+	clr.l	TP_ON			; (and TP_PF)
+	clr.w	TP_NI
+	rts
+
+tb_at:	; d0 = VRAM address of the next words (interrupts masked)
+	tst.w	TB_RUN
+	bmi.s	.n
+	cmp.w	TB_ADR,d0		; right after the open run: it goes on
+	beq.s	.o
+	move.w	#-1,TB_RUN
+.n:	move.w	d0,TB_ADR
+.o:	rts
+
+tb_w:	; d1 = word -> the queue (interrupts masked; keeps all)
+	movem.l	d0/a0,-(a7)
+	move.w	TB_TL,d0
+	cmpi.w	#TB_SZ-6,d0
+	bhi.s	.ov
+	lea	TB_BUF,a0
+	tst.w	TB_RUN
+	bpl.s	.in
+	move.w	d0,TB_RUN
+	move.w	TB_ADR,(a0,d0.w)
+	clr.w	2(a0,d0.w)
+	addq.w	#4,d0
+.in:	move.w	d1,(a0,d0.w)
+	addq.w	#2,d0
+	move.w	d0,TB_TL
+	move.w	TB_RUN,d0
+	addq.w	#1,2(a0,d0.w)
+	addq.w	#2,TB_ADR
+.o:	movem.l	(a7)+,d0/a0
+	rts
+.ov:	bsr.w	tb_ovf
+	bra.s	.o
+
+tb_32:	; a0 = 32 bytes (one tile) -> the queue (interrupts masked; a0
+	; past them)
+	movem.l	d0/a1,-(a7)
+	move.w	TB_TL,d0
+	cmpi.w	#TB_SZ-36,d0
+	bhi.s	.ov
+	lea	TB_BUF,a1
+	tst.w	TB_RUN
+	bpl.s	.in
+	move.w	d0,TB_RUN
+	move.w	TB_ADR,(a1,d0.w)
+	clr.w	2(a1,d0.w)
+	addq.w	#4,d0
+.in:	adda.w	d0,a1
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	add.w	#32,d0
+	move.w	d0,TB_TL
+	lea	TB_BUF,a1
+	move.w	TB_RUN,d0
+	add.w	#16,2(a1,d0.w)
+	add.w	#32,TB_ADR
+.o:	movem.l	(a7)+,d0/a1
+	rts
+.ov:	lea	32(a0),a0
+	bsr.s	tb_ovf
+	bra.s	.o
+
+tb_rom:	; d0 = VRAM address, a0 = a tile in ROM (slot 7 as TA_B7 has
+	; it): a run of one ROM tile -> the queue (interrupts masked; keeps
+	; all; qw_core copies it from ROM in VBlank)
+	movem.l	d1/a1,-(a7)
+	move.w	TB_TL,d1
+	cmpi.w	#TB_SZ-10,d1
+	bhi.s	.ov
+	lea	TB_BUF,a1
+	adda.w	d1,a1
+	move.w	d0,(a1)+
+	move.w	#$8001,(a1)+
+	move.w	TA_B7,(a1)+
+	move.l	a0,(a1)
+	add.w	#10,d1
+	move.w	d1,TB_TL
+	move.w	#-1,TB_RUN		; (the next words: a run of their own)
+.o:	movem.l	(a7)+,d1/a1
+	rts
+.ov:	bsr.s	tb_ovf
+	bra.s	.o
+
+tb_ovf:	; no room though the caller asked: never seen; all from scratch
+	move.w	#2,TA_LOST		; (tables, queue and plane again)
+	ifd	VBCNT
+	addq.l	#1,($FF7EA0+24).l
+	endif
+	rts
+
+tb_all:	; the screen off: all of the queue now (keeps all)
+	bsr.w	tb_q
+	bne.s	.x
+	movem.l	d0-d4/a0-a2,-(a7)
+	lea	TB,a2
+	moveq	#-1,d0
+	bsr.w	qw_core
+	movem.l	(a7)+,d0-d4/a0-a2
+.x:	rts
+
+tb_flush:	; VBlank, after the picture: TB_CAP words of the queue at most;
+	; empty: the window as it stands is on the plane (keeps all)
+	cmpi.w	#$5A71,TA_ON
+	bne.w	.x
+	cmpi.w	#$7152,TB_ON
+	bne.w	.x
+	tst.w	TB_DIR
+	bne.w	.x
+	tst.w	TB_TL
+	beq.w	.e
+	movem.l	d0-d4/a0-a2,-(a7)
+	lea	TB,a2
+	move.w	#TB_CAP+1,d0
+	bsr.w	qw_core
+	move.w	TB_MK,d1		; a line's words all out: the camera
+	beq.s	.m			; may go on to it
+	cmp.w	TB_HD,d1
+	bhi.s	.m
+	clr.w	TB_MK
+	move.w	TB_ML,TB_FL
+	move.w	TB_MT,TB_FT
+.m:	move.w	TB_HMK,d1		; the HUD's words out: it may queue more
+	beq.s	.m1
+	cmp.w	TB_HD,d1
+	bhi.s	.m1
+	clr.w	TB_HMK
+.m1:	movem.l	(a7)+,d0-d4/a0-a2
+	tst.w	TB_TL
+	bne.s	.x
+.e:	clr.w	TB_MK
+	clr.w	TB_HMK
+	move.w	TA_L,TB_FL
+	move.w	TA_T,TB_FT
+	cmpi.w	#2,TA_OVOK		; the overlay's tiles are in: it shows
+	bne.s	.x
+	move.w	#1,TA_OVOK
+.x:	rts
+	endif
 
 ;=======================================================================
 ; td_band — keep the HUD band untinted while the camera scrolls: plane
@@ -2597,6 +3102,10 @@ td_img:
 	dbra	d1,.f
 	tst.w	TD_CANX			; miss
 	beq.s	.no
+	ifd	SIZE8M
+	bsr.w	tp_full			; (staged images: VBlank's share full)
+	bne.s	.no
+	endif
 	clr.w	TD_CANX
 	lea	TD_FC,a0		; least recently used slot
 	move.w	TD_NFCV,d1
@@ -2665,11 +3174,13 @@ td_extract:
 	addi.l	#FIGIMG,d1
 	move.w	sr,-(a7)
 	move.w	#$2700,sr
-	move.w	TA_B7,-(a7)
-	bsr.w	ta_t7			; a0 = the image
-	move.w	14(a7),d0		; saved d2 = slot -> VRAM address
+	move.w	d2,d0			; slot -> VRAM address
 	bsr.w	td_slot
 	lsl.w	#5,d0
+	bsr.w	tp_img			; staged for next VBlank's start
+	beq.s	.pb
+	move.w	TA_B7,-(a7)
+	bsr.w	ta_t7			; a0 = the image
 	bsr.w	td_vwrite
 	lea	VDP_DATA,a1
 	moveq	#16-1,d1
@@ -2850,7 +3361,11 @@ td_camera:
 ;=======================================================================
 	endif
 td_sprites:
-	movem.l	d2-d7/a2-a3,-(a7)
+	movem.l	d2-d7/a2-a5,-(a7)
+	ifd	SIZE2M
+	bsr.w	td_gcov			; the game's boxes: figures stay off
+	endif
+	ifnd	SIZE8M			; (8 MB+: tp_sat links them)
 	move.w	SPRBASE,d0		; sprite 0's link: the game's first
 	addq.w	#2,d0			; sprite, unless it points at us
 	bsr.w	td_vread
@@ -2859,6 +3374,7 @@ td_sprites:
 	cmpi.w	#TD_SLOT0,d0
 	bcc.s	.ours
 	move.w	d0,TD_GHEAD
+	endif
 .ours:	tst.w	TD_ISO			; iso: screen x + depth key
 	beq.s	.srt
 	bsr.w	ti_spr_xform
@@ -2890,22 +3406,21 @@ td_sprites:
 	tst.w	TD_BOX			; HUD box backdrop first (on top)
 	beq.s	.nobox
 	moveq	#0,d2
-.bx:	moveq	#TD_SLOT0,d0
-	add.w	d6,d0
-	lsl.w	#3,d0
-	add.w	SPRBASE,d0
-	bsr.w	td_vwrite
-	move.w	#184+128,VDP_DATA	; rows 23-25
+.bx:	bsr.w	.at
+	move.w	#184+128,(a4)		; rows 23-25
+	adda.w	a5,a4
 	move.w	d6,d0
 	add.w	#TD_SLOT0+1+$0E00,d0	; 32x24, link to the next
-	move.w	d0,VDP_DATA
+	move.w	d0,(a4)
+	adda.w	a5,a4
 	move.w	TD_BASE,d0
 	add.w	#TD_BOXT+$2000,d0	; palette 1, low priority
-	move.w	d0,VDP_DATA
+	move.w	d0,(a4)
+	adda.w	a5,a4
 	move.w	d2,d0
 	lsl.w	#5,d0
 	add.w	#172+128,d0		; columns 22-29 (4 px margin)
-	move.w	d0,VDP_DATA
+	move.w	d0,(a4)
 	movea.w	#$0E00,a0
 	addq.w	#1,d6
 	addq.w	#1,d2
@@ -2961,20 +3476,24 @@ td_sprites:
 	bgt.s	.pw
 	ori.w	#$8000,d4
 .pw:
-.put:	moveq	#TD_SLOT0,d0		; VRAM address of slot TD_SLOT0+d6
-	add.w	d6,d0
-	lsl.w	#3,d0
-	add.w	SPRBASE,d0
-	bsr.w	td_vwrite
+.put:
+	ifd	SIZE2M
+	bsr.w	td_wcov			; under a game box: left out
+	bne.w	.cond
+	endif
+	bsr.w	.at			; slot TD_SLOT0+d6
 	add.w	#128,d3
-	move.w	d3,VDP_DATA		; Y
+	move.w	d3,(a4)			; Y
+	adda.w	a5,a4
 	move.w	d6,d0			; size | link -> next slot (last fixed below)
 	add.w	#TD_SLOT0+1,d0
 	add.w	a3,d0
-	move.w	d0,VDP_DATA
-	move.w	d4,VDP_DATA		; tile, pal 0
+	move.w	d0,(a4)
+	adda.w	a5,a4
+	move.w	d4,(a4)			; tile, pal 0
+	adda.w	a5,a4
 	add.w	#128,d2
-	move.w	d2,VDP_DATA		; X
+	move.w	d2,(a4)			; X
 	movea.w	a3,a0			; size of the last sprite written
 	addq.w	#1,d6
 .cond:	tst.w	TD_ISO
@@ -3015,7 +3534,23 @@ td_sprites:
 	cmpi.w	#224,d3
 	blt.w	.put
 .icond:	dbra	d7,.ispr
-.endl:	move.w	TD_GHEAD,d2
+.endl:
+	ifd	SIZE8M			; in TP: staged (ta_iframe) or written now
+	bsr.w	tb_q
+	bne.s	.dir
+	move.w	d6,TP_N
+	tst.w	TP_ON
+	beq.s	.now
+	bset	#0,TP_PF+1
+	bra.s	.lkd
+.now:	bsr.w	tp_sat
+	bra.s	.lkd
+.dir:	move.w	a0,d0			; written: link them
+	move.w	d6,d1
+	bsr.w	tp_lnk
+	bra.s	.lkd
+	endif
+	move.w	TD_GHEAD,d2
 	tst.w	d6
 	beq.s	.none
 	moveq	#TD_SLOT0-1,d0		; last sprite -> game's first sprite
@@ -3043,8 +3578,33 @@ td_sprites:
 	addq.w	#2,d0
 	bsr.w	td_vwrite
 	move.w	d5,VDP_DATA
+.lkd:
+	ifd	SIZE8M
+	tst.w	TB_NOG			; (pre-drawn view: after the queue)
+	bne.s	.ng
+	endif
 	bsr.s	td_gsp
-	movem.l	(a7)+,d2-d7/a2-a3
+.ng:
+	movem.l	(a7)+,d2-d7/a2-a5
+	rts
+.at:	suba.l	a5,a5			; a4 = slot TD_SLOT0+d6: the VDP data
+	ifd	SIZE8M			; port (a5 = 0) or, the queue's RAM ours,
+	bsr.w	tb_q			; its 8 bytes in TP_SAT (a5 = 2: the
+	bne.s	.av			; word step)
+	move.w	d6,d0
+	lsl.w	#3,d0
+	lea	TP_SAT,a4
+	adda.w	d0,a4
+	addq.w	#2,a5
+	rts
+.av:
+	endif
+	moveq	#TD_SLOT0,d0		; VRAM address of slot TD_SLOT0+d6
+	add.w	d6,d0
+	lsl.w	#3,d0
+	add.w	SPRBASE,d0
+	bsr.w	td_vwrite
+	lea	VDP_DATA,a4
 	rts
 
 ;=======================================================================
@@ -4034,12 +4594,14 @@ td_isync:
 ; td_iframe — td_frame_go's world update in iso.
 td_iframe:
 	ifd	SIZE8M
+	cmpi.w	#$5A71,TA_ON		; pre-drawn view: its own order
+	beq.s	ta_iframe
 	bsr.w	ta_ctl
 	endif
 	bsr.w	td_chars
 	bsr.w	td_iso_cam
 	bsr.w	td_layers
-	bsr.s	td_iso_scroll		; vblank-critical first
+	bsr.w	td_iso_scroll		; vblank-critical first
 	ifd	SIZE8M
 	bsr.w	td_sprites
 	cmpi.w	#$5A71,TA_ON		; (the game rewrites its pad sprites
@@ -4049,6 +4611,37 @@ td_iframe:
 .ni:	rts
 	else
 	bra.w	td_sprites
+	endif
+
+	ifd	SIZE8M
+ta_iframe:	; the pre-drawn view's frame in VBlank (#289): last frame's
+	; picture (leader images, sprites, scroll: tp_flush, td_frame_go)
+	; first, then the queue's VRAM writes in what is left of VBlank; then
+	; this frame's picture, staged in TP for next VBlank (it takes longer
+	; than VBlank: shown a frame later, with no write after VBlank; the
+	; walk step first, ta_ctl, as before), the game's sprite priorities
+	; and the HUD's words (queued)
+	bsr.w	td_layers		; (tp_flush wrote last frame's picture)
+	bsr.w	tb_flush
+	bsr.w	ta_ctl
+	bsr.w	tb_q			; the picture, written next VBlank
+	seq	d0
+	ext.w	d0
+	move.w	d0,TP_ON
+	bsr.w	td_chars
+	bsr.w	td_iso_cam
+	bsr.w	td_iso_scroll
+	move.w	#1,TB_NOG
+	bsr.w	td_sprites
+	clr.w	TB_NOG
+	bsr.w	ta_pref			; (his next images: staged as well)
+	clr.w	TP_ON
+	bsr.w	td_gsp
+	cmpi.w	#$5A71,TA_ON
+	bne.s	.x
+	bsr.w	ta_hud
+	bra.w	ta_spr
+.x:	rts
 	endif
 
 td_ilayers:
@@ -4075,6 +4668,31 @@ td_ilayers:
 	rts
 
 td_iso_scroll:
+	ifd	SIZE8M			; in TP: staged (ta_iframe) or written now
+	bsr.w	tb_q
+	bne.s	td_isd
+	move.w	TD_IGY,d0
+	subq.w	#6,d0			; global row 6 = plane line 0
+	move.w	d0,TP_SCV
+	move.w	TD_IGX,d0
+	neg.w	d0
+	move.w	d0,TP_SCH
+	tst.w	TP_ON
+	beq.s	tp_scw
+	bset	#1,TP_PF+1
+	rts
+tp_scw:	bclr	#1,TP_PF+1
+	move.l	#$40000010,VDP_CTRL	; VSRAM 0: A, B
+	move.w	TP_SCV,d0
+	move.w	d0,VDP_DATA
+	move.w	d0,VDP_DATA
+	move.l	#$60000000,VDP_CTRL	; H-scroll $2000: A, B
+	move.w	TP_SCH,d0
+	move.w	d0,VDP_DATA
+	move.w	d0,VDP_DATA
+	rts
+td_isd:
+	endif
 	move.l	#$40000010,VDP_CTRL	; VSRAM 0: A, B
 	move.w	TD_IGY,d0
 	subq.w	#6,d0			; global row 6 = plane line 0
@@ -7290,8 +7908,8 @@ ta_dxy:	dc.w	0,-1, 1,0, 0,1, -1,0
 ; just in front of him (depth + 4).
 ;=======================================================================
 ta_ovl:
-	tst.w	TA_OVOK
-	beq.s	.o
+	cmpi.w	#1,TA_OVOK		; (2: its tiles still queued)
+	bne.s	.o
 	tst.w	TD_LEADOK
 	beq.s	.o
 	cmpi.w	#TD_NFIG,TD_NB
@@ -7367,7 +7985,10 @@ ta_occ:
 	move.w	TA_AR,d0
 	cmp.w	8(a2),d0
 	beq.w	.same
-.new:	clr.w	TA_OVOK			; (off while its tiles change: never
+.new:	move.w	#520,d1			; (the queue short of room for its
+	bsr.w	tb_room			; tiles: next frame)
+	bhi.w	.same
+	clr.w	TA_OVOK			; (off while its tiles change: never
 	move.w	d2,(a2)			; new place, old pixels)
 	move.w	d3,2(a2)
 	move.w	d4,4(a2)
@@ -7440,11 +8061,36 @@ ta_occ:
 	cmpi.w	#4,d3
 	bcs.w	.ci
 	tst.w	d6
-	beq.s	.done
-	lea	OVBUF,a0		; up: 64 bytes at a time, masked
-	move.w	#TA_OVT*32,d2
-	moveq	#8-1,d3
+	beq.w	.done
+	lea	OVBUF,a0		; up: to the queue (shown once it is
+	move.w	#TA_OVT*32,d2		; written, TA_OVOK 2 -> 1 in tb_flush)
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	bsr.w	tb_q
+	bne.s	.ud
+	move.w	#520,d1			; (the queue filled meanwhile: all
+	bsr.w	tb_room			; again next frame)
+	bhi.s	.ur
+	move.w	d2,d0
+	bsr.w	tb_at
+	moveq	#16-1,d3
+.uq:	bsr.w	tb_32
+	dbra	d3,.uq
+	move.w	(a7)+,sr
+	moveq	#2,d6
+	bra.s	.uk
+.ur:	move.w	(a7)+,sr
+	move.w	#$8000,TA_OVK
+	bra.w	.done
+.ud:	move.w	(a7)+,sr
+	moveq	#8-1,d3			; (or 64 bytes at a time, masked)
 .u:	move.w	sr,-(a7)
+	ifd	VBCNT
+	btst	#3,VDP_CTRL+1
+	bne.s	.vbc
+	add.l	#32,($FF7EA0+12).l
+.vbc:
+	endif
 	move.w	#$2700,sr
 	move.w	d2,d0
 	bsr.w	td_vwrite
@@ -7455,6 +8101,8 @@ ta_occ:
 	move.w	(a7)+,sr
 	add.w	#64,d2
 	dbra	d3,.u
+	moveq	#1,d6
+.uk:
 	move.w	TA_OVK,d0
 	lsl.w	#3,d0
 	move.w	d0,TA_OVX
@@ -7462,7 +8110,7 @@ ta_occ:
 	lsl.w	#3,d0
 	addq.w	#6,d0
 	move.w	d0,TA_OVY
-	move.w	#1,TA_OVOK
+	move.w	d6,TA_OVOK
 .done:
 .same:	movem.l	(a7)+,d2-d7/a2-a4
 	rts
@@ -8030,7 +8678,7 @@ ta_sync:	; td_isync, once per tick: enter, change area or leave
 	bsr.w	ta_pblank		; (no old area at the new scroll)
 	move.w	#120,TA_WFF		; (the game draws its room into the
 	move.w	#4,TA_WFQ		; window for a while; its old picture:
-	bsr.s	.snap			; off it now, and the next 4 ticks)
+	bsr.w	.snap			; off it now, and the next 4 ticks)
 	subq.w	#1,TD_BUSY
 	bsr.w	td_winfix
 	move.w	#1,TD_UNFR
@@ -8176,13 +8824,18 @@ ta_hud:	; no gold, time, food / water words: td_hsrc's cells blank
 	bsr.w	td_vread		; text from col 10): leave it be
 	andi.w	#$7FF,d0
 	cmp.w	FONTBLK,d0
-	bne.s	.x
+	bne.w	.x
 	addq.w	#2,d2
 	cmpi.w	#$1000+20*128+6*2,d2
 	bne.s	.m1
 	move.w	#$1000+20*128+10*2,d2
 .m1:	cmpi.w	#$1000+20*128+22*2,d2
 	bcs.s	.m
+	tst.w	TB_HMK			; (its words of last time still queued,
+	bne.w	.x			; or the queue short of room: next
+	move.w	#128,d1			; frame)
+	bsr.w	tb_room
+	bhi.w	.x
 	lea	td_hsrc(pc),a2
 	moveq	#20,d2			; row
 .r:	moveq	#0,d3
@@ -8194,16 +8847,42 @@ ta_hud:	; no gold, time, food / water words: td_hsrc's cells blank
 	add.w	#$1000,d0
 	move.w	sr,-(a7)
 	move.w	#$2700,sr
+	bsr.w	tb_q			; (to the queue: tb_*)
+	bne.s	.d
+	bsr.w	tb_at
+	moveq	#0,d0
+	move.b	(a2)+,d0
+	sub.w	d3,d0
+	move.w	FONTBLK,d1
+.cq:	bsr.w	tb_w
+	dbra	d0,.cq
+	bra.s	.cd
+.d:
+	ifd	VBCNT
+	btst	#3,VDP_CTRL+1
+	bne.s	.vb8
+	moveq	#1,d1
+	add.b	(a2),d1
+	sub.w	d3,d1
+	add.l	d1,($FF7EA0+8).l
+.vb8:
+	endif
 	bsr.w	td_vwrite
 	moveq	#0,d1
 	move.b	(a2)+,d1
 	sub.w	d3,d1
 .c:	move.w	FONTBLK,VDP_DATA
 	dbra	d1,.c
-	move.w	(a7)+,sr
+.cd:	move.w	(a7)+,sr
 	addq.w	#1,d2
 	cmpi.w	#26,d2
 	bcs.s	.r
+	move.w	sr,-(a7)		; queued: none more until these are out
+	move.w	#$2700,sr
+	bsr.w	tb_q
+	bne.s	.h
+	move.w	TB_TL,TB_HMK
+.h:	move.w	(a7)+,sr
 .x:	movem.l	(a7)+,d2-d3/a2
 .o:	rts
 
@@ -8380,6 +9059,7 @@ ta_fblk:	; the font blank tile (every blank window cell) blank again, if
 	rts
 
 ta_pblank:	; the plane all blank at once (256 cells a go)
+	bsr.w	tb_drop			; (queued words would come back)
 	movem.l	d2-d4,-(a7)
 	moveq	#0,d4			; once (all blank, 256 cells a go):
 	moveq	#8-1,d2			; no old area at the new scroll
@@ -8425,6 +9105,7 @@ ta_rehash:	; TA_HEAD / TA_NX again from TA_ID
 	rts
 
 ta_reset:
+	bsr.w	tb_drop			; (all drawn again from scratch)
 	bsr.w	ta_glyphs		; (records 16-17 came back meanwhile)
 	lea	TA_HEAD,a0
 	move.w	#512/2-1,d0
@@ -8523,8 +9204,46 @@ ta_clamp:	; td_iso_cam: the camera stays inside the loaded window
 	move.w	d0,TD_IGY
 .k3:	add.w	#16,d0
 	cmp.w	TD_IGY,d0
-	bge.s	.sm
+	bge.s	.k4
 	move.w	d0,TD_IGY
+.k4:	moveq	#0,d1			; and inside the window as it was when
+	move.w	TB_FL,d0		; the queue was last empty (lines still
+	sub.w	TA_L,d0			; queued are not on the plane yet; one
+	addq.w	#1,d0			; line apart at most, else not known)
+	cmpi.w	#2,d0
+	bhi.s	.h2
+	move.w	TB_FL,d0
+	lsl.w	#3,d0
+	cmp.w	TD_IGX,d0
+	ble.s	.h1
+	move.w	d0,TD_IGX
+	moveq	#1,d1
+.h1:	add.w	#16+8*(TA_W-42),d0
+	cmp.w	TD_IGX,d0
+	bge.s	.h2
+	move.w	d0,TD_IGX
+	moveq	#1,d1
+.h2:	move.w	TB_FT,d0
+	sub.w	TA_T,d0
+	addq.w	#1,d0
+	cmpi.w	#2,d0
+	bhi.s	.h4
+	move.w	TB_FT,d0
+	lsl.w	#3,d0
+	subq.w	#2,d0
+	cmp.w	TD_IGY,d0
+	ble.s	.h3
+	move.w	d0,TD_IGY
+	moveq	#1,d1
+.h3:	add.w	#16,d0
+	cmp.w	TD_IGY,d0
+	bge.s	.h4
+	move.w	d0,TD_IGY
+	moveq	#1,d1
+.h4:
+	ifd	VBCNT
+	add.l	d1,($FF7EA0+20).l	; (frames the camera waited for VBlank)
+	endif
 .sm:	clr.w	TA_HELD
 	lea	TD_IGX,a0		; held at the window's edge: the
 	lea	TA_CX,a1		; easing goes on from there
@@ -8645,40 +9364,53 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	neg.w	d0
 .b:	cmp.w	d1,d0
 	bhi.w	.full
-.lp:	move.w	TA_L,d0
+.lp:	tst.w	TB_PK			; a line under way: its rest first
+	beq.s	.lp0
+	bsr.w	ta_line
+	bne.w	.done			; (the queue is short of room: next
+.lp0:	move.w	TA_L,d0			; frame; the camera waits at the edge)
 	cmp.w	d6,d0
-	blt.s	.right
-	bgt.s	.left
-	move.w	TA_T,d0
+	beq.s	.ly
+	move.w	d0,d1			; one line past what VBlank has written
+	sub.w	TB_FL,d1		; at most (each way): the next waits for
+	cmp.w	d6,d0			; the queue to empty
+	blt.s	.rt
+	cmpi.w	#-1,d1
+	bne.s	.left
+	bra.s	.ly
+.rt:	cmpi.w	#1,d1
+	bne.s	.right
+.ly:	move.w	TA_T,d0
 	cmp.w	d7,d0
-	blt.s	.down
-	bgt.s	.up
+	beq.w	.done
+	move.w	d0,d1
+	sub.w	TB_FT,d1
+	cmp.w	d7,d0
+	blt.s	.dn
+	cmpi.w	#-1,d1
+	bne.s	.up
 	bra.w	.done
+.dn:	cmpi.w	#1,d1
+	beq.w	.done
+.down:	move.w	TA_T,d5
+	bsr.w	ta_drow
+	moveq	#3,d0
+	bra.s	.st
 .right:	move.w	TA_L,d4
 	bsr.w	ta_dcol
-	add.w	#TA_W,d4
-	bsr.w	ta_fcol
-	addq.w	#1,TA_L
-	bra.s	.lp
+	moveq	#1,d0
+	bra.s	.st
 .left:	move.w	TA_L,d4
 	add.w	#TA_W-1,d4
 	bsr.w	ta_dcol
-	sub.w	#TA_W,d4
-	bsr.w	ta_fcol
-	subq.w	#1,TA_L
-	bra.s	.lp
-.down:	move.w	TA_T,d5
-	bsr.w	ta_drow
-	add.w	#TA_H,d5
-	bsr.w	ta_frow
-	addq.w	#1,TA_T
-	bra.s	.lp
+	moveq	#2,d0
+	bra.s	.st
 .up:	move.w	TA_T,d5
 	add.w	#TA_H-1,d5
 	bsr.w	ta_drow
-	sub.w	#TA_H,d5
-	bsr.w	ta_frow
-	subq.w	#1,TA_T
+	moveq	#4,d0
+.st:	move.w	d0,TB_PK		; the line in: ta_line, cell by cell
+	clr.w	TB_PI
 	bra.w	.lp
 .full:
 	tst.w	TA_INV			; not from VBlank: the main thread's
@@ -8689,8 +9421,11 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	bsr.w	ta_norc
 	move.w	d6,TA_L
 	move.w	d7,TA_T
+	clr.w	TB_PK
 	addq.w	#1,TD_BUSY		; (no picture updates meanwhile: all
 	move.w	#$8134,VDP_CTRL		; (the screen off meanwhile: a jump
+	bsr.w	tb_all			; (the queue first, then directly)
+	move.w	#1,TB_DIR
 	moveq	#TA_H-1,d3		; of it at once is quicker), from the
 .fr:	moveq	#0,d5			; middle out: the leader's surroundings
 	lea	ta_mid(pc),a0		; first (#308)
@@ -8705,6 +9440,9 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	bsr.w	td_iso_winfix
 	clr.w	TD_UNFR
 .fn:	dbra	d3,.fr
+	clr.w	TB_DIR
+	move.w	TA_L,TB_FL
+	move.w	TA_T,TB_FT
 	move.w	#$8174,VDP_CTRL		; showed old and new mixed, #308)
 	subq.w	#1,TD_BUSY
 	ifd	HELDPC
@@ -8790,7 +9528,12 @@ ta_chest:	; main loop: 4 chests a call: the game's cell (tile 0x107 closed,
 	; 0x108 open) against the way the atlas draws it; a change: that
 	; chest's tiles in the window again (the game opens it in a room)
 	tst.l	TA_CHA
-	beq.s	.r
+	beq.w	.r
+	tst.w	TB_PK			; (a line under way, or the queue short
+	bne.w	.r			; of room for a chest's cells: next frame)
+	move.w	#256,d1
+	bsr.w	tb_room
+	bhi.w	.r
 	movem.l	d0-d7/a0-a3,-(a7)
 	movea.l	TA_CHA,a2
 	move.w	(a2),d6
@@ -8832,9 +9575,7 @@ ta_chest:	; main loop: 4 chests a call: the game's cell (tile 0x107 closed,
 .r:	rts
 
 ta_chdraw:	; d3 = chest, a2 = the block: its cells in the window again
-	movem.l	d2-d7/a0-a3,-(a7)
-	bsr.w	ta_vbw			; (its cells are on show: change them in
-					; VBlank, not while the beam draws them)
+	movem.l	d2-d7/a0-a3,-(a7)	; (to the queue: VBlank writes them)
 	movea.l	TA_CHE,a3
 	move.w	TA_CHN,d6
 	beq.s	.x
@@ -8901,8 +9642,9 @@ ta_shim:	; main loop: every 20 frames the shallow water (tile ids from
 	lea	TA_RC,a1
 	tst.w	(a1,d1.w)
 	beq.s	.k
-	btst	#3,VDP_CTRL+1		; (the beam is drawing: the rest of the
-	beq.s	.s			; sweep next frame, not a wait here)
+	move.w	#36+TB_SZ-TB_IDLE,d1	; (the queue busy with the walk: the
+	bsr.w	tb_room			; rest of the sweep next frame)
+	bhi.s	.s
 	move.w	d3,d0
 	bsr.w	ta_up
 	subq.w	#1,d5
@@ -9005,7 +9747,10 @@ ta_pfetch:	; idle frames: the 3 lines of tiles past the window ahead of
 	bcs.w	.ll
 	moveq	#TA_W,d6
 .ll:	moveq	#6-1,d7			; 6 tiles a frame
-.l:	move.w	TA_PFP,d0
+.l:	move.w	#36+TB_SZ-TB_IDLE,d1	; (the queue busy with the walk: no
+	bsr.w	tb_room			; prefetch)
+	bhi.w	.o
+	move.w	TA_PFP,d0
 	move.w	d6,d1
 	mulu.w	#3,d1
 	cmp.w	d1,d0
@@ -9068,6 +9813,70 @@ ta_rerow:	; d5 = row: its cells again (the phase changed)
 ta_mid:	; .full row order (indexed by the count down): the middle out
 	dc.b	0,27,1,26,2,25,3,24,4,23,5,22,6,21,7,20,8,19,9,18,10,17,11,16,12,15,13,14
 	even
+
+ta_line:	; the line TB_PK in, from its cell TB_PI, while the queue has
+	; room for a cell (an upload and a word) -> Z set: in, TA_L / TA_T
+	; moved; Z clear: the rest next frame
+	movem.l	d3-d5,-(a7)
+.l:	move.w	TB_PI,d3
+	move.w	TB_PK,d0
+	cmpi.w	#3,d0
+	bcc.s	.r
+	cmpi.w	#TA_H,d3		; a column: TA_H cells from TA_T
+	bcc.s	.in
+	move.w	TA_T,d5
+	add.w	d3,d5
+	move.w	TA_L,d4
+	cmpi.w	#1,d0
+	bne.s	.lf
+	add.w	#TA_W,d4
+	bra.s	.f
+.lf:	subq.w	#1,d4
+	bra.s	.f
+.r:	cmpi.w	#TA_W,d3		; a row: TA_W cells from TA_L
+	bcc.s	.in
+	move.w	TA_L,d4
+	add.w	d3,d4
+	move.w	TA_T,d5
+	cmpi.w	#3,d0
+	bne.s	.up
+	add.w	#TA_H,d5
+	bra.s	.f
+.up:	subq.w	#1,d5
+.f:	moveq	#36+6,d1
+	bsr.w	tb_room
+	bhi.w	.wt
+	bsr.w	ta_fill
+	addq.w	#1,TB_PI
+	bra.s	.l
+.in:	move.w	TB_PK,d0
+	clr.w	TB_PK
+	subq.w	#2,d0
+	bcs.s	.i1
+	beq.s	.i2
+	subq.w	#1,d0
+	beq.s	.i3
+	subq.w	#1,TA_T
+	bra.s	.i
+.i1:	addq.w	#1,TA_L
+	bra.s	.i
+.i2:	subq.w	#1,TA_L
+	bra.s	.i
+.i3:	addq.w	#1,TA_T
+.i:	move.w	sr,-(a7)		; nothing queued: on the plane already
+	move.w	#$2700,sr
+	move.w	TB_TL,TB_MK		; queued: shown once flushed (tb_flush)
+	bne.s	.q
+	move.w	TA_L,TB_FL
+	move.w	TA_T,TB_FT
+.q:	move.w	TA_L,TB_ML
+	move.w	TA_T,TB_MT
+	move.w	(a7)+,sr
+	moveq	#0,d0
+	bra.s	.o
+.wt:	moveq	#1,d0
+.o:	movem.l	(a7)+,d3-d5
+	rts
 
 ta_frow:	; d5 = row: its 42 cells from TA_L
 	movem.l	d3-d4,-(a7)
@@ -9164,9 +9973,21 @@ ta_fill:	; the cell (d5, d4) <- its atlas tile (keeps d2-d7)
 .w:	move.w	d2,d0
 	move.w	sr,-(a7)
 	move.w	#$2700,sr
+	bsr.w	tb_q			; (to the queue: tb_*)
+	bne.s	.d
+	bsr.w	tb_at
+	bsr.w	tb_w
+	bra.s	.dd
+.d:
+	ifd	VBCNT			; (count: the beam is drawing)
+	btst	#3,VDP_CTRL+1
+	bne.s	.vb4
+	addq.l	#1,($FF7EA0+4).l
+.vb4:
+	endif
 	bsr.w	td_vwrite
 	move.w	d1,VDP_DATA
-	move.w	(a7)+,sr
+.dd:	move.w	(a7)+,sr
 .o:	movem.l	(a7)+,d2-d3/a2
 	rts
 
@@ -9711,6 +10532,144 @@ ta_comp:	; d1 = composite id: material noise, the object overlay over it
 	addq.l	#1,a1
 	rts
 
+tp_full:	; -> ne: no room to stage another leader image (uses d1;
+	; the main loop's prefetch leaves the last one to the picture)
+	moveq	#0,d1
+	bsr.w	tb_q
+	bne.s	.r			; (written directly)
+	moveq	#TP_MAXI-1,d1
+	tst.w	TP_ON
+	beq.s	.c
+	addq.w	#1,d1
+.c:	cmp.w	TP_NI,d1
+	shi	d1
+	not.b	d1
+	ext.w	d1
+.r:	tst.w	d1
+	rts
+
+tp_img:	; d0 = VRAM address, d1 = ROM address of a 512-byte image
+	; (interrupts masked) -> eq: staged for tp_flush; ne: write it now
+	movem.l	d2/a0,-(a7)
+	moveq	#1,d2
+	bsr.w	tb_q
+	bne.s	.x
+	move.w	TP_NI,d2
+	cmpi.w	#TP_MAXI,d2
+	bcc.s	.x
+	addq.w	#1,TP_NI
+	lsl.w	#3,d2
+	lea	TP_IM,a0
+	adda.w	d2,a0
+	move.l	d1,(a0)+
+	move.w	d0,(a0)
+	moveq	#0,d2
+.x:	movem.l	(a7)+,d2/a0		; (flags kept)
+	rts
+
+tp_flush:	; VBlank's start (td_frame_go): the picture staged last frame
+	; (ta_iframe; leader images also from the main loop, ta_pref)
+	bsr.w	tb_q			; (TP is the queue's RAM: only while
+	bne.w	.o			; it is ours)
+	tst.w	TP_NI
+	bne.s	.go
+	tst.w	TP_PF
+	beq.w	.o
+.go:	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	movem.l	d0-d3/a0-a2,-(a7)
+	move.w	TP_NI,d3
+	beq.s	.ni
+	cmpi.w	#TP_MAXI,d3		; (RAM the game wrote over: none)
+	bhi.s	.bad
+	move.w	TA_B7,-(a7)
+	lea	TP_IM,a2
+	lea	VDP_DATA,a1
+	subq.w	#1,d3
+.im:	move.l	(a2)+,d1
+	move.w	(a2)+,d0
+	addq.w	#2,a2
+	bsr.w	ta_t7			; a0 = the image
+	bsr.w	td_vwrite
+	moveq	#16-1,d1
+.pc:	rept	8
+	move.l	(a0)+,(a1)
+	endr
+	dbra	d1,.pc
+	dbra	d3,.im
+	move.w	(a7)+,d2		; slot 7 back as it was
+	bmi.s	.bad
+	move.w	d2,TA_B7
+	move.b	d2,$A130FF
+.bad:	clr.w	TP_NI
+.ni:	btst	#0,TP_PF+1
+	beq.s	.ns
+	bsr.s	tp_sat
+.ns:	btst	#1,TP_PF+1
+	beq.s	.nv
+	bsr.w	tp_scw
+.nv:	movem.l	(a7)+,d0-d3/a0-a2
+	move.w	(a7)+,sr
+.o:	rts
+
+tp_sat:	; our TP_N sprites (TP_SAT) into slots TD_SLOT0.., linked
+	movem.l	d0-d2/a0-a1,-(a7)
+	bclr	#0,TP_PF+1
+	moveq	#0,d0
+	move.w	TP_N,d1
+	beq.s	.l
+	cmpi.w	#TD_NSLOT+2,d1		; (RAM the game wrote over: none)
+	bhi.s	.x
+	lea	TP_SAT,a0
+	move.w	#TD_SLOT0*8,d0
+	add.w	SPRBASE,d0
+	bsr.w	td_vwrite
+	lea	VDP_DATA,a1
+	move.w	d1,d2
+	subq.w	#1,d2
+.c:	move.l	(a0)+,(a1)
+	move.l	(a0)+,(a1)
+	dbra	d2,.c
+	move.w	-6(a0),d0		; the last one's size
+.l:	bsr.s	tp_lnk
+.x:	movem.l	(a7)+,d0-d2/a0-a1
+	rts
+
+tp_lnk:	; d1 = our sprites in slots TD_SLOT0.., d0 = the last one's size
+	; (<< 8): after sprite 0, before the game's first sprite (TD_GHEAD)
+	movem.l	d0-d3,-(a7)
+	move.w	d0,d2
+	andi.w	#$0F00,d2
+	move.w	SPRBASE,d0		; sprite 0's link: the game's first
+	addq.w	#2,d0			; sprite, unless it points at us
+	bsr.w	td_vread
+	move.w	d0,d3			; sprite 0 word 1
+	andi.w	#$7F,d0
+	cmpi.w	#TD_SLOT0,d0
+	bcc.s	.ours
+	move.w	d0,TD_GHEAD
+.ours:	tst.w	d1
+	beq.s	.none
+	moveq	#TD_SLOT0-1,d0		; last sprite -> game's first sprite
+	add.w	d1,d0
+	lsl.w	#3,d0
+	add.w	SPRBASE,d0
+	addq.w	#2,d0
+	bsr.w	td_vwrite
+	or.w	TD_GHEAD,d2
+	move.w	d2,VDP_DATA
+	moveq	#TD_SLOT0,d2		; sprite 0 -> first of ours
+	bra.s	.lk
+.none:	move.w	TD_GHEAD,d2
+.lk:	andi.w	#$FF80,d3
+	or.w	d2,d3
+	move.w	SPRBASE,d0
+	addq.w	#2,d0
+	bsr.w	td_vwrite
+	move.w	d3,VDP_DATA
+	movem.l	(a7)+,d0-d3
+	rts
+
 ta_t7:	move.l	d1,d2			; d1 = ROM address -> a0 (slot 7)
 	swap	d2
 	lsr.w	#3,d2
@@ -9723,23 +10682,8 @@ ta_t7:	move.l	d1,d2			; d1 = ROM address -> a0 (slot 7)
 	movea.l	d1,a0
 	rts
 
-ta_vbw:	; wait for VBlank before changing what is on show (the Perfection
-	; hack uploads only in VBlank; #289). Keeps all registers.
-	btst	#3,VDP_CTRL+1
-	bne.s	.x
-	tst.w	TA_INV			; (from the VBlank handler: no waiting)
-	bne.s	.x
-	ifd	VBCNT
-	addq.l	#1,$FF7E50
-	endif
-	move.w	d1,-(a7)
-	move.w	#20000,d1		; (bound: a frame is about 6000 turns)
-.w:	btst	#3,VDP_CTRL+1
-	dbne	d1,.w
-	move.w	(a7)+,d1
-.x:	rts
-
-ta_up:	; slot d0 <- the 32 bytes of tile d4 (keeps d0)
+ta_up:	; slot d0 <- the 32 bytes of tile d4 (keeps d0): to the queue
+	; (tb_*), written directly only with the screen off
 	movem.l	d0/d2/a2,-(a7)
 	move.l	d4,d1
 	lea	TD_HB1,a2
@@ -9748,6 +10692,22 @@ ta_up:	; slot d0 <- the 32 bytes of tile d4 (keeps d0)
 	lsl.w	#5,d0
 	move.w	sr,-(a7)
 	move.w	#$2700,sr
+	bsr.w	tb_q
+	bne.s	.d
+	cmpa.l	#$400000,a0		; from ROM: only where to read it
+	bcc.s	.ram
+	bsr.w	tb_rom
+	bra.s	.o
+.ram:	bsr.w	tb_at
+	bsr.w	tb_32
+	bra.s	.o
+.d:
+	ifd	VBCNT			; (count: the beam is drawing)
+	btst	#3,VDP_CTRL+1
+	bne.s	.vb0
+	add.l	#16,($FF7EA0+0).l
+.vb0:
+	endif
 	bsr.w	td_vwrite
 	lea	VDP_DATA,a1
 	move.l	(a0)+,(a1)
@@ -9758,7 +10718,7 @@ ta_up:	; slot d0 <- the 32 bytes of tile d4 (keeps d0)
 	move.l	(a0)+,(a1)
 	move.l	(a0)+,(a1)
 	move.l	(a0)+,(a1)
-	move.w	(a7)+,sr
+.o:	move.w	(a7)+,sr
 	movem.l	(a7)+,d0/d2/a2
 	rts
 
