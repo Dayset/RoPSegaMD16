@@ -89,8 +89,8 @@ SONGS = [
 # offset = b1 | ((b2 & 0xF0) << 4), length = (b2 & 0x0F) + 3). The $96120
 # table's records 32, 55, 59, 61 are text streams (Book of Nexus, Book of
 # Buc, title credits, bestiary — they decode to real text and their starts
-# are exactly the text-dd5c-stream rows in regions.csv), left as incbin
-# for the text phase; the other 58 records + all 90 $B86AE records are
+# are exactly the text-dd5c-stream rows in regions.csv), structured
+# with the text marker in phase 5; the other 58 records + all 90 $B86AE records are
 # graphics. (record table, record count, data base, data end exclusive,
 # text record indices, tag)
 LZSS = [
@@ -120,6 +120,46 @@ TERRAIN = [
     (0x68352, 0x96120, 0x5F7E4, 768, 2),
 ]
 TERRAIN_BASE = 0x603E4
+# Text family + small tables (#307 phase 5): ranges emitted as structured,
+# labelled source by emit_text / emit_small_table below, one record per
+# dc.b/dc.w line with the decoded content in the comment. The `; text
+# $addr` / `; tbl $addr` comment is the accounting marker (coverage_rop.py
+# / status.py count these bytes as struct, not incbin), mirroring the
+# terrain/lzss/chunk/song markers of phases 1-4. The four $DD5C text
+# streams inside the $96120 LZSS family are emitted by emit_lzss with the
+# same `; text` marker. (start, end exclusive, kind)
+TEXT_RANGES = [
+    (0x01150E, 0x011514, "glyph-data"),
+    (0x01215E, 0x01225C, "glyph-data"),
+    (0x015BB8, 0x015C08, "ascii"),
+    (0x0179C6, 0x0179CA, "ascii"),
+    (0x01AA60, 0x01ADE4, "order-names"),
+    (0x01B446, 0x01B464, "menu-format"),
+    (0x01B46E, 0x01B4D2, "glyph-width"),
+    (0x023938, 0x023958, "format"),
+    (0x023A90, 0x023A9E, "format"),
+    (0x029370, 0x02979A, "ascii"),
+    (0x0317E2, 0x0318C6, "ascii"),
+    (0x0CD430, 0x0CECF0, "name16"),
+    (0x0D2EC2, 0x0D601E, "text-records"),
+    (0x0D6EBA, 0x0DDBD8, "dictionary"),
+    (0x0DDBD8, 0x0E0A18, "dialogue-records"),
+    (0x0E0A18, 0x0EB772, "word-arrays"),
+]
+# Small tables with a documented record grammar (regions.csv doc_refs),
+# emitted one record per line. (start, end exclusive, kind)
+SMALL_TABLES = [
+    (0x0197B0, 0x019F90, "map-object"),
+    (0x019F90, 0x01A5B8, "menu-screen"),
+    (0x01AE98, 0x01B298, "word-lookup"),
+    (0x0433C0, 0x043850, "lut-nibble"),
+    (0x05EDC4, 0x05F524, "terrain-grid"),
+    (0x05F524, 0x0603E4, "terrain-offsets"),
+    (0x0CECF0, 0x0CF1AC, "entity-spawn"),
+    (0x0D1D00, 0x0D2EC2, "world-location"),
+    (0x0D601E, 0x0D63E4, "enemy"),
+    (0x0D63E4, 0x0D66A0, "location-song"),
+]
 # Confirmed pointer tables (#281): 4-byte absolute longs in disasm/regions.csv
 # rows of class `ptr-table` (the 19 song end-pointer prefixes). Each row's
 # long is read from the ROM and its target added to label_addrs, so the
@@ -742,7 +782,7 @@ def main():
         line, with the u32 LE length prefix as its own line. The `; lzss
         $addr` comment is the accounting marker: coverage_rop.py /
         status.py count these bytes as struct, not incbin. Text records
-        stay incbin slices (the text phase's job). Record spans come from
+        use the text marker (phase 5). Record spans come from
         the record table and are asserted to tile the family exactly."""
         recs = []
         for k in range(count):
@@ -766,17 +806,31 @@ def main():
         out.append(f"\t; lzss streams ${tag}: {count} records, data base ${base:06X}, "
                    f"{count - len(text_idx)} graphics streams structured here"
                    + (f"; records {', '.join(str(k) for k in text_idx)} are text streams, "
-                      f"left as incbin for the text phase (#307)" if text_idx else ""))
+                      f"structured with the text marker (#307 phase 5)" if text_idx else ""))
         if base in label_addrs and base not in labelled:
             out.append(f"{lab(base)}:")
             labelled.add(base)
         for k, (s, e) in enumerate(spans):
             declen = recs[k][1]
             if k in text_idx:
-                out.append(f"\t; text stream record {k} (${s:06X}-${e - 1:06X}, "
-                           f"{declen} bytes decompressed: {text_names.get(k, 'text')}) — "
-                           f"incbin, text phase (#307)")
-                emit_bytes(s, e)
+                # $DD5C text stream (#307 phase 5): same token emission as
+                # the graphics streams, `; text` marker, decoded name noted.
+                out.append(f"text_dd5c_{k}:")
+                vals = ",".join(f"${x:02X}" for x in rom[s:s + 4])
+                assert int.from_bytes(rom[s:s + 4], "little") == declen, \
+                    f"text stream {k}: length prefix != table length"
+                out.append(f"\tdc.b {vals}\t; text ${s:06X} dd5c record {k} "
+                           f"({text_names.get(k, 'text')}) len {declen} (u32 LE)")
+                for mask_at, mask, toks in lzss_groups(s, e, declen):
+                    out.append(f"\tdc.b ${mask:02X}\t; text ${mask_at:06X} dd5c mask ${mask:02X} ({len(toks)} tokens)")
+                    for tok in toks:
+                        if tok[0] == "lit":
+                            _, at, b = tok
+                            ch = chr(b) if 0x20 <= b <= 0x7E else "."
+                            out.append(f"\tdc.b ${b:02X}\t; text ${at:06X} dd5c lit ${b:02X} '{ch}'")
+                        else:
+                            _, at, off, n, b1, b2 = tok
+                            out.append(f"\tdc.b ${b1:02X},${b2:02X}\t; text ${at:06X} dd5c match off ${off:03X} len {n}")
                 continue
             out.append(f"lzss_{tag}_{k:03d}:")
             vals = ",".join(f"${x:02X}" for x in rom[s:s + 4])
@@ -864,9 +918,9 @@ def main():
             def flush():
                 if vals:
                     if kind == "w":
-                        out.append(f"\tdc.w {','.join(vals)}\t; table ${line_at:06X}")
+                        out.append(f"\tdc.w {','.join(vals)}\t; tbl ${line_at:06X} {prefix} record")
                     else:
-                        out.append(f"\tdc.b {','.join(vals)}\t; table ${line_at:06X}")
+                        out.append(f"\tdc.b {','.join(vals)}\t; tbl ${line_at:06X} {prefix} record")
 
             while addr < end_rec:
                 if addr != base and addr in label_addrs:
@@ -927,6 +981,310 @@ def main():
                 out.append(f"\tdc.b {vals}\t; terrain ${i:06X} op ${b:02X} payload {hi} lo {lo}")
                 i += 1 + hi
             assert i == e, f"terrain stream {fam}/{k} parse ended ${i:06X}, span ends ${e:06X}"
+
+    def emit_struct_lines(marker, header, lines):
+        """Structured record lines (#307 phase 5): each (addr, end, unit,
+        annotation, label, cap) becomes dc.b/dc.w/dc.l line(s) carrying the
+        `; <marker> $addr` accounting comment, cut wherever a label address
+        falls inside (so no code-referenced label is lost) and at `cap`
+        bytes when cap is nonzero. Continuation pieces say so."""
+        out.append(f"\t; {header}")
+        for addr, end, unit, note, label, cap in lines:
+            if label:
+                out.append(f"{label}:")
+            cuts = sorted(t for t in label_addrs if addr < t < end)
+            pos, first = addr, True
+            while pos < end:
+                nxt = min([end] + [c for c in cuts if c > pos])
+                if cap:
+                    nxt = min(nxt, pos + cap)
+                if pos in label_addrs and pos not in labelled:
+                    out.append(f"{lab(pos)}:")
+                    labelled.add(pos)
+                piece = rom[pos:nxt]
+                if unit == "l" and len(piece) == 4 and pos % 2 == 0:
+                    vals = f"${int.from_bytes(piece, 'big'):08X}"
+                    out.append(f"\tdc.l {vals}\t; {marker} ${pos:06X} {note if first else note + ' cont (label cut)'}")
+                elif unit == "w" and len(piece) % 2 == 0 and pos % 2 == 0:
+                    vals = ",".join(f"${int.from_bytes(piece[i:i + 2], 'big'):04X}"
+                                     for i in range(0, len(piece), 2))
+                    out.append(f"\tdc.w {vals}\t; {marker} ${pos:06X} {note if first else note + ' cont (label cut)'}")
+                else:
+                    vals = ",".join(f"${x:02X}" for x in piece)
+                    out.append(f"\tdc.b {vals}\t; {marker} ${pos:06X} {note if first else note + ' cont (label cut)'}")
+                first = False
+                pos = nxt
+
+    _dict_words = []
+
+    def dict_words():
+        """The 3,466 dictionary words (1-based), parsed from the blob and
+        offset table exactly as $136FC reads them (disasm/text/README.md)."""
+        if not _dict_words:
+            offs = [int.from_bytes(rom[0xDC0C2 + 2 * i:0xDC0C4 + 2 * i], "big")
+                    for i in range(3467)]
+            assert offs[0] == 0 and offs[-1] == 20998, "dictionary offsets do not tile the blob"
+            assert all(offs[i] < offs[i + 1] for i in range(3466)), "dictionary offsets not increasing"
+            blob = rom[0xD6EBA:0xD6EBA + 20998]
+            assert all(0x20 <= b <= 0x7E for b in blob), "dictionary blob not printable ASCII"
+            _dict_words.extend(blob[offs[i - 1]:offs[i]].decode("ascii")
+                               for i in range(1, 3467))
+        return _dict_words
+
+    def string_lines(s, e, tag):
+        """NUL-terminated ASCII strings in [s, e), one line each; segments
+        that are not printable strings (no NUL, or non-printable bytes, as
+        in the tail after the $1215E death string) are verbatim 16-byte
+        lines, documented as such."""
+        lines, i, k = [], s, 0
+        while i < e:
+            nul = rom.find(b"\x00", i, e)
+            seg_end = nul + 1 if nul != -1 else e
+            seg = rom[i:seg_end]
+            if nul != -1 and all(0x20 <= b <= 0x7E for b in seg[:-1]):
+                lines.append((i, seg_end, "b",
+                              f"{tag} str {k} {seg[:-1].decode('ascii')!r}",
+                              f"txt_{tag}_{s:06x}_{k}" if k == 0 else None, 48))
+                k += 1
+            else:
+                lines.append((i, seg_end, "b",
+                              f"{tag} verbatim ({seg_end - i} B, not a printable string)",
+                              f"txt_{tag}_{s:06x}_raw" if not lines else None, 16))
+            i = seg_end
+        return lines
+
+    def emit_text(s, e, kind):
+        """Text family (#307 phase 5): dictionary, dialogue records and
+        word arrays, name/order tables, plain strings, glyph data — one
+        decoded record per line, `; text $addr` marker. Formats are the
+        ones proven in disasm/text/README.md and docs/logic-audit.md
+        section 25; tiling/count assertions fail the generator rather
+        than emitting a wrong parse."""
+        words = dict_words()
+        if kind in ("ascii", "format", "glyph-data"):
+            emit_struct_lines("text", f"text {kind} ${s:06X}-${e - 1:06X} (#307 phase 5)",
+                              string_lines(s, e, kind.replace("-", "_")))
+        elif kind == "order-names":
+            assert e - s == 90 * 10, "order/fixed10 table is not 90 x 10 bytes"
+            lines = []
+            for k in range(90):
+                rec = rom[s + 10 * k:s + 10 * k + 10]
+                name = rec.split(b"\x00")[0].decode("ascii")
+                what = f"order-name {k}" if k < 81 else f"fixed10-name {k - 81}"
+                lines.append((s + 10 * k, s + 10 * k + 10, "b",
+                              f"{what} {name!r}", f"txt_order_{k:02d}" if k < 81
+                              else f"txt_fixed10_{k - 81}", 0))
+            emit_struct_lines("text", f"text order-name (81 x 10 B) + fixed10 names "
+                              f"(9 x 10 B) ${s:06X}-${e - 1:06X} (#307 phase 5)", lines)
+        elif kind == "menu-format":
+            lines = [(s + 2 * k, s + 2 * k + 2, "w", f"menu-format word {k}",
+                      "txt_menu_format" if k == 0 else None, 0)
+                     for k in range((e - s) // 2)]
+            emit_struct_lines("text", f"text menu-format data ${s:06X}-${e - 1:06X} "
+                              f"(consumer menu_format; #307 phase 5)", lines)
+        elif kind == "glyph-width":
+            assert e - s == 100, "glyph-width table is not 100 bytes"
+            lines = [(s + k, s + k + 1, "b",
+                      f"glyph-width {chr(0x20 + k)!r} = {rom[s + k]}",
+                      "txt_glyph_width" if k == 0 else None, 0) for k in range(100)]
+            emit_struct_lines("text", f"text glyph widths, char-$20 indexed "
+                              f"${s:06X}-${e - 1:06X} (#307 phase 5)", lines)
+        elif kind == "name16":
+            assert e - s == 396 * 16, "name16 table is not 396 x 16 bytes"
+            lines = []
+            for k in range(396):
+                rec = rom[s + 16 * k:s + 16 * k + 16]
+                assert all(b == 0 or 0x20 <= b <= 0x7E for b in rec[1:]), \
+                    f"name16 {k}: non-printable name byte"
+                name = rec[1:].split(b"\x00")[0].decode("ascii")
+                lines.append((s + 16 * k, s + 16 * k + 16, "b",
+                              f"name16 {k} cat ${rec[0]:02X} {name!r}",
+                              f"txt_name16_{k:03d}", 0))
+            emit_struct_lines("text", f"text name16 table: 396 x (category byte + "
+                              f"15-byte NUL-padded name) ${s:06X}-${e - 1:06X} (#307 phase 5)", lines)
+        elif kind == "text-records":
+            lines = []
+            for base, count, tag in ((0xD2EC2, 58, "pick58"), (0xD301E, 38, "lookup38")):
+                for k in range(count):
+                    a = base + 6 * k
+                    w = [int.from_bytes(rom[a + 2 * i:a + 2 * i + 2], "big") for i in range(3)]
+                    lines.append((a, a + 6, "w",
+                                  f"{tag} {k} key {w[0]},{w[1]} cmd ${w[2]:04X}",
+                                  f"txt_{tag}_{k:02d}", 0))
+            for k in range(1005):
+                a = 0xD3102 + 12 * k
+                topic, ident = (int.from_bytes(rom[a:a + 2], "big"),
+                                int.from_bytes(rom[a + 2:a + 4], "big"))
+                grp, cond, attmax, attmin = rom[a + 4], rom[a + 5], rom[a + 6], rom[a + 7]
+                cmd8, cmdA = (int.from_bytes(rom[a + 8:a + 10], "big"),
+                              int.from_bytes(rom[a + 10:a + 12], "big"))
+                rng = "att any" if attmin == 0x6F else f"att {attmin - 256 if attmin > 127 else attmin}..{attmax - 256 if attmax > 127 else attmax}"
+                lines.append((a, a + 12, "w",
+                              f"dialogue-entry {k} topic {topic} id {ident} grp {grp} "
+                              f"cond ${cond:02X} {rng} cmd8 ${cmd8:04X} cmdA ${cmdA:04X} "
+                              f"-> record {k + 0x60}",
+                              f"txt_entry_{k:04d}", 0))
+            assert lines[-1][1] == e, "text-record tables do not tile the range"
+            emit_struct_lines("text", f"text record tables: 58x6B $D2EC2 + 38x6B $D301E + "
+                              f"1005x12B dialogue entries $D3102 (#307 phase 5; "
+                              f"docs/logic-audit.md section 25)", lines)
+        elif kind == "dictionary":
+            offs = [int.from_bytes(rom[0xDC0C2 + 2 * i:0xDC0C4 + 2 * i], "big")
+                    for i in range(3467)]
+            lines = [(s + offs[k - 1], s + offs[k], "b",
+                      f"dict word {k} {words[k - 1]!r}", f"txt_dict_{k:04d}", 0)
+                     for k in range(1, 3467)]
+            lines.append((0xDC0C0, 0xDC0C2, "b",
+                          "dict gap $FF $6F (meaning unknown, structural gap)",
+                          "txt_dict_gap", 0))
+            for i in range(3467):
+                note = (f"dict-off {i} = {offs[i]} (start of word {i + 1} {words[i]!r})"
+                        if i < 3466 else f"dict-off 3466 = {offs[i]} (end sentinel, blob length)")
+                lines.append((0xDC0C2 + 2 * i, 0xDC0C4 + 2 * i, "w", note,
+                              "txt_dict_offsets" if i == 0 else None, 0))
+            emit_struct_lines("text", f"text dictionary: 3466 words $D6EBA-$DC0BF + gap + "
+                              f"3467 u16 offsets $DC0C2-$DDBD7 (#307 phase 5; "
+                              f"disasm/text/README.md)", lines)
+        elif kind == "dialogue-records":
+            assert e - s == 1184 * 10, "dialogue record table is not 1184 x 10 bytes"
+            lines = []
+            for k in range(1184):
+                a = s + 10 * k
+                ptr = int.from_bytes(rom[a:a + 4], "big")
+                ln = int.from_bytes(rom[a + 4:a + 8], "big")
+                typ = int.from_bytes(rom[a + 8:a + 10], "big")
+                assert typ == 5 and ln % 2 == 0, f"dialogue record {k}: type {typ} len {ln}"
+                lines.append((a, a + 10, "w",
+                              f"dialogue-record {k} array ${0xE0A18 + ptr:06X} "
+                              f"(off {ptr}) len {ln} type {typ}",
+                              f"txt_rec_{k:04d}", 0))
+            emit_struct_lines("text", f"text dialogue records: 1184 x 10 B "
+                              f"(u32 array offset, u32 length, u16 type 5) "
+                              f"${s:06X}-${e - 1:06X} (#307 phase 5)", lines)
+        elif kind == "word-arrays":
+            lines, pos = [], s
+            for k in range(1184):
+                ra = 0xDDBD8 + 10 * k
+                ptr = int.from_bytes(rom[ra:ra + 4], "big")
+                ln = int.from_bytes(rom[ra + 4:ra + 8], "big")
+                assert s + ptr == pos, f"word array {k} does not tile (off {ptr})"
+                toks = []
+                for j in range(ln // 2):
+                    v = int.from_bytes(rom[pos + 2 * j:pos + 2 * j + 2], "big")
+                    idx, sel = v & 0x3FFF, v >> 14
+                    w = words[idx - 1] if 1 <= idx <= 3466 else f"<idx{idx}>"
+                    toks.append(repr(w) if w == " " else w + (f"{{{sel}}}" if sel else ""))
+                note = f"word-array {k} ({ln // 2} entries): " + "|".join(toks)
+                if k == 1183:
+                    note += " (malformed dummy, never rendered)"
+                lines.append((pos, pos + ln, "w", note, f"txt_array_{k:04d}", 0))
+                pos += ln
+            assert pos == e, "word arrays do not tile the range"
+            emit_struct_lines("text", f"text word arrays: 1184 arrays of u16 entries "
+                              f"(low 14 bits dictionary index, top 2 bits separator "
+                              f"selector) ${s:06X}-${e - 1:06X} (#307 phase 5; "
+                              f"renderer $136FC skips entry 0 and reads one past)", lines)
+        else:
+            raise AssertionError(f"unknown text kind {kind}")
+
+    def emit_small_table(s, e, kind):
+        """Small tables with a documented record grammar (#307 phase 5),
+        one record per line, `; tbl $addr` marker. Grammars are the
+        regions.csv doc_refs; counts are asserted against the range."""
+        def rec_lines(count, size, tag, note_fn, label_fn=None, unit="w", base=None):
+            base = s if base is None else base
+            assert base + count * size == e or kind == "world-location", \
+                f"{kind}: {count} x {size} does not tile ${s:06X}-${e:06X}"
+            return [(base + size * k, min(base + size * k + size, e), unit,
+                     note_fn(k, base + size * k),
+                     label_fn(k) if label_fn else (f"tbl_{tag}" if k == 0 else None), 0)
+                    for k in range(count)]
+        if kind == "map-object":
+            lines = rec_lines(56, 36, "map_object",
+                              lambda k, a: f"map-object {k} (36 B record)",
+                              lambda k: f"tbl_map_object_{k:02d}")
+            header = "small table map-object records: 56 x 36 B (docs/maps.md)"
+        elif kind == "menu-screen":
+            rows = [(0x19F90, 0x1A228), (0x1A228, 0x1A398), (0x1A398, 0x1A3B0),
+                    (0x1A3B0, 0x1A3B8), (0x1A3B8, 0x1A4C0), (0x1A4C0, 0x1A4E8),
+                    (0x1A4E8, 0x1A520), (0x1A520, 0x1A590), (0x1A590, 0x1A5B8)]
+            lines = []
+            for scr, (rs, re_) in enumerate(rows):
+                for k in range((re_ - rs) // 8):
+                    a = rs + 8 * k
+                    lines.append((a, a + 8, "w",
+                                  f"menu-screen {scr} rec {k} op ${rom[a]:02X}",
+                                  f"tbl_menu_screen_{scr}" if k == 0 else None, 0))
+            header = "small table menu-screen scripts: 9 screens, 8 B opcode-led records"
+        elif kind == "word-lookup":
+            lines = rec_lines(512, 2, "word_lookup",
+                              lambda k, a: f"word-lookup {k} variants "
+                                           f"${rom[a]:02X}/${rom[a + 1]:02X}")
+            header = "small table word-lookup: 512 entries packing two tile variants"
+        elif kind == "lut-nibble":
+            rows = [(0x433C0, 0x434C0), (0x434C0, 0x435C0),
+                    (0x435C0, 0x436E0), (0x436E0, 0x43850)]
+            lines = []
+            for r, (rs, re_) in enumerate(rows):
+                for a in range(rs, re_, 16):
+                    lines.append((a, a + 16, "b",
+                                  f"lut-nibble {r} index ${a - rs:02X}-${a - rs + 15:02X}",
+                                  f"tbl_lut_nibble_{r}" if a == rs else None, 0))
+            header = "small table nibble-expand LUTs: 4 tables, 16 entries per line"
+        elif kind == "terrain-grid":
+            lines = rec_lines(944, 2, "terrain_grid",
+                              lambda k, a: f"terrain-grid tile {k} properties "
+                                           f"${int.from_bytes(rom[a:a + 2], 'big'):04X}")
+            header = ("small table terrain-grid: 944 u16 per-tile property words "
+                      "(512 + 432 extension, docs/maps.md)")
+        elif kind == "terrain-offsets":
+            lines = []
+            for k in range(944):
+                a = s + 4 * k
+                off = int.from_bytes(rom[a:a + 4], "big")
+                fam, idx = (1, k) if k < 176 else (2, k - 176)
+                lines.append((a, a + 4, "l",
+                              f"terrain-offset fam{fam} stream {idx} off {off} "
+                              f"-> ${TERRAIN_BASE + off:06X}",
+                              "tbl_terrain_offsets" if k == 0 else
+                              "tbl_terrain_offsets_2" if k == 176 else None, 0))
+            header = ("small table terrain stream offsets: 944 u32 offsets "
+                      "relative to $603E4 (176 + 768)")
+        elif kind == "entity-spawn":
+            lines = rec_lines(202, 6, "entity_spawn",
+                              lambda k, a: f"entity-spawn {k} name/sel "
+                                           f"${int.from_bytes(rom[a:a + 2], 'big'):04X} "
+                                           f"bytes {rom[a + 2]:02X} {rom[a + 3]:02X} "
+                                           f"{rom[a + 4]:02X} {rom[a + 5]:02X}",
+                              lambda k: f"tbl_entity_spawn_{k:03d}")
+            header = "small table entity-spawn: 202 x 6 B records"
+        elif kind == "world-location":
+            def wl_note(k, a):
+                key1 = int.from_bytes(rom[a:a + 2], "big")
+                key2 = int.from_bytes(rom[a + 2:a + 4], "big")
+                tail = " truncated: last 4 B are the $D2EC2 table head" if k == 454 else ""
+                return (f"world-location {k} cell ({key1},{key2}) dest {rom[a + 4]} "
+                        f"msg {rom[a + 5]}{tail}")
+            lines = rec_lines(455, 10, "world_location", wl_note,
+                              lambda k: f"tbl_world_location_{k:03d}")
+            header = ("small table world-location: 455 x 10 B records "
+                      "(record 454 truncated by the $D2EC2 text table)")
+        elif kind == "enemy":
+            lines = rec_lines(161, 6, "enemy",
+                              lambda k, a: f"enemy {k} gold/xp word "
+                                           f"${int.from_bytes(rom[a:a + 2], 'big') & 0x7FF:03X}",
+                              lambda k: f"tbl_enemy_{k:03d}")
+            header = "small table enemy records: 161 x 6 B"
+        elif kind == "location-song":
+            lines = rec_lines(175, 4, "location_song",
+                              lambda k, a: f"location-song {k} placement "
+                                           f"{rom[a]:02X} {rom[a + 1]:02X} {rom[a + 2]:02X} "
+                                           f"song {rom[a + 3] & 0xF}",
+                              lambda k: f"tbl_location_song_{k:03d}", unit="b")
+            header = "small table location-song: 175 x 4 B (song = low nibble of byte +3)"
+        else:
+            raise AssertionError(f"unknown small-table kind {kind}")
+        emit_struct_lines("tbl", f"{header} ${s:06X}-${e - 1:06X} (#307 phase 5)", lines)
 
     def emit_raw(ts, te, prefix, note):
         """Raw byte blob (words_per_record 0): dc.b lines, cut at code labels; one name label at ts."""
@@ -1012,6 +1370,24 @@ def main():
             out.append(f"\tdc.w HEADER_SUM\t; ${HDR_SUM:06X}")
             emit_data(HDR_SUM + 2, b)
             return
+        for ts, te, kind in TEXT_RANGES:
+            if a < te and b > ts:
+                if a < ts:
+                    emit_data(a, ts)
+                assert a <= ts and te <= b, f"text range {kind} ${ts:06X} straddles a data piece"
+                emit_text(ts, te, kind)
+                if te < b:
+                    emit_data(te, b)
+                return
+        for ts, te, kind in SMALL_TABLES:
+            if a < te and b > ts:
+                if a < ts:
+                    emit_data(a, ts)
+                assert a <= ts and te <= b, f"small table {kind} ${ts:06X} straddles a data piece"
+                emit_small_table(ts, te, kind)
+                if te < b:
+                    emit_data(te, b)
+                return
         for table_at, count, base, dend, text_idx, tag in LZSS:
             if a < dend and b > base:
                 if a < base:
