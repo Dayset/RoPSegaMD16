@@ -89,10 +89,10 @@ SONGS = [
 # offset = b1 | ((b2 & 0xF0) << 4), length = (b2 & 0x0F) + 3). The $96120
 # table's records 32, 55, 59, 61 are text streams (Book of Nexus, Book of
 # Buc, title credits, bestiary — they decode to real text and their starts
-# are exactly the text-dd5c-stream rows in regions.csv), left as incbin
-# for the text phase; the other 58 records + all 90 $B86AE records are
-# graphics. (record table, record count, data base, data end exclusive,
-# text record indices, tag)
+# are exactly the text-dd5c-stream rows in regions.csv). They are structured
+# as lzss lines like the graphics streams (text phase); the other 58 records
+# + all 90 $B86AE records are graphics. (record table, record count, data
+# base, data end exclusive, text record indices, tag)
 LZSS = [
     (0x096120, 62, 0x09638C, 0x0B86AE, (32, 55, 59, 61), "96120"),
     (0x0B86AE, 90, 0x0B8A32, 0x0CC9D8, (), "b86ae"),
@@ -736,14 +736,14 @@ def main():
         return groups
 
     def emit_lzss(table_at, count, base, dend, text_idx, tag):
-        """LZSS graphics streams (#307 phase 2): one label per graphics
-        stream, one dc.b line per token — the mask byte, then each literal
-        (`lit $xx`) and back-reference (`match off $xxx len n`) on its own
-        line, with the u32 LE length prefix as its own line. The `; lzss
-        $addr` comment is the accounting marker: coverage_rop.py /
-        status.py count these bytes as struct, not incbin. Text records
-        stay incbin slices (the text phase's job). Record spans come from
-        the record table and are asserted to tile the family exactly."""
+        """LZSS streams (#307 phase 2 graphics, text phase for the four
+        text records): one label per stream, one dc.b line per token — the
+        mask byte, then each literal (`lit $xx`) and back-reference
+        (`match off $xxx len n`) on its own line, with the u32 LE length
+        prefix as its own line. The `; lzss $addr` comment is the accounting
+        marker: coverage_rop.py / status.py count these bytes as struct, not
+        incbin. Record spans come from the record table and are asserted to
+        tile the family exactly."""
         recs = []
         for k in range(count):
             off = int.from_bytes(rom[table_at + 10 * k: table_at + 10 * k + 4], "big")
@@ -766,7 +766,7 @@ def main():
         out.append(f"\t; lzss streams ${tag}: {count} records, data base ${base:06X}, "
                    f"{count - len(text_idx)} graphics streams structured here"
                    + (f"; records {', '.join(str(k) for k in text_idx)} are text streams, "
-                      f"left as incbin for the text phase (#307)" if text_idx else ""))
+                      f"structured as lzss (text phase)" if text_idx else ""))
         if base in label_addrs and base not in labelled:
             out.append(f"{lab(base)}:")
             labelled.add(base)
@@ -774,10 +774,7 @@ def main():
             declen = recs[k][1]
             if k in text_idx:
                 out.append(f"\t; text stream record {k} (${s:06X}-${e - 1:06X}, "
-                           f"{declen} bytes decompressed: {text_names.get(k, 'text')}) — "
-                           f"incbin, text phase (#307)")
-                emit_bytes(s, e)
-                continue
+                           f"{declen} bytes decompressed: {text_names.get(k, 'text')})")
             out.append(f"lzss_{tag}_{k:03d}:")
             vals = ",".join(f"${x:02X}" for x in rom[s:s + 4])
             assert int.from_bytes(rom[s:s + 4], "little") == declen, \

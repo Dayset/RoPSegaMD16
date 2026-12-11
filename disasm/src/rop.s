@@ -171670,7 +171670,7 @@ gfx_tile_rec_60:
 	dc.w $0002,$02E0,$0000,$2E00,$0001	; table $096378
 gfx_tile_rec_61:
 	dc.w $0002,$2015,$0000,$04A4,$0001	; table $096382
-	; lzss streams $96120: 62 records, data base $09638C, 58 graphics streams structured here; records 32, 55, 59, 61 are text streams, left as incbin for the text phase (#307)
+	; lzss streams $96120: 62 records, data base $09638C, 58 graphics streams structured here; records 32, 55, 59, 61 are text streams, structured as lzss (text phase)
 L09638C:
 lzss_96120_000:
 	dc.b $E0,$0C,$00,$00	; lzss $09638C len 3296 (u32 LE)
@@ -221738,8 +221738,1022 @@ lzss_96120_031:
 	dc.b $5C,$64	; lzss $0A66E1 match off $65C len 7
 	dc.b $00	; lzss $0A66E3 mask $00 (1 tokens)
 	dc.b $01,$0A	; lzss $0A66E4 match off $001 len 13
-	; text stream record 32 ($0A66E6-$0A6C15, 2105 bytes decompressed: Book of Nexus) — incbin, text phase (#307)
-	incbin "rop-original.gen",$0A66E6,$530
+	; text stream record 32 ($0A66E6-$0A6C15, 2105 bytes decompressed: Book of Nexus)
+lzss_96120_032:
+	dc.b $39,$08,$00,$00	; lzss $0A66E6 len 2105 (u32 LE)
+	dc.b $FF	; lzss $0A66EA mask $FF (8 tokens)
+	dc.b $09	; lzss $0A66EB lit $09
+	dc.b $46	; lzss $0A66EC lit $46
+	dc.b $72	; lzss $0A66ED lit $72
+	dc.b $6F	; lzss $0A66EE lit $6F
+	dc.b $6D	; lzss $0A66EF lit $6D
+	dc.b $20	; lzss $0A66F0 lit $20
+	dc.b $74	; lzss $0A66F1 lit $74
+	dc.b $68	; lzss $0A66F2 lit $68
+	dc.b $FF	; lzss $0A66F3 mask $FF (8 tokens)
+	dc.b $65	; lzss $0A66F4 lit $65
+	dc.b $20	; lzss $0A66F5 lit $20
+	dc.b $42	; lzss $0A66F6 lit $42
+	dc.b $6F	; lzss $0A66F7 lit $6F
+	dc.b $6F	; lzss $0A66F8 lit $6F
+	dc.b $6B	; lzss $0A66F9 lit $6B
+	dc.b $20	; lzss $0A66FA lit $20
+	dc.b $6F	; lzss $0A66FB lit $6F
+	dc.b $FF	; lzss $0A66FC mask $FF (8 tokens)
+	dc.b $66	; lzss $0A66FD lit $66
+	dc.b $20	; lzss $0A66FE lit $20
+	dc.b $4E	; lzss $0A66FF lit $4E
+	dc.b $65	; lzss $0A6700 lit $65
+	dc.b $78	; lzss $0A6701 lit $78
+	dc.b $75	; lzss $0A6702 lit $75
+	dc.b $73	; lzss $0A6703 lit $73
+	dc.b $3A	; lzss $0A6704 lit $3A
+	dc.b $FF	; lzss $0A6705 mask $FF (8 tokens)
+	dc.b $0A	; lzss $0A6706 lit $0A
+	dc.b $0A	; lzss $0A6707 lit $0A
+	dc.b $09	; lzss $0A6708 lit $09
+	dc.b $22	; lzss $0A6709 lit $22
+	dc.b $42	; lzss $0A670A lit $42
+	dc.b $65	; lzss $0A670B lit $65
+	dc.b $66	; lzss $0A670C lit $66
+	dc.b $6F	; lzss $0A670D lit $6F
+	dc.b $FB	; lzss $0A670E mask $FB (8 tokens)
+	dc.b $72	; lzss $0A670F lit $72
+	dc.b $65	; lzss $0A6710 lit $65
+	dc.b $FF,$F3	; lzss $0A6711 match off $FFF len 6
+	dc.b $2C	; lzss $0A6713 lit $2C
+	dc.b $20	; lzss $0A6714 lit $20
+	dc.b $77	; lzss $0A6715 lit $77
+	dc.b $65	; lzss $0A6716 lit $65
+	dc.b $20	; lzss $0A6717 lit $20
+	dc.b $FF	; lzss $0A6718 mask $FF (8 tokens)
+	dc.b $6C	; lzss $0A6719 lit $6C
+	dc.b $69	; lzss $0A671A lit $69
+	dc.b $76	; lzss $0A671B lit $76
+	dc.b $65	; lzss $0A671C lit $65
+	dc.b $64	; lzss $0A671D lit $64
+	dc.b $20	; lzss $0A671E lit $20
+	dc.b $69	; lzss $0A671F lit $69
+	dc.b $6E	; lzss $0A6720 lit $6E
+	dc.b $FF	; lzss $0A6721 mask $FF (8 tokens)
+	dc.b $20	; lzss $0A6722 lit $20
+	dc.b $64	; lzss $0A6723 lit $64
+	dc.b $61	; lzss $0A6724 lit $61
+	dc.b $72	; lzss $0A6725 lit $72
+	dc.b $6B	; lzss $0A6726 lit $6B
+	dc.b $6E	; lzss $0A6727 lit $6E
+	dc.b $65	; lzss $0A6728 lit $65
+	dc.b $73	; lzss $0A6729 lit $73
+	dc.b $EF	; lzss $0A672A mask $EF (8 tokens)
+	dc.b $73	; lzss $0A672B lit $73
+	dc.b $2E	; lzss $0A672C lit $2E
+	dc.b $20	; lzss $0A672D lit $20
+	dc.b $54	; lzss $0A672E lit $54
+	dc.b $F5,$F0	; lzss $0A672F match off $FF5 len 3
+	dc.b $73	; lzss $0A6731 lit $73
+	dc.b $75	; lzss $0A6732 lit $75
+	dc.b $6E	; lzss $0A6733 lit $6E
+	dc.b $FF	; lzss $0A6734 mask $FF (8 tokens)
+	dc.b $20	; lzss $0A6735 lit $20
+	dc.b $73	; lzss $0A6736 lit $73
+	dc.b $68	; lzss $0A6737 lit $68
+	dc.b $6F	; lzss $0A6738 lit $6F
+	dc.b $6E	; lzss $0A6739 lit $6E
+	dc.b $65	; lzss $0A673A lit $65
+	dc.b $20	; lzss $0A673B lit $20
+	dc.b $61	; lzss $0A673C lit $61
+	dc.b $FF	; lzss $0A673D mask $FF (8 tokens)
+	dc.b $73	; lzss $0A673E lit $73
+	dc.b $20	; lzss $0A673F lit $20
+	dc.b $62	; lzss $0A6740 lit $62
+	dc.b $72	; lzss $0A6741 lit $72
+	dc.b $69	; lzss $0A6742 lit $69
+	dc.b $67	; lzss $0A6743 lit $67
+	dc.b $68	; lzss $0A6744 lit $68
+	dc.b $74	; lzss $0A6745 lit $74
+	dc.b $FB	; lzss $0A6746 mask $FB (8 tokens)
+	dc.b $6C	; lzss $0A6747 lit $6C
+	dc.b $79	; lzss $0A6748 lit $79
+	dc.b $3B,$01	; lzss $0A6749 match off $03B len 4
+	dc.b $65	; lzss $0A674B lit $65
+	dc.b $76	; lzss $0A674C lit $76
+	dc.b $65	; lzss $0A674D lit $65
+	dc.b $72	; lzss $0A674E lit $72
+	dc.b $2C	; lzss $0A674F lit $2C
+	dc.b $FF	; lzss $0A6750 mask $FF (8 tokens)
+	dc.b $20	; lzss $0A6751 lit $20
+	dc.b $62	; lzss $0A6752 lit $62
+	dc.b $75	; lzss $0A6753 lit $75
+	dc.b $74	; lzss $0A6754 lit $74
+	dc.b $20	; lzss $0A6755 lit $20
+	dc.b $6F	; lzss $0A6756 lit $6F
+	dc.b $75	; lzss $0A6757 lit $75
+	dc.b $72	; lzss $0A6758 lit $72
+	dc.b $17	; lzss $0A6759 mask $17 (8 tokens)
+	dc.b $73	; lzss $0A675A lit $73
+	dc.b $20	; lzss $0A675B lit $20
+	dc.b $77	; lzss $0A675C lit $77
+	dc.b $3C,$00	; lzss $0A675D match off $03C len 3
+	dc.b $61	; lzss $0A675F lit $61
+	dc.b $23,$06	; lzss $0A6760 match off $023 len 9
+	dc.b $FC,$F1	; lzss $0A6762 match off $FFC len 4
+	dc.b $F4,$F1	; lzss $0A6764 match off $FF4 len 4
+	dc.b $FF	; lzss $0A6766 mask $FF (8 tokens)
+	dc.b $73	; lzss $0A6767 lit $73
+	dc.b $6F	; lzss $0A6768 lit $6F
+	dc.b $75	; lzss $0A6769 lit $75
+	dc.b $6C	; lzss $0A676A lit $6C
+	dc.b $2E	; lzss $0A676B lit $2E
+	dc.b $20	; lzss $0A676C lit $20
+	dc.b $49	; lzss $0A676D lit $49
+	dc.b $74	; lzss $0A676E lit $74
+	dc.b $7E	; lzss $0A676F mask $7E (8 tokens)
+	dc.b $59,$02	; lzss $0A6770 match off $059 len 5
+	dc.b $64	; lzss $0A6772 lit $64
+	dc.b $75	; lzss $0A6773 lit $75
+	dc.b $72	; lzss $0A6774 lit $72
+	dc.b $69	; lzss $0A6775 lit $69
+	dc.b $6E	; lzss $0A6776 lit $6E
+	dc.b $67	; lzss $0A6777 lit $67
+	dc.b $F3,$F0	; lzss $0A6778 match off $FF3 len 3
+	dc.b $FD	; lzss $0A677A mask $FD (8 tokens)
+	dc.b $69	; lzss $0A677B lit $69
+	dc.b $3D,$00	; lzss $0A677C match off $03D len 3
+	dc.b $6C	; lzss $0A677E lit $6C
+	dc.b $65	; lzss $0A677F lit $65
+	dc.b $61	; lzss $0A6780 lit $61
+	dc.b $6B	; lzss $0A6781 lit $6B
+	dc.b $20	; lzss $0A6782 lit $20
+	dc.b $74	; lzss $0A6783 lit $74
+	dc.b $B7	; lzss $0A6784 mask $B7 (8 tokens)
+	dc.b $69	; lzss $0A6785 lit $69
+	dc.b $6D	; lzss $0A6786 lit $6D
+	dc.b $65	; lzss $0A6787 lit $65
+	dc.b $F3,$F0	; lzss $0A6788 match off $FF3 len 3
+	dc.b $61	; lzss $0A678A lit $61
+	dc.b $74	; lzss $0A678B lit $74
+	dc.b $5D,$00	; lzss $0A678C match off $05D len 3
+	dc.b $74	; lzss $0A678E lit $74
+	dc.b $EF	; lzss $0A678F mask $EF (8 tokens)
+	dc.b $65	; lzss $0A6790 lit $65
+	dc.b $72	; lzss $0A6791 lit $72
+	dc.b $72	; lzss $0A6792 lit $72
+	dc.b $69	; lzss $0A6793 lit $69
+	dc.b $89,$00	; lzss $0A6794 match off $089 len 3
+	dc.b $20	; lzss $0A6796 lit $20
+	dc.b $70	; lzss $0A6797 lit $70
+	dc.b $6C	; lzss $0A6798 lit $6C
+	dc.b $77	; lzss $0A6799 mask $77 (8 tokens)
+	dc.b $61	; lzss $0A679A lit $61
+	dc.b $67	; lzss $0A679B lit $67
+	dc.b $75	; lzss $0A679C lit $75
+	dc.b $30,$00	; lzss $0A679D match off $030 len 3
+	dc.b $77	; lzss $0A679F lit $77
+	dc.b $65	; lzss $0A67A0 lit $65
+	dc.b $70	; lzss $0A67A1 lit $70
+	dc.b $53,$02	; lzss $0A67A2 match off $053 len 5
+	dc.b $7F	; lzss $0A67A4 mask $7F (8 tokens)
+	dc.b $20	; lzss $0A67A5 lit $20
+	dc.b $77	; lzss $0A67A6 lit $77
+	dc.b $6F	; lzss $0A67A7 lit $6F
+	dc.b $72	; lzss $0A67A8 lit $72
+	dc.b $6C	; lzss $0A67A9 lit $6C
+	dc.b $64	; lzss $0A67AA lit $64
+	dc.b $20	; lzss $0A67AB lit $20
+	dc.b $8A,$00	; lzss $0A67AC match off $08A len 3
+	dc.b $CD	; lzss $0A67AE mask $CD (8 tokens)
+	dc.b $76	; lzss $0A67AF lit $76
+	dc.b $80,$01	; lzss $0A67B0 match off $080 len 4
+	dc.b $6F	; lzss $0A67B2 lit $6F
+	dc.b $6E	; lzss $0A67B3 lit $6E
+	dc.b $45,$00	; lzss $0A67B4 match off $045 len 3
+	dc.b $6C,$02	; lzss $0A67B6 match off $06C len 5
+	dc.b $74	; lzss $0A67B8 lit $74
+	dc.b $72	; lzss $0A67B9 lit $72
+	dc.b $DF	; lzss $0A67BA mask $DF (8 tokens)
+	dc.b $6F	; lzss $0A67BB lit $6F
+	dc.b $6E	; lzss $0A67BC lit $6E
+	dc.b $67	; lzss $0A67BD lit $67
+	dc.b $65	; lzss $0A67BE lit $65
+	dc.b $73	; lzss $0A67BF lit $73
+	dc.b $53,$00	; lzss $0A67C0 match off $053 len 3
+	dc.b $66	; lzss $0A67C2 lit $66
+	dc.b $20	; lzss $0A67C3 lit $20
+	dc.b $FF	; lzss $0A67C4 mask $FF (8 tokens)
+	dc.b $75	; lzss $0A67C5 lit $75
+	dc.b $73	; lzss $0A67C6 lit $73
+	dc.b $20	; lzss $0A67C7 lit $20
+	dc.b $74	; lzss $0A67C8 lit $74
+	dc.b $6F	; lzss $0A67C9 lit $6F
+	dc.b $20	; lzss $0A67CA lit $20
+	dc.b $63	; lzss $0A67CB lit $63
+	dc.b $61	; lzss $0A67CC lit $61
+	dc.b $F7	; lzss $0A67CD mask $F7 (8 tokens)
+	dc.b $72	; lzss $0A67CE lit $72
+	dc.b $72	; lzss $0A67CF lit $72
+	dc.b $79	; lzss $0A67D0 lit $79
+	dc.b $C2,$00	; lzss $0A67D1 match off $0C2 len 3
+	dc.b $2E	; lzss $0A67D3 lit $2E
+	dc.b $20	; lzss $0A67D4 lit $20
+	dc.b $45	; lzss $0A67D5 lit $45
+	dc.b $76	; lzss $0A67D6 lit $76
+	dc.b $EB	; lzss $0A67D7 mask $EB (8 tokens)
+	dc.b $65	; lzss $0A67D8 lit $65
+	dc.b $6E	; lzss $0A67D9 lit $6E
+	dc.b $F3,$F1	; lzss $0A67DA match off $FF3 len 4
+	dc.b $73	; lzss $0A67DC lit $73
+	dc.b $30,$01	; lzss $0A67DD match off $030 len 4
+	dc.b $72	; lzss $0A67DF lit $72
+	dc.b $76	; lzss $0A67E0 lit $76
+	dc.b $69	; lzss $0A67E1 lit $69
+	dc.b $AB	; lzss $0A67E2 mask $AB (8 tokens)
+	dc.b $76	; lzss $0A67E3 lit $76
+	dc.b $6F	; lzss $0A67E4 lit $6F
+	dc.b $57,$01	; lzss $0A67E5 match off $057 len 4
+	dc.b $65	; lzss $0A67E7 lit $65
+	dc.b $0E,$00	; lzss $0A67E8 match off $00E len 3
+	dc.b $77	; lzss $0A67EA lit $77
+	dc.b $8B,$00	; lzss $0A67EB match off $08B len 3
+	dc.b $65	; lzss $0A67ED lit $65
+	dc.b $BD	; lzss $0A67EE mask $BD (8 tokens)
+	dc.b $6E	; lzss $0A67EF lit $6E
+	dc.b $1E,$00	; lzss $0A67F0 match off $01E len 3
+	dc.b $61	; lzss $0A67F2 lit $61
+	dc.b $6E	; lzss $0A67F3 lit $6E
+	dc.b $64	; lzss $0A67F4 lit $64
+	dc.b $20	; lzss $0A67F5 lit $20
+	dc.b $0C,$00	; lzss $0A67F6 match off $00C len 3
+	dc.b $20	; lzss $0A67F8 lit $20
+	dc.b $FF	; lzss $0A67F9 mask $FF (8 tokens)
+	dc.b $6D	; lzss $0A67FA lit $6D
+	dc.b $61	; lzss $0A67FB lit $61
+	dc.b $6E	; lzss $0A67FC lit $6E
+	dc.b $79	; lzss $0A67FD lit $79
+	dc.b $20	; lzss $0A67FE lit $20
+	dc.b $79	; lzss $0A67FF lit $79
+	dc.b $65	; lzss $0A6800 lit $65
+	dc.b $61	; lzss $0A6801 lit $61
+	dc.b $F8	; lzss $0A6802 mask $F8 (8 tokens)
+	dc.b $57,$00	; lzss $0A6803 match off $057 len 3
+	dc.b $F4,$F1	; lzss $0A6805 match off $FF4 len 4
+	dc.b $60,$06	; lzss $0A6807 match off $060 len 9
+	dc.b $63	; lzss $0A6809 lit $63
+	dc.b $6F	; lzss $0A680A lit $6F
+	dc.b $6E	; lzss $0A680B lit $6E
+	dc.b $74	; lzss $0A680C lit $74
+	dc.b $69	; lzss $0A680D lit $69
+	dc.b $FF	; lzss $0A680E mask $FF (8 tokens)
+	dc.b $6E	; lzss $0A680F lit $6E
+	dc.b $75	; lzss $0A6810 lit $75
+	dc.b $65	; lzss $0A6811 lit $65
+	dc.b $64	; lzss $0A6812 lit $64
+	dc.b $2E	; lzss $0A6813 lit $2E
+	dc.b $20	; lzss $0A6814 lit $20
+	dc.b $41	; lzss $0A6815 lit $41
+	dc.b $74	; lzss $0A6816 lit $74
+	dc.b $BF	; lzss $0A6817 mask $BF (8 tokens)
+	dc.b $20	; lzss $0A6818 lit $20
+	dc.b $6C	; lzss $0A6819 lit $6C
+	dc.b $61	; lzss $0A681A lit $61
+	dc.b $73	; lzss $0A681B lit $73
+	dc.b $74	; lzss $0A681C lit $74
+	dc.b $2C	; lzss $0A681D lit $2C
+	dc.b $20,$01	; lzss $0A681E match off $020 len 4
+	dc.b $61	; lzss $0A6820 lit $61
+	dc.b $6B	; lzss $0A6821 mask $6B (8 tokens)
+	dc.b $20	; lzss $0A6822 lit $20
+	dc.b $66	; lzss $0A6823 lit $66
+	dc.b $3A,$10	; lzss $0A6824 match off $13A len 3
+	dc.b $68	; lzss $0A6826 lit $68
+	dc.b $FC,$F1	; lzss $0A6827 match off $FFC len 4
+	dc.b $68	; lzss $0A6829 lit $68
+	dc.b $6F	; lzss $0A682A lit $6F
+	dc.b $45,$00	; lzss $0A682B match off $045 len 3
+	dc.b $F5	; lzss $0A682D mask $F5 (8 tokens)
+	dc.b $6C	; lzss $0A682E lit $6C
+	dc.b $41,$01	; lzss $0A682F match off $041 len 4
+	dc.b $2C	; lzss $0A6831 lit $2C
+	dc.b $FF,$F3	; lzss $0A6832 match off $FFF len 6
+	dc.b $20	; lzss $0A6834 lit $20
+	dc.b $61	; lzss $0A6835 lit $61
+	dc.b $70	; lzss $0A6836 lit $70
+	dc.b $70	; lzss $0A6837 lit $70
+	dc.b $FC	; lzss $0A6838 mask $FC (8 tokens)
+	dc.b $1A,$10	; lzss $0A6839 match off $11A len 3
+	dc.b $33,$11	; lzss $0A683B match off $133 len 4
+	dc.b $20	; lzss $0A683D lit $20
+	dc.b $57	; lzss $0A683E lit $57
+	dc.b $69	; lzss $0A683F lit $69
+	dc.b $74	; lzss $0A6840 lit $74
+	dc.b $68	; lzss $0A6841 lit $68
+	dc.b $20	; lzss $0A6842 lit $20
+	dc.b $3C	; lzss $0A6843 mask $3C (8 tokens)
+	dc.b $85,$01	; lzss $0A6844 match off $085 len 4
+	dc.b $E0,$00	; lzss $0A6846 match off $0E0 len 3
+	dc.b $69	; lzss $0A6848 lit $69
+	dc.b $76	; lzss $0A6849 lit $76
+	dc.b $61	; lzss $0A684A lit $61
+	dc.b $6C	; lzss $0A684B lit $6C
+	dc.b $DE,$00	; lzss $0A684C match off $0DE len 3
+	dc.b $91,$02	; lzss $0A684E match off $091 len 5
+	dc.b $BF	; lzss $0A6850 mask $BF (8 tokens)
+	dc.b $65	; lzss $0A6851 lit $65
+	dc.b $20	; lzss $0A6852 lit $20
+	dc.b $47	; lzss $0A6853 lit $47
+	dc.b $6F	; lzss $0A6854 lit $6F
+	dc.b $6C	; lzss $0A6855 lit $6C
+	dc.b $64	; lzss $0A6856 lit $64
+	dc.b $EB,$00	; lzss $0A6857 match off $0EB len 3
+	dc.b $41	; lzss $0A6859 lit $41
+	dc.b $BF	; lzss $0A685A mask $BF (8 tokens)
+	dc.b $67	; lzss $0A685B lit $67
+	dc.b $65	; lzss $0A685C lit $65
+	dc.b $2E	; lzss $0A685D lit $2E
+	dc.b $A8	; lzss $0A685E lit $A8
+	dc.b $20	; lzss $0A685F lit $20
+	dc.b $09	; lzss $0A6860 lit $09
+	dc.b $5A,$13	; lzss $0A6861 match off $15A len 6
+	dc.b $75	; lzss $0A6863 lit $75
+	dc.b $E9	; lzss $0A6864 mask $E9 (8 tokens)
+	dc.b $73	; lzss $0A6865 lit $73
+	dc.b $1E,$00	; lzss $0A6866 match off $01E len 3
+	dc.b $85,$01	; lzss $0A6868 match off $085 len 4
+	dc.b $6D	; lzss $0A686A lit $6D
+	dc.b $41,$01	; lzss $0A686B match off $041 len 4
+	dc.b $79	; lzss $0A686D lit $79
+	dc.b $20	; lzss $0A686E lit $20
+	dc.b $68	; lzss $0A686F lit $68
+	dc.b $7C	; lzss $0A6870 mask $7C (8 tokens)
+	dc.b $0C,$11	; lzss $0A6871 match off $10C len 4
+	dc.b $AA,$12	; lzss $0A6873 match off $1AA len 5
+	dc.b $6C	; lzss $0A6875 lit $6C
+	dc.b $6C	; lzss $0A6876 lit $6C
+	dc.b $20	; lzss $0A6877 lit $20
+	dc.b $70	; lzss $0A6878 lit $70
+	dc.b $6F	; lzss $0A6879 lit $6F
+	dc.b $FE,$00	; lzss $0A687A match off $0FE len 3
+	dc.b $7F	; lzss $0A687C mask $7F (8 tokens)
+	dc.b $66	; lzss $0A687D lit $66
+	dc.b $75	; lzss $0A687E lit $75
+	dc.b $6C	; lzss $0A687F lit $6C
+	dc.b $20	; lzss $0A6880 lit $20
+	dc.b $52	; lzss $0A6881 lit $52
+	dc.b $6F	; lzss $0A6882 lit $6F
+	dc.b $64	; lzss $0A6883 lit $64
+	dc.b $FC,$F1	; lzss $0A6884 match off $FFC len 4
+	dc.b $7F	; lzss $0A6886 mask $7F (8 tokens)
+	dc.b $43	; lzss $0A6887 lit $43
+	dc.b $72	; lzss $0A6888 lit $72
+	dc.b $65	; lzss $0A6889 lit $65
+	dc.b $61	; lzss $0A688A lit $61
+	dc.b $74	; lzss $0A688B lit $74
+	dc.b $69	; lzss $0A688C lit $69
+	dc.b $6F	; lzss $0A688D lit $6F
+	dc.b $EC,$00	; lzss $0A688E match off $0EC len 3
+	dc.b $87	; lzss $0A6890 mask $87 (8 tokens)
+	dc.b $6F	; lzss $0A6891 lit $6F
+	dc.b $20	; lzss $0A6892 lit $20
+	dc.b $72	; lzss $0A6893 lit $72
+	dc.b $D2,$00	; lzss $0A6894 match off $0D2 len 3
+	dc.b $0D,$01	; lzss $0A6896 match off $00D len 4
+	dc.b $F4,$F1	; lzss $0A6898 match off $FF4 len 4
+	dc.b $B5,$02	; lzss $0A689A match off $0B5 len 5
+	dc.b $2E	; lzss $0A689C lit $2E
+	dc.b $5F	; lzss $0A689D mask $5F (8 tokens)
+	dc.b $20	; lzss $0A689E lit $20
+	dc.b $48	; lzss $0A689F lit $48
+	dc.b $65	; lzss $0A68A0 lit $65
+	dc.b $20	; lzss $0A68A1 lit $20
+	dc.b $62	; lzss $0A68A2 lit $62
+	dc.b $D3,$11	; lzss $0A68A3 match off $1D3 len 4
+	dc.b $77	; lzss $0A68A5 lit $77
+	dc.b $1E,$00	; lzss $0A68A6 match off $01E len 3
+	dc.b $7B	; lzss $0A68A8 mask $7B (8 tokens)
+	dc.b $75	; lzss $0A68A9 lit $75
+	dc.b $70	; lzss $0A68AA lit $70
+	dc.b $CC,$10	; lzss $0A68AB match off $1CC len 3
+	dc.b $65	; lzss $0A68AD lit $65
+	dc.b $61	; lzss $0A68AE lit $61
+	dc.b $63	; lzss $0A68AF lit $63
+	dc.b $68	; lzss $0A68B0 lit $68
+	dc.b $13,$11	; lzss $0A68B1 match off $113 len 4
+	dc.b $72	; lzss $0A68B3 mask $72 (8 tokens)
+	dc.b $16,$00	; lzss $0A68B4 match off $016 len 3
+	dc.b $6F	; lzss $0A68B6 lit $6F
+	dc.b $14,$10	; lzss $0A68B7 match off $114 len 3
+	dc.b $0B,$12	; lzss $0A68B9 match off $10B len 5
+	dc.b $63	; lzss $0A68BB lit $63
+	dc.b $68	; lzss $0A68BC lit $68
+	dc.b $69	; lzss $0A68BD lit $69
+	dc.b $B8,$00	; lzss $0A68BE match off $0B8 len 3
+	dc.b $8E	; lzss $0A68C0 mask $8E (8 tokens)
+	dc.b $F4,$F1	; lzss $0A68C1 match off $FF4 len 4
+	dc.b $67	; lzss $0A68C3 lit $67
+	dc.b $69	; lzss $0A68C4 lit $69
+	dc.b $66	; lzss $0A68C5 lit $66
+	dc.b $D4,$02	; lzss $0A68C6 match off $0D4 len 5
+	dc.b $38,$01	; lzss $0A68C8 match off $038 len 4
+	dc.b $69,$05	; lzss $0A68CA match off $069 len 8
+	dc.b $69	; lzss $0A68CC lit $69
+	dc.b $DF	; lzss $0A68CD mask $DF (8 tokens)
+	dc.b $78	; lzss $0A68CE lit $78
+	dc.b $20	; lzss $0A68CF lit $20
+	dc.b $41	; lzss $0A68D0 lit $41
+	dc.b $72	; lzss $0A68D1 lit $72
+	dc.b $74	; lzss $0A68D2 lit $74
+	dc.b $2B,$02	; lzss $0A68D3 match off $02B len 5
+	dc.b $72	; lzss $0A68D5 lit $72
+	dc.b $6F	; lzss $0A68D6 lit $6F
+	dc.b $7B	; lzss $0A68D7 mask $7B (8 tokens)
+	dc.b $75	; lzss $0A68D8 lit $75
+	dc.b $67	; lzss $0A68D9 lit $67
+	dc.b $6E,$13	; lzss $0A68DA match off $16E len 6
+	dc.b $63	; lzss $0A68DC lit $63
+	dc.b $68	; lzss $0A68DD lit $68
+	dc.b $6F	; lzss $0A68DE lit $6F
+	dc.b $73	; lzss $0A68DF lit $73
+	dc.b $EB,$00	; lzss $0A68E0 match off $0EB len 3
+	dc.b $E8	; lzss $0A68E2 mask $E8 (8 tokens)
+	dc.b $38,$00	; lzss $0A68E3 match off $038 len 3
+	dc.b $15,$00	; lzss $0A68E5 match off $015 len 3
+	dc.b $F4,$F1	; lzss $0A68E7 match off $FF4 len 4
+	dc.b $52	; lzss $0A68E9 lit $52
+	dc.b $1E,$00	; lzss $0A68EA match off $01E len 3
+	dc.b $50	; lzss $0A68EC lit $50
+	dc.b $72	; lzss $0A68ED lit $72
+	dc.b $69	; lzss $0A68EE lit $69
+	dc.b $38	; lzss $0A68EF mask $38 (8 tokens)
+	dc.b $D2,$00	; lzss $0A68F0 match off $0D2 len 3
+	dc.b $15,$00	; lzss $0A68F2 match off $015 len 3
+	dc.b $F5,$F0	; lzss $0A68F4 match off $FF5 len 3
+	dc.b $6F	; lzss $0A68F6 lit $6F
+	dc.b $72	; lzss $0A68F7 lit $72
+	dc.b $64	; lzss $0A68F8 lit $64
+	dc.b $FF,$00	; lzss $0A68F9 match off $0FF len 3
+	dc.b $EF,$10	; lzss $0A68FB match off $1EF len 3
+	dc.b $30	; lzss $0A68FD mask $30 (8 tokens)
+	dc.b $DA,$02	; lzss $0A68FE match off $0DA len 5
+	dc.b $0C,$00	; lzss $0A6900 match off $00C len 3
+	dc.b $F2,$F3	; lzss $0A6902 match off $FF2 len 6
+	dc.b $27,$21	; lzss $0A6904 match off $227 len 4
+	dc.b $47	; lzss $0A6906 lit $47
+	dc.b $75	; lzss $0A6907 lit $75
+	dc.b $0C,$20	; lzss $0A6908 match off $20C len 3
+	dc.b $2B,$00	; lzss $0A690A match off $02B len 3
+	dc.b $F9	; lzss $0A690C mask $F9 (8 tokens)
+	dc.b $46	; lzss $0A690D lit $46
+	dc.b $11,$1B	; lzss $0A690E match off $111 len 14
+	dc.b $18,$00	; lzss $0A6910 match off $018 len 3
+	dc.b $70	; lzss $0A6912 lit $70
+	dc.b $72	; lzss $0A6913 lit $72
+	dc.b $6F	; lzss $0A6914 lit $6F
+	dc.b $73	; lzss $0A6915 lit $73
+	dc.b $70	; lzss $0A6916 lit $70
+	dc.b $F6	; lzss $0A6917 mask $F6 (8 tokens)
+	dc.b $61,$21	; lzss $0A6918 match off $261 len 4
+	dc.b $2E	; lzss $0A691A lit $2E
+	dc.b $0A	; lzss $0A691B lit $0A
+	dc.b $EB,$F0	; lzss $0A691C match off $FEB len 3
+	dc.b $28	; lzss $0A691E lit $28
+	dc.b $20	; lzss $0A691F lit $20
+	dc.b $28	; lzss $0A6920 lit $28
+	dc.b $28	; lzss $0A6921 lit $28
+	dc.b $FF	; lzss $0A6922 mask $FF (8 tokens)
+	dc.b $20	; lzss $0A6923 lit $20
+	dc.b $23	; lzss $0A6924 lit $23
+	dc.b $24	; lzss $0A6925 lit $24
+	dc.b $25	; lzss $0A6926 lit $25
+	dc.b $26	; lzss $0A6927 lit $26
+	dc.b $28	; lzss $0A6928 lit $28
+	dc.b $28	; lzss $0A6929 lit $28
+	dc.b $29	; lzss $0A692A lit $29
+	dc.b $FF	; lzss $0A692B mask $FF (8 tokens)
+	dc.b $2A	; lzss $0A692C lit $2A
+	dc.b $2B	; lzss $0A692D lit $2B
+	dc.b $28	; lzss $0A692E lit $28
+	dc.b $28	; lzss $0A692F lit $28
+	dc.b $2F	; lzss $0A6930 lit $2F
+	dc.b $3C	; lzss $0A6931 lit $3C
+	dc.b $3D	; lzss $0A6932 lit $3D
+	dc.b $3E	; lzss $0A6933 lit $3E
+	dc.b $EE	; lzss $0A6934 mask $EE (8 tokens)
+	dc.b $A2,$21	; lzss $0A6935 match off $2A2 len 4
+	dc.b $28	; lzss $0A6937 lit $28
+	dc.b $A6	; lzss $0A6938 lit $A6
+	dc.b $09	; lzss $0A6939 lit $09
+	dc.b $2E,$01	; lzss $0A693A match off $02E len 4
+	dc.b $64	; lzss $0A693C lit $64
+	dc.b $65	; lzss $0A693D lit $65
+	dc.b $6D	; lzss $0A693E lit $6D
+	dc.b $1E	; lzss $0A693F mask $1E (8 tokens)
+	dc.b $CC,$10	; lzss $0A6940 match off $1CC len 3
+	dc.b $56	; lzss $0A6942 lit $56
+	dc.b $6F	; lzss $0A6943 lit $6F
+	dc.b $69	; lzss $0A6944 lit $69
+	dc.b $64	; lzss $0A6945 lit $64
+	dc.b $3E,$00	; lzss $0A6946 match off $03E len 3
+	dc.b $34,$21	; lzss $0A6948 match off $234 len 4
+	dc.b $97,$00	; lzss $0A694A match off $097 len 3
+	dc.b $B0	; lzss $0A694C mask $B0 (8 tokens)
+	dc.b $F4,$10	; lzss $0A694D match off $1F4 len 3
+	dc.b $0D,$10	; lzss $0A694F match off $10D len 3
+	dc.b $DC,$00	; lzss $0A6951 match off $0DC len 3
+	dc.b $81,$1B	; lzss $0A6953 match off $181 len 14
+	dc.b $3A	; lzss $0A6955 lit $3A
+	dc.b $0A	; lzss $0A6956 lit $0A
+	dc.b $BB,$22	; lzss $0A6957 match off $2BB len 5
+	dc.b $6E	; lzss $0A6959 lit $6E
+	dc.b $33	; lzss $0A695A mask $33 (8 tokens)
+	dc.b $65	; lzss $0A695B lit $65
+	dc.b $77	; lzss $0A695C lit $77
+	dc.b $B4,$04	; lzss $0A695D match off $0B4 len 7
+	dc.b $5A,$13	; lzss $0A695F match off $15A len 6
+	dc.b $68	; lzss $0A6961 lit $68
+	dc.b $61	; lzss $0A6962 lit $61
+	dc.b $08,$20	; lzss $0A6963 match off $208 len 3
+	dc.b $C7,$11	; lzss $0A6965 match off $1C7 len 4
+	dc.b $C8	; lzss $0A6967 mask $C8 (8 tokens)
+	dc.b $1E,$00	; lzss $0A6968 match off $01E len 3
+	dc.b $5A,$01	; lzss $0A696A match off $05A len 4
+	dc.b $1C,$24	; lzss $0A696C match off $21C len 7
+	dc.b $67	; lzss $0A696E lit $67
+	dc.b $C7,$11	; lzss $0A696F match off $1C7 len 4
+	dc.b $E7,$10	; lzss $0A6971 match off $1E7 len 3
+	dc.b $61	; lzss $0A6973 lit $61
+	dc.b $75	; lzss $0A6974 lit $75
+	dc.b $BB	; lzss $0A6975 mask $BB (8 tokens)
+	dc.b $74	; lzss $0A6976 lit $74
+	dc.b $79	; lzss $0A6977 lit $79
+	dc.b $48,$23	; lzss $0A6978 match off $248 len 6
+	dc.b $6C	; lzss $0A697A lit $6C
+	dc.b $6F	; lzss $0A697B lit $6F
+	dc.b $76	; lzss $0A697C lit $76
+	dc.b $01,$11	; lzss $0A697D match off $101 len 4
+	dc.b $20	; lzss $0A697F lit $20
+	dc.b $EF	; lzss $0A6980 mask $EF (8 tokens)
+	dc.b $66	; lzss $0A6981 lit $66
+	dc.b $65	; lzss $0A6982 lit $65
+	dc.b $6C	; lzss $0A6983 lit $6C
+	dc.b $74	; lzss $0A6984 lit $74
+	dc.b $0F,$12	; lzss $0A6985 match off $10F len 5
+	dc.b $68	; lzss $0A6987 lit $68
+	dc.b $69	; lzss $0A6988 lit $69
+	dc.b $6D	; lzss $0A6989 lit $6D
+	dc.b $7C	; lzss $0A698A mask $7C (8 tokens)
+	dc.b $59,$02	; lzss $0A698B match off $059 len 5
+	dc.b $B6,$15	; lzss $0A698D match off $1B6 len 8
+	dc.b $2E	; lzss $0A698F lit $2E
+	dc.b $20	; lzss $0A6990 lit $20
+	dc.b $53	; lzss $0A6991 lit $53
+	dc.b $65	; lzss $0A6992 lit $65
+	dc.b $65	; lzss $0A6993 lit $65
+	dc.b $80,$05	; lzss $0A6994 match off $080 len 8
+	dc.b $4C	; lzss $0A6996 mask $4C (8 tokens)
+	dc.b $48,$23	; lzss $0A6997 match off $248 len 6
+	dc.b $C0,$22	; lzss $0A6999 match off $2C0 len 5
+	dc.b $27	; lzss $0A699B lit $27
+	dc.b $73	; lzss $0A699C lit $73
+	dc.b $0F,$10	; lzss $0A699D match off $10F len 3
+	dc.b $BC,$10	; lzss $0A699F match off $1BC len 3
+	dc.b $68	; lzss $0A69A1 lit $68
+	dc.b $1A,$10	; lzss $0A69A2 match off $11A len 3
+	dc.b $9E	; lzss $0A69A4 mask $9E (8 tokens)
+	dc.b $77,$03	; lzss $0A69A5 match off $077 len 6
+	dc.b $66	; lzss $0A69A7 lit $66
+	dc.b $69	; lzss $0A69A8 lit $69
+	dc.b $6C	; lzss $0A69A9 lit $6C
+	dc.b $6C	; lzss $0A69AA lit $6C
+	dc.b $0B,$31	; lzss $0A69AB match off $30B len 4
+	dc.b $6C,$11	; lzss $0A69AD match off $16C len 4
+	dc.b $65	; lzss $0A69AF lit $65
+	dc.b $23	; lzss $0A69B0 mask $23 (8 tokens)
+	dc.b $6E	; lzss $0A69B1 lit $6E
+	dc.b $76	; lzss $0A69B2 lit $76
+	dc.b $24,$30	; lzss $0A69B3 match off $324 len 3
+	dc.b $0C,$11	; lzss $0A69B5 match off $10C len 4
+	dc.b $C9,$02	; lzss $0A69B7 match off $0C9 len 5
+	dc.b $6F	; lzss $0A69B9 lit $6F
+	dc.b $A1,$00	; lzss $0A69BA match off $0A1 len 3
+	dc.b $F4,$F1	; lzss $0A69BC match off $FF4 len 4
+	dc.b $3F	; lzss $0A69BE mask $3F (8 tokens)
+	dc.b $70	; lzss $0A69BF lit $70
+	dc.b $72	; lzss $0A69C0 lit $72
+	dc.b $65	; lzss $0A69C1 lit $65
+	dc.b $63	; lzss $0A69C2 lit $63
+	dc.b $69	; lzss $0A69C3 lit $69
+	dc.b $6F	; lzss $0A69C4 lit $6F
+	dc.b $D9,$00	; lzss $0A69C5 match off $0D9 len 3
+	dc.b $BF,$1C	; lzss $0A69C7 match off $1BF len 15
+	dc.b $CF	; lzss $0A69C9 mask $CF (8 tokens)
+	dc.b $2E	; lzss $0A69CA lit $2E
+	dc.b $20	; lzss $0A69CB lit $20
+	dc.b $55	; lzss $0A69CC lit $55
+	dc.b $73	; lzss $0A69CD lit $73
+	dc.b $80,$03	; lzss $0A69CE match off $080 len 6
+	dc.b $4C,$20	; lzss $0A69D0 match off $24C len 3
+	dc.b $6F	; lzss $0A69D2 lit $6F
+	dc.b $64	; lzss $0A69D3 lit $64
+	dc.b $A0	; lzss $0A69D4 mask $A0 (8 tokens)
+	dc.b $64,$30	; lzss $0A69D5 match off $364 len 3
+	dc.b $B6,$12	; lzss $0A69D7 match off $1B6 len 5
+	dc.b $59,$22	; lzss $0A69D9 match off $259 len 5
+	dc.b $06,$35	; lzss $0A69DB match off $306 len 8
+	dc.b $03,$21	; lzss $0A69DD match off $203 len 4
+	dc.b $67	; lzss $0A69DF lit $67
+	dc.b $1E,$22	; lzss $0A69E0 match off $21E len 5
+	dc.b $63	; lzss $0A69E2 lit $63
+	dc.b $E7	; lzss $0A69E3 mask $E7 (8 tokens)
+	dc.b $68	; lzss $0A69E4 lit $68
+	dc.b $61	; lzss $0A69E5 lit $61
+	dc.b $6F	; lzss $0A69E6 lit $6F
+	dc.b $2B,$02	; lzss $0A69E7 match off $02B len 5
+	dc.b $D9,$00	; lzss $0A69E9 match off $0D9 len 3
+	dc.b $62	; lzss $0A69EB lit $62
+	dc.b $65	; lzss $0A69EC lit $65
+	dc.b $67	; lzss $0A69ED lit $67
+	dc.b $FC	; lzss $0A69EE mask $FC (8 tokens)
+	dc.b $03,$20	; lzss $0A69EF match off $203 len 3
+	dc.b $F4,$F1	; lzss $0A69F1 match off $FF4 len 4
+	dc.b $43	; lzss $0A69F3 lit $43
+	dc.b $61	; lzss $0A69F4 lit $61
+	dc.b $74	; lzss $0A69F5 lit $74
+	dc.b $61	; lzss $0A69F6 lit $61
+	dc.b $63	; lzss $0A69F7 lit $63
+	dc.b $6C	; lzss $0A69F8 lit $6C
+	dc.b $EF	; lzss $0A69F9 mask $EF (8 tokens)
+	dc.b $79	; lzss $0A69FA lit $79
+	dc.b $73	; lzss $0A69FB lit $73
+	dc.b $6D	; lzss $0A69FC lit $6D
+	dc.b $3B	; lzss $0A69FD lit $3B
+	dc.b $5D,$00	; lzss $0A69FE match off $05D len 3
+	dc.b $72	; lzss $0A6A00 lit $72
+	dc.b $65	; lzss $0A6A01 lit $65
+	dc.b $69	; lzss $0A6A02 lit $69
+	dc.b $81	; lzss $0A6A03 mask $81 (8 tokens)
+	dc.b $67	; lzss $0A6A04 lit $67
+	dc.b $42,$20	; lzss $0A6A05 match off $242 len 3
+	dc.b $6A,$00	; lzss $0A6A07 match off $06A len 3
+	dc.b $9C,$00	; lzss $0A6A09 match off $09C len 3
+	dc.b $11,$10	; lzss $0A6A0B match off $111 len 3
+	dc.b $3A,$11	; lzss $0A6A0D match off $13A len 4
+	dc.b $80,$01	; lzss $0A6A0F match off $080 len 4
+	dc.b $36	; lzss $0A6A11 lit $36
+	dc.b $0D	; lzss $0A6A12 mask $0D (8 tokens)
+	dc.b $36	; lzss $0A6A13 lit $36
+	dc.b $18,$13	; lzss $0A6A14 match off $118 len 6
+	dc.b $2E	; lzss $0A6A16 lit $2E
+	dc.b $20	; lzss $0A6A17 lit $20
+	dc.b $06,$00	; lzss $0A6A18 match off $006 len 3
+	dc.b $37,$16	; lzss $0A6A1A match off $137 len 9
+	dc.b $5A,$1B	; lzss $0A6A1C match off $15A len 14
+	dc.b $86,$33	; lzss $0A6A1E match off $386 len 6
+	dc.b $3E	; lzss $0A6A20 mask $3E (8 tokens)
+	dc.b $5E,$2B	; lzss $0A6A21 match off $25E len 14
+	dc.b $61	; lzss $0A6A23 lit $61
+	dc.b $73	; lzss $0A6A24 lit $73
+	dc.b $73	; lzss $0A6A25 lit $73
+	dc.b $65	; lzss $0A6A26 lit $65
+	dc.b $6D	; lzss $0A6A27 lit $6D
+	dc.b $A0,$01	; lzss $0A6A28 match off $0A0 len 4
+	dc.b $03,$21	; lzss $0A6A2A match off $203 len 4
+	dc.b $53	; lzss $0A6A2C mask $53 (8 tokens)
+	dc.b $72	; lzss $0A6A2D lit $72
+	dc.b $6D	; lzss $0A6A2E lit $6D
+	dc.b $46,$00	; lzss $0A6A2F match off $046 len 3
+	dc.b $AB,$11	; lzss $0A6A31 match off $1AB len 4
+	dc.b $74	; lzss $0A6A33 lit $74
+	dc.b $F7,$30	; lzss $0A6A34 match off $3F7 len 3
+	dc.b $6B	; lzss $0A6A36 lit $6B
+	dc.b $C5,$23	; lzss $0A6A37 match off $2C5 len 6
+	dc.b $E4	; lzss $0A6A39 mask $E4 (8 tokens)
+	dc.b $88,$32	; lzss $0A6A3A match off $388 len 5
+	dc.b $3A,$21	; lzss $0A6A3C match off $23A len 4
+	dc.b $75	; lzss $0A6A3E lit $75
+	dc.b $35,$30	; lzss $0A6A3F match off $335 len 3
+	dc.b $FD,$F0	; lzss $0A6A41 match off $FFD len 3
+	dc.b $66	; lzss $0A6A43 lit $66
+	dc.b $6F	; lzss $0A6A44 lit $6F
+	dc.b $6C	; lzss $0A6A45 lit $6C
+	dc.b $09	; lzss $0A6A46 mask $09 (8 tokens)
+	dc.b $6C	; lzss $0A6A47 lit $6C
+	dc.b $B7,$11	; lzss $0A6A48 match off $1B7 len 4
+	dc.b $2B,$00	; lzss $0A6A4A match off $02B len 3
+	dc.b $44	; lzss $0A6A4C lit $44
+	dc.b $7E,$05	; lzss $0A6A4D match off $07E len 8
+	dc.b $CB,$30	; lzss $0A6A4F match off $3CB len 3
+	dc.b $46,$12	; lzss $0A6A51 match off $146 len 5
+	dc.b $5A,$13	; lzss $0A6A53 match off $15A len 6
+	dc.b $C2	; lzss $0A6A55 mask $C2 (8 tokens)
+	dc.b $2C,$10	; lzss $0A6A56 match off $12C len 3
+	dc.b $66	; lzss $0A6A58 lit $66
+	dc.b $CE,$00	; lzss $0A6A59 match off $0CE len 3
+	dc.b $0A,$31	; lzss $0A6A5B match off $30A len 4
+	dc.b $6E,$46	; lzss $0A6A5D match off $46E len 9
+	dc.b $F4,$F1	; lzss $0A6A5F match off $FF4 len 4
+	dc.b $74	; lzss $0A6A61 lit $74
+	dc.b $77	; lzss $0A6A62 lit $77
+	dc.b $F8	; lzss $0A6A63 mask $F8 (8 tokens)
+	dc.b $6A,$21	; lzss $0A6A64 match off $26A len 4
+	dc.b $CE,$23	; lzss $0A6A66 match off $2CE len 6
+	dc.b $8E,$00	; lzss $0A6A68 match off $08E len 3
+	dc.b $74	; lzss $0A6A6A lit $74
+	dc.b $61	; lzss $0A6A6B lit $61
+	dc.b $6E	; lzss $0A6A6C lit $6E
+	dc.b $69	; lzss $0A6A6D lit $69
+	dc.b $63	; lzss $0A6A6E lit $63
+	dc.b $83	; lzss $0A6A6F mask $83 (8 tokens)
+	dc.b $20	; lzss $0A6A70 lit $20
+	dc.b $62	; lzss $0A6A71 lit $62
+	dc.b $67,$40	; lzss $0A6A72 match off $467 len 3
+	dc.b $A1,$00	; lzss $0A6A74 match off $0A1 len 3
+	dc.b $10,$11	; lzss $0A6A76 match off $110 len 4
+	dc.b $B9,$34	; lzss $0A6A78 match off $3B9 len 7
+	dc.b $A5,$3B	; lzss $0A6A7A match off $3A5 len 14
+	dc.b $49	; lzss $0A6A7C lit $49
+	dc.b $9C	; lzss $0A6A7D mask $9C (8 tokens)
+	dc.b $EF,$33	; lzss $0A6A7E match off $3EF len 6
+	dc.b $D6,$22	; lzss $0A6A80 match off $2D6 len 5
+	dc.b $68	; lzss $0A6A82 lit $68
+	dc.b $65	; lzss $0A6A83 lit $65
+	dc.b $69	; lzss $0A6A84 lit $69
+	dc.b $12,$10	; lzss $0A6A85 match off $112 len 3
+	dc.b $41,$01	; lzss $0A6A87 match off $041 len 4
+	dc.b $20	; lzss $0A6A89 lit $20
+	dc.b $1F	; lzss $0A6A8A mask $1F (8 tokens)
+	dc.b $73	; lzss $0A6A8B lit $73
+	dc.b $70	; lzss $0A6A8C lit $70
+	dc.b $6C	; lzss $0A6A8D lit $6C
+	dc.b $69	; lzss $0A6A8E lit $69
+	dc.b $74	; lzss $0A6A8F lit $74
+	dc.b $DC,$46	; lzss $0A6A90 match off $4DC len 9
+	dc.b $21,$00	; lzss $0A6A92 match off $021 len 3
+	dc.b $BD,$40	; lzss $0A6A94 match off $4BD len 3
+	dc.b $F4	; lzss $0A6A96 mask $F4 (8 tokens)
+	dc.b $86,$33	; lzss $0A6A97 match off $386 len 6
+	dc.b $F6,$12	; lzss $0A6A99 match off $1F6 len 5
+	dc.b $66	; lzss $0A6A9B lit $66
+	dc.b $79,$36	; lzss $0A6A9C match off $379 len 9
+	dc.b $68	; lzss $0A6A9E lit $68
+	dc.b $61	; lzss $0A6A9F lit $61
+	dc.b $6C	; lzss $0A6AA0 lit $6C
+	dc.b $66	; lzss $0A6AA1 lit $66
+	dc.b $8C	; lzss $0A6AA2 mask $8C (8 tokens)
+	dc.b $2C,$03	; lzss $0A6AA3 match off $02C len 6
+	dc.b $32,$50	; lzss $0A6AA5 match off $532 len 3
+	dc.b $76	; lzss $0A6AA7 lit $76
+	dc.b $65	; lzss $0A6AA8 lit $65
+	dc.b $FC,$04	; lzss $0A6AA9 match off $0FC len 7
+	dc.b $F4,$F0	; lzss $0A6AAB match off $FF4 len 3
+	dc.b $22,$00	; lzss $0A6AAD match off $022 len 3
+	dc.b $69	; lzss $0A6AAF lit $69
+	dc.b $67	; lzss $0A6AB0 mask $67 (8 tokens)
+	dc.b $76	; lzss $0A6AB1 lit $76
+	dc.b $69	; lzss $0A6AB2 lit $69
+	dc.b $64	; lzss $0A6AB3 lit $64
+	dc.b $1E,$02	; lzss $0A6AB4 match off $01E len 5
+	dc.b $DC,$00	; lzss $0A6AB6 match off $0DC len 3
+	dc.b $65	; lzss $0A6AB8 lit $65
+	dc.b $6C	; lzss $0A6AB9 lit $6C
+	dc.b $4B,$00	; lzss $0A6ABA match off $04B len 3
+	dc.b $F3	; lzss $0A6ABC mask $F3 (8 tokens)
+	dc.b $6E	; lzss $0A6ABD lit $6E
+	dc.b $20	; lzss $0A6ABE lit $20
+	dc.b $7F,$01	; lzss $0A6ABF match off $07F len 4
+	dc.b $15,$00	; lzss $0A6AC1 match off $015 len 3
+	dc.b $6B	; lzss $0A6AC3 lit $6B
+	dc.b $6E	; lzss $0A6AC4 lit $6E
+	dc.b $6F	; lzss $0A6AC5 lit $6F
+	dc.b $77	; lzss $0A6AC6 lit $77
+	dc.b $48	; lzss $0A6AC7 mask $48 (8 tokens)
+	dc.b $CD,$12	; lzss $0A6AC8 match off $1CD len 5
+	dc.b $5D,$11	; lzss $0A6ACA match off $15D len 4
+	dc.b $1D,$13	; lzss $0A6ACC match off $11D len 6
+	dc.b $52	; lzss $0A6ACE lit $52
+	dc.b $62,$51	; lzss $0A6ACF match off $562 len 4
+	dc.b $FC,$F1	; lzss $0A6AD1 match off $FFC len 4
+	dc.b $50	; lzss $0A6AD3 lit $50
+	dc.b $C4,$33	; lzss $0A6AD4 match off $3C4 len 6
+	dc.b $E6	; lzss $0A6AD6 mask $E6 (8 tokens)
+	dc.b $0C,$11	; lzss $0A6AD7 match off $10C len 4
+	dc.b $64	; lzss $0A6AD9 lit $64
+	dc.b $69	; lzss $0A6ADA lit $69
+	dc.b $96,$21	; lzss $0A6ADB match off $296 len 4
+	dc.b $9A,$10	; lzss $0A6ADD match off $19A len 3
+	dc.b $2E	; lzss $0A6ADF lit $2E
+	dc.b $20	; lzss $0A6AE0 lit $20
+	dc.b $4D	; lzss $0A6AE1 lit $4D
+	dc.b $36	; lzss $0A6AE2 mask $36 (8 tokens)
+	dc.b $15,$11	; lzss $0A6AE3 match off $115 len 4
+	dc.b $68	; lzss $0A6AE5 lit $68
+	dc.b $61	; lzss $0A6AE6 lit $61
+	dc.b $2D,$30	; lzss $0A6AE7 match off $32D len 3
+	dc.b $71	; lzss $0A6AE9 lit $71
+	dc.b $75	; lzss $0A6AEA lit $75
+	dc.b $D2,$00	; lzss $0A6AEB match off $0D2 len 3
+	dc.b $1E,$00	; lzss $0A6AED match off $01E len 3
+	dc.b $02	; lzss $0A6AEF mask $02 (8 tokens)
+	dc.b $CF,$12	; lzss $0A6AF0 match off $1CF len 5
+	dc.b $63	; lzss $0A6AF2 lit $63
+	dc.b $2C,$30	; lzss $0A6AF3 match off $32C len 3
+	dc.b $DB,$44	; lzss $0A6AF5 match off $4DB len 7
+	dc.b $7C,$52	; lzss $0A6AF7 match off $57C len 5
+	dc.b $0C,$11	; lzss $0A6AF9 match off $10C len 4
+	dc.b $D2,$19	; lzss $0A6AFB match off $1D2 len 12
+	dc.b $BF,$1F	; lzss $0A6AFD match off $1BF len 18
+	dc.b $70	; lzss $0A6AFF mask $70 (8 tokens)
+	dc.b $FF,$F3	; lzss $0A6B00 match off $FFF len 6
+	dc.b $35,$10	; lzss $0A6B02 match off $135 len 3
+	dc.b $B3,$10	; lzss $0A6B04 match off $1B3 len 3
+	dc.b $9F,$52	; lzss $0A6B06 match off $59F len 5
+	dc.b $66	; lzss $0A6B08 lit $66
+	dc.b $61	; lzss $0A6B09 lit $61
+	dc.b $69	; lzss $0A6B0A lit $69
+	dc.b $79,$30	; lzss $0A6B0B match off $379 len 3
+	dc.b $E7	; lzss $0A6B0D mask $E7 (8 tokens)
+	dc.b $2E	; lzss $0A6B0E lit $2E
+	dc.b $22	; lzss $0A6B0F lit $22
+	dc.b $C3	; lzss $0A6B10 lit $C3
+	dc.b $9E,$2F	; lzss $0A6B11 match off $29E len 18
+	dc.b $B0,$27	; lzss $0A6B13 match off $2B0 len 10
+	dc.b $0A	; lzss $0A6B15 lit $0A
+	dc.b $09	; lzss $0A6B16 lit $09
+	dc.b $59	; lzss $0A6B17 lit $59
+	dc.b $B3	; lzss $0A6B18 mask $B3 (8 tokens)
+	dc.b $6F	; lzss $0A6B19 lit $6F
+	dc.b $75	; lzss $0A6B1A lit $75
+	dc.b $73,$10	; lzss $0A6B1B match off $173 len 3
+	dc.b $F6,$F0	; lzss $0A6B1D match off $FF6 len 3
+	dc.b $75	; lzss $0A6B1F lit $75
+	dc.b $63	; lzss $0A6B20 lit $63
+	dc.b $86,$30	; lzss $0A6B21 match off $386 len 3
+	dc.b $20	; lzss $0A6B23 lit $20
+	dc.b $F7	; lzss $0A6B24 mask $F7 (8 tokens)
+	dc.b $79	; lzss $0A6B25 lit $79
+	dc.b $6F	; lzss $0A6B26 lit $6F
+	dc.b $75	; lzss $0A6B27 lit $75
+	dc.b $81,$00	; lzss $0A6B28 match off $081 len 3
+	dc.b $53	; lzss $0A6B2A lit $53
+	dc.b $6F	; lzss $0A6B2B lit $6F
+	dc.b $72	; lzss $0A6B2C lit $72
+	dc.b $63	; lzss $0A6B2D lit $63
+	dc.b $92	; lzss $0A6B2E mask $92 (8 tokens)
+	dc.b $FF,$00	; lzss $0A6B2F match off $0FF len 3
+	dc.b $72	; lzss $0A6B31 lit $72
+	dc.b $AD,$13	; lzss $0A6B32 match off $1AD len 6
+	dc.b $CB,$00	; lzss $0A6B34 match off $0CB len 3
+	dc.b $75	; lzss $0A6B36 lit $75
+	dc.b $88,$10	; lzss $0A6B37 match off $188 len 3
+	dc.b $D4,$02	; lzss $0A6B39 match off $0D4 len 5
+	dc.b $4D	; lzss $0A6B3B lit $4D
+	dc.b $94	; lzss $0A6B3C mask $94 (8 tokens)
+	dc.b $3B,$10	; lzss $0A6B3D match off $13B len 3
+	dc.b $B4,$50	; lzss $0A6B3F match off $5B4 len 3
+	dc.b $54	; lzss $0A6B41 lit $54
+	dc.b $32,$50	; lzss $0A6B42 match off $532 len 3
+	dc.b $6D	; lzss $0A6B44 lit $6D
+	dc.b $14,$01	; lzss $0A6B45 match off $014 len 4
+	dc.b $6C,$30	; lzss $0A6B47 match off $36C len 3
+	dc.b $64	; lzss $0A6B49 lit $64
+	dc.b $39	; lzss $0A6B4A mask $39 (8 tokens)
+	dc.b $6D	; lzss $0A6B4B lit $6D
+	dc.b $4B,$63	; lzss $0A6B4C match off $64B len 6
+	dc.b $69,$04	; lzss $0A6B4E match off $069 len 7
+	dc.b $66	; lzss $0A6B50 lit $66
+	dc.b $61	; lzss $0A6B51 lit $61
+	dc.b $6D	; lzss $0A6B52 lit $6D
+	dc.b $9E,$31	; lzss $0A6B53 match off $39E len 4
+	dc.b $30,$63	; lzss $0A6B55 match off $630 len 6
+	dc.b $1F	; lzss $0A6B57 mask $1F (8 tokens)
+	dc.b $79	; lzss $0A6B58 lit $79
+	dc.b $20	; lzss $0A6B59 lit $20
+	dc.b $41	; lzss $0A6B5A lit $41
+	dc.b $63	; lzss $0A6B5B lit $63
+	dc.b $61	; lzss $0A6B5C lit $61
+	dc.b $C0,$20	; lzss $0A6B5D match off $2C0 len 3
+	dc.b $85,$34	; lzss $0A6B5F match off $385 len 7
+	dc.b $F4,$F1	; lzss $0A6B61 match off $FF4 len 4
+	dc.b $03	; lzss $0A6B63 mask $03 (8 tokens)
+	dc.b $6D	; lzss $0A6B64 lit $6D
+	dc.b $6F	; lzss $0A6B65 lit $6F
+	dc.b $D3,$00	; lzss $0A6B66 match off $0D3 len 3
+	dc.b $B6,$16	; lzss $0A6B68 match off $1B6 len 9
+	dc.b $30,$66	; lzss $0A6B6A match off $630 len 9
+	dc.b $17,$51	; lzss $0A6B6C match off $517 len 4
+	dc.b $DB,$17	; lzss $0A6B6E match off $1DB len 10
+	dc.b $F2,$44	; lzss $0A6B70 match off $4F2 len 7
+	dc.b $27	; lzss $0A6B72 mask $27 (8 tokens)
+	dc.b $35	; lzss $0A6B73 lit $35
+	dc.b $30	; lzss $0A6B74 lit $30
+	dc.b $30	; lzss $0A6B75 lit $30
+	dc.b $18,$14	; lzss $0A6B76 match off $118 len 7
+	dc.b $B4,$30	; lzss $0A6B78 match off $3B4 len 3
+	dc.b $63	; lzss $0A6B7A lit $63
+	dc.b $7F,$13	; lzss $0A6B7B match off $17F len 6
+	dc.b $F5,$36	; lzss $0A6B7D match off $3F5 len 9
+	dc.b $88	; lzss $0A6B7F mask $88 (8 tokens)
+	dc.b $48,$24	; lzss $0A6B80 match off $248 len 7
+	dc.b $7C,$5A	; lzss $0A6B82 match off $57C len 13
+	dc.b $9E,$53	; lzss $0A6B84 match off $59E len 6
+	dc.b $62	; lzss $0A6B86 lit $62
+	dc.b $B0,$50	; lzss $0A6B87 match off $5B0 len 3
+	dc.b $91,$00	; lzss $0A6B89 match off $091 len 3
+	dc.b $51,$01	; lzss $0A6B8B match off $051 len 4
+	dc.b $61	; lzss $0A6B8D lit $61
+	dc.b $7A	; lzss $0A6B8E mask $7A (8 tokens)
+	dc.b $BA,$00	; lzss $0A6B8F match off $0BA len 3
+	dc.b $67	; lzss $0A6B91 lit $67
+	dc.b $D6,$20	; lzss $0A6B92 match off $2D6 len 3
+	dc.b $2E	; lzss $0A6B94 lit $2E
+	dc.b $20	; lzss $0A6B95 lit $20
+	dc.b $59	; lzss $0A6B96 lit $59
+	dc.b $65	; lzss $0A6B97 lit $65
+	dc.b $97,$00	; lzss $0A6B98 match off $097 len 3
+	dc.b $80	; lzss $0A6B9A mask $80 (8 tokens)
+	dc.b $EC,$55	; lzss $0A6B9B match off $5EC len 8
+	dc.b $C7,$10	; lzss $0A6B9D match off $1C7 len 3
+	dc.b $0E,$23	; lzss $0A6B9F match off $20E len 6
+	dc.b $F8,$FA	; lzss $0A6BA1 match off $FF8 len 13
+	dc.b $86,$33	; lzss $0A6BA3 match off $386 len 6
+	dc.b $68,$51	; lzss $0A6BA5 match off $568 len 4
+	dc.b $68,$05	; lzss $0A6BA7 match off $068 len 8
+	dc.b $53	; lzss $0A6BA9 lit $53
+	dc.b $9D	; lzss $0A6BAA mask $9D (8 tokens)
+	dc.b $61	; lzss $0A6BAB lit $61
+	dc.b $06,$30	; lzss $0A6BAC match off $306 len 3
+	dc.b $64	; lzss $0A6BAE lit $64
+	dc.b $20	; lzss $0A6BAF lit $20
+	dc.b $51	; lzss $0A6BB0 lit $51
+	dc.b $A5,$51	; lzss $0A6BB1 match off $5A5 len 4
+	dc.b $68,$22	; lzss $0A6BB3 match off $268 len 5
+	dc.b $69	; lzss $0A6BB5 lit $69
+	dc.b $C0	; lzss $0A6BB6 mask $C0 (8 tokens)
+	dc.b $B6,$44	; lzss $0A6BB7 match off $4B6 len 7
+	dc.b $BB,$5F	; lzss $0A6BB9 match off $5BB len 18
+	dc.b $CD,$58	; lzss $0A6BBB match off $5CD len 11
+	dc.b $E4,$63	; lzss $0A6BBD match off $6E4 len 6
+	dc.b $E1,$58	; lzss $0A6BBF match off $5E1 len 11
+	dc.b $0D,$53	; lzss $0A6BC1 match off $50D len 6
+	dc.b $62	; lzss $0A6BC3 lit $62
+	dc.b $65	; lzss $0A6BC4 lit $65
+	dc.b $40	; lzss $0A6BC5 mask $40 (8 tokens)
+	dc.b $EF,$00	; lzss $0A6BC6 match off $0EF len 3
+	dc.b $D4,$02	; lzss $0A6BC8 match off $0D4 len 5
+	dc.b $51,$66	; lzss $0A6BCA match off $651 len 9
+	dc.b $2A,$60	; lzss $0A6BCC match off $62A len 3
+	dc.b $7C,$30	; lzss $0A6BCE match off $37C len 3
+	dc.b $B3,$10	; lzss $0A6BD0 match off $1B3 len 3
+	dc.b $62	; lzss $0A6BD2 lit $62
+	dc.b $7F,$13	; lzss $0A6BD3 match off $17F len 6
+	dc.b $B7	; lzss $0A6BD5 mask $B7 (8 tokens)
+	dc.b $6E	; lzss $0A6BD6 lit $6E
+	dc.b $65	; lzss $0A6BD7 lit $65
+	dc.b $78	; lzss $0A6BD8 lit $78
+	dc.b $44,$72	; lzss $0A6BD9 match off $744 len 5
+	dc.b $75	; lzss $0A6BDB lit $75
+	dc.b $6E	; lzss $0A6BDC lit $6E
+	dc.b $60,$20	; lzss $0A6BDD match off $260 len 3
+	dc.b $74	; lzss $0A6BDF lit $74
+	dc.b $70	; lzss $0A6BE0 mask $70 (8 tokens)
+	dc.b $05,$10	; lzss $0A6BE1 match off $105 len 3
+	dc.b $34,$7E	; lzss $0A6BE3 match off $734 len 17
+	dc.b $9C,$2F	; lzss $0A6BE5 match off $29C len 18
+	dc.b $0D,$6A	; lzss $0A6BE7 match off $60D len 13
+	dc.b $0A	; lzss $0A6BE9 lit $0A
+	dc.b $47	; lzss $0A6BEA lit $47
+	dc.b $6F	; lzss $0A6BEB lit $6F
+	dc.b $D2,$50	; lzss $0A6BEC match off $5D2 len 3
+	dc.b $E3	; lzss $0A6BEE mask $E3 (8 tokens)
+	dc.b $6C	; lzss $0A6BEF lit $6C
+	dc.b $75	; lzss $0A6BF0 lit $75
+	dc.b $6B,$40	; lzss $0A6BF1 match off $46B len 3
+	dc.b $CC,$10	; lzss $0A6BF3 match off $1CC len 3
+	dc.b $2A,$60	; lzss $0A6BF5 match off $62A len 3
+	dc.b $72	; lzss $0A6BF7 lit $72
+	dc.b $20	; lzss $0A6BF8 lit $20
+	dc.b $6A	; lzss $0A6BF9 lit $6A
+	dc.b $76	; lzss $0A6BFA mask $76 (8 tokens)
+	dc.b $55,$00	; lzss $0A6BFB match off $055 len 3
+	dc.b $6E	; lzss $0A6BFD lit $6E
+	dc.b $65	; lzss $0A6BFE lit $65
+	dc.b $85,$34	; lzss $0A6BFF match off $385 len 7
+	dc.b $6D	; lzss $0A6C01 lit $6D
+	dc.b $61	; lzss $0A6C02 lit $61
+	dc.b $79	; lzss $0A6C03 lit $79
+	dc.b $59,$14	; lzss $0A6C04 match off $159 len 7
+	dc.b $CF	; lzss $0A6C06 mask $CF (8 tokens)
+	dc.b $77	; lzss $0A6C07 lit $77
+	dc.b $61	; lzss $0A6C08 lit $61
+	dc.b $6C	; lzss $0A6C09 lit $6C
+	dc.b $6B	; lzss $0A6C0A lit $6B
+	dc.b $7C,$33	; lzss $0A6C0B match off $37C len 6
+	dc.b $2A,$60	; lzss $0A6C0D match off $62A len 3
+	dc.b $21	; lzss $0A6C0F lit $21
+	dc.b $0A	; lzss $0A6C10 lit $0A
+	dc.b $0F	; lzss $0A6C11 mask $0F (4 tokens)
+	dc.b $0A	; lzss $0A6C12 lit $0A
+	dc.b $0A	; lzss $0A6C13 lit $0A
+	dc.b $7E	; lzss $0A6C14 lit $7E
+	dc.b $7E	; lzss $0A6C15 lit $7E
 lzss_96120_033:
 	dc.b $00,$29,$00,$00	; lzss $0A6C16 len 10496 (u32 LE)
 	dc.b $FF	; lzss $0A6C1A mask $FF (8 tokens)
@@ -261611,8 +262625,912 @@ lzss_96120_054:
 	dc.b $4E	; lzss $0B3D3D lit $4E
 	dc.b $01	; lzss $0B3D3E lit $01
 	dc.b $4F	; lzss $0B3D3F lit $4F
-	; text stream record 55 ($0B3D40-$0B41D9, 1810 bytes decompressed: Book of Buc) — incbin, text phase (#307)
-	incbin "rop-original.gen",$0B3D40,$49A
+	; text stream record 55 ($0B3D40-$0B41D9, 1810 bytes decompressed: Book of Buc)
+lzss_96120_055:
+	dc.b $12,$07,$00,$00	; lzss $0B3D40 len 1810 (u32 LE)
+	dc.b $FF	; lzss $0B3D44 mask $FF (8 tokens)
+	dc.b $09	; lzss $0B3D45 lit $09
+	dc.b $46	; lzss $0B3D46 lit $46
+	dc.b $72	; lzss $0B3D47 lit $72
+	dc.b $6F	; lzss $0B3D48 lit $6F
+	dc.b $6D	; lzss $0B3D49 lit $6D
+	dc.b $20	; lzss $0B3D4A lit $20
+	dc.b $74	; lzss $0B3D4B lit $74
+	dc.b $68	; lzss $0B3D4C lit $68
+	dc.b $FF	; lzss $0B3D4D mask $FF (8 tokens)
+	dc.b $65	; lzss $0B3D4E lit $65
+	dc.b $20	; lzss $0B3D4F lit $20
+	dc.b $42	; lzss $0B3D50 lit $42
+	dc.b $6F	; lzss $0B3D51 lit $6F
+	dc.b $6F	; lzss $0B3D52 lit $6F
+	dc.b $6B	; lzss $0B3D53 lit $6B
+	dc.b $20	; lzss $0B3D54 lit $20
+	dc.b $6F	; lzss $0B3D55 lit $6F
+	dc.b $FF	; lzss $0B3D56 mask $FF (8 tokens)
+	dc.b $66	; lzss $0B3D57 lit $66
+	dc.b $20	; lzss $0B3D58 lit $20
+	dc.b $42	; lzss $0B3D59 lit $42
+	dc.b $75	; lzss $0B3D5A lit $75
+	dc.b $63	; lzss $0B3D5B lit $63
+	dc.b $3A	; lzss $0B3D5C lit $3A
+	dc.b $0A	; lzss $0B3D5D lit $0A
+	dc.b $0A	; lzss $0B3D5E lit $0A
+	dc.b $FF	; lzss $0B3D5F mask $FF (8 tokens)
+	dc.b $09	; lzss $0B3D60 lit $09
+	dc.b $53	; lzss $0B3D61 lit $53
+	dc.b $6F	; lzss $0B3D62 lit $6F
+	dc.b $20	; lzss $0B3D63 lit $20
+	dc.b $69	; lzss $0B3D64 lit $69
+	dc.b $74	; lzss $0B3D65 lit $74
+	dc.b $20	; lzss $0B3D66 lit $20
+	dc.b $77	; lzss $0B3D67 lit $77
+	dc.b $DB	; lzss $0B3D68 mask $DB (8 tokens)
+	dc.b $61	; lzss $0B3D69 lit $61
+	dc.b $73	; lzss $0B3D6A lit $73
+	dc.b $F3,$F0	; lzss $0B3D6B match off $FF3 len 3
+	dc.b $61	; lzss $0B3D6D lit $61
+	dc.b $74	; lzss $0B3D6E lit $74
+	dc.b $F3,$F2	; lzss $0B3D6F match off $FF3 len 5
+	dc.b $76	; lzss $0B3D71 lit $76
+	dc.b $69	; lzss $0B3D72 lit $69
+	dc.b $FF	; lzss $0B3D73 mask $FF (8 tokens)
+	dc.b $63	; lzss $0B3D74 lit $63
+	dc.b $74	; lzss $0B3D75 lit $74
+	dc.b $6F	; lzss $0B3D76 lit $6F
+	dc.b $72	; lzss $0B3D77 lit $72
+	dc.b $69	; lzss $0B3D78 lit $69
+	dc.b $6F	; lzss $0B3D79 lit $6F
+	dc.b $75	; lzss $0B3D7A lit $75
+	dc.b $73	; lzss $0B3D7B lit $73
+	dc.b $FF	; lzss $0B3D7C mask $FF (8 tokens)
+	dc.b $20	; lzss $0B3D7D lit $20
+	dc.b $53	; lzss $0B3D7E lit $53
+	dc.b $6F	; lzss $0B3D7F lit $6F
+	dc.b $72	; lzss $0B3D80 lit $72
+	dc.b $63	; lzss $0B3D81 lit $63
+	dc.b $65	; lzss $0B3D82 lit $65
+	dc.b $72	; lzss $0B3D83 lit $72
+	dc.b $65	; lzss $0B3D84 lit $65
+	dc.b $E5	; lzss $0B3D85 mask $E5 (8 tokens)
+	dc.b $72	; lzss $0B3D86 lit $72
+	dc.b $FF,$F1	; lzss $0B3D87 match off $FFF len 4
+	dc.b $2C	; lzss $0B3D89 lit $2C
+	dc.b $FC,$F1	; lzss $0B3D8A match off $FFC len 4
+	dc.b $F4,$F1	; lzss $0B3D8C match off $FF4 len 4
+	dc.b $41	; lzss $0B3D8E lit $41
+	dc.b $63	; lzss $0B3D8F lit $63
+	dc.b $61	; lzss $0B3D90 lit $61
+	dc.b $EF	; lzss $0B3D91 mask $EF (8 tokens)
+	dc.b $64	; lzss $0B3D92 lit $64
+	dc.b $65	; lzss $0B3D93 lit $65
+	dc.b $6D	; lzss $0B3D94 lit $6D
+	dc.b $79	; lzss $0B3D95 lit $79
+	dc.b $32,$05	; lzss $0B3D96 match off $032 len 8
+	dc.b $4D	; lzss $0B3D98 lit $4D
+	dc.b $69	; lzss $0B3D99 lit $69
+	dc.b $6E	; lzss $0B3D9A lit $6E
+	dc.b $FF	; lzss $0B3D9B mask $FF (8 tokens)
+	dc.b $64	; lzss $0B3D9C lit $64
+	dc.b $2C	; lzss $0B3D9D lit $2C
+	dc.b $20	; lzss $0B3D9E lit $20
+	dc.b $64	; lzss $0B3D9F lit $64
+	dc.b $69	; lzss $0B3DA0 lit $69
+	dc.b $64	; lzss $0B3DA1 lit $64
+	dc.b $20	; lzss $0B3DA2 lit $20
+	dc.b $64	; lzss $0B3DA3 lit $64
+	dc.b $F7	; lzss $0B3DA4 mask $F7 (8 tokens)
+	dc.b $65	; lzss $0B3DA5 lit $65
+	dc.b $66	; lzss $0B3DA6 lit $66
+	dc.b $65	; lzss $0B3DA7 lit $65
+	dc.b $13,$04	; lzss $0B3DA8 match off $013 len 7
+	dc.b $65	; lzss $0B3DAA lit $65
+	dc.b $76	; lzss $0B3DAB lit $76
+	dc.b $69	; lzss $0B3DAC lit $69
+	dc.b $6C	; lzss $0B3DAD lit $6C
+	dc.b $FF	; lzss $0B3DAE mask $FF (8 tokens)
+	dc.b $20	; lzss $0B3DAF lit $20
+	dc.b $56	; lzss $0B3DB0 lit $56
+	dc.b $6F	; lzss $0B3DB1 lit $6F
+	dc.b $69	; lzss $0B3DB2 lit $69
+	dc.b $64	; lzss $0B3DB3 lit $64
+	dc.b $2E	; lzss $0B3DB4 lit $2E
+	dc.b $A6	; lzss $0B3DB5 lit $A6
+	dc.b $57	; lzss $0B3DB6 lit $57
+	dc.b $F7	; lzss $0B3DB7 mask $F7 (8 tokens)
+	dc.b $69	; lzss $0B3DB8 lit $69
+	dc.b $74	; lzss $0B3DB9 lit $74
+	dc.b $68	; lzss $0B3DBA lit $68
+	dc.b $62,$02	; lzss $0B3DBB match off $062 len 5
+	dc.b $27	; lzss $0B3DBD lit $27
+	dc.b $73	; lzss $0B3DBE lit $73
+	dc.b $20	; lzss $0B3DBF lit $20
+	dc.b $76	; lzss $0B3DC0 lit $76
+	dc.b $FF	; lzss $0B3DC1 mask $FF (8 tokens)
+	dc.b $65	; lzss $0B3DC2 lit $65
+	dc.b $73	; lzss $0B3DC3 lit $73
+	dc.b $73	; lzss $0B3DC4 lit $73
+	dc.b $65	; lzss $0B3DC5 lit $65
+	dc.b $6C	; lzss $0B3DC6 lit $6C
+	dc.b $20	; lzss $0B3DC7 lit $20
+	dc.b $6F	; lzss $0B3DC8 lit $6F
+	dc.b $6E	; lzss $0B3DC9 lit $6E
+	dc.b $FE	; lzss $0B3DCA mask $FE (8 tokens)
+	dc.b $F3,$F0	; lzss $0B3DCB match off $FF3 len 3
+	dc.b $69	; lzss $0B3DCD lit $69
+	dc.b $73	; lzss $0B3DCE lit $73
+	dc.b $20	; lzss $0B3DCF lit $20
+	dc.b $77	; lzss $0B3DD0 lit $77
+	dc.b $6F	; lzss $0B3DD1 lit $6F
+	dc.b $72	; lzss $0B3DD2 lit $72
+	dc.b $6C	; lzss $0B3DD3 lit $6C
+	dc.b $7E	; lzss $0B3DD4 mask $7E (8 tokens)
+	dc.b $51,$01	; lzss $0B3DD5 match off $051 len 4
+	dc.b $73	; lzss $0B3DD7 lit $73
+	dc.b $74	; lzss $0B3DD8 lit $74
+	dc.b $72	; lzss $0B3DD9 lit $72
+	dc.b $6F	; lzss $0B3DDA lit $6F
+	dc.b $79	; lzss $0B3DDB lit $79
+	dc.b $65	; lzss $0B3DDC lit $65
+	dc.b $4C,$00	; lzss $0B3DDD match off $04C len 3
+	dc.b $7E	; lzss $0B3DDF mask $7E (8 tokens)
+	dc.b $F4,$F1	; lzss $0B3DE0 match off $FF4 len 4
+	dc.b $44	; lzss $0B3DE2 lit $44
+	dc.b $65	; lzss $0B3DE3 lit $65
+	dc.b $63	; lzss $0B3DE4 lit $63
+	dc.b $65	; lzss $0B3DE5 lit $65
+	dc.b $69	; lzss $0B3DE6 lit $69
+	dc.b $76	; lzss $0B3DE7 lit $76
+	dc.b $2B,$00	; lzss $0B3DE8 match off $02B len 3
+	dc.b $FE	; lzss $0B3DEA mask $FE (8 tokens)
+	dc.b $4F,$01	; lzss $0B3DEB match off $04F len 4
+	dc.b $66	; lzss $0B3DED lit $66
+	dc.b $6C	; lzss $0B3DEE lit $6C
+	dc.b $65	; lzss $0B3DEF lit $65
+	dc.b $65	; lzss $0B3DF0 lit $65
+	dc.b $20	; lzss $0B3DF1 lit $20
+	dc.b $66	; lzss $0B3DF2 lit $66
+	dc.b $6F	; lzss $0B3DF3 lit $6F
+	dc.b $CB	; lzss $0B3DF4 mask $CB (8 tokens)
+	dc.b $72	; lzss $0B3DF5 lit $72
+	dc.b $65	; lzss $0B3DF6 lit $65
+	dc.b $9E,$00	; lzss $0B3DF7 match off $09E len 3
+	dc.b $2E	; lzss $0B3DF9 lit $2E
+	dc.b $FF,$F1	; lzss $0B3DFA match off $FFF len 4
+	dc.b $F3,$F1	; lzss $0B3DFC match off $FF3 len 4
+	dc.b $6E	; lzss $0B3DFE lit $6E
+	dc.b $20	; lzss $0B3DFF lit $20
+	dc.b $EB	; lzss $0B3E00 mask $EB (8 tokens)
+	dc.b $70	; lzss $0B3E01 lit $70
+	dc.b $61	; lzss $0B3E02 lit $61
+	dc.b $77,$00	; lzss $0B3E03 match off $077 len 3
+	dc.b $64	; lzss $0B3E05 lit $64
+	dc.b $F3,$F0	; lzss $0B3E06 match off $FF3 len 3
+	dc.b $72	; lzss $0B3E08 lit $72
+	dc.b $6F	; lzss $0B3E09 lit $6F
+	dc.b $75	; lzss $0B3E0A lit $75
+	dc.b $FB	; lzss $0B3E0B mask $FB (8 tokens)
+	dc.b $67	; lzss $0B3E0C lit $67
+	dc.b $68	; lzss $0B3E0D lit $68
+	dc.b $F3,$F2	; lzss $0B3E0E match off $FF3 len 5
+	dc.b $46	; lzss $0B3E10 lit $46
+	dc.b $6F	; lzss $0B3E11 lit $6F
+	dc.b $75	; lzss $0B3E12 lit $75
+	dc.b $6E	; lzss $0B3E13 lit $6E
+	dc.b $74	; lzss $0B3E14 lit $74
+	dc.b $DE	; lzss $0B3E15 mask $DE (8 tokens)
+	dc.b $FC,$F1	; lzss $0B3E16 match off $FFC len 4
+	dc.b $48	; lzss $0B3E18 lit $48
+	dc.b $65	; lzss $0B3E19 lit $65
+	dc.b $61	; lzss $0B3E1A lit $61
+	dc.b $76	; lzss $0B3E1B lit $76
+	dc.b $BA,$00	; lzss $0B3E1C match off $0BA len 3
+	dc.b $62	; lzss $0B3E1E lit $62
+	dc.b $65	; lzss $0B3E1F lit $65
+	dc.b $DF	; lzss $0B3E20 mask $DF (8 tokens)
+	dc.b $61	; lzss $0B3E21 lit $61
+	dc.b $72	; lzss $0B3E22 lit $72
+	dc.b $69	; lzss $0B3E23 lit $69
+	dc.b $6E	; lzss $0B3E24 lit $6E
+	dc.b $67	; lzss $0B3E25 lit $67
+	dc.b $F3,$F2	; lzss $0B3E26 match off $FF3 len 5
+	dc.b $68	; lzss $0B3E28 lit $68
+	dc.b $6F	; lzss $0B3E29 lit $6F
+	dc.b $BF	; lzss $0B3E2A mask $BF (8 tokens)
+	dc.b $6C	; lzss $0B3E2B lit $6C
+	dc.b $79	; lzss $0B3E2C lit $79
+	dc.b $20	; lzss $0B3E2D lit $20
+	dc.b $73	; lzss $0B3E2E lit $73
+	dc.b $65	; lzss $0B3E2F lit $65
+	dc.b $61	; lzss $0B3E30 lit $61
+	dc.b $7A,$00	; lzss $0B3E31 match off $07A len 3
+	dc.b $66	; lzss $0B3E33 lit $66
+	dc.b $FF	; lzss $0B3E34 mask $FF (8 tokens)
+	dc.b $20	; lzss $0B3E35 lit $20
+	dc.b $4E	; lzss $0B3E36 lit $4E
+	dc.b $65	; lzss $0B3E37 lit $65
+	dc.b $78	; lzss $0B3E38 lit $78
+	dc.b $75	; lzss $0B3E39 lit $75
+	dc.b $73	; lzss $0B3E3A lit $73
+	dc.b $2E	; lzss $0B3E3B lit $2E
+	dc.b $0A	; lzss $0B3E3C lit $0A
+	dc.b $FE	; lzss $0B3E3D mask $FE (8 tokens)
+	dc.b $EB,$F0	; lzss $0B3E3E match off $FEB len 3
+	dc.b $28	; lzss $0B3E40 lit $28
+	dc.b $20	; lzss $0B3E41 lit $20
+	dc.b $28	; lzss $0B3E42 lit $28
+	dc.b $28	; lzss $0B3E43 lit $28
+	dc.b $20	; lzss $0B3E44 lit $20
+	dc.b $23	; lzss $0B3E45 lit $23
+	dc.b $24	; lzss $0B3E46 lit $24
+	dc.b $FF	; lzss $0B3E47 mask $FF (8 tokens)
+	dc.b $25	; lzss $0B3E48 lit $25
+	dc.b $26	; lzss $0B3E49 lit $26
+	dc.b $28	; lzss $0B3E4A lit $28
+	dc.b $28	; lzss $0B3E4B lit $28
+	dc.b $29	; lzss $0B3E4C lit $29
+	dc.b $2A	; lzss $0B3E4D lit $2A
+	dc.b $2B	; lzss $0B3E4E lit $2B
+	dc.b $28	; lzss $0B3E4F lit $28
+	dc.b $DF	; lzss $0B3E50 mask $DF (8 tokens)
+	dc.b $28	; lzss $0B3E51 lit $28
+	dc.b $2F	; lzss $0B3E52 lit $2F
+	dc.b $3C	; lzss $0B3E53 lit $3C
+	dc.b $3D	; lzss $0B3E54 lit $3D
+	dc.b $3E	; lzss $0B3E55 lit $3E
+	dc.b $04,$11	; lzss $0B3E56 match off $104 len 4
+	dc.b $28	; lzss $0B3E58 lit $28
+	dc.b $0A	; lzss $0B3E59 lit $0A
+	dc.b $FB	; lzss $0B3E5A mask $FB (8 tokens)
+	dc.b $09	; lzss $0B3E5B lit $09
+	dc.b $54	; lzss $0B3E5C lit $54
+	dc.b $F5,$F0	; lzss $0B3E5D match off $FF5 len 3
+	dc.b $6D	; lzss $0B3E5F lit $6D
+	dc.b $69	; lzss $0B3E60 lit $69
+	dc.b $67	; lzss $0B3E61 lit $67
+	dc.b $68	; lzss $0B3E62 lit $68
+	dc.b $74	; lzss $0B3E63 lit $74
+	dc.b $CD	; lzss $0B3E64 mask $CD (8 tokens)
+	dc.b $79	; lzss $0B3E65 lit $79
+	dc.b $F8,$03	; lzss $0B3E66 match off $0F8 len 6
+	dc.b $20	; lzss $0B3E68 lit $20
+	dc.b $6C	; lzss $0B3E69 lit $6C
+	dc.b $F9,$F0	; lzss $0B3E6A match off $FF9 len 3
+	dc.b $C1,$00	; lzss $0B3E6C match off $0C1 len 3
+	dc.b $64	; lzss $0B3E6E lit $64
+	dc.b $6F	; lzss $0B3E6F lit $6F
+	dc.b $9F	; lzss $0B3E70 mask $9F (8 tokens)
+	dc.b $77	; lzss $0B3E71 lit $77
+	dc.b $6E	; lzss $0B3E72 lit $6E
+	dc.b $20	; lzss $0B3E73 lit $20
+	dc.b $75	; lzss $0B3E74 lit $75
+	dc.b $70	; lzss $0B3E75 lit $70
+	dc.b $7C,$00	; lzss $0B3E76 match off $07C len 3
+	dc.b $80,$01	; lzss $0B3E78 match off $080 len 4
+	dc.b $68	; lzss $0B3E7A lit $68
+	dc.b $FF	; lzss $0B3E7B mask $FF (8 tokens)
+	dc.b $6F	; lzss $0B3E7C lit $6F
+	dc.b $6D	; lzss $0B3E7D lit $6D
+	dc.b $65	; lzss $0B3E7E lit $65
+	dc.b $20	; lzss $0B3E7F lit $20
+	dc.b $61	; lzss $0B3E80 lit $61
+	dc.b $6E	; lzss $0B3E81 lit $6E
+	dc.b $64	; lzss $0B3E82 lit $64
+	dc.b $20	; lzss $0B3E83 lit $20
+	dc.b $E7	; lzss $0B3E84 mask $E7 (8 tokens)
+	dc.b $73	; lzss $0B3E85 lit $73
+	dc.b $61	; lzss $0B3E86 lit $61
+	dc.b $77	; lzss $0B3E87 lit $77
+	dc.b $10,$03	; lzss $0B3E88 match off $010 len 6
+	dc.b $B4,$01	; lzss $0B3E8A match off $0B4 len 4
+	dc.b $68	; lzss $0B3E8C lit $68
+	dc.b $61	; lzss $0B3E8D lit $61
+	dc.b $64	; lzss $0B3E8E lit $64
+	dc.b $FB	; lzss $0B3E8F mask $FB (8 tokens)
+	dc.b $20	; lzss $0B3E90 lit $20
+	dc.b $62	; lzss $0B3E91 lit $62
+	dc.b $C6,$02	; lzss $0B3E92 match off $0C6 len 5
+	dc.b $74	; lzss $0B3E94 lit $74
+	dc.b $20	; lzss $0B3E95 lit $20
+	dc.b $61	; lzss $0B3E96 lit $61
+	dc.b $6C	; lzss $0B3E97 lit $6C
+	dc.b $6C	; lzss $0B3E98 lit $6C
+	dc.b $77	; lzss $0B3E99 mask $77 (8 tokens)
+	dc.b $20	; lzss $0B3E9A lit $20
+	dc.b $65	; lzss $0B3E9B lit $65
+	dc.b $6C	; lzss $0B3E9C lit $6C
+	dc.b $AE,$00	; lzss $0B3E9D match off $0AE len 3
+	dc.b $6E	; lzss $0B3E9F lit $6E
+	dc.b $20	; lzss $0B3EA0 lit $20
+	dc.b $52	; lzss $0B3EA1 lit $52
+	dc.b $E4,$00	; lzss $0B3EA2 match off $0E4 len 3
+	dc.b $DD	; lzss $0B3EA4 mask $DD (8 tokens)
+	dc.b $73	; lzss $0B3EA5 lit $73
+	dc.b $FC,$F1	; lzss $0B3EA6 match off $FFC len 4
+	dc.b $50	; lzss $0B3EA8 lit $50
+	dc.b $6F	; lzss $0B3EA9 lit $6F
+	dc.b $77	; lzss $0B3EAA lit $77
+	dc.b $2B,$00	; lzss $0B3EAB match off $02B len 3
+	dc.b $69	; lzss $0B3EAD lit $69
+	dc.b $6E	; lzss $0B3EAE lit $6E
+	dc.b $FB	; lzss $0B3EAF mask $FB (8 tokens)
+	dc.b $74	; lzss $0B3EB0 lit $74
+	dc.b $6F	; lzss $0B3EB1 lit $6F
+	dc.b $3F,$12	; lzss $0B3EB2 match off $13F len 5
+	dc.b $70	; lzss $0B3EB4 lit $70
+	dc.b $72	; lzss $0B3EB5 lit $72
+	dc.b $65	; lzss $0B3EB6 lit $65
+	dc.b $73	; lzss $0B3EB7 lit $73
+	dc.b $65	; lzss $0B3EB8 lit $65
+	dc.b $DF	; lzss $0B3EB9 mask $DF (8 tokens)
+	dc.b $6E	; lzss $0B3EBA lit $6E
+	dc.b $63	; lzss $0B3EBB lit $63
+	dc.b $65	; lzss $0B3EBC lit $65
+	dc.b $2E	; lzss $0B3EBD lit $2E
+	dc.b $20	; lzss $0B3EBE lit $20
+	dc.b $1E,$11	; lzss $0B3EBF match off $11E len 4
+	dc.b $70	; lzss $0B3EC1 lit $70
+	dc.b $72	; lzss $0B3EC2 lit $72
+	dc.b $FF	; lzss $0B3EC3 mask $FF (8 tokens)
+	dc.b $6F	; lzss $0B3EC4 lit $6F
+	dc.b $70	; lzss $0B3EC5 lit $70
+	dc.b $68	; lzss $0B3EC6 lit $68
+	dc.b $65	; lzss $0B3EC7 lit $65
+	dc.b $63	; lzss $0B3EC8 lit $63
+	dc.b $79	; lzss $0B3EC9 lit $79
+	dc.b $20	; lzss $0B3ECA lit $20
+	dc.b $66	; lzss $0B3ECB lit $66
+	dc.b $3F	; lzss $0B3ECC mask $3F (8 tokens)
+	dc.b $75	; lzss $0B3ECD lit $75
+	dc.b $6C	; lzss $0B3ECE lit $6C
+	dc.b $66	; lzss $0B3ECF lit $66
+	dc.b $69	; lzss $0B3ED0 lit $69
+	dc.b $6C	; lzss $0B3ED1 lit $6C
+	dc.b $6C	; lzss $0B3ED2 lit $6C
+	dc.b $C1,$00	; lzss $0B3ED3 match off $0C1 len 3
+	dc.b $29,$13	; lzss $0B3ED5 match off $129 len 6
+	dc.b $FE	; lzss $0B3ED7 mask $FE (8 tokens)
+	dc.b $4F,$01	; lzss $0B3ED8 match off $04F len 4
+	dc.b $74	; lzss $0B3EDA lit $74
+	dc.b $72	; lzss $0B3EDB lit $72
+	dc.b $61	; lzss $0B3EDC lit $61
+	dc.b $6E	; lzss $0B3EDD lit $6E
+	dc.b $73	; lzss $0B3EDE lit $73
+	dc.b $70	; lzss $0B3EDF lit $70
+	dc.b $6F	; lzss $0B3EE0 lit $6F
+	dc.b $41	; lzss $0B3EE1 mask $41 (8 tokens)
+	dc.b $72	; lzss $0B3EE2 lit $72
+	dc.b $54,$13	; lzss $0B3EE3 match off $154 len 6
+	dc.b $49,$11	; lzss $0B3EE5 match off $149 len 4
+	dc.b $F4,$F1	; lzss $0B3EE7 match off $FF4 len 4
+	dc.b $71,$13	; lzss $0B3EE9 match off $171 len 6
+	dc.b $82,$14	; lzss $0B3EEB match off $182 len 7
+	dc.b $72	; lzss $0B3EED lit $72
+	dc.b $F2,$00	; lzss $0B3EEE match off $0F2 len 3
+	dc.b $27	; lzss $0B3EF0 mask $27 (8 tokens)
+	dc.b $6D	; lzss $0B3EF1 lit $6D
+	dc.b $2E	; lzss $0B3EF2 lit $2E
+	dc.b $A8	; lzss $0B3EF3 lit $A8
+	dc.b $00,$1F	; lzss $0B3EF4 match off $100 len 18
+	dc.b $12,$19	; lzss $0B3EF6 match off $112 len 12
+	dc.b $4F	; lzss $0B3EF8 lit $4F
+	dc.b $8E,$10	; lzss $0B3EF9 match off $18E len 3
+	dc.b $7F,$10	; lzss $0B3EFB match off $17F len 3
+	dc.b $6E	; lzss $0B3EFD mask $6E (8 tokens)
+	dc.b $F3,$F2	; lzss $0B3EFE match off $FF3 len 5
+	dc.b $6D	; lzss $0B3F00 lit $6D
+	dc.b $61	; lzss $0B3F01 lit $61
+	dc.b $6A	; lzss $0B3F02 lit $6A
+	dc.b $8B,$00	; lzss $0B3F03 match off $08B len 3
+	dc.b $69	; lzss $0B3F05 lit $69
+	dc.b $63	; lzss $0B3F06 lit $63
+	dc.b $D6,$13	; lzss $0B3F07 match off $1D6 len 6
+	dc.b $44	; lzss $0B3F09 mask $44 (8 tokens)
+	dc.b $F5,$06	; lzss $0B3F0A match off $0F5 len 9
+	dc.b $B3,$02	; lzss $0B3F0C match off $0B3 len 5
+	dc.b $77	; lzss $0B3F0E lit $77
+	dc.b $A4,$10	; lzss $0B3F0F match off $1A4 len 3
+	dc.b $E4,$00	; lzss $0B3F11 match off $0E4 len 3
+	dc.b $EE,$00	; lzss $0B3F13 match off $0EE len 3
+	dc.b $67	; lzss $0B3F15 lit $67
+	dc.b $DB,$00	; lzss $0B3F16 match off $0DB len 3
+	dc.b $50	; lzss $0B3F18 mask $50 (8 tokens)
+	dc.b $65,$1F	; lzss $0B3F19 match off $165 len 18
+	dc.b $77,$16	; lzss $0B3F1B match off $177 len 9
+	dc.b $82,$10	; lzss $0B3F1D match off $182 len 3
+	dc.b $F4,$F1	; lzss $0B3F1F match off $FF4 len 4
+	dc.b $67	; lzss $0B3F21 lit $67
+	dc.b $D7,$10	; lzss $0B3F22 match off $1D7 len 3
+	dc.b $74	; lzss $0B3F24 lit $74
+	dc.b $DF,$00	; lzss $0B3F25 match off $0DF len 3
+	dc.b $9E	; lzss $0B3F27 mask $9E (8 tokens)
+	dc.b $E4,$00	; lzss $0B3F28 match off $0E4 len 3
+	dc.b $2E	; lzss $0B3F2A lit $2E
+	dc.b $20	; lzss $0B3F2B lit $20
+	dc.b $49	; lzss $0B3F2C lit $49
+	dc.b $6E	; lzss $0B3F2D lit $6E
+	dc.b $D6,$10	; lzss $0B3F2E match off $1D6 len 3
+	dc.b $B8,$10	; lzss $0B3F30 match off $1B8 len 3
+	dc.b $6E	; lzss $0B3F32 lit $6E
+	dc.b $D3	; lzss $0B3F33 mask $D3 (8 tokens)
+	dc.b $73	; lzss $0B3F34 lit $73
+	dc.b $65	; lzss $0B3F35 lit $65
+	dc.b $4C,$23	; lzss $0B3F36 match off $24C len 6
+	dc.b $81,$00	; lzss $0B3F38 match off $081 len 3
+	dc.b $67	; lzss $0B3F3A lit $67
+	dc.b $8B,$00	; lzss $0B3F3B match off $08B len 3
+	dc.b $75	; lzss $0B3F3D lit $75
+	dc.b $72	; lzss $0B3F3E lit $72
+	dc.b $81	; lzss $0B3F3F mask $81 (8 tokens)
+	dc.b $65	; lzss $0B3F40 lit $65
+	dc.b $28,$14	; lzss $0B3F41 match off $128 len 7
+	dc.b $8A,$10	; lzss $0B3F43 match off $18A len 3
+	dc.b $1D,$00	; lzss $0B3F45 match off $01D len 3
+	dc.b $C1,$02	; lzss $0B3F47 match off $0C1 len 5
+	dc.b $C8,$18	; lzss $0B3F49 match off $1C8 len 11
+	dc.b $F4,$F0	; lzss $0B3F4B match off $FF4 len 3
+	dc.b $69	; lzss $0B3F4D lit $69
+	dc.b $3B	; lzss $0B3F4E mask $3B (8 tokens)
+	dc.b $72	; lzss $0B3F4F lit $72
+	dc.b $20	; lzss $0B3F50 lit $20
+	dc.b $1E,$00	; lzss $0B3F51 match off $01E len 3
+	dc.b $67	; lzss $0B3F53 lit $67
+	dc.b $69	; lzss $0B3F54 lit $69
+	dc.b $6E	; lzss $0B3F55 lit $6E
+	dc.b $F3,$00	; lzss $0B3F56 match off $0F3 len 3
+	dc.b $AB,$00	; lzss $0B3F58 match off $0AB len 3
+	dc.b $B3	; lzss $0B3F5A mask $B3 (8 tokens)
+	dc.b $6D	; lzss $0B3F5B lit $6D
+	dc.b $20	; lzss $0B3F5C lit $20
+	dc.b $0E,$02	; lzss $0B3F5D match off $00E len 5
+	dc.b $C8,$10	; lzss $0B3F5F match off $1C8 len 3
+	dc.b $6F	; lzss $0B3F61 lit $6F
+	dc.b $64	; lzss $0B3F62 lit $64
+	dc.b $FC,$F1	; lzss $0B3F63 match off $FFC len 4
+	dc.b $43	; lzss $0B3F65 lit $43
+	dc.b $B2	; lzss $0B3F66 mask $B2 (8 tokens)
+	dc.b $55,$21	; lzss $0B3F67 match off $255 len 4
+	dc.b $69	; lzss $0B3F69 lit $69
+	dc.b $7C,$00	; lzss $0B3F6A match off $07C len 3
+	dc.b $49,$11	; lzss $0B3F6C match off $149 len 4
+	dc.b $72	; lzss $0B3F6E lit $72
+	dc.b $65	; lzss $0B3F6F lit $65
+	dc.b $78,$20	; lzss $0B3F70 match off $278 len 3
+	dc.b $6E	; lzss $0B3F72 lit $6E
+	dc.b $70	; lzss $0B3F73 mask $70 (8 tokens)
+	dc.b $C1,$00	; lzss $0B3F74 match off $0C1 len 3
+	dc.b $0A,$00	; lzss $0B3F76 match off $00A len 3
+	dc.b $82,$10	; lzss $0B3F78 match off $182 len 3
+	dc.b $00,$00	; lzss $0B3F7A match off $000 len 3
+	dc.b $2E	; lzss $0B3F7C lit $2E
+	dc.b $20	; lzss $0B3F7D lit $20
+	dc.b $41	; lzss $0B3F7E lit $41
+	dc.b $C3,$13	; lzss $0B3F7F match off $1C3 len 6
+	dc.b $1C	; lzss $0B3F81 mask $1C (8 tokens)
+	dc.b $C2,$20	; lzss $0B3F82 match off $2C2 len 3
+	dc.b $53,$24	; lzss $0B3F84 match off $253 len 7
+	dc.b $76	; lzss $0B3F86 lit $76
+	dc.b $6F	; lzss $0B3F87 lit $6F
+	dc.b $69	; lzss $0B3F88 lit $69
+	dc.b $FE,$10	; lzss $0B3F89 match off $1FE len 3
+	dc.b $A3,$14	; lzss $0B3F8B match off $1A3 len 7
+	dc.b $00,$00	; lzss $0B3F8D match off $000 len 3
+	dc.b $FE	; lzss $0B3F8F mask $FE (8 tokens)
+	dc.b $72,$00	; lzss $0B3F90 match off $072 len 3
+	dc.b $68	; lzss $0B3F92 lit $68
+	dc.b $65	; lzss $0B3F93 lit $65
+	dc.b $61	; lzss $0B3F94 lit $61
+	dc.b $64	; lzss $0B3F95 lit $64
+	dc.b $3A	; lzss $0B3F96 lit $3A
+	dc.b $0A	; lzss $0B3F97 lit $0A
+	dc.b $09	; lzss $0B3F98 lit $09
+	dc.b $1F	; lzss $0B3F99 mask $1F (8 tokens)
+	dc.b $22	; lzss $0B3F9A lit $22
+	dc.b $57	; lzss $0B3F9B lit $57
+	dc.b $65	; lzss $0B3F9C lit $65
+	dc.b $6C	; lzss $0B3F9D lit $6C
+	dc.b $63	; lzss $0B3F9E lit $63
+	dc.b $45,$11	; lzss $0B3F9F match off $145 len 4
+	dc.b $82,$10	; lzss $0B3FA1 match off $182 len 3
+	dc.b $3F,$00	; lzss $0B3FA3 match off $03F len 3
+	dc.b $DC	; lzss $0B3FA5 mask $DC (8 tokens)
+	dc.b $11,$23	; lzss $0B3FA6 match off $211 len 6
+	dc.b $D7,$22	; lzss $0B3FA8 match off $2D7 len 5
+	dc.b $59	; lzss $0B3FAA lit $59
+	dc.b $6F	; lzss $0B3FAB lit $6F
+	dc.b $75	; lzss $0B3FAC lit $75
+	dc.b $32,$20	; lzss $0B3FAD match off $232 len 3
+	dc.b $6F	; lzss $0B3FAF lit $6F
+	dc.b $6E	; lzss $0B3FB0 lit $6E
+	dc.b $FD	; lzss $0B3FB1 mask $FD (8 tokens)
+	dc.b $65	; lzss $0B3FB2 lit $65
+	dc.b $FC,$F1	; lzss $0B3FB3 match off $FFC len 4
+	dc.b $79	; lzss $0B3FB5 lit $79
+	dc.b $6F	; lzss $0B3FB6 lit $6F
+	dc.b $75	; lzss $0B3FB7 lit $75
+	dc.b $72	; lzss $0B3FB8 lit $72
+	dc.b $20	; lzss $0B3FB9 lit $20
+	dc.b $72	; lzss $0B3FBA lit $72
+	dc.b $35	; lzss $0B3FBB mask $35 (8 tokens)
+	dc.b $61	; lzss $0B3FBC lit $61
+	dc.b $FE,$10	; lzss $0B3FBD match off $1FE len 3
+	dc.b $68	; lzss $0B3FBF lit $68
+	dc.b $2F,$21	; lzss $0B3FC0 match off $22F len 4
+	dc.b $73	; lzss $0B3FC2 lit $73
+	dc.b $68	; lzss $0B3FC3 lit $68
+	dc.b $37,$11	; lzss $0B3FC4 match off $137 len 4
+	dc.b $F4,$F1	; lzss $0B3FC6 match off $FF4 len 4
+	dc.b $4F	; lzss $0B3FC8 mask $4F (8 tokens)
+	dc.b $70	; lzss $0B3FC9 lit $70
+	dc.b $75	; lzss $0B3FCA lit $75
+	dc.b $72	; lzss $0B3FCB lit $72
+	dc.b $69	; lzss $0B3FCC lit $69
+	dc.b $26,$10	; lzss $0B3FCD match off $126 len 3
+	dc.b $49,$11	; lzss $0B3FCF match off $149 len 4
+	dc.b $63	; lzss $0B3FD1 lit $63
+	dc.b $2F,$30	; lzss $0B3FD2 match off $32F len 3
+	dc.b $FB	; lzss $0B3FD4 mask $FB (8 tokens)
+	dc.b $61	; lzss $0B3FD5 lit $61
+	dc.b $67	; lzss $0B3FD6 lit $67
+	dc.b $6B,$22	; lzss $0B3FD7 match off $26B len 5
+	dc.b $72	; lzss $0B3FD9 lit $72
+	dc.b $65	; lzss $0B3FDA lit $65
+	dc.b $63	; lzss $0B3FDB lit $63
+	dc.b $6C	; lzss $0B3FDC lit $6C
+	dc.b $61	; lzss $0B3FDD lit $61
+	dc.b $01	; lzss $0B3FDE mask $01 (8 tokens)
+	dc.b $69	; lzss $0B3FDF lit $69
+	dc.b $AB,$20	; lzss $0B3FE0 match off $2AB len 3
+	dc.b $34,$20	; lzss $0B3FE2 match off $234 len 3
+	dc.b $C6,$17	; lzss $0B3FE4 match off $1C6 len 10
+	dc.b $77,$16	; lzss $0B3FE6 match off $177 len 9
+	dc.b $C4,$27	; lzss $0B3FE8 match off $2C4 len 10
+	dc.b $F3,$F1	; lzss $0B3FEA match off $FF3 len 4
+	dc.b $F2,$F0	; lzss $0B3FEC match off $FF2 len 3
+	dc.b $4C	; lzss $0B3FEE mask $4C (8 tokens)
+	dc.b $11,$30	; lzss $0B3FEF match off $311 len 3
+	dc.b $90,$10	; lzss $0B3FF1 match off $190 len 3
+	dc.b $4D	; lzss $0B3FF3 lit $4D
+	dc.b $79	; lzss $0B3FF4 lit $79
+	dc.b $5D,$11	; lzss $0B3FF5 match off $15D len 4
+	dc.b $F4,$F0	; lzss $0B3FF7 match off $FF4 len 3
+	dc.b $72	; lzss $0B3FF9 lit $72
+	dc.b $62,$02	; lzss $0B3FFA match off $062 len 5
+	dc.b $C2	; lzss $0B3FFC mask $C2 (8 tokens)
+	dc.b $59,$10	; lzss $0B3FFD match off $159 len 3
+	dc.b $73	; lzss $0B3FFF lit $73
+	dc.b $A5,$01	; lzss $0B4000 match off $0A5 len 4
+	dc.b $C2,$01	; lzss $0B4002 match off $0C2 len 4
+	dc.b $81,$06	; lzss $0B4004 match off $081 len 9
+	dc.b $49,$11	; lzss $0B4006 match off $149 len 4
+	dc.b $49	; lzss $0B4008 lit $49
+	dc.b $20	; lzss $0B4009 lit $20
+	dc.b $EF	; lzss $0B400A mask $EF (8 tokens)
+	dc.b $6D	; lzss $0B400B lit $6D
+	dc.b $75	; lzss $0B400C lit $75
+	dc.b $73	; lzss $0B400D lit $73
+	dc.b $74	; lzss $0B400E lit $74
+	dc.b $AA,$00	; lzss $0B400F match off $0AA len 3
+	dc.b $6C	; lzss $0B4011 lit $6C
+	dc.b $6C	; lzss $0B4012 lit $6C
+	dc.b $6F	; lzss $0B4013 lit $6F
+	dc.b $D3	; lzss $0B4014 mask $D3 (8 tokens)
+	dc.b $77	; lzss $0B4015 lit $77
+	dc.b $2E	; lzss $0B4016 lit $2E
+	dc.b $D8,$00	; lzss $0B4017 match off $0D8 len 3
+	dc.b $B6,$34	; lzss $0B4019 match off $3B6 len 7
+	dc.b $61	; lzss $0B401B lit $61
+	dc.b $7A,$20	; lzss $0B401C match off $27A len 3
+	dc.b $62	; lzss $0B401E lit $62
+	dc.b $75	; lzss $0B401F lit $75
+	dc.b $3E	; lzss $0B4020 mask $3E (8 tokens)
+	dc.b $14,$00	; lzss $0B4021 match off $014 len 3
+	dc.b $77	; lzss $0B4023 lit $77
+	dc.b $6F	; lzss $0B4024 lit $6F
+	dc.b $20	; lzss $0B4025 lit $20
+	dc.b $73	; lzss $0B4026 lit $73
+	dc.b $69	; lzss $0B4027 lit $69
+	dc.b $8A,$00	; lzss $0B4028 match off $08A len 3
+	dc.b $32,$05	; lzss $0B402A match off $032 len 8
+	dc.b $FB	; lzss $0B402C mask $FB (8 tokens)
+	dc.b $73	; lzss $0B402D lit $73
+	dc.b $61	; lzss $0B402E lit $61
+	dc.b $46,$10	; lzss $0B402F match off $146 len 3
+	dc.b $63	; lzss $0B4031 lit $63
+	dc.b $6F	; lzss $0B4032 lit $6F
+	dc.b $69	; lzss $0B4033 lit $69
+	dc.b $6E	; lzss $0B4034 lit $6E
+	dc.b $2C	; lzss $0B4035 lit $2C
+	dc.b $9E	; lzss $0B4036 mask $9E (8 tokens)
+	dc.b $AC,$21	; lzss $0B4037 match off $2AC len 4
+	dc.b $6D	; lzss $0B4039 lit $6D
+	dc.b $75	; lzss $0B403A lit $75
+	dc.b $63	; lzss $0B403B lit $63
+	dc.b $68	; lzss $0B403C lit $68
+	dc.b $AC,$21	; lzss $0B403D match off $2AC len 4
+	dc.b $E9,$01	; lzss $0B403F match off $0E9 len 4
+	dc.b $61	; lzss $0B4041 lit $61
+	dc.b $F1	; lzss $0B4042 mask $F1 (8 tokens)
+	dc.b $74	; lzss $0B4043 lit $74
+	dc.b $E2,$30	; lzss $0B4044 match off $3E2 len 3
+	dc.b $46,$10	; lzss $0B4046 match off $146 len 3
+	dc.b $F5,$F0	; lzss $0B4048 match off $FF5 len 3
+	dc.b $63	; lzss $0B404A lit $63
+	dc.b $61	; lzss $0B404B lit $61
+	dc.b $6E	; lzss $0B404C lit $6E
+	dc.b $20	; lzss $0B404D lit $20
+	dc.b $27	; lzss $0B404E mask $27 (8 tokens)
+	dc.b $6E	; lzss $0B404F lit $6E
+	dc.b $6F	; lzss $0B4050 lit $6F
+	dc.b $74	; lzss $0B4051 lit $74
+	dc.b $89,$05	; lzss $0B4052 match off $089 len 8
+	dc.b $8E,$32	; lzss $0B4054 match off $38E len 5
+	dc.b $49	; lzss $0B4056 lit $49
+	dc.b $23,$22	; lzss $0B4057 match off $223 len 5
+	dc.b $7F,$10	; lzss $0B4059 match off $17F len 3
+	dc.b $31	; lzss $0B405B mask $31 (8 tokens)
+	dc.b $73	; lzss $0B405C lit $73
+	dc.b $79,$21	; lzss $0B405D match off $279 len 4
+	dc.b $11,$02	; lzss $0B405F match off $011 len 5
+	dc.b $9E,$32	; lzss $0B4061 match off $39E len 5
+	dc.b $64	; lzss $0B4063 lit $64
+	dc.b $6F	; lzss $0B4064 lit $6F
+	dc.b $E2,$30	; lzss $0B4065 match off $3E2 len 3
+	dc.b $15,$41	; lzss $0B4067 match off $415 len 4
+	dc.b $E8	; lzss $0B4069 mask $E8 (8 tokens)
+	dc.b $80,$34	; lzss $0B406A match off $380 len 7
+	dc.b $9A,$30	; lzss $0B406C match off $39A len 3
+	dc.b $90,$10	; lzss $0B406E match off $190 len 3
+	dc.b $53	; lzss $0B4070 lit $53
+	dc.b $45,$10	; lzss $0B4071 match off $145 len 3
+	dc.b $64	; lzss $0B4073 lit $64
+	dc.b $61	; lzss $0B4074 lit $61
+	dc.b $79	; lzss $0B4075 lit $79
+	dc.b $6A	; lzss $0B4076 mask $6A (8 tokens)
+	dc.b $09,$01	; lzss $0B4077 match off $009 len 4
+	dc.b $6D	; lzss $0B4079 lit $6D
+	dc.b $58,$40	; lzss $0B407A match off $458 len 3
+	dc.b $62	; lzss $0B407C lit $62
+	dc.b $31,$44	; lzss $0B407D match off $431 len 7
+	dc.b $77	; lzss $0B407F lit $77
+	dc.b $65	; lzss $0B4080 lit $65
+	dc.b $26,$43	; lzss $0B4081 match off $426 len 6
+	dc.b $3D	; lzss $0B4083 mask $3D (8 tokens)
+	dc.b $6A	; lzss $0B4084 lit $6A
+	dc.b $F2,$30	; lzss $0B4085 match off $3F2 len 3
+	dc.b $20	; lzss $0B4087 lit $20
+	dc.b $61	; lzss $0B4088 lit $61
+	dc.b $67	; lzss $0B4089 lit $67
+	dc.b $61	; lzss $0B408A lit $61
+	dc.b $74,$41	; lzss $0B408B match off $474 len 4
+	dc.b $4A,$10	; lzss $0B408D match off $14A len 3
+	dc.b $33	; lzss $0B408F mask $33 (8 tokens)
+	dc.b $62	; lzss $0B4090 lit $62
+	dc.b $65	; lzss $0B4091 lit $65
+	dc.b $0B,$33	; lzss $0B4092 match off $30B len 6
+	dc.b $66,$42	; lzss $0B4094 match off $466 len 5
+	dc.b $68	; lzss $0B4096 lit $68
+	dc.b $69	; lzss $0B4097 lit $69
+	dc.b $FC,$30	; lzss $0B4098 match off $3FC len 3
+	dc.b $6A,$40	; lzss $0B409A match off $46A len 3
+	dc.b $19	; lzss $0B409C mask $19 (8 tokens)
+	dc.b $6F	; lzss $0B409D lit $6F
+	dc.b $FD,$11	; lzss $0B409E match off $1FD len 4
+	dc.b $7C,$10	; lzss $0B40A0 match off $17C len 3
+	dc.b $65	; lzss $0B40A2 lit $65
+	dc.b $2C	; lzss $0B40A3 lit $2C
+	dc.b $53,$23	; lzss $0B40A4 match off $253 len 6
+	dc.b $79,$34	; lzss $0B40A6 match off $379 len 7
+	dc.b $13,$00	; lzss $0B40A8 match off $013 len 3
+	dc.b $43	; lzss $0B40AA mask $43 (8 tokens)
+	dc.b $70	; lzss $0B40AB lit $70
+	dc.b $65	; lzss $0B40AC lit $65
+	dc.b $34,$30	; lzss $0B40AD match off $334 len 3
+	dc.b $1F,$33	; lzss $0B40AF match off $31F len 6
+	dc.b $38,$32	; lzss $0B40B1 match off $338 len 5
+	dc.b $97,$10	; lzss $0B40B3 match off $197 len 3
+	dc.b $76	; lzss $0B40B5 lit $76
+	dc.b $C1,$00	; lzss $0B40B6 match off $0C1 len 3
+	dc.b $88	; lzss $0B40B8 mask $88 (8 tokens)
+	dc.b $2E,$32	; lzss $0B40B9 match off $32E len 5
+	dc.b $84,$00	; lzss $0B40BB match off $084 len 3
+	dc.b $7F,$00	; lzss $0B40BD match off $07F len 3
+	dc.b $6E	; lzss $0B40BF lit $6E
+	dc.b $76,$00	; lzss $0B40C0 match off $076 len 3
+	dc.b $F5,$30	; lzss $0B40C2 match off $3F5 len 3
+	dc.b $B8,$32	; lzss $0B40C4 match off $3B8 len 5
+	dc.b $73	; lzss $0B40C6 lit $73
+	dc.b $05	; lzss $0B40C7 mask $05 (8 tokens)
+	dc.b $68	; lzss $0B40C8 lit $68
+	dc.b $33,$21	; lzss $0B40C9 match off $233 len 4
+	dc.b $6C	; lzss $0B40CB lit $6C
+	dc.b $DA,$01	; lzss $0B40CC match off $0DA len 4
+	dc.b $AF,$2F	; lzss $0B40CE match off $2AF len 18
+	dc.b $7C,$00	; lzss $0B40D0 match off $07C len 3
+	dc.b $01,$20	; lzss $0B40D2 match off $201 len 3
+	dc.b $2E,$32	; lzss $0B40D4 match off $32E len 5
+	dc.b $3B	; lzss $0B40D6 mask $3B (8 tokens)
+	dc.b $74	; lzss $0B40D7 lit $74
+	dc.b $72	; lzss $0B40D8 lit $72
+	dc.b $BE,$30	; lzss $0B40D9 match off $3BE len 3
+	dc.b $2E	; lzss $0B40DB lit $2E
+	dc.b $20	; lzss $0B40DC lit $20
+	dc.b $55	; lzss $0B40DD lit $55
+	dc.b $6A,$20	; lzss $0B40DE match off $26A len 3
+	dc.b $0A,$01	; lzss $0B40E0 match off $00A len 4
+	dc.b $75	; lzss $0B40E2 mask $75 (8 tokens)
+	dc.b $69	; lzss $0B40E3 lit $69
+	dc.b $78,$00	; lzss $0B40E4 match off $078 len 3
+	dc.b $79	; lzss $0B40E6 lit $79
+	dc.b $59,$32	; lzss $0B40E7 match off $359 len 5
+	dc.b $75	; lzss $0B40E9 lit $75
+	dc.b $6C	; lzss $0B40EA lit $6C
+	dc.b $65	; lzss $0B40EB lit $65
+	dc.b $2D,$33	; lzss $0B40EC match off $32D len 6
+	dc.b $5F	; lzss $0B40EE mask $5F (8 tokens)
+	dc.b $70	; lzss $0B40EF lit $70
+	dc.b $65	; lzss $0B40F0 lit $65
+	dc.b $6F	; lzss $0B40F1 lit $6F
+	dc.b $70	; lzss $0B40F2 lit $70
+	dc.b $6C	; lzss $0B40F3 lit $6C
+	dc.b $22,$41	; lzss $0B40F4 match off $422 len 4
+	dc.b $74	; lzss $0B40F6 lit $74
+	dc.b $3A,$10	; lzss $0B40F7 match off $13A len 3
+	dc.b $F7	; lzss $0B40F9 mask $F7 (8 tokens)
+	dc.b $73	; lzss $0B40FA lit $73
+	dc.b $65	; lzss $0B40FB lit $65
+	dc.b $74	; lzss $0B40FC lit $74
+	dc.b $AE,$23	; lzss $0B40FD match off $2AE len 6
+	dc.b $62	; lzss $0B40FF lit $62
+	dc.b $61	; lzss $0B4100 lit $61
+	dc.b $6C	; lzss $0B4101 lit $6C
+	dc.b $61	; lzss $0B4102 lit $61
+	dc.b $3E	; lzss $0B4103 mask $3E (8 tokens)
+	dc.b $FD,$11	; lzss $0B4104 match off $1FD len 4
+	dc.b $62	; lzss $0B4106 lit $62
+	dc.b $65	; lzss $0B4107 lit $65
+	dc.b $74	; lzss $0B4108 lit $74
+	dc.b $77	; lzss $0B4109 lit $77
+	dc.b $65	; lzss $0B410A lit $65
+	dc.b $BA,$00	; lzss $0B410B match off $0BA len 3
+	dc.b $3F,$00	; lzss $0B410D match off $03F len 3
+	dc.b $60	; lzss $0B410F mask $60 (8 tokens)
+	dc.b $96,$35	; lzss $0B4110 match off $396 len 8
+	dc.b $CD,$34	; lzss $0B4112 match off $3CD len 7
+	dc.b $4A,$10	; lzss $0B4114 match off $14A len 3
+	dc.b $6A,$40	; lzss $0B4116 match off $46A len 3
+	dc.b $D3,$32	; lzss $0B4118 match off $3D3 len 5
+	dc.b $65	; lzss $0B411A lit $65
+	dc.b $74	; lzss $0B411B lit $74
+	dc.b $A5,$41	; lzss $0B411C match off $4A5 len 4
+	dc.b $77	; lzss $0B411E mask $77 (8 tokens)
+	dc.b $6F	; lzss $0B411F lit $6F
+	dc.b $66	; lzss $0B4120 lit $66
+	dc.b $66	; lzss $0B4121 lit $66
+	dc.b $23,$20	; lzss $0B4122 match off $223 len 3
+	dc.b $74	; lzss $0B4124 lit $74
+	dc.b $68	; lzss $0B4125 lit $68
+	dc.b $6F	; lzss $0B4126 lit $6F
+	dc.b $D8,$30	; lzss $0B4127 match off $3D8 len 3
+	dc.b $ED	; lzss $0B4129 mask $ED (8 tokens)
+	dc.b $69	; lzss $0B412A lit $69
+	dc.b $0A,$50	; lzss $0B412B match off $50A len 3
+	dc.b $47	; lzss $0B412D lit $47
+	dc.b $6F	; lzss $0B412E lit $6F
+	dc.b $B5,$20	; lzss $0B412F match off $2B5 len 3
+	dc.b $6C	; lzss $0B4131 lit $6C
+	dc.b $75	; lzss $0B4132 lit $75
+	dc.b $63	; lzss $0B4133 lit $63
+	dc.b $E1	; lzss $0B4134 mask $E1 (8 tokens)
+	dc.b $6B	; lzss $0B4135 lit $6B
+	dc.b $CF,$11	; lzss $0B4136 match off $1CF len 4
+	dc.b $2E,$30	; lzss $0B4138 match off $32E len 3
+	dc.b $48,$12	; lzss $0B413A match off $148 len 5
+	dc.b $C7,$45	; lzss $0B413C match off $4C7 len 8
+	dc.b $6C	; lzss $0B413E lit $6C
+	dc.b $64	; lzss $0B413F lit $64
+	dc.b $2E	; lzss $0B4140 lit $2E
+	dc.b $07	; lzss $0B4141 mask $07 (8 tokens)
+	dc.b $22	; lzss $0B4142 lit $22
+	dc.b $0A	; lzss $0B4143 lit $0A
+	dc.b $09	; lzss $0B4144 lit $09
+	dc.b $69,$02	; lzss $0B4145 match off $069 len 5
+	dc.b $7F,$02	; lzss $0B4147 match off $07F len 5
+	dc.b $3A,$52	; lzss $0B4149 match off $53A len 5
+	dc.b $5B,$21	; lzss $0B414B match off $25B len 4
+	dc.b $A9,$15	; lzss $0B414D match off $1A9 len 8
+	dc.b $DF	; lzss $0B414F mask $DF (8 tokens)
+	dc.b $65	; lzss $0B4150 lit $65
+	dc.b $70	; lzss $0B4151 lit $70
+	dc.b $61	; lzss $0B4152 lit $61
+	dc.b $72	; lzss $0B4153 lit $72
+	dc.b $74	; lzss $0B4154 lit $74
+	dc.b $A9,$35	; lzss $0B4155 match off $3A9 len 8
+	dc.b $64	; lzss $0B4157 lit $64
+	dc.b $69	; lzss $0B4158 lit $69
+	dc.b $CF	; lzss $0B4159 mask $CF (8 tokens)
+	dc.b $6D	; lzss $0B415A lit $6D
+	dc.b $65	; lzss $0B415B lit $65
+	dc.b $6E	; lzss $0B415C lit $6E
+	dc.b $73	; lzss $0B415D lit $73
+	dc.b $FA,$44	; lzss $0B415E match off $4FA len 7
+	dc.b $47,$30	; lzss $0B4160 match off $347 len 3
+	dc.b $73	; lzss $0B4162 lit $73
+	dc.b $75	; lzss $0B4163 lit $75
+	dc.b $80	; lzss $0B4164 mask $80 (8 tokens)
+	dc.b $0A,$00	; lzss $0B4165 match off $00A len 3
+	dc.b $FD,$F0	; lzss $0B4167 match off $FFD len 3
+	dc.b $80,$01	; lzss $0B4169 match off $080 len 4
+	dc.b $96,$34	; lzss $0B416B match off $396 len 7
+	dc.b $FE,$0F	; lzss $0B416D match off $0FE len 18
+	dc.b $10,$1B	; lzss $0B416F match off $110 len 14
+	dc.b $DC,$21	; lzss $0B4171 match off $2DC len 4
+	dc.b $73	; lzss $0B4173 lit $73
+	dc.b $14	; lzss $0B4174 mask $14 (8 tokens)
+	dc.b $D5,$22	; lzss $0B4175 match off $2D5 len 5
+	dc.b $CF,$10	; lzss $0B4177 match off $1CF len 3
+	dc.b $6F	; lzss $0B4179 lit $6F
+	dc.b $E3,$40	; lzss $0B417A match off $4E3 len 3
+	dc.b $66	; lzss $0B417C lit $66
+	dc.b $14,$03	; lzss $0B417D match off $014 len 6
+	dc.b $11,$2C	; lzss $0B417F match off $211 len 15
+	dc.b $C4,$2A	; lzss $0B4181 match off $2C4 len 13
+	dc.b $20	; lzss $0B4183 mask $20 (8 tokens)
+	dc.b $82,$14	; lzss $0B4184 match off $182 len 7
+	dc.b $9B,$53	; lzss $0B4186 match off $59B len 6
+	dc.b $92,$11	; lzss $0B4188 match off $192 len 4
+	dc.b $7A,$20	; lzss $0B418A match off $27A len 3
+	dc.b $F5,$F0	; lzss $0B418C match off $FF5 len 3
+	dc.b $75	; lzss $0B418E lit $75
+	dc.b $C0,$03	; lzss $0B418F match off $0C0 len 6
+	dc.b $95,$10	; lzss $0B4191 match off $195 len 3
+	dc.b $70	; lzss $0B4193 mask $70 (8 tokens)
+	dc.b $7B,$12	; lzss $0B4194 match off $17B len 5
+	dc.b $33,$04	; lzss $0B4196 match off $033 len 7
+	dc.b $B4,$2D	; lzss $0B4198 match off $2B4 len 16
+	dc.b $82,$10	; lzss $0B419A match off $182 len 3
+	dc.b $62	; lzss $0B419C lit $62
+	dc.b $75	; lzss $0B419D lit $75
+	dc.b $69	; lzss $0B419E lit $69
+	dc.b $B4,$31	; lzss $0B419F match off $3B4 len 4
+	dc.b $42	; lzss $0B41A1 mask $42 (8 tokens)
+	dc.b $21,$15	; lzss $0B41A2 match off $121 len 8
+	dc.b $70	; lzss $0B41A4 lit $70
+	dc.b $3F,$50	; lzss $0B41A5 match off $53F len 3
+	dc.b $98,$41	; lzss $0B41A7 match off $498 len 4
+	dc.b $52,$62	; lzss $0B41A9 match off $652 len 5
+	dc.b $CC,$0F	; lzss $0B41AB match off $0CC len 18
+	dc.b $6E	; lzss $0B41AD lit $6E
+	dc.b $95,$43	; lzss $0B41AE match off $495 len 6
+	dc.b $82	; lzss $0B41B0 mask $82 (8 tokens)
+	dc.b $85,$20	; lzss $0B41B1 match off $285 len 3
+	dc.b $6F	; lzss $0B41B3 lit $6F
+	dc.b $4E,$60	; lzss $0B41B4 match off $64E len 3
+	dc.b $EF,$F4	; lzss $0B41B6 match off $FEF len 7
+	dc.b $AD,$41	; lzss $0B41B8 match off $4AD len 4
+	dc.b $93,$63	; lzss $0B41BA match off $693 len 6
+	dc.b $F5,$F0	; lzss $0B41BC match off $FF5 len 3
+	dc.b $77	; lzss $0B41BE lit $77
+	dc.b $8B	; lzss $0B41BF mask $8B (8 tokens)
+	dc.b $6F	; lzss $0B41C0 lit $6F
+	dc.b $75	; lzss $0B41C1 lit $75
+	dc.b $87,$01	; lzss $0B41C2 match off $087 len 4
+	dc.b $69	; lzss $0B41C4 lit $69
+	dc.b $5D,$30	; lzss $0B41C5 match off $35D len 3
+	dc.b $14,$03	; lzss $0B41C7 match off $014 len 6
+	dc.b $8A,$01	; lzss $0B41C9 match off $08A len 4
+	dc.b $69	; lzss $0B41CB lit $69
+	dc.b $F9	; lzss $0B41CC mask $F9 (8 tokens)
+	dc.b $6E	; lzss $0B41CD lit $6E
+	dc.b $40,$02	; lzss $0B41CE match off $040 len 5
+	dc.b $46,$67	; lzss $0B41D0 match off $646 len 10
+	dc.b $97	; lzss $0B41D2 lit $97
+	dc.b $20	; lzss $0B41D3 lit $20
+	dc.b $0A	; lzss $0B41D4 lit $0A
+	dc.b $0A	; lzss $0B41D5 lit $0A
+	dc.b $0A	; lzss $0B41D6 lit $0A
+	dc.b $03	; lzss $0B41D7 mask $03 (2 tokens)
+	dc.b $7E	; lzss $0B41D8 lit $7E
+	dc.b $7E	; lzss $0B41D9 lit $7E
 lzss_96120_056:
 	dc.b $40,$24,$00,$00	; lzss $0B41DA len 9280 (u32 LE)
 	dc.b $F1	; lzss $0B41DE mask $F1 (8 tokens)
@@ -267998,8 +269916,927 @@ lzss_96120_058:
 	dc.b $03	; lzss $0B621E mask $03 (2 tokens)
 	dc.b $01	; lzss $0B621F lit $01
 	dc.b $21	; lzss $0B6220 lit $21
-	; text stream record 59 ($0B6221-$0B666B, 1590 bytes decompressed: title credits) — incbin, text phase (#307)
-	incbin "rop-original.gen",$0B6221,$44B
+	; text stream record 59 ($0B6221-$0B666B, 1590 bytes decompressed: title credits)
+lzss_96120_059:
+	dc.b $36,$06,$00,$00	; lzss $0B6221 len 1590 (u32 LE)
+	dc.b $FF	; lzss $0B6225 mask $FF (8 tokens)
+	dc.b $52	; lzss $0B6226 lit $52
+	dc.b $69	; lzss $0B6227 lit $69
+	dc.b $6E	; lzss $0B6228 lit $6E
+	dc.b $67	; lzss $0B6229 lit $67
+	dc.b $73	; lzss $0B622A lit $73
+	dc.b $20	; lzss $0B622B lit $20
+	dc.b $6F	; lzss $0B622C lit $6F
+	dc.b $66	; lzss $0B622D lit $66
+	dc.b $FF	; lzss $0B622E mask $FF (8 tokens)
+	dc.b $20	; lzss $0B622F lit $20
+	dc.b $50	; lzss $0B6230 lit $50
+	dc.b $6F	; lzss $0B6231 lit $6F
+	dc.b $77	; lzss $0B6232 lit $77
+	dc.b $65	; lzss $0B6233 lit $65
+	dc.b $72	; lzss $0B6234 lit $72
+	dc.b $0A	; lzss $0B6235 lit $0A
+	dc.b $0A	; lzss $0B6236 lit $0A
+	dc.b $FF	; lzss $0B6237 mask $FF (8 tokens)
+	dc.b $41	; lzss $0B6238 lit $41
+	dc.b $20	; lzss $0B6239 lit $20
+	dc.b $46	; lzss $0B623A lit $46
+	dc.b $61	; lzss $0B623B lit $61
+	dc.b $6E	; lzss $0B623C lit $6E
+	dc.b $74	; lzss $0B623D lit $74
+	dc.b $61	; lzss $0B623E lit $61
+	dc.b $73	; lzss $0B623F lit $73
+	dc.b $FF	; lzss $0B6240 mask $FF (8 tokens)
+	dc.b $79	; lzss $0B6241 lit $79
+	dc.b $20	; lzss $0B6242 lit $20
+	dc.b $41	; lzss $0B6243 lit $41
+	dc.b $64	; lzss $0B6244 lit $64
+	dc.b $76	; lzss $0B6245 lit $76
+	dc.b $65	; lzss $0B6246 lit $65
+	dc.b $6E	; lzss $0B6247 lit $6E
+	dc.b $74	; lzss $0B6248 lit $74
+	dc.b $FF	; lzss $0B6249 mask $FF (8 tokens)
+	dc.b $75	; lzss $0B624A lit $75
+	dc.b $72	; lzss $0B624B lit $72
+	dc.b $65	; lzss $0B624C lit $65
+	dc.b $20	; lzss $0B624D lit $20
+	dc.b $62	; lzss $0B624E lit $62
+	dc.b $79	; lzss $0B624F lit $79
+	dc.b $0A	; lzss $0B6250 lit $0A
+	dc.b $09	; lzss $0B6251 lit $09
+	dc.b $FF	; lzss $0B6252 mask $FF (8 tokens)
+	dc.b $4E	; lzss $0B6253 lit $4E
+	dc.b $61	; lzss $0B6254 lit $61
+	dc.b $75	; lzss $0B6255 lit $75
+	dc.b $67	; lzss $0B6256 lit $67
+	dc.b $68	; lzss $0B6257 lit $68
+	dc.b $74	; lzss $0B6258 lit $74
+	dc.b $79	; lzss $0B6259 lit $79
+	dc.b $20	; lzss $0B625A lit $20
+	dc.b $FF	; lzss $0B625B mask $FF (8 tokens)
+	dc.b $44	; lzss $0B625C lit $44
+	dc.b $6F	; lzss $0B625D lit $6F
+	dc.b $67	; lzss $0B625E lit $67
+	dc.b $2C	; lzss $0B625F lit $2C
+	dc.b $20	; lzss $0B6260 lit $20
+	dc.b $49	; lzss $0B6261 lit $49
+	dc.b $6E	; lzss $0B6262 lit $6E
+	dc.b $63	; lzss $0B6263 lit $63
+	dc.b $FF	; lzss $0B6264 mask $FF (8 tokens)
+	dc.b $2E	; lzss $0B6265 lit $2E
+	dc.b $0A	; lzss $0B6266 lit $0A
+	dc.b $0A	; lzss $0B6267 lit $0A
+	dc.b $50	; lzss $0B6268 lit $50
+	dc.b $75	; lzss $0B6269 lit $75
+	dc.b $62	; lzss $0B626A lit $62
+	dc.b $6C	; lzss $0B626B lit $6C
+	dc.b $69	; lzss $0B626C lit $69
+	dc.b $EF	; lzss $0B626D mask $EF (8 tokens)
+	dc.b $73	; lzss $0B626E lit $73
+	dc.b $68	; lzss $0B626F lit $68
+	dc.b $65	; lzss $0B6270 lit $65
+	dc.b $64	; lzss $0B6271 lit $64
+	dc.b $11,$02	; lzss $0B6272 match off $011 len 5
+	dc.b $45	; lzss $0B6274 lit $45
+	dc.b $6C	; lzss $0B6275 lit $6C
+	dc.b $65	; lzss $0B6276 lit $65
+	dc.b $FF	; lzss $0B6277 mask $FF (8 tokens)
+	dc.b $63	; lzss $0B6278 lit $63
+	dc.b $74	; lzss $0B6279 lit $74
+	dc.b $72	; lzss $0B627A lit $72
+	dc.b $6F	; lzss $0B627B lit $6F
+	dc.b $6E	; lzss $0B627C lit $6E
+	dc.b $69	; lzss $0B627D lit $69
+	dc.b $63	; lzss $0B627E lit $63
+	dc.b $20	; lzss $0B627F lit $20
+	dc.b $EF	; lzss $0B6280 mask $EF (8 tokens)
+	dc.b $41	; lzss $0B6281 lit $41
+	dc.b $72	; lzss $0B6282 lit $72
+	dc.b $74	; lzss $0B6283 lit $74
+	dc.b $73	; lzss $0B6284 lit $73
+	dc.b $27,$00	; lzss $0B6285 match off $027 len 3
+	dc.b $72	; lzss $0B6287 lit $72
+	dc.b $6F	; lzss $0B6288 lit $6F
+	dc.b $64	; lzss $0B6289 lit $64
+	dc.b $FB	; lzss $0B628A mask $FB (8 tokens)
+	dc.b $75	; lzss $0B628B lit $75
+	dc.b $63	; lzss $0B628C lit $63
+	dc.b $30,$04	; lzss $0B628D match off $030 len 7
+	dc.b $43	; lzss $0B628F lit $43
+	dc.b $68	; lzss $0B6290 lit $68
+	dc.b $72	; lzss $0B6291 lit $72
+	dc.b $69	; lzss $0B6292 lit $69
+	dc.b $73	; lzss $0B6293 lit $73
+	dc.b $FF	; lzss $0B6294 mask $FF (8 tokens)
+	dc.b $74	; lzss $0B6295 lit $74
+	dc.b $6F	; lzss $0B6296 lit $6F
+	dc.b $70	; lzss $0B6297 lit $70
+	dc.b $68	; lzss $0B6298 lit $68
+	dc.b $65	; lzss $0B6299 lit $65
+	dc.b $72	; lzss $0B629A lit $72
+	dc.b $20	; lzss $0B629B lit $20
+	dc.b $45	; lzss $0B629C lit $45
+	dc.b $FF	; lzss $0B629D mask $FF (8 tokens)
+	dc.b $72	; lzss $0B629E lit $72
+	dc.b $68	; lzss $0B629F lit $68
+	dc.b $61	; lzss $0B62A0 lit $61
+	dc.b $72	; lzss $0B62A1 lit $72
+	dc.b $64	; lzss $0B62A2 lit $64
+	dc.b $74	; lzss $0B62A3 lit $74
+	dc.b $0A	; lzss $0B62A4 lit $0A
+	dc.b $0A	; lzss $0B62A5 lit $0A
+	dc.b $FE	; lzss $0B62A6 mask $FE (8 tokens)
+	dc.b $EB,$F0	; lzss $0B62A7 match off $FEB len 3
+	dc.b $28	; lzss $0B62A9 lit $28
+	dc.b $20	; lzss $0B62AA lit $20
+	dc.b $28	; lzss $0B62AB lit $28
+	dc.b $28	; lzss $0B62AC lit $28
+	dc.b $20	; lzss $0B62AD lit $20
+	dc.b $23	; lzss $0B62AE lit $23
+	dc.b $24	; lzss $0B62AF lit $24
+	dc.b $FF	; lzss $0B62B0 mask $FF (8 tokens)
+	dc.b $25	; lzss $0B62B1 lit $25
+	dc.b $26	; lzss $0B62B2 lit $26
+	dc.b $28	; lzss $0B62B3 lit $28
+	dc.b $28	; lzss $0B62B4 lit $28
+	dc.b $29	; lzss $0B62B5 lit $29
+	dc.b $2A	; lzss $0B62B6 lit $2A
+	dc.b $2B	; lzss $0B62B7 lit $2B
+	dc.b $28	; lzss $0B62B8 lit $28
+	dc.b $DF	; lzss $0B62B9 mask $DF (8 tokens)
+	dc.b $28	; lzss $0B62BA lit $28
+	dc.b $2F	; lzss $0B62BB lit $2F
+	dc.b $3C	; lzss $0B62BC lit $3C
+	dc.b $3D	; lzss $0B62BD lit $3D
+	dc.b $3E	; lzss $0B62BE lit $3E
+	dc.b $6E,$01	; lzss $0B62BF match off $06E len 4
+	dc.b $28	; lzss $0B62C1 lit $28
+	dc.b $0A	; lzss $0B62C2 lit $0A
+	dc.b $FD	; lzss $0B62C3 mask $FD (8 tokens)
+	dc.b $0A	; lzss $0B62C4 lit $0A
+	dc.b $16,$08	; lzss $0B62C5 match off $016 len 11
+	dc.b $20	; lzss $0B62C7 lit $20
+	dc.b $54	; lzss $0B62C8 lit $54
+	dc.b $65	; lzss $0B62C9 lit $65
+	dc.b $61	; lzss $0B62CA lit $61
+	dc.b $6D	; lzss $0B62CB lit $6D
+	dc.b $3A	; lzss $0B62CC lit $3A
+	dc.b $FF	; lzss $0B62CD mask $FF (8 tokens)
+	dc.b $0A	; lzss $0B62CE lit $0A
+	dc.b $09	; lzss $0B62CF lit $09
+	dc.b $4A	; lzss $0B62D0 lit $4A
+	dc.b $61	; lzss $0B62D1 lit $61
+	dc.b $73	; lzss $0B62D2 lit $73
+	dc.b $6F	; lzss $0B62D3 lit $6F
+	dc.b $6E	; lzss $0B62D4 lit $6E
+	dc.b $20	; lzss $0B62D5 lit $20
+	dc.b $FF	; lzss $0B62D6 mask $FF (8 tokens)
+	dc.b $52	; lzss $0B62D7 lit $52
+	dc.b $75	; lzss $0B62D8 lit $75
+	dc.b $62	; lzss $0B62D9 lit $62
+	dc.b $69	; lzss $0B62DA lit $69
+	dc.b $6E	; lzss $0B62DB lit $6E
+	dc.b $0A	; lzss $0B62DC lit $0A
+	dc.b $09	; lzss $0B62DD lit $09
+	dc.b $41	; lzss $0B62DE lit $41
+	dc.b $7F	; lzss $0B62DF mask $7F (8 tokens)
+	dc.b $6E	; lzss $0B62E0 lit $6E
+	dc.b $64	; lzss $0B62E1 lit $64
+	dc.b $79	; lzss $0B62E2 lit $79
+	dc.b $20	; lzss $0B62E3 lit $20
+	dc.b $47	; lzss $0B62E4 lit $47
+	dc.b $61	; lzss $0B62E5 lit $61
+	dc.b $76	; lzss $0B62E6 lit $76
+	dc.b $A4,$01	; lzss $0B62E7 match off $0A4 len 4
+	dc.b $FF	; lzss $0B62E9 mask $FF (8 tokens)
+	dc.b $56	; lzss $0B62EA lit $56
+	dc.b $69	; lzss $0B62EB lit $69
+	dc.b $6A	; lzss $0B62EC lit $6A
+	dc.b $61	; lzss $0B62ED lit $61
+	dc.b $79	; lzss $0B62EE lit $79
+	dc.b $20	; lzss $0B62EF lit $20
+	dc.b $50	; lzss $0B62F0 lit $50
+	dc.b $61	; lzss $0B62F1 lit $61
+	dc.b $77	; lzss $0B62F2 mask $77 (8 tokens)
+	dc.b $6E	; lzss $0B62F3 lit $6E
+	dc.b $64	; lzss $0B62F4 lit $64
+	dc.b $65	; lzss $0B62F5 lit $65
+	dc.b $A6,$00	; lzss $0B62F6 match off $0A6 len 3
+	dc.b $6C	; lzss $0B62F8 lit $6C
+	dc.b $65	; lzss $0B62F9 lit $65
+	dc.b $78	; lzss $0B62FA lit $78
+	dc.b $BB,$01	; lzss $0B62FB match off $0BB len 4
+	dc.b $BF	; lzss $0B62FD mask $BF (8 tokens)
+	dc.b $72	; lzss $0B62FE lit $72
+	dc.b $20	; lzss $0B62FF lit $20
+	dc.b $48	; lzss $0B6300 lit $48
+	dc.b $69	; lzss $0B6301 lit $69
+	dc.b $6E	; lzss $0B6302 lit $6E
+	dc.b $64	; lzss $0B6303 lit $64
+	dc.b $45,$00	; lzss $0B6304 match off $045 len 3
+	dc.b $47	; lzss $0B6306 lit $47
+	dc.b $FF	; lzss $0B6307 mask $FF (8 tokens)
+	dc.b $61	; lzss $0B6308 lit $61
+	dc.b $6D	; lzss $0B6309 lit $6D
+	dc.b $65	; lzss $0B630A lit $65
+	dc.b $20	; lzss $0B630B lit $20
+	dc.b $44	; lzss $0B630C lit $44
+	dc.b $65	; lzss $0B630D lit $65
+	dc.b $73	; lzss $0B630E lit $73
+	dc.b $69	; lzss $0B630F lit $69
+	dc.b $83	; lzss $0B6310 mask $83 (8 tokens)
+	dc.b $67	; lzss $0B6311 lit $67
+	dc.b $6E	; lzss $0B6312 lit $6E
+	dc.b $98,$00	; lzss $0B6313 match off $098 len 3
+	dc.b $A8,$09	; lzss $0B6315 match off $0A8 len 12
+	dc.b $9B,$0A	; lzss $0B6317 match off $09B len 13
+	dc.b $B4,$09	; lzss $0B6319 match off $0B4 len 12
+	dc.b $47,$01	; lzss $0B631B match off $047 len 4
+	dc.b $67	; lzss $0B631D lit $67
+	dc.b $EF	; lzss $0B631E mask $EF (8 tokens)
+	dc.b $72	; lzss $0B631F lit $72
+	dc.b $61	; lzss $0B6320 lit $61
+	dc.b $6D	; lzss $0B6321 lit $6D
+	dc.b $6D	; lzss $0B6322 lit $6D
+	dc.b $EF,$F0	; lzss $0B6323 match off $FEF len 3
+	dc.b $20	; lzss $0B6325 lit $20
+	dc.b $28	; lzss $0B6326 lit $28
+	dc.b $57	; lzss $0B6327 lit $57
+	dc.b $FF	; lzss $0B6328 mask $FF (8 tokens)
+	dc.b $68	; lzss $0B6329 lit $68
+	dc.b $61	; lzss $0B632A lit $61
+	dc.b $74	; lzss $0B632B lit $74
+	dc.b $20	; lzss $0B632C lit $20
+	dc.b $79	; lzss $0B632D lit $79
+	dc.b $6F	; lzss $0B632E lit $6F
+	dc.b $75	; lzss $0B632F lit $75
+	dc.b $20	; lzss $0B6330 lit $20
+	dc.b $DF	; lzss $0B6331 mask $DF (8 tokens)
+	dc.b $66	; lzss $0B6332 lit $66
+	dc.b $65	; lzss $0B6333 lit $65
+	dc.b $65	; lzss $0B6334 lit $65
+	dc.b $6C	; lzss $0B6335 lit $6C
+	dc.b $28	; lzss $0B6336 lit $28
+	dc.b $A6,$0B	; lzss $0B6337 match off $0A6 len 14
+	dc.b $09	; lzss $0B6339 lit $09
+	dc.b $53	; lzss $0B633A lit $53
+	dc.b $DF	; lzss $0B633B mask $DF (8 tokens)
+	dc.b $79	; lzss $0B633C lit $79
+	dc.b $73	; lzss $0B633D lit $73
+	dc.b $74	; lzss $0B633E lit $74
+	dc.b $65	; lzss $0B633F lit $65
+	dc.b $6D	; lzss $0B6340 lit $6D
+	dc.b $2D,$11	; lzss $0B6341 match off $12D len 4
+	dc.b $65	; lzss $0B6343 lit $65
+	dc.b $67	; lzss $0B6344 lit $67
+	dc.b $3D	; lzss $0B6345 mask $3D (8 tokens)
+	dc.b $61	; lzss $0B6346 lit $61
+	dc.b $2D,$10	; lzss $0B6347 match off $12D len 3
+	dc.b $50	; lzss $0B6349 lit $50
+	dc.b $6C	; lzss $0B634A lit $6C
+	dc.b $6F	; lzss $0B634B lit $6F
+	dc.b $74	; lzss $0B634C lit $74
+	dc.b $B2,$0C	; lzss $0B634D match off $0B2 len 15
+	dc.b $2F,$17	; lzss $0B634F match off $12F len 10
+	dc.b $1F	; lzss $0B6351 mask $1F (8 tokens)
+	dc.b $43	; lzss $0B6352 lit $43
+	dc.b $6F	; lzss $0B6353 lit $6F
+	dc.b $6D	; lzss $0B6354 lit $6D
+	dc.b $62	; lzss $0B6355 lit $62
+	dc.b $61	; lzss $0B6356 lit $61
+	dc.b $67,$00	; lzss $0B6357 match off $067 len 3
+	dc.b $42,$00	; lzss $0B6359 match off $042 len 3
+	dc.b $11,$18	; lzss $0B635B match off $111 len 11
+	dc.b $E7	; lzss $0B635D mask $E7 (8 tokens)
+	dc.b $73	; lzss $0B635E lit $73
+	dc.b $65	; lzss $0B635F lit $65
+	dc.b $65	; lzss $0B6360 lit $65
+	dc.b $20,$10	; lzss $0B6361 match off $120 len 3
+	dc.b $9B,$09	; lzss $0B6363 match off $09B len 12
+	dc.b $0A	; lzss $0B6365 lit $0A
+	dc.b $4D	; lzss $0B6366 lit $4D
+	dc.b $75	; lzss $0B6367 lit $75
+	dc.b $79	; lzss $0B6368 mask $79 (8 tokens)
+	dc.b $73	; lzss $0B6369 lit $73
+	dc.b $3F,$00	; lzss $0B636A match off $03F len 3
+	dc.b $12,$17	; lzss $0B636C match off $112 len 10
+	dc.b $68	; lzss $0B636E lit $68
+	dc.b $65	; lzss $0B636F lit $65
+	dc.b $61	; lzss $0B6370 lit $61
+	dc.b $72	; lzss $0B6371 lit $72
+	dc.b $20,$11	; lzss $0B6372 match off $120 len 4
+	dc.b $FA	; lzss $0B6374 mask $FA (8 tokens)
+	dc.b $C2,$0D	; lzss $0B6375 match off $0C2 len 16
+	dc.b $4C	; lzss $0B6377 lit $4C
+	dc.b $3A,$10	; lzss $0B6378 match off $13A len 3
+	dc.b $6C	; lzss $0B637A lit $6C
+	dc.b $20	; lzss $0B637B lit $20
+	dc.b $43	; lzss $0B637C lit $43
+	dc.b $72	; lzss $0B637D lit $72
+	dc.b $65	; lzss $0B637E lit $65
+	dc.b $FD	; lzss $0B637F mask $FD (8 tokens)
+	dc.b $77	; lzss $0B6380 lit $77
+	dc.b $98,$00	; lzss $0B6381 match off $098 len 3
+	dc.b $44	; lzss $0B6383 lit $44
+	dc.b $6F	; lzss $0B6384 lit $6F
+	dc.b $6E	; lzss $0B6385 lit $6E
+	dc.b $61	; lzss $0B6386 lit $61
+	dc.b $6C	; lzss $0B6387 lit $6C
+	dc.b $64	; lzss $0B6388 lit $64
+	dc.b $8E	; lzss $0B6389 mask $8E (8 tokens)
+	dc.b $AC,$05	; lzss $0B638A match off $0AC len 8
+	dc.b $53	; lzss $0B638C lit $53
+	dc.b $74	; lzss $0B638D lit $74
+	dc.b $65	; lzss $0B638E lit $65
+	dc.b $5C,$00	; lzss $0B638F match off $05C len 3
+	dc.b $7D,$16	; lzss $0B6391 match off $17D len 9
+	dc.b $88,$09	; lzss $0B6393 match off $088 len 12
+	dc.b $42	; lzss $0B6395 lit $42
+	dc.b $F7	; lzss $0B6396 mask $F7 (8 tokens)
+	dc.b $61	; lzss $0B6397 lit $61
+	dc.b $72	; lzss $0B6398 lit $72
+	dc.b $6B	; lzss $0B6399 lit $6B
+	dc.b $98,$00	; lzss $0B639A match off $098 len 3
+	dc.b $43	; lzss $0B639C lit $43
+	dc.b $61	; lzss $0B639D lit $61
+	dc.b $73	; lzss $0B639E lit $73
+	dc.b $65	; lzss $0B639F lit $65
+	dc.b $FF	; lzss $0B63A0 mask $FF (8 tokens)
+	dc.b $79	; lzss $0B63A1 lit $79
+	dc.b $20	; lzss $0B63A2 lit $20
+	dc.b $57	; lzss $0B63A3 lit $57
+	dc.b $69	; lzss $0B63A4 lit $69
+	dc.b $6C	; lzss $0B63A5 lit $6C
+	dc.b $6C	; lzss $0B63A6 lit $6C
+	dc.b $69	; lzss $0B63A7 lit $69
+	dc.b $61	; lzss $0B63A8 lit $61
+	dc.b $A1	; lzss $0B63A9 mask $A1 (8 tokens)
+	dc.b $6D	; lzss $0B63AA lit $6D
+	dc.b $45,$00	; lzss $0B63AB match off $045 len 3
+	dc.b $6A,$0F	; lzss $0B63AD match off $06A len 18
+	dc.b $7C,$09	; lzss $0B63AF match off $07C len 12
+	dc.b $37,$0C	; lzss $0B63B1 match off $037 len 15
+	dc.b $3A	; lzss $0B63B3 lit $3A
+	dc.b $FC,$F0	; lzss $0B63B4 match off $FFC len 3
+	dc.b $73	; lzss $0B63B6 lit $73
+	dc.b $FF	; lzss $0B63B7 mask $FF (8 tokens)
+	dc.b $73	; lzss $0B63B8 lit $73
+	dc.b $6F	; lzss $0B63B9 lit $6F
+	dc.b $63	; lzss $0B63BA lit $63
+	dc.b $69	; lzss $0B63BB lit $69
+	dc.b $61	; lzss $0B63BC lit $61
+	dc.b $74	; lzss $0B63BD lit $74
+	dc.b $65	; lzss $0B63BE lit $65
+	dc.b $20	; lzss $0B63BF lit $20
+	dc.b $02	; lzss $0B63C0 mask $02 (8 tokens)
+	dc.b $48,$04	; lzss $0B63C1 match off $048 len 7
+	dc.b $72	; lzss $0B63C3 lit $72
+	dc.b $E8,$11	; lzss $0B63C4 match off $1E8 len 4
+	dc.b $56,$01	; lzss $0B63C6 match off $056 len 4
+	dc.b $F0,$11	; lzss $0B63C8 match off $1F0 len 4
+	dc.b $9D,$00	; lzss $0B63CA match off $09D len 3
+	dc.b $29,$22	; lzss $0B63CC match off $229 len 5
+	dc.b $58,$00	; lzss $0B63CE match off $058 len 3
+	dc.b $FC	; lzss $0B63D0 mask $FC (8 tokens)
+	dc.b $01,$00	; lzss $0B63D1 match off $001 len 3
+	dc.b $34,$29	; lzss $0B63D3 match off $234 len 12
+	dc.b $4D	; lzss $0B63D5 lit $4D
+	dc.b $69	; lzss $0B63D6 lit $69
+	dc.b $6B	; lzss $0B63D7 lit $6B
+	dc.b $65	; lzss $0B63D8 lit $65
+	dc.b $20	; lzss $0B63D9 lit $20
+	dc.b $4D	; lzss $0B63DA lit $4D
+	dc.b $FF	; lzss $0B63DB mask $FF (8 tokens)
+	dc.b $65	; lzss $0B63DC lit $65
+	dc.b $69	; lzss $0B63DD lit $69
+	dc.b $73	; lzss $0B63DE lit $73
+	dc.b $63	; lzss $0B63DF lit $63
+	dc.b $68	; lzss $0B63E0 lit $68
+	dc.b $65	; lzss $0B63E1 lit $65
+	dc.b $69	; lzss $0B63E2 lit $69
+	dc.b $64	; lzss $0B63E3 lit $64
+	dc.b $FF	; lzss $0B63E4 mask $FF (8 tokens)
+	dc.b $0A	; lzss $0B63E5 lit $0A
+	dc.b $0A	; lzss $0B63E6 lit $0A
+	dc.b $54	; lzss $0B63E7 lit $54
+	dc.b $65	; lzss $0B63E8 lit $65
+	dc.b $63	; lzss $0B63E9 lit $63
+	dc.b $68	; lzss $0B63EA lit $68
+	dc.b $20	; lzss $0B63EB lit $20
+	dc.b $44	; lzss $0B63EC lit $44
+	dc.b $DB	; lzss $0B63ED mask $DB (8 tokens)
+	dc.b $69	; lzss $0B63EE lit $69
+	dc.b $72	; lzss $0B63EF lit $72
+	dc.b $39,$00	; lzss $0B63F0 match off $039 len 3
+	dc.b $6F	; lzss $0B63F2 lit $6F
+	dc.b $72	; lzss $0B63F3 lit $72
+	dc.b $27,$20	; lzss $0B63F4 match off $227 len 3
+	dc.b $09	; lzss $0B63F6 lit $09
+	dc.b $4A	; lzss $0B63F7 lit $4A
+	dc.b $FF	; lzss $0B63F8 mask $FF (8 tokens)
+	dc.b $65	; lzss $0B63F9 lit $65
+	dc.b $73	; lzss $0B63FA lit $73
+	dc.b $73	; lzss $0B63FB lit $73
+	dc.b $65	; lzss $0B63FC lit $65
+	dc.b $20	; lzss $0B63FD lit $20
+	dc.b $54	; lzss $0B63FE lit $54
+	dc.b $61	; lzss $0B63FF lit $61
+	dc.b $79	; lzss $0B6400 lit $79
+	dc.b $B7	; lzss $0B6401 mask $B7 (8 tokens)
+	dc.b $6C	; lzss $0B6402 lit $6C
+	dc.b $6F	; lzss $0B6403 lit $6F
+	dc.b $72	; lzss $0B6404 lit $72
+	dc.b $E9,$11	; lzss $0B6405 match off $1E9 len 4
+	dc.b $72	; lzss $0B6407 lit $72
+	dc.b $6C	; lzss $0B6408 lit $6C
+	dc.b $67,$20	; lzss $0B6409 match off $267 len 3
+	dc.b $79	; lzss $0B640B lit $79
+	dc.b $FE	; lzss $0B640C mask $FE (8 tokens)
+	dc.b $71,$21	; lzss $0B640D match off $271 len 4
+	dc.b $78	; lzss $0B640F lit $78
+	dc.b $74	; lzss $0B6410 lit $74
+	dc.b $20	; lzss $0B6411 lit $20
+	dc.b $45	; lzss $0B6412 lit $45
+	dc.b $64	; lzss $0B6413 lit $64
+	dc.b $69	; lzss $0B6414 lit $69
+	dc.b $74	; lzss $0B6415 lit $74
+	dc.b $FC	; lzss $0B6416 mask $FC (8 tokens)
+	dc.b $0E,$11	; lzss $0B6417 match off $10E len 4
+	dc.b $BB,$00	; lzss $0B6419 match off $0BB len 3
+	dc.b $20	; lzss $0B641B lit $20
+	dc.b $4D	; lzss $0B641C lit $4D
+	dc.b $61	; lzss $0B641D lit $61
+	dc.b $6E	; lzss $0B641E lit $6E
+	dc.b $75	; lzss $0B641F lit $75
+	dc.b $61	; lzss $0B6420 lit $61
+	dc.b $FD	; lzss $0B6421 mask $FD (8 tokens)
+	dc.b $6C	; lzss $0B6422 lit $6C
+	dc.b $60,$21	; lzss $0B6423 match off $260 len 4
+	dc.b $61	; lzss $0B6425 lit $61
+	dc.b $72	; lzss $0B6426 lit $72
+	dc.b $74	; lzss $0B6427 lit $74
+	dc.b $69	; lzss $0B6428 lit $69
+	dc.b $20	; lzss $0B6429 lit $20
+	dc.b $4D	; lzss $0B642A lit $4D
+	dc.b $3F	; lzss $0B642B mask $3F (8 tokens)
+	dc.b $63	; lzss $0B642C lit $63
+	dc.b $4B	; lzss $0B642D lit $4B
+	dc.b $65	; lzss $0B642E lit $65
+	dc.b $6E	; lzss $0B642F lit $6E
+	dc.b $6E	; lzss $0B6430 lit $6E
+	dc.b $61	; lzss $0B6431 lit $61
+	dc.b $27,$00	; lzss $0B6432 match off $027 len 3
+	dc.b $41,$10	; lzss $0B6434 match off $141 len 3
+	dc.b $9F	; lzss $0B6436 mask $9F (8 tokens)
+	dc.b $20	; lzss $0B6437 lit $20
+	dc.b $48	; lzss $0B6438 lit $48
+	dc.b $65	; lzss $0B6439 lit $65
+	dc.b $6C	; lzss $0B643A lit $6C
+	dc.b $70	; lzss $0B643B lit $70
+	dc.b $60,$2F	; lzss $0B643C match off $260 len 18
+	dc.b $62,$23	; lzss $0B643E match off $262 len 6
+	dc.b $57	; lzss $0B6440 lit $57
+	dc.b $F5	; lzss $0B6441 mask $F5 (8 tokens)
+	dc.b $61	; lzss $0B6442 lit $61
+	dc.b $F3,$10	; lzss $0B6443 match off $1F3 len 3
+	dc.b $73	; lzss $0B6445 lit $73
+	dc.b $53,$01	; lzss $0B6446 match off $053 len 4
+	dc.b $69	; lzss $0B6448 lit $69
+	dc.b $70	; lzss $0B6449 lit $70
+	dc.b $20	; lzss $0B644A lit $20
+	dc.b $4C	; lzss $0B644B lit $4C
+	dc.b $E7	; lzss $0B644C mask $E7 (8 tokens)
+	dc.b $61	; lzss $0B644D lit $61
+	dc.b $6E	; lzss $0B644E lit $6E
+	dc.b $67	; lzss $0B644F lit $67
+	dc.b $BE,$00	; lzss $0B6450 match off $0BE len 3
+	dc.b $B6,$2C	; lzss $0B6452 match off $2B6 len 15
+	dc.b $45	; lzss $0B6454 lit $45
+	dc.b $78	; lzss $0B6455 lit $78
+	dc.b $74	; lzss $0B6456 lit $74
+	dc.b $E7	; lzss $0B6457 mask $E7 (8 tokens)
+	dc.b $72	; lzss $0B6458 lit $72
+	dc.b $61	; lzss $0B6459 lit $61
+	dc.b $20	; lzss $0B645A lit $20
+	dc.b $86,$13	; lzss $0B645B match off $186 len 6
+	dc.b $A9,$21	; lzss $0B645D match off $2A9 len 4
+	dc.b $53	; lzss $0B645F lit $53
+	dc.b $6F	; lzss $0B6460 lit $6F
+	dc.b $75	; lzss $0B6461 lit $75
+	dc.b $F3	; lzss $0B6462 mask $F3 (8 tokens)
+	dc.b $6E	; lzss $0B6463 lit $6E
+	dc.b $64	; lzss $0B6464 lit $64
+	dc.b $98,$01	; lzss $0B6465 match off $098 len 4
+	dc.b $9E,$00	; lzss $0B6467 match off $09E len 3
+	dc.b $4D	; lzss $0B6469 lit $4D
+	dc.b $65	; lzss $0B646A lit $65
+	dc.b $64	; lzss $0B646B lit $64
+	dc.b $65	; lzss $0B646C lit $65
+	dc.b $5F	; lzss $0B646D mask $5F (8 tokens)
+	dc.b $6B	; lzss $0B646E lit $6B
+	dc.b $0A	; lzss $0B646F lit $0A
+	dc.b $0A	; lzss $0B6470 lit $0A
+	dc.b $51	; lzss $0B6471 lit $51
+	dc.b $41	; lzss $0B6472 lit $41
+	dc.b $93,$00	; lzss $0B6473 match off $093 len 3
+	dc.b $73	; lzss $0B6475 lit $73
+	dc.b $A4,$21	; lzss $0B6476 match off $2A4 len 4
+	dc.b $F6	; lzss $0B6478 mask $F6 (8 tokens)
+	dc.b $98,$00	; lzss $0B6479 match off $098 len 3
+	dc.b $4B	; lzss $0B647B lit $4B
+	dc.b $65	; lzss $0B647C lit $65
+	dc.b $AF,$00	; lzss $0B647D match off $0AF len 3
+	dc.b $20	; lzss $0B647F lit $20
+	dc.b $48	; lzss $0B6480 lit $48
+	dc.b $6F	; lzss $0B6481 lit $6F
+	dc.b $67	; lzss $0B6482 lit $67
+	dc.b $E5	; lzss $0B6483 mask $E5 (8 tokens)
+	dc.b $61	; lzss $0B6484 lit $61
+	dc.b $4B,$21	; lzss $0B6485 match off $24B len 4
+	dc.b $64	; lzss $0B6487 lit $64
+	dc.b $A2,$21	; lzss $0B6488 match off $2A2 len 4
+	dc.b $BC,$11	; lzss $0B648A match off $1BC len 4
+	dc.b $20	; lzss $0B648C lit $20
+	dc.b $54	; lzss $0B648D lit $54
+	dc.b $68	; lzss $0B648E lit $68
+	dc.b $77	; lzss $0B648F mask $77 (8 tokens)
+	dc.b $61	; lzss $0B6490 lit $61
+	dc.b $6E	; lzss $0B6491 lit $6E
+	dc.b $6B	; lzss $0B6492 lit $6B
+	dc.b $80,$21	; lzss $0B6493 match off $280 len 4
+	dc.b $52	; lzss $0B6495 lit $52
+	dc.b $6F	; lzss $0B6496 lit $6F
+	dc.b $6C	; lzss $0B6497 lit $6C
+	dc.b $A9,$21	; lzss $0B6498 match off $2A9 len 4
+	dc.b $3F	; lzss $0B649A mask $3F (8 tokens)
+	dc.b $4B	; lzss $0B649B lit $4B
+	dc.b $69	; lzss $0B649C lit $69
+	dc.b $70	; lzss $0B649D lit $70
+	dc.b $70	; lzss $0B649E lit $70
+	dc.b $65	; lzss $0B649F lit $65
+	dc.b $6E	; lzss $0B64A0 lit $6E
+	dc.b $52,$30	; lzss $0B64A1 match off $352 len 3
+	dc.b $99,$01	; lzss $0B64A3 match off $099 len 4
+	dc.b $B7	; lzss $0B64A5 mask $B7 (8 tokens)
+	dc.b $6D	; lzss $0B64A6 lit $6D
+	dc.b $65	; lzss $0B64A7 lit $65
+	dc.b $73	; lzss $0B64A8 lit $73
+	dc.b $E3,$10	; lzss $0B64A9 match off $1E3 len 3
+	dc.b $69	; lzss $0B64AB lit $69
+	dc.b $6C	; lzss $0B64AC lit $6C
+	dc.b $98,$20	; lzss $0B64AD match off $298 len 3
+	dc.b $09	; lzss $0B64AF lit $09
+	dc.b $FF	; lzss $0B64B0 mask $FF (8 tokens)
+	dc.b $44	; lzss $0B64B1 lit $44
+	dc.b $61	; lzss $0B64B2 lit $61
+	dc.b $76	; lzss $0B64B3 lit $76
+	dc.b $65	; lzss $0B64B4 lit $65
+	dc.b $20	; lzss $0B64B5 lit $20
+	dc.b $41	; lzss $0B64B6 lit $41
+	dc.b $6C	; lzss $0B64B7 lit $6C
+	dc.b $62	; lzss $0B64B8 lit $62
+	dc.b $E3	; lzss $0B64B9 mask $E3 (8 tokens)
+	dc.b $65	; lzss $0B64BA lit $65
+	dc.b $72	; lzss $0B64BB lit $72
+	dc.b $43,$10	; lzss $0B64BC match off $143 len 3
+	dc.b $C9,$10	; lzss $0B64BE match off $1C9 len 3
+	dc.b $7C,$30	; lzss $0B64C0 match off $37C len 3
+	dc.b $48	; lzss $0B64C2 lit $48
+	dc.b $61	; lzss $0B64C3 lit $61
+	dc.b $79	; lzss $0B64C4 lit $79
+	dc.b $F9	; lzss $0B64C5 mask $F9 (8 tokens)
+	dc.b $65	; lzss $0B64C6 lit $65
+	dc.b $EB,$20	; lzss $0B64C7 match off $2EB len 3
+	dc.b $39,$33	; lzss $0B64C9 match off $339 len 6
+	dc.b $4D	; lzss $0B64CB lit $4D
+	dc.b $63	; lzss $0B64CC lit $63
+	dc.b $47	; lzss $0B64CD lit $47
+	dc.b $72	; lzss $0B64CE lit $72
+	dc.b $61	; lzss $0B64CF lit $61
+	dc.b $9B	; lzss $0B64D0 mask $9B (8 tokens)
+	dc.b $74	; lzss $0B64D1 lit $74
+	dc.b $68	; lzss $0B64D2 lit $68
+	dc.b $FC,$F0	; lzss $0B64D3 match off $FFC len 3
+	dc.b $75	; lzss $0B64D5 lit $75
+	dc.b $73	; lzss $0B64D6 lit $73
+	dc.b $0B,$30	; lzss $0B64D7 match off $30B len 3
+	dc.b $F4,$10	; lzss $0B64D9 match off $1F4 len 3
+	dc.b $6E	; lzss $0B64DB lit $6E
+	dc.b $F8	; lzss $0B64DC mask $F8 (8 tokens)
+	dc.b $93,$05	; lzss $0B64DD match off $093 len 8
+	dc.b $40,$2B	; lzss $0B64DF match off $240 len 14
+	dc.b $51,$31	; lzss $0B64E1 match off $351 len 4
+	dc.b $78	; lzss $0B64E3 lit $78
+	dc.b $20	; lzss $0B64E4 lit $20
+	dc.b $74	; lzss $0B64E5 lit $74
+	dc.b $6F	; lzss $0B64E6 lit $6F
+	dc.b $20	; lzss $0B64E7 lit $20
+	dc.b $F7	; lzss $0B64E8 mask $F7 (8 tokens)
+	dc.b $74	; lzss $0B64E9 lit $74
+	dc.b $68	; lzss $0B64EA lit $68
+	dc.b $6F	; lzss $0B64EB lit $6F
+	dc.b $87,$20	; lzss $0B64EC match off $287 len 3
+	dc.b $77	; lzss $0B64EE lit $77
+	dc.b $68	; lzss $0B64EF lit $68
+	dc.b $6F	; lzss $0B64F0 lit $6F
+	dc.b $20	; lzss $0B64F1 lit $20
+	dc.b $6F	; lzss $0B64F2 mask $6F (8 tokens)
+	dc.b $62	; lzss $0B64F3 lit $62
+	dc.b $65	; lzss $0B64F4 lit $65
+	dc.b $6C	; lzss $0B64F5 lit $6C
+	dc.b $69	; lzss $0B64F6 lit $69
+	dc.b $89,$30	; lzss $0B64F7 match off $389 len 3
+	dc.b $64	; lzss $0B64F9 lit $64
+	dc.b $20	; lzss $0B64FA lit $20
+	dc.b $3C,$30	; lzss $0B64FB match off $33C len 3
+	dc.b $7B	; lzss $0B64FD mask $7B (8 tokens)
+	dc.b $74	; lzss $0B64FE lit $74
+	dc.b $68	; lzss $0B64FF lit $68
+	dc.b $43,$20	; lzss $0B6500 match off $243 len 3
+	dc.b $70	; lzss $0B6502 lit $70
+	dc.b $72	; lzss $0B6503 lit $72
+	dc.b $6F	; lzss $0B6504 lit $6F
+	dc.b $6A	; lzss $0B6505 lit $6A
+	dc.b $39,$00	; lzss $0B6506 match off $039 len 3
+	dc.b $EF	; lzss $0B6508 mask $EF (8 tokens)
+	dc.b $20	; lzss $0B6509 lit $20
+	dc.b $64	; lzss $0B650A lit $64
+	dc.b $75	; lzss $0B650B lit $75
+	dc.b $72	; lzss $0B650C lit $72
+	dc.b $0E,$11	; lzss $0B650D match off $10E len 4
+	dc.b $74	; lzss $0B650F lit $74
+	dc.b $77	; lzss $0B6510 lit $77
+	dc.b $6F	; lzss $0B6511 lit $6F
+	dc.b $FE	; lzss $0B6512 mask $FE (8 tokens)
+	dc.b $A8,$22	; lzss $0B6513 match off $2A8 len 5
+	dc.b $68	; lzss $0B6515 lit $68
+	dc.b $61	; lzss $0B6516 lit $61
+	dc.b $6C	; lzss $0B6517 lit $6C
+	dc.b $66	; lzss $0B6518 lit $66
+	dc.b $20	; lzss $0B6519 lit $20
+	dc.b $6C	; lzss $0B651A lit $6C
+	dc.b $6F	; lzss $0B651B lit $6F
+	dc.b $D2	; lzss $0B651C mask $D2 (8 tokens)
+	dc.b $0F,$10	; lzss $0B651D match off $10F len 3
+	dc.b $79	; lzss $0B651F lit $79
+	dc.b $97,$10	; lzss $0B6520 match off $197 len 3
+	dc.b $F2,$F2	; lzss $0B6522 match off $FF2 len 5
+	dc.b $64	; lzss $0B6524 lit $64
+	dc.b $89,$30	; lzss $0B6525 match off $389 len 3
+	dc.b $6C	; lzss $0B6527 lit $6C
+	dc.b $6F	; lzss $0B6528 lit $6F
+	dc.b $83	; lzss $0B6529 mask $83 (8 tokens)
+	dc.b $70	; lzss $0B652A lit $70
+	dc.b $6D	; lzss $0B652B lit $6D
+	dc.b $0B,$00	; lzss $0B652C match off $00B len 3
+	dc.b $26,$00	; lzss $0B652E match off $026 len 3
+	dc.b $FB,$1F	; lzss $0B6530 match off $1FB len 18
+	dc.b $7C,$09	; lzss $0B6532 match off $07C len 12
+	dc.b $A8,$02	; lzss $0B6534 match off $0A8 len 5
+	dc.b $77	; lzss $0B6536 lit $77
+	dc.b $0B	; lzss $0B6537 mask $0B (8 tokens)
+	dc.b $6F	; lzss $0B6538 lit $6F
+	dc.b $75	; lzss $0B6539 lit $75
+	dc.b $BF,$10	; lzss $0B653A match off $1BF len 3
+	dc.b $6C	; lzss $0B653C lit $6C
+	dc.b $64,$21	; lzss $0B653D match off $264 len 4
+	dc.b $C9,$32	; lzss $0B653F match off $3C9 len 5
+	dc.b $53,$30	; lzss $0B6541 match off $353 len 3
+	dc.b $CB,$30	; lzss $0B6543 match off $3CB len 3
+	dc.b $FF	; lzss $0B6545 mask $FF (8 tokens)
+	dc.b $65	; lzss $0B6546 lit $65
+	dc.b $20	; lzss $0B6547 lit $20
+	dc.b $66	; lzss $0B6548 lit $66
+	dc.b $6F	; lzss $0B6549 lit $6F
+	dc.b $6C	; lzss $0B654A lit $6C
+	dc.b $6C	; lzss $0B654B lit $6C
+	dc.b $6F	; lzss $0B654C lit $6F
+	dc.b $77	; lzss $0B654D lit $77
+	dc.b $6E	; lzss $0B654E mask $6E (8 tokens)
+	dc.b $0E,$11	; lzss $0B654F match off $10E len 4
+	dc.b $66	; lzss $0B6551 lit $66
+	dc.b $6F	; lzss $0B6552 lit $6F
+	dc.b $72	; lzss $0B6553 lit $72
+	dc.b $55,$41	; lzss $0B6554 match off $455 len 4
+	dc.b $69	; lzss $0B6556 lit $69
+	dc.b $72	; lzss $0B6557 lit $72
+	dc.b $95,$10	; lzss $0B6558 match off $195 len 3
+	dc.b $FB	; lzss $0B655A mask $FB (8 tokens)
+	dc.b $6C	; lzss $0B655B lit $6C
+	dc.b $70	; lzss $0B655C lit $70
+	dc.b $A8,$22	; lzss $0B655D match off $2A8 len 5
+	dc.b $73	; lzss $0B655F lit $73
+	dc.b $75	; lzss $0B6560 lit $75
+	dc.b $70	; lzss $0B6561 lit $70
+	dc.b $70	; lzss $0B6562 lit $70
+	dc.b $6F	; lzss $0B6563 lit $6F
+	dc.b $F3	; lzss $0B6564 mask $F3 (8 tokens)
+	dc.b $72	; lzss $0B6565 lit $72
+	dc.b $74	; lzss $0B6566 lit $74
+	dc.b $DD,$01	; lzss $0B6567 match off $0DD len 4
+	dc.b $0E,$00	; lzss $0B6569 match off $00E len 3
+	dc.b $6E	; lzss $0B656B lit $6E
+	dc.b $20	; lzss $0B656C lit $20
+	dc.b $57	; lzss $0B656D lit $57
+	dc.b $65	; lzss $0B656E lit $65
+	dc.b $FB	; lzss $0B656F mask $FB (8 tokens)
+	dc.b $69	; lzss $0B6570 lit $69
+	dc.b $6E	; lzss $0B6571 lit $6E
+	dc.b $81,$30	; lzss $0B6572 match off $381 len 3
+	dc.b $67	; lzss $0B6574 lit $67
+	dc.b $0A	; lzss $0B6575 lit $0A
+	dc.b $09	; lzss $0B6576 lit $09
+	dc.b $4F	; lzss $0B6577 lit $4F
+	dc.b $77	; lzss $0B6578 lit $77
+	dc.b $F2	; lzss $0B6579 mask $F2 (8 tokens)
+	dc.b $CE,$11	; lzss $0B657A match off $1CE len 4
+	dc.b $65	; lzss $0B657C lit $65
+	dc.b $6B,$21	; lzss $0B657D match off $26B len 4
+	dc.b $8F,$20	; lzss $0B657F match off $28F len 3
+	dc.b $47	; lzss $0B6581 lit $47
+	dc.b $72	; lzss $0B6582 lit $72
+	dc.b $65	; lzss $0B6583 lit $65
+	dc.b $67	; lzss $0B6584 lit $67
+	dc.b $DF	; lzss $0B6585 mask $DF (8 tokens)
+	dc.b $20	; lzss $0B6586 lit $20
+	dc.b $43	; lzss $0B6587 lit $43
+	dc.b $6F	; lzss $0B6588 lit $6F
+	dc.b $6F	; lzss $0B6589 lit $6F
+	dc.b $70	; lzss $0B658A lit $70
+	dc.b $9B,$41	; lzss $0B658B match off $49B len 4
+	dc.b $42	; lzss $0B658D lit $42
+	dc.b $72	; lzss $0B658E lit $72
+	dc.b $6E	; lzss $0B658F mask $6E (8 tokens)
+	dc.b $54,$21	; lzss $0B6590 match off $254 len 4
+	dc.b $48	; lzss $0B6592 lit $48
+	dc.b $61	; lzss $0B6593 lit $61
+	dc.b $61	; lzss $0B6594 lit $61
+	dc.b $EB,$20	; lzss $0B6595 match off $2EB len 3
+	dc.b $45	; lzss $0B6597 lit $45
+	dc.b $64	; lzss $0B6598 lit $64
+	dc.b $E3,$11	; lzss $0B6599 match off $1E3 len 4
+	dc.b $6F	; lzss $0B659B mask $6F (8 tokens)
+	dc.b $74	; lzss $0B659C lit $74
+	dc.b $6C	; lzss $0B659D lit $6C
+	dc.b $65	; lzss $0B659E lit $65
+	dc.b $74	; lzss $0B659F lit $74
+	dc.b $43,$10	; lzss $0B65A0 match off $143 len 3
+	dc.b $45	; lzss $0B65A2 lit $45
+	dc.b $72	; lzss $0B65A3 lit $72
+	dc.b $3F,$00	; lzss $0B65A4 match off $03F len 3
+	dc.b $7D	; lzss $0B65A6 mask $7D (8 tokens)
+	dc.b $57	; lzss $0B65A7 lit $57
+	dc.b $1B,$30	; lzss $0B65A8 match off $31B len 3
+	dc.b $65	; lzss $0B65AA lit $65
+	dc.b $72	; lzss $0B65AB lit $72
+	dc.b $6C	; lzss $0B65AC lit $6C
+	dc.b $69	; lzss $0B65AD lit $69
+	dc.b $63	; lzss $0B65AE lit $63
+	dc.b $A0,$30	; lzss $0B65AF match off $3A0 len 3
+	dc.b $E0	; lzss $0B65B1 mask $E0 (8 tokens)
+	dc.b $1F,$4F	; lzss $0B65B2 match off $41F len 18
+	dc.b $7C,$09	; lzss $0B65B4 match off $07C len 12
+	dc.b $9B,$03	; lzss $0B65B6 match off $09B len 6
+	dc.b $50,$42	; lzss $0B65B8 match off $450 len 5
+	dc.b $80,$21	; lzss $0B65BA match off $280 len 4
+	dc.b $4D	; lzss $0B65BC lit $4D
+	dc.b $6F	; lzss $0B65BD lit $6F
+	dc.b $72	; lzss $0B65BE lit $72
+	dc.b $F0	; lzss $0B65BF mask $F0 (8 tokens)
+	dc.b $41,$30	; lzss $0B65C0 match off $341 len 3
+	dc.b $D8,$40	; lzss $0B65C2 match off $4D8 len 3
+	dc.b $92,$20	; lzss $0B65C4 match off $292 len 3
+	dc.b $CE,$10	; lzss $0B65C6 match off $1CE len 3
+	dc.b $28	; lzss $0B65C8 lit $28
+	dc.b $20	; lzss $0B65C9 lit $20
+	dc.b $41	; lzss $0B65CA lit $41
+	dc.b $69	; lzss $0B65CB lit $69
+	dc.b $BB	; lzss $0B65CC mask $BB (8 tokens)
+	dc.b $6D	; lzss $0B65CD lit $6D
+	dc.b $65	; lzss $0B65CE lit $65
+	dc.b $BE,$00	; lzss $0B65CF match off $0BE len 3
+	dc.b $54	; lzss $0B65D1 lit $54
+	dc.b $2E	; lzss $0B65D2 lit $2E
+	dc.b $20	; lzss $0B65D3 lit $20
+	dc.b $63,$22	; lzss $0B65D4 match off $263 len 5
+	dc.b $28	; lzss $0B65D6 lit $28
+	dc.b $46	; lzss $0B65D7 mask $46 (8 tokens)
+	dc.b $B9,$00	; lzss $0B65D8 match off $0B9 len 3
+	dc.b $75	; lzss $0B65DA lit $75
+	dc.b $6C	; lzss $0B65DB lit $6C
+	dc.b $D8,$40	; lzss $0B65DC match off $4D8 len 3
+	dc.b $9F,$41	; lzss $0B65DE match off $49F len 4
+	dc.b $B4,$23	; lzss $0B65E0 match off $2B4 len 6
+	dc.b $79	; lzss $0B65E2 lit $79
+	dc.b $D8,$40	; lzss $0B65E3 match off $4D8 len 3
+	dc.b $FD	; lzss $0B65E5 mask $FD (8 tokens)
+	dc.b $4C	; lzss $0B65E6 lit $4C
+	dc.b $3A,$31	; lzss $0B65E7 match off $33A len 4
+	dc.b $0A	; lzss $0B65E9 lit $0A
+	dc.b $09	; lzss $0B65EA lit $09
+	dc.b $46	; lzss $0B65EB lit $46
+	dc.b $49	; lzss $0B65EC lit $49
+	dc.b $4A	; lzss $0B65ED lit $4A
+	dc.b $49	; lzss $0B65EE lit $49
+	dc.b $0E	; lzss $0B65EF mask $0E (8 tokens)
+	dc.b $1D,$50	; lzss $0B65F0 match off $51D len 3
+	dc.b $63	; lzss $0B65F2 lit $63
+	dc.b $68	; lzss $0B65F3 lit $68
+	dc.b $69	; lzss $0B65F4 lit $69
+	dc.b $41,$32	; lzss $0B65F5 match off $341 len 5
+	dc.b $D6,$4F	; lzss $0B65F7 match off $4D6 len 18
+	dc.b $7C,$09	; lzss $0B65F9 match off $07C len 12
+	dc.b $B4,$03	; lzss $0B65FB match off $0B4 len 6
+	dc.b $FC	; lzss $0B65FD mask $FC (8 tokens)
+	dc.b $51,$35	; lzss $0B65FE match off $351 len 8
+	dc.b $E9,$F2	; lzss $0B6600 match off $FE9 len 5
+	dc.b $41	; lzss $0B6602 lit $41
+	dc.b $6E	; lzss $0B6603 lit $6E
+	dc.b $6E	; lzss $0B6604 lit $6E
+	dc.b $2C	; lzss $0B6605 lit $2C
+	dc.b $20	; lzss $0B6606 lit $20
+	dc.b $42	; lzss $0B6607 lit $42
+	dc.b $FD	; lzss $0B6608 mask $FD (8 tokens)
+	dc.b $72	; lzss $0B6609 lit $72
+	dc.b $AA,$30	; lzss $0B660A match off $3AA len 3
+	dc.b $2C	; lzss $0B660C lit $2C
+	dc.b $20	; lzss $0B660D lit $20
+	dc.b $52	; lzss $0B660E lit $52
+	dc.b $6F	; lzss $0B660F lit $6F
+	dc.b $6E	; lzss $0B6610 lit $6E
+	dc.b $2C	; lzss $0B6611 lit $2C
+	dc.b $FC	; lzss $0B6612 mask $FC (8 tokens)
+	dc.b $4F,$51	; lzss $0B6613 match off $54F len 4
+	dc.b $46,$51	; lzss $0B6615 match off $546 len 4
+	dc.b $61	; lzss $0B6617 lit $61
+	dc.b $65	; lzss $0B6618 lit $65
+	dc.b $6C	; lzss $0B6619 lit $6C
+	dc.b $2C	; lzss $0B661A lit $2C
+	dc.b $20	; lzss $0B661B lit $20
+	dc.b $43	; lzss $0B661C lit $43
+	dc.b $FF	; lzss $0B661D mask $FF (8 tokens)
+	dc.b $6C	; lzss $0B661E lit $6C
+	dc.b $61	; lzss $0B661F lit $61
+	dc.b $75	; lzss $0B6620 lit $75
+	dc.b $64	; lzss $0B6621 lit $64
+	dc.b $69	; lzss $0B6622 lit $69
+	dc.b $6F	; lzss $0B6623 lit $6F
+	dc.b $2C	; lzss $0B6624 lit $2C
+	dc.b $20	; lzss $0B6625 lit $20
+	dc.b $D3	; lzss $0B6626 mask $D3 (8 tokens)
+	dc.b $54	; lzss $0B6627 lit $54
+	dc.b $59	; lzss $0B6628 lit $59
+	dc.b $90,$53	; lzss $0B6629 match off $590 len 6
+	dc.b $9A,$51	; lzss $0B662B match off $59A len 4
+	dc.b $44	; lzss $0B662D lit $44
+	dc.b $89,$51	; lzss $0B662E match off $589 len 4
+	dc.b $47	; lzss $0B6630 lit $47
+	dc.b $65	; lzss $0B6631 lit $65
+	dc.b $8F	; lzss $0B6632 mask $8F (8 tokens)
+	dc.b $6F	; lzss $0B6633 lit $6F
+	dc.b $66	; lzss $0B6634 lit $66
+	dc.b $66	; lzss $0B6635 lit $66
+	dc.b $2C	; lzss $0B6636 lit $2C
+	dc.b $1D,$52	; lzss $0B6637 match off $51D len 5
+	dc.b $4E,$5F	; lzss $0B6639 match off $54E len 18
+	dc.b $7A,$0B	; lzss $0B663B match off $07A len 14
+	dc.b $53	; lzss $0B663D lit $53
+	dc.b $33	; lzss $0B663E mask $33 (8 tokens)
+	dc.b $70	; lzss $0B663F lit $70
+	dc.b $65	; lzss $0B6640 lit $65
+	dc.b $2F,$20	; lzss $0B6641 match off $22F len 3
+	dc.b $4F,$38	; lzss $0B6643 match off $34F len 11
+	dc.b $5A	; lzss $0B6645 lit $5A
+	dc.b $65	; lzss $0B6646 lit $65
+	dc.b $C1,$50	; lzss $0B6647 match off $5C1 len 3
+	dc.b $83,$23	; lzss $0B6649 match off $283 len 6
+	dc.b $9E	; lzss $0B664B mask $9E (8 tokens)
+	dc.b $99,$00	; lzss $0B664C match off $099 len 3
+	dc.b $75	; lzss $0B664E lit $75
+	dc.b $67	; lzss $0B664F lit $67
+	dc.b $67	; lzss $0B6650 lit $67
+	dc.b $6C	; lzss $0B6651 lit $6C
+	dc.b $EF,$F0	; lzss $0B6652 match off $FEF len 3
+	dc.b $B9,$10	; lzss $0B6654 match off $1B9 len 3
+	dc.b $43	; lzss $0B6656 lit $43
+	dc.b $7F	; lzss $0B6657 mask $7F (8 tokens)
+	dc.b $20	; lzss $0B6658 lit $20
+	dc.b $31	; lzss $0B6659 lit $31
+	dc.b $30	; lzss $0B665A lit $30
+	dc.b $31	; lzss $0B665B lit $31
+	dc.b $20	; lzss $0B665C lit $20
+	dc.b $46	; lzss $0B665D lit $46
+	dc.b $4D	; lzss $0B665E lit $4D
+	dc.b $E5,$20	; lzss $0B665F match off $2E5 len 3
+	dc.b $EB	; lzss $0B6661 mask $EB (8 tokens)
+	dc.b $73	; lzss $0B6662 lit $73
+	dc.b $68	; lzss $0B6663 lit $68
+	dc.b $EF,$F0	; lzss $0B6664 match off $FEF len 3
+	dc.b $74	; lzss $0B6666 lit $74
+	dc.b $4A,$21	; lzss $0B6667 match off $24A len 4
+	dc.b $0A	; lzss $0B6669 lit $0A
+	dc.b $7E	; lzss $0B666A lit $7E
+	dc.b $7E	; lzss $0B666B lit $7E
 lzss_96120_060:
 	dc.b $00,$2E,$00,$00	; lzss $0B666C len 11776 (u32 LE)
 	dc.b $F9	; lzss $0B6670 mask $F9 (8 tokens)
@@ -273658,8 +276495,641 @@ lzss_96120_060:
 	dc.b $C2,$DF	; lzss $0B839B match off $DC2 len 18
 	dc.b $D4,$DF	; lzss $0B839D match off $DD4 len 18
 	dc.b $DC,$D4	; lzss $0B839F match off $DDC len 7
-	; text stream record 61 ($0B83A1-$0B86AD, 1188 bytes decompressed: bestiary) — incbin, text phase (#307)
-	incbin "rop-original.gen",$0B83A1,$30D
+	; text stream record 61 ($0B83A1-$0B86AD, 1188 bytes decompressed: bestiary)
+lzss_96120_061:
+	dc.b $A4,$04,$00,$00	; lzss $0B83A1 len 1188 (u32 LE)
+	dc.b $7F	; lzss $0B83A5 mask $7F (8 tokens)
+	dc.b $09	; lzss $0B83A6 lit $09
+	dc.b $48	; lzss $0B83A7 lit $48
+	dc.b $65	; lzss $0B83A8 lit $65
+	dc.b $72	; lzss $0B83A9 lit $72
+	dc.b $65	; lzss $0B83AA lit $65
+	dc.b $20	; lzss $0B83AB lit $20
+	dc.b $61	; lzss $0B83AC lit $61
+	dc.b $F1,$F0	; lzss $0B83AD match off $FF1 len 3
+	dc.b $FF	; lzss $0B83AF mask $FF (8 tokens)
+	dc.b $62	; lzss $0B83B0 lit $62
+	dc.b $75	; lzss $0B83B1 lit $75
+	dc.b $74	; lzss $0B83B2 lit $74
+	dc.b $20	; lzss $0B83B3 lit $20
+	dc.b $73	; lzss $0B83B4 lit $73
+	dc.b $6F	; lzss $0B83B5 lit $6F
+	dc.b $6D	; lzss $0B83B6 lit $6D
+	dc.b $65	; lzss $0B83B7 lit $65
+	dc.b $BF	; lzss $0B83B8 mask $BF (8 tokens)
+	dc.b $20	; lzss $0B83B9 lit $20
+	dc.b $6F	; lzss $0B83BA lit $6F
+	dc.b $66	; lzss $0B83BB lit $66
+	dc.b $20	; lzss $0B83BC lit $20
+	dc.b $74	; lzss $0B83BD lit $74
+	dc.b $68	; lzss $0B83BE lit $68
+	dc.b $F6,$F0	; lzss $0B83BF match off $FF6 len 3
+	dc.b $65	; lzss $0B83C1 lit $65
+	dc.b $FF	; lzss $0B83C2 mask $FF (8 tokens)
+	dc.b $69	; lzss $0B83C3 lit $69
+	dc.b $6E	; lzss $0B83C4 lit $6E
+	dc.b $67	; lzss $0B83C5 lit $67
+	dc.b $73	; lzss $0B83C6 lit $73
+	dc.b $20	; lzss $0B83C7 lit $20
+	dc.b $79	; lzss $0B83C8 lit $79
+	dc.b $6F	; lzss $0B83C9 lit $6F
+	dc.b $75	; lzss $0B83CA lit $75
+	dc.b $FF	; lzss $0B83CB mask $FF (8 tokens)
+	dc.b $20	; lzss $0B83CC lit $20
+	dc.b $77	; lzss $0B83CD lit $77
+	dc.b $69	; lzss $0B83CE lit $69
+	dc.b $6C	; lzss $0B83CF lit $6C
+	dc.b $6C	; lzss $0B83D0 lit $6C
+	dc.b $20	; lzss $0B83D1 lit $20
+	dc.b $65	; lzss $0B83D2 lit $65
+	dc.b $6E	; lzss $0B83D3 lit $6E
+	dc.b $FF	; lzss $0B83D4 mask $FF (8 tokens)
+	dc.b $63	; lzss $0B83D5 lit $63
+	dc.b $6F	; lzss $0B83D6 lit $6F
+	dc.b $75	; lzss $0B83D7 lit $75
+	dc.b $6E	; lzss $0B83D8 lit $6E
+	dc.b $74	; lzss $0B83D9 lit $74
+	dc.b $65	; lzss $0B83DA lit $65
+	dc.b $72	; lzss $0B83DB lit $72
+	dc.b $3A	; lzss $0B83DC lit $3A
+	dc.b $EF	; lzss $0B83DD mask $EF (8 tokens)
+	dc.b $0A	; lzss $0B83DE lit $0A
+	dc.b $09	; lzss $0B83DF lit $09
+	dc.b $AE	; lzss $0B83E0 lit $AE
+	dc.b $54	; lzss $0B83E1 lit $54
+	dc.b $05,$00	; lzss $0B83E2 match off $005 len 3
+	dc.b $52	; lzss $0B83E4 lit $52
+	dc.b $65	; lzss $0B83E5 lit $65
+	dc.b $64	; lzss $0B83E6 lit $64
+	dc.b $FF	; lzss $0B83E7 mask $FF (8 tokens)
+	dc.b $20	; lzss $0B83E8 lit $20
+	dc.b $50	; lzss $0B83E9 lit $50
+	dc.b $72	; lzss $0B83EA lit $72
+	dc.b $69	; lzss $0B83EB lit $69
+	dc.b $65	; lzss $0B83EC lit $65
+	dc.b $73	; lzss $0B83ED lit $73
+	dc.b $74	; lzss $0B83EE lit $74
+	dc.b $73	; lzss $0B83EF lit $73
+	dc.b $FC	; lzss $0B83F0 mask $FC (8 tokens)
+	dc.b $F3,$F2	; lzss $0B83F1 match off $FF3 len 5
+	dc.b $04,$01	; lzss $0B83F3 match off $004 len 4
+	dc.b $73	; lzss $0B83F5 lit $73
+	dc.b $65	; lzss $0B83F6 lit $65
+	dc.b $72	; lzss $0B83F7 lit $72
+	dc.b $76	; lzss $0B83F8 lit $76
+	dc.b $61	; lzss $0B83F9 lit $61
+	dc.b $6E	; lzss $0B83FA lit $6E
+	dc.b $FC	; lzss $0B83FB mask $FC (8 tokens)
+	dc.b $32,$00	; lzss $0B83FC match off $032 len 3
+	dc.b $01,$00	; lzss $0B83FE match off $001 len 3
+	dc.b $4E	; lzss $0B8400 lit $4E
+	dc.b $65	; lzss $0B8401 lit $65
+	dc.b $78	; lzss $0B8402 lit $78
+	dc.b $75	; lzss $0B8403 lit $75
+	dc.b $73	; lzss $0B8404 lit $73
+	dc.b $2E	; lzss $0B8405 lit $2E
+	dc.b $7D	; lzss $0B8406 mask $7D (8 tokens)
+	dc.b $20	; lzss $0B8407 lit $20
+	dc.b $25,$00	; lzss $0B8408 match off $025 len 3
+	dc.b $79	; lzss $0B840A lit $79
+	dc.b $20	; lzss $0B840B lit $20
+	dc.b $63	; lzss $0B840C lit $63
+	dc.b $61	; lzss $0B840D lit $61
+	dc.b $6E	; lzss $0B840E lit $6E
+	dc.b $07,$00	; lzss $0B840F match off $007 len 3
+	dc.b $FB	; lzss $0B8411 mask $FB (8 tokens)
+	dc.b $20	; lzss $0B8412 lit $20
+	dc.b $66	; lzss $0B8413 lit $66
+	dc.b $1B,$00	; lzss $0B8414 match off $01B len 3
+	dc.b $64	; lzss $0B8416 lit $64
+	dc.b $20	; lzss $0B8417 lit $20
+	dc.b $69	; lzss $0B8418 lit $69
+	dc.b $6E	; lzss $0B8419 lit $6E
+	dc.b $20	; lzss $0B841A lit $20
+	dc.b $FF	; lzss $0B841B mask $FF (8 tokens)
+	dc.b $6D	; lzss $0B841C lit $6D
+	dc.b $6F	; lzss $0B841D lit $6F
+	dc.b $73	; lzss $0B841E lit $73
+	dc.b $74	; lzss $0B841F lit $74
+	dc.b $20	; lzss $0B8420 lit $20
+	dc.b $63	; lzss $0B8421 lit $63
+	dc.b $69	; lzss $0B8422 lit $69
+	dc.b $74	; lzss $0B8423 lit $74
+	dc.b $F6	; lzss $0B8424 mask $F6 (8 tokens)
+	dc.b $2F,$00	; lzss $0B8425 match off $02F len 3
+	dc.b $2E	; lzss $0B8427 lit $2E
+	dc.b $0A	; lzss $0B8428 lit $0A
+	dc.b $EB,$F0	; lzss $0B8429 match off $FEB len 3
+	dc.b $28	; lzss $0B842B lit $28
+	dc.b $20	; lzss $0B842C lit $20
+	dc.b $28	; lzss $0B842D lit $28
+	dc.b $28	; lzss $0B842E lit $28
+	dc.b $FF	; lzss $0B842F mask $FF (8 tokens)
+	dc.b $20	; lzss $0B8430 lit $20
+	dc.b $23	; lzss $0B8431 lit $23
+	dc.b $24	; lzss $0B8432 lit $24
+	dc.b $25	; lzss $0B8433 lit $25
+	dc.b $26	; lzss $0B8434 lit $26
+	dc.b $28	; lzss $0B8435 lit $28
+	dc.b $28	; lzss $0B8436 lit $28
+	dc.b $29	; lzss $0B8437 lit $29
+	dc.b $FF	; lzss $0B8438 mask $FF (8 tokens)
+	dc.b $2A	; lzss $0B8439 lit $2A
+	dc.b $2B	; lzss $0B843A lit $2B
+	dc.b $28	; lzss $0B843B lit $28
+	dc.b $28	; lzss $0B843C lit $28
+	dc.b $2F	; lzss $0B843D lit $2F
+	dc.b $3C	; lzss $0B843E lit $3C
+	dc.b $3D	; lzss $0B843F lit $3D
+	dc.b $3E	; lzss $0B8440 lit $3E
+	dc.b $FE	; lzss $0B8441 mask $FE (8 tokens)
+	dc.b $76,$01	; lzss $0B8442 match off $076 len 4
+	dc.b $28	; lzss $0B8444 lit $28
+	dc.b $D4	; lzss $0B8445 lit $D4
+	dc.b $09	; lzss $0B8446 lit $09
+	dc.b $4C	; lzss $0B8447 lit $4C
+	dc.b $69	; lzss $0B8448 lit $69
+	dc.b $6B	; lzss $0B8449 lit $6B
+	dc.b $65	; lzss $0B844A lit $65
+	dc.b $FF	; lzss $0B844B mask $FF (8 tokens)
+	dc.b $77	; lzss $0B844C lit $77
+	dc.b $69	; lzss $0B844D lit $69
+	dc.b $73	; lzss $0B844E lit $73
+	dc.b $65	; lzss $0B844F lit $65
+	dc.b $20	; lzss $0B8450 lit $20
+	dc.b $56	; lzss $0B8451 lit $56
+	dc.b $4F	; lzss $0B8452 lit $4F
+	dc.b $49	; lzss $0B8453 lit $49
+	dc.b $FF	; lzss $0B8454 mask $FF (8 tokens)
+	dc.b $44	; lzss $0B8455 lit $44
+	dc.b $20	; lzss $0B8456 lit $20
+	dc.b $61	; lzss $0B8457 lit $61
+	dc.b $6C	; lzss $0B8458 lit $6C
+	dc.b $73	; lzss $0B8459 lit $73
+	dc.b $6F	; lzss $0B845A lit $6F
+	dc.b $20	; lzss $0B845B lit $20
+	dc.b $68	; lzss $0B845C lit $68
+	dc.b $E9	; lzss $0B845D mask $E9 (8 tokens)
+	dc.b $61	; lzss $0B845E lit $61
+	dc.b $60,$00	; lzss $0B845F match off $060 len 3
+	dc.b $43,$01	; lzss $0B8461 match off $043 len 4
+	dc.b $77	; lzss $0B8463 lit $77
+	dc.b $63,$00	; lzss $0B8464 match off $063 len 3
+	dc.b $69	; lzss $0B8466 lit $69
+	dc.b $6E	; lzss $0B8467 lit $6E
+	dc.b $69	; lzss $0B8468 lit $69
+	dc.b $EF	; lzss $0B8469 mask $EF (8 tokens)
+	dc.b $6F	; lzss $0B846A lit $6F
+	dc.b $6E	; lzss $0B846B lit $6E
+	dc.b $73	; lzss $0B846C lit $73
+	dc.b $2C	; lzss $0B846D lit $2C
+	dc.b $03,$02	; lzss $0B846E match off $003 len 5
+	dc.b $68	; lzss $0B8470 lit $68
+	dc.b $6F	; lzss $0B8471 lit $6F
+	dc.b $72	; lzss $0B8472 lit $72
+	dc.b $FF	; lzss $0B8473 mask $FF (8 tokens)
+	dc.b $72	; lzss $0B8474 lit $72
+	dc.b $69	; lzss $0B8475 lit $69
+	dc.b $62	; lzss $0B8476 lit $62
+	dc.b $6C	; lzss $0B8477 lit $6C
+	dc.b $65	; lzss $0B8478 lit $65
+	dc.b $20	; lzss $0B8479 lit $20
+	dc.b $42	; lzss $0B847A lit $42
+	dc.b $6C	; lzss $0B847B lit $6C
+	dc.b $E7	; lzss $0B847C mask $E7 (8 tokens)
+	dc.b $61	; lzss $0B847D lit $61
+	dc.b $63	; lzss $0B847E lit $63
+	dc.b $6B	; lzss $0B847F lit $6B
+	dc.b $2C,$06	; lzss $0B8480 match off $02C len 9
+	dc.b $01,$00	; lzss $0B8482 match off $001 len 3
+	dc.b $56	; lzss $0B8484 lit $56
+	dc.b $6F	; lzss $0B8485 lit $6F
+	dc.b $69	; lzss $0B8486 lit $69
+	dc.b $7F	; lzss $0B8487 mask $7F (8 tokens)
+	dc.b $64	; lzss $0B8488 lit $64
+	dc.b $21	; lzss $0B8489 lit $21
+	dc.b $20	; lzss $0B848A lit $20
+	dc.b $46	; lzss $0B848B lit $46
+	dc.b $65	; lzss $0B848C lit $65
+	dc.b $61	; lzss $0B848D lit $61
+	dc.b $72	; lzss $0B848E lit $72
+	dc.b $03,$01	; lzss $0B848F match off $003 len 4
+	dc.b $F3	; lzss $0B8491 mask $F3 (8 tokens)
+	dc.b $6D	; lzss $0B8492 lit $6D
+	dc.b $2C	; lzss $0B8493 lit $2C
+	dc.b $5B,$00	; lzss $0B8494 match off $05B len 3
+	dc.b $DF,$02	; lzss $0B8496 match off $0DF len 5
+	dc.b $79	; lzss $0B8498 lit $79
+	dc.b $20	; lzss $0B8499 lit $20
+	dc.b $64	; lzss $0B849A lit $64
+	dc.b $65	; lzss $0B849B lit $65
+	dc.b $5F	; lzss $0B849C mask $5F (8 tokens)
+	dc.b $6C	; lzss $0B849D lit $6C
+	dc.b $69	; lzss $0B849E lit $69
+	dc.b $67	; lzss $0B849F lit $67
+	dc.b $68	; lzss $0B84A0 lit $68
+	dc.b $74	; lzss $0B84A1 lit $74
+	dc.b $61,$01	; lzss $0B84A2 match off $061 len 4
+	dc.b $64	; lzss $0B84A4 lit $64
+	dc.b $30,$00	; lzss $0B84A5 match off $030 len 3
+	dc.b $EF	; lzss $0B84A7 mask $EF (8 tokens)
+	dc.b $72	; lzss $0B84A8 lit $72
+	dc.b $75	; lzss $0B84A9 lit $75
+	dc.b $63	; lzss $0B84AA lit $63
+	dc.b $74	; lzss $0B84AB lit $74
+	dc.b $B2,$00	; lzss $0B84AC match off $0B2 len 3
+	dc.b $2C	; lzss $0B84AE lit $2C
+	dc.b $20	; lzss $0B84AF lit $20
+	dc.b $63	; lzss $0B84B0 lit $63
+	dc.b $D7	; lzss $0B84B1 mask $D7 (8 tokens)
+	dc.b $68	; lzss $0B84B2 lit $68
+	dc.b $61	; lzss $0B84B3 lit $61
+	dc.b $6F	; lzss $0B84B4 lit $6F
+	dc.b $B5,$00	; lzss $0B84B5 match off $0B5 len 3
+	dc.b $61	; lzss $0B84B7 lit $61
+	dc.b $5F,$00	; lzss $0B84B8 match off $05F len 3
+	dc.b $70	; lzss $0B84BA lit $70
+	dc.b $61	; lzss $0B84BB lit $61
+	dc.b $9B	; lzss $0B84BC mask $9B (8 tokens)
+	dc.b $69	; lzss $0B84BD lit $69
+	dc.b $6E	; lzss $0B84BE lit $6E
+	dc.b $4E,$04	; lzss $0B84BF match off $04E len 7
+	dc.b $6C	; lzss $0B84C1 lit $6C
+	dc.b $65	; lzss $0B84C2 lit $65
+	dc.b $A4,$00	; lzss $0B84C3 match off $0A4 len 3
+	dc.b $04,$01	; lzss $0B84C5 match off $004 len 4
+	dc.b $43	; lzss $0B84C7 lit $43
+	dc.b $07	; lzss $0B84C8 mask $07 (8 tokens)
+	dc.b $75	; lzss $0B84C9 lit $75
+	dc.b $6C	; lzss $0B84CA lit $6C
+	dc.b $74	; lzss $0B84CB lit $74
+	dc.b $D2,$05	; lzss $0B84CC match off $0D2 len 8
+	dc.b $61,$01	; lzss $0B84CE match off $061 len 4
+	dc.b $A7,$01	; lzss $0B84D0 match off $0A7 len 4
+	dc.b $1E,$00	; lzss $0B84D2 match off $01E len 3
+	dc.b $BF,$03	; lzss $0B84D4 match off $0BF len 6
+	dc.b $EF	; lzss $0B84D6 mask $EF (8 tokens)
+	dc.b $6D	; lzss $0B84D7 lit $6D
+	dc.b $69	; lzss $0B84D8 lit $69
+	dc.b $73	; lzss $0B84D9 lit $73
+	dc.b $73	; lzss $0B84DA lit $73
+	dc.b $B2,$00	; lzss $0B84DB match off $0B2 len 3
+	dc.b $20	; lzss $0B84DD lit $20
+	dc.b $74	; lzss $0B84DE lit $74
+	dc.b $6F	; lzss $0B84DF lit $6F
+	dc.b $DE	; lzss $0B84E0 mask $DE (8 tokens)
+	dc.b $3A,$12	; lzss $0B84E1 match off $13A len 5
+	dc.b $6F	; lzss $0B84E3 lit $6F
+	dc.b $72	; lzss $0B84E4 lit $72
+	dc.b $69	; lzss $0B84E5 lit $69
+	dc.b $7A	; lzss $0B84E6 lit $7A
+	dc.b $37,$03	; lzss $0B84E7 match off $037 len 6
+	dc.b $70	; lzss $0B84E9 lit $70
+	dc.b $65	; lzss $0B84EA lit $65
+	dc.b $F3	; lzss $0B84EB mask $F3 (8 tokens)
+	dc.b $6F	; lzss $0B84EC lit $6F
+	dc.b $70	; lzss $0B84ED lit $70
+	dc.b $C2,$00	; lzss $0B84EE match off $0C2 len 3
+	dc.b $01,$00	; lzss $0B84F0 match off $001 len 3
+	dc.b $6F	; lzss $0B84F2 lit $6F
+	dc.b $75	; lzss $0B84F3 lit $75
+	dc.b $72	; lzss $0B84F4 lit $72
+	dc.b $20	; lzss $0B84F5 lit $20
+	dc.b $9F	; lzss $0B84F6 mask $9F (8 tokens)
+	dc.b $77	; lzss $0B84F7 lit $77
+	dc.b $6F	; lzss $0B84F8 lit $6F
+	dc.b $72	; lzss $0B84F9 lit $72
+	dc.b $6C	; lzss $0B84FA lit $6C
+	dc.b $64	; lzss $0B84FB lit $64
+	dc.b $70,$0F	; lzss $0B84FC match off $070 len 18
+	dc.b $82,$09	; lzss $0B84FE match off $082 len 12
+	dc.b $A9	; lzss $0B8500 lit $A9
+	dc.b $AB	; lzss $0B8501 mask $AB (8 tokens)
+	dc.b $4B	; lzss $0B8502 lit $4B
+	dc.b $6E	; lzss $0B8503 lit $6E
+	dc.b $F3,$01	; lzss $0B8504 match off $0F3 len 4
+	dc.b $73	; lzss $0B8506 lit $73
+	dc.b $A2,$00	; lzss $0B8507 match off $0A2 len 3
+	dc.b $76	; lzss $0B8509 lit $76
+	dc.b $57,$14	; lzss $0B850A match off $157 len 7
+	dc.b $6F	; lzss $0B850C lit $6F
+	dc.b $7B	; lzss $0B850D mask $7B (8 tokens)
+	dc.b $77	; lzss $0B850E lit $77
+	dc.b $65	; lzss $0B850F lit $65
+	dc.b $DF,$00	; lzss $0B8510 match off $0DF len 3
+	dc.b $6F	; lzss $0B8512 lit $6F
+	dc.b $20	; lzss $0B8513 lit $20
+	dc.b $72	; lzss $0B8514 lit $72
+	dc.b $65	; lzss $0B8515 lit $65
+	dc.b $5F,$00	; lzss $0B8516 match off $05F len 3
+	dc.b $5F	; lzss $0B8518 mask $5F (8 tokens)
+	dc.b $6F	; lzss $0B8519 lit $6F
+	dc.b $62	; lzss $0B851A lit $62
+	dc.b $6A	; lzss $0B851B lit $6A
+	dc.b $65	; lzss $0B851C lit $65
+	dc.b $63	; lzss $0B851D lit $63
+	dc.b $32,$01	; lzss $0B851E match off $032 len 4
+	dc.b $73	; lzss $0B8520 lit $73
+	dc.b $5E,$00	; lzss $0B8521 match off $05E len 3
+	dc.b $3B	; lzss $0B8523 mask $3B (8 tokens)
+	dc.b $65	; lzss $0B8524 lit $65
+	dc.b $72	; lzss $0B8525 lit $72
+	dc.b $4E,$01	; lzss $0B8526 match off $04E len 4
+	dc.b $69	; lzss $0B8528 lit $69
+	dc.b $73	; lzss $0B8529 lit $73
+	dc.b $20	; lzss $0B852A lit $20
+	dc.b $C1,$10	; lzss $0B852B match off $1C1 len 3
+	dc.b $04,$00	; lzss $0B852D match off $004 len 3
+	dc.b $FF	; lzss $0B852F mask $FF (8 tokens)
+	dc.b $69	; lzss $0B8530 lit $69
+	dc.b $72	; lzss $0B8531 lit $72
+	dc.b $20	; lzss $0B8532 lit $20
+	dc.b $73	; lzss $0B8533 lit $73
+	dc.b $79	; lzss $0B8534 lit $79
+	dc.b $6D	; lzss $0B8535 lit $6D
+	dc.b $62	; lzss $0B8536 lit $62
+	dc.b $6F	; lzss $0B8537 lit $6F
+	dc.b $E7	; lzss $0B8538 mask $E7 (8 tokens)
+	dc.b $6C	; lzss $0B8539 lit $6C
+	dc.b $20	; lzss $0B853A lit $20
+	dc.b $5B	; lzss $0B853B lit $5B
+	dc.b $70,$1F	; lzss $0B853C match off $170 len 18
+	dc.b $82,$09	; lzss $0B853E match off $082 len 12
+	dc.b $AA	; lzss $0B8540 lit $AA
+	dc.b $41	; lzss $0B8541 lit $41
+	dc.b $72	; lzss $0B8542 lit $72
+	dc.b $EF	; lzss $0B8543 mask $EF (8 tokens)
+	dc.b $63	; lzss $0B8544 lit $63
+	dc.b $68	; lzss $0B8545 lit $68
+	dc.b $65	; lzss $0B8546 lit $65
+	dc.b $72	; lzss $0B8547 lit $72
+	dc.b $33,$03	; lzss $0B8548 match off $033 len 6
+	dc.b $67	; lzss $0B854A lit $67
+	dc.b $69	; lzss $0B854B lit $69
+	dc.b $66	; lzss $0B854C lit $66
+	dc.b $BD	; lzss $0B854D mask $BD (8 tokens)
+	dc.b $74	; lzss $0B854E lit $74
+	dc.b $2A,$00	; lzss $0B854F match off $02A len 3
+	dc.b $77	; lzss $0B8551 lit $77
+	dc.b $69	; lzss $0B8552 lit $69
+	dc.b $74	; lzss $0B8553 lit $74
+	dc.b $68	; lzss $0B8554 lit $68
+	dc.b $03,$02	; lzss $0B8555 match off $003 len 5
+	dc.b $61	; lzss $0B8557 lit $61
+	dc.b $BF	; lzss $0B8558 mask $BF (8 tokens)
+	dc.b $62	; lzss $0B8559 lit $62
+	dc.b $69	; lzss $0B855A lit $69
+	dc.b $6C	; lzss $0B855B lit $6C
+	dc.b $69	; lzss $0B855C lit $69
+	dc.b $74	; lzss $0B855D lit $74
+	dc.b $79	; lzss $0B855E lit $79
+	dc.b $4B,$11	; lzss $0B855F match off $14B len 4
+	dc.b $69	; lzss $0B8561 lit $69
+	dc.b $9F	; lzss $0B8562 mask $9F (8 tokens)
+	dc.b $6D	; lzss $0B8563 lit $6D
+	dc.b $70	; lzss $0B8564 lit $70
+	dc.b $61	; lzss $0B8565 lit $61
+	dc.b $72	; lzss $0B8566 lit $72
+	dc.b $74	; lzss $0B8567 lit $74
+	dc.b $64,$00	; lzss $0B8568 match off $064 len 3
+	dc.b $02,$11	; lzss $0B856A match off $102 len 4
+	dc.b $20	; lzss $0B856C lit $20
+	dc.b $83	; lzss $0B856D mask $83 (8 tokens)
+	dc.b $75	; lzss $0B856E lit $75
+	dc.b $70	; lzss $0B856F lit $70
+	dc.b $49,$10	; lzss $0B8570 match off $149 len 3
+	dc.b $AE,$14	; lzss $0B8572 match off $1AE len 7
+	dc.b $4E,$02	; lzss $0B8574 match off $04E len 5
+	dc.b $CA,$17	; lzss $0B8576 match off $1CA len 10
+	dc.b $C1,$10	; lzss $0B8578 match off $1C1 len 3
+	dc.b $5C	; lzss $0B857A lit $5C
+	dc.b $FC	; lzss $0B857B mask $FC (8 tokens)
+	dc.b $D5,$1F	; lzss $0B857C match off $1D5 len 18
+	dc.b $82,$09	; lzss $0B857E match off $082 len 12
+	dc.b $89	; lzss $0B8580 lit $89
+	dc.b $4E	; lzss $0B8581 lit $4E
+	dc.b $65	; lzss $0B8582 lit $65
+	dc.b $63	; lzss $0B8583 lit $63
+	dc.b $72	; lzss $0B8584 lit $72
+	dc.b $6F	; lzss $0B8585 lit $6F
+	dc.b $EF	; lzss $0B8586 mask $EF (8 tokens)
+	dc.b $6D	; lzss $0B8587 lit $6D
+	dc.b $61	; lzss $0B8588 lit $61
+	dc.b $6E	; lzss $0B8589 lit $6E
+	dc.b $63	; lzss $0B858A lit $63
+	dc.b $F8,$11	; lzss $0B858B match off $1F8 len 4
+	dc.b $70	; lzss $0B858D lit $70
+	dc.b $6F	; lzss $0B858E lit $6F
+	dc.b $73	; lzss $0B858F lit $73
+	dc.b $F7	; lzss $0B8590 mask $F7 (8 tokens)
+	dc.b $73	; lzss $0B8591 lit $73
+	dc.b $65	; lzss $0B8592 lit $65
+	dc.b $73	; lzss $0B8593 lit $73
+	dc.b $33,$00	; lzss $0B8594 match off $033 len 3
+	dc.b $20	; lzss $0B8596 lit $20
+	dc.b $6B	; lzss $0B8597 lit $6B
+	dc.b $6E	; lzss $0B8598 lit $6E
+	dc.b $6F	; lzss $0B8599 lit $6F
+	dc.b $DF	; lzss $0B859A mask $DF (8 tokens)
+	dc.b $77	; lzss $0B859B lit $77
+	dc.b $6C	; lzss $0B859C lit $6C
+	dc.b $65	; lzss $0B859D lit $65
+	dc.b $64	; lzss $0B859E lit $64
+	dc.b $67	; lzss $0B859F lit $67
+	dc.b $FF,$F7	; lzss $0B85A0 match off $FFF len 10
+	dc.b $6F	; lzss $0B85A2 lit $6F
+	dc.b $64	; lzss $0B85A3 lit $64
+	dc.b $8E	; lzss $0B85A4 mask $8E (8 tokens)
+	dc.b $16,$20	; lzss $0B85A5 match off $216 len 3
+	dc.b $68	; lzss $0B85A7 lit $68
+	dc.b $61	; lzss $0B85A8 lit $61
+	dc.b $74	; lzss $0B85A9 lit $74
+	dc.b $1D,$10	; lzss $0B85AA match off $11D len 3
+	dc.b $38,$11	; lzss $0B85AC match off $138 len 4
+	dc.b $E2,$00	; lzss $0B85AE match off $0E2 len 3
+	dc.b $20	; lzss $0B85B0 lit $20
+	dc.b $DF	; lzss $0B85B1 mask $DF (8 tokens)
+	dc.b $68	; lzss $0B85B2 lit $68
+	dc.b $65	; lzss $0B85B3 lit $65
+	dc.b $61	; lzss $0B85B4 lit $61
+	dc.b $6C	; lzss $0B85B5 lit $6C
+	dc.b $20	; lzss $0B85B6 lit $20
+	dc.b $E8,$00	; lzss $0B85B7 match off $0E8 len 3
+	dc.b $63	; lzss $0B85B9 lit $63
+	dc.b $61	; lzss $0B85BA lit $61
+	dc.b $45	; lzss $0B85BB mask $45 (8 tokens)
+	dc.b $75	; lzss $0B85BC lit $75
+	dc.b $96,$00	; lzss $0B85BD match off $096 len 3
+	dc.b $77	; lzss $0B85BF lit $77
+	dc.b $5D,$01	; lzss $0B85C0 match off $05D len 4
+	dc.b $0C,$14	; lzss $0B85C2 match off $10C len 7
+	dc.b $62,$00	; lzss $0B85C4 match off $062 len 3
+	dc.b $72	; lzss $0B85C6 lit $72
+	dc.b $F4,$F1	; lzss $0B85C7 match off $FF4 len 4
+	dc.b $23	; lzss $0B85C9 mask $23 (8 tokens)
+	dc.b $63	; lzss $0B85CA lit $63
+	dc.b $61	; lzss $0B85CB lit $61
+	dc.b $77,$20	; lzss $0B85CC match off $277 len 3
+	dc.b $B6,$00	; lzss $0B85CE match off $0B6 len 3
+	dc.b $A7,$10	; lzss $0B85D0 match off $1A7 len 3
+	dc.b $61	; lzss $0B85D2 lit $61
+	dc.b $95,$01	; lzss $0B85D3 match off $095 len 4
+	dc.b $04,$01	; lzss $0B85D5 match off $004 len 4
+	dc.b $1D	; lzss $0B85D7 mask $1D (8 tokens)
+	dc.b $64	; lzss $0B85D8 lit $64
+	dc.b $1F,$10	; lzss $0B85D9 match off $11F len 3
+	dc.b $2E	; lzss $0B85DB lit $2E
+	dc.b $20	; lzss $0B85DC lit $20
+	dc.b $7B	; lzss $0B85DD lit $7B
+	dc.b $C3,$1D	; lzss $0B85DE match off $1C3 len 16
+	dc.b $48,$2F	; lzss $0B85E0 match off $248 len 18
+	dc.b $82,$09	; lzss $0B85E2 match off $082 len 12
+	dc.b $A7	; lzss $0B85E4 mask $A7 (8 tokens)
+	dc.b $AC	; lzss $0B85E5 lit $AC
+	dc.b $45	; lzss $0B85E6 lit $45
+	dc.b $6E	; lzss $0B85E7 lit $6E
+	dc.b $08,$10	; lzss $0B85E8 match off $108 len 3
+	dc.b $1D,$01	; lzss $0B85EA match off $01D len 4
+	dc.b $73	; lzss $0B85EC lit $73
+	dc.b $54,$02	; lzss $0B85ED match off $054 len 5
+	dc.b $74	; lzss $0B85EF lit $74
+	dc.b $AF	; lzss $0B85F0 mask $AF (8 tokens)
+	dc.b $72	; lzss $0B85F1 lit $72
+	dc.b $61	; lzss $0B85F2 lit $61
+	dc.b $6E	; lzss $0B85F3 lit $6E
+	dc.b $73	; lzss $0B85F4 lit $73
+	dc.b $E7,$00	; lzss $0B85F5 match off $0E7 len 3
+	dc.b $6D	; lzss $0B85F7 lit $6D
+	dc.b $A7,$21	; lzss $0B85F8 match off $2A7 len 4
+	dc.b $61	; lzss $0B85FA lit $61
+	dc.b $F9	; lzss $0B85FB mask $F9 (8 tokens)
+	dc.b $6C	; lzss $0B85FC lit $6C
+	dc.b $1E,$00	; lzss $0B85FD match off $01E len 3
+	dc.b $03,$02	; lzss $0B85FF match off $003 len 5
+	dc.b $76	; lzss $0B8601 lit $76
+	dc.b $65	; lzss $0B8602 lit $65
+	dc.b $72	; lzss $0B8603 lit $72
+	dc.b $79	; lzss $0B8604 lit $79
+	dc.b $20	; lzss $0B8605 lit $20
+	dc.b $0F	; lzss $0B8606 mask $0F (8 tokens)
+	dc.b $6E	; lzss $0B8607 lit $6E
+	dc.b $61	; lzss $0B8608 lit $61
+	dc.b $74	; lzss $0B8609 lit $74
+	dc.b $75	; lzss $0B860A lit $75
+	dc.b $F1,$F0	; lzss $0B860B match off $FF1 len 3
+	dc.b $64,$11	; lzss $0B860D match off $164 len 4
+	dc.b $2F,$28	; lzss $0B860F match off $22F len 11
+	dc.b $16,$20	; lzss $0B8611 match off $216 len 3
+	dc.b $1F	; lzss $0B8613 mask $1F (8 tokens)
+	dc.b $61	; lzss $0B8614 lit $61
+	dc.b $6B	; lzss $0B8615 lit $6B
+	dc.b $65	; lzss $0B8616 lit $65
+	dc.b $20	; lzss $0B8617 lit $20
+	dc.b $5F	; lzss $0B8618 lit $5F
+	dc.b $B5,$10	; lzss $0B8619 match off $1B5 len 3
+	dc.b $E3,$2F	; lzss $0B861B match off $2E3 len 18
+	dc.b $F5,$2F	; lzss $0B861D match off $2F5 len 18
+	dc.b $3E	; lzss $0B861F mask $3E (8 tokens)
+	dc.b $87,$04	; lzss $0B8620 match off $087 len 7
+	dc.b $AD	; lzss $0B8622 lit $AD
+	dc.b $43	; lzss $0B8623 lit $43
+	dc.b $6F	; lzss $0B8624 lit $6F
+	dc.b $6E	; lzss $0B8625 lit $6E
+	dc.b $6A	; lzss $0B8626 lit $6A
+	dc.b $3D,$30	; lzss $0B8627 match off $33D len 3
+	dc.b $F9,$10	; lzss $0B8629 match off $1F9 len 3
+	dc.b $90	; lzss $0B862B mask $90 (8 tokens)
+	dc.b $AD,$21	; lzss $0B862C match off $2AD len 4
+	dc.b $C7,$13	; lzss $0B862E match off $1C7 len 6
+	dc.b $A0,$12	; lzss $0B8630 match off $1A0 len 5
+	dc.b $39,$10	; lzss $0B8632 match off $139 len 3
+	dc.b $6F	; lzss $0B8634 lit $6F
+	dc.b $54,$00	; lzss $0B8635 match off $054 len 3
+	dc.b $15,$00	; lzss $0B8637 match off $015 len 3
+	dc.b $70	; lzss $0B8639 lit $70
+	dc.b $E7	; lzss $0B863A mask $E7 (8 tokens)
+	dc.b $65	; lzss $0B863B lit $65
+	dc.b $72	; lzss $0B863C lit $72
+	dc.b $66	; lzss $0B863D lit $66
+	dc.b $B1,$10	; lzss $0B863E match off $1B1 len 3
+	dc.b $1A,$20	; lzss $0B8640 match off $21A len 3
+	dc.b $61	; lzss $0B8642 lit $61
+	dc.b $67	; lzss $0B8643 lit $67
+	dc.b $65	; lzss $0B8644 lit $65
+	dc.b $37	; lzss $0B8645 mask $37 (8 tokens)
+	dc.b $73	; lzss $0B8646 lit $73
+	dc.b $20	; lzss $0B8647 lit $20
+	dc.b $66	; lzss $0B8648 lit $66
+	dc.b $6A,$20	; lzss $0B8649 match off $26A len 3
+	dc.b $20	; lzss $0B864B lit $20
+	dc.b $6F	; lzss $0B864C lit $6F
+	dc.b $04,$00	; lzss $0B864D match off $004 len 3
+	dc.b $69,$14	; lzss $0B864F match off $169 len 7
+	dc.b $E6	; lzss $0B8651 mask $E6 (8 tokens)
+	dc.b $34,$2F	; lzss $0B8652 match off $234 len 18
+	dc.b $20	; lzss $0B8654 lit $20
+	dc.b $60	; lzss $0B8655 lit $60
+	dc.b $68,$3F	; lzss $0B8656 match off $368 len 18
+	dc.b $82,$09	; lzss $0B8658 match off $082 len 12
+	dc.b $AB	; lzss $0B865A lit $AB
+	dc.b $53	; lzss $0B865B lit $53
+	dc.b $6F	; lzss $0B865C lit $6F
+	dc.b $01	; lzss $0B865D mask $01 (8 tokens)
+	dc.b $72	; lzss $0B865E lit $72
+	dc.b $6F,$20	; lzss $0B865F match off $26F len 3
+	dc.b $F8,$10	; lzss $0B8661 match off $1F8 len 3
+	dc.b $B6,$03	; lzss $0B8663 match off $0B6 len 6
+	dc.b $94,$01	; lzss $0B8665 match off $094 len 4
+	dc.b $67,$00	; lzss $0B8667 match off $067 len 3
+	dc.b $0F,$11	; lzss $0B8669 match off $10F len 4
+	dc.b $65,$02	; lzss $0B866B match off $065 len 5
+	dc.b $A6	; lzss $0B866D mask $A6 (8 tokens)
+	dc.b $A0,$12	; lzss $0B866E match off $1A0 len 5
+	dc.b $66	; lzss $0B8670 lit $66
+	dc.b $75	; lzss $0B8671 lit $75
+	dc.b $A6,$20	; lzss $0B8672 match off $2A6 len 3
+	dc.b $02,$01	; lzss $0B8674 match off $002 len 4
+	dc.b $6F	; lzss $0B8676 lit $6F
+	dc.b $AE,$21	; lzss $0B8677 match off $2AE len 4
+	dc.b $68	; lzss $0B8679 lit $68
+	dc.b $5F	; lzss $0B867A mask $5F (8 tokens)
+	dc.b $6F	; lzss $0B867B lit $6F
+	dc.b $20	; lzss $0B867C lit $20
+	dc.b $70	; lzss $0B867D lit $70
+	dc.b $72	; lzss $0B867E lit $72
+	dc.b $61	; lzss $0B867F lit $61
+	dc.b $01,$10	; lzss $0B8680 match off $101 len 3
+	dc.b $63	; lzss $0B8682 lit $63
+	dc.b $37,$03	; lzss $0B8683 match off $037 len 6
+	dc.b $87	; lzss $0B8685 mask $87 (8 tokens)
+	dc.b $41	; lzss $0B8686 lit $41
+	dc.b $72	; lzss $0B8687 lit $72
+	dc.b $74	; lzss $0B8688 lit $74
+	dc.b $0C,$11	; lzss $0B8689 match off $10C len 4
+	dc.b $F1,$F1	; lzss $0B868B match off $FF1 len 4
+	dc.b $C1,$01	; lzss $0B868D match off $0C1 len 4
+	dc.b $A2,$31	; lzss $0B868F match off $3A2 len 4
+	dc.b $6F	; lzss $0B8691 lit $6F
+	dc.b $47	; lzss $0B8692 mask $47 (8 tokens)
+	dc.b $6E	; lzss $0B8693 lit $6E
+	dc.b $74	; lzss $0B8694 lit $74
+	dc.b $72	; lzss $0B8695 lit $72
+	dc.b $D1,$10	; lzss $0B8696 match off $1D1 len 3
+	dc.b $04,$01	; lzss $0B8698 match off $004 len 4
+	dc.b $AF,$00	; lzss $0B869A match off $0AF len 3
+	dc.b $64	; lzss $0B869C lit $64
+	dc.b $44,$02	; lzss $0B869D match off $044 len 5
+	dc.b $E8	; lzss $0B869F mask $E8 (8 tokens)
+	dc.b $BE,$32	; lzss $0B86A0 match off $3BE len 5
+	dc.b $4D,$05	; lzss $0B86A2 match off $04D len 8
+	dc.b $97,$16	; lzss $0B86A4 match off $197 len 9
+	dc.b $5D	; lzss $0B86A6 lit $5D
+	dc.b $58,$3F	; lzss $0B86A7 match off $358 len 18
+	dc.b $0A	; lzss $0B86A9 lit $0A
+	dc.b $0A	; lzss $0B86AA lit $0A
+	dc.b $7E	; lzss $0B86AB lit $7E
+	dc.b $01	; lzss $0B86AC mask $01 (1 tokens)
+	dc.b $7E	; lzss $0B86AD lit $7E
 	; table $0B86AE-$0B8A31: 90 records x 5 words
 gfx_rec_00:
 L0B86AE:
