@@ -59,8 +59,6 @@ import argparse
 import struct
 import sys
 
-from PIL import Image
-
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 from extract_text import dd5c_decompress
 
@@ -168,6 +166,10 @@ DECODERS = {
 def render_tiles(tile_bytes, palette, cols=16, scale=8, first=0, count=None,
                  gap=1, transparent=False, layout="packed"):
     """tile_bytes: bytes, multiple of 32. Returns a PIL Image."""
+    # Lazy: Pillow is only needed to draw. CI installs capstone only
+    # and has no ROM, so importing this module (via decode_map, for
+    # the tile decoders) must not require Pillow.
+    from PIL import Image
     dec = DECODERS[layout]
     ntiles = len(tile_bytes) // 32
     if count is not None:
