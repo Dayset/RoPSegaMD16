@@ -128,7 +128,6 @@ Rendering and the first mod:
 - First mod: pick the L022 target (#022; order #31 → #26 → #27 → #28).
 - Shiftable build (M9, not started); asset edit → rebuild round-trip (M10).
 - Food/water: find the consumption routine.
-- CI: add Pillow so `lint-and-unit` goes green on main.
 
 Exploratory branches, not on main: the `$E358` terrain-decoder port is byte-exact, but its offline atlas doesn't fit (6,524,372 B vs 1,048,576 usable in the second MB); the 2 MB container boots with EEPROM save verified. Both wait on the #268 decision.
 
