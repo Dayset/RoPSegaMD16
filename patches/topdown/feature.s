@@ -573,7 +573,7 @@ td_tick:
 .ire:	subq.w	#1,TD_BUSY
 .noiso:	tst.w	TD_OFF
 	beq.s	.on
-	jsr	($011DE8).l		; original view: the displaced code
+	bsr.w	ti_cdb			; original view: the displaced code
 	move.w	$FF0E90,-(a7)		; (clear the decode buffer, render
 	move.w	$FF0E8E,-(a7)		; the 10x10 window)
 	jsr	($01BA4E).l
@@ -5623,8 +5623,16 @@ ti_xshift:	; add d5 to the 100 X-table words
 
 ti_clear:	; the 26,496-byte decode buffer to 0 (12 registers per store:
 	; 0.5 frame, clear_decode_buffer takes 1.6)
-	movem.l	d2-d7/a2-a6,-(a7)
-	moveq	#0,d0
+	move.w	TD_ILIN,d0		; (linear render: its lines only)
+ti_clr:	movem.l	d2-d7/a2-a6,-(a7)
+	lea	DECBUF+26496,a5
+	move.w	#26496/48-1,d2
+	tst.w	d0
+	beq.s	.a
+	lea	DECBUF+TI_LMAX*144,a5
+	move.w	#TI_LMAX*144/48-1,d2
+.a:	moveq	#0,d0
+	move.w	d2,d0
 	moveq	#0,d1
 	moveq	#0,d2
 	moveq	#0,d3
@@ -5632,20 +5640,26 @@ ti_clear:	; the 26,496-byte decode buffer to 0 (12 registers per store:
 	moveq	#0,d5
 	moveq	#0,d6
 	moveq	#0,d7
-	movea.l	d0,a1
-	movea.l	d0,a2
-	movea.l	d0,a3
-	movea.l	d0,a4
-	movea.l	d0,a6
-	lea	DECBUF+26496,a5
-	move.w	#26496/48-1,d0
-	tst.w	TD_ILIN
-	beq.s	.c
-	lea	DECBUF+TI_LMAX*144,a5
-	move.w	#TI_LMAX*144/48-1,d0
+	movea.l	d1,a1
+	movea.l	d1,a2
+	movea.l	d1,a3
+	movea.l	d1,a4
+	movea.l	d1,a6
 .c:	movem.l	d1-d7/a1-a4/a6,-(a5)
 	dbra	d0,.c
 	movem.l	(a7)+,d2-d7/a2-a6
+	rts
+
+ti_cdb:	; clear_decode_buffer for its callers ($012EAA hook, td_tick):
+	; the whole buffer the same way, d1/a1 kept and d0, a0 and the
+	; flags left as the game's loop leaves them
+	movem.l	d1/a1,-(a7)
+	moveq	#0,d0
+	bsr.s	ti_clr
+	movem.l	(a7)+,d1/a1
+	lea	DECBUF+26496,a0
+	move.l	#$FFFF,d0
+	cmp.w	d0,d0
 	rts
 
 ;=======================================================================
