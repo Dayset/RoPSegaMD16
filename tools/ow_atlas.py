@@ -562,8 +562,11 @@ def areas(rom):
         if edge:
             cells = room_cells(ab, ch, edge)
             fill = filler(ab, cells)
-            # a building: its filler tile (floor) is rare outdoors
-            indoor = fill is None or use[fill & 0x1FF] < INDOOR
+            # a building: its filler tile (floor) is rare outdoors, or
+            # fairly rare in a place the clock doesn't light (the inn's
+            # floor shows up 167 times outdoors)
+            u = use[fill & 0x1FF] if fill is not None else 0
+            indoor = u < INDOOR or (u < 2 * INDOOR and not lit(rom, n))
             tor, sk = edge == 11 and not indoor, sky if indoor else None
             r = render(ab, cells, tor, sk)
             if CHESTS and GRID:
@@ -574,6 +577,14 @@ def areas(rom):
 
 INDOOR = 100                # overworld cells with the filler tile, below
                             # which a small zone is a building
+
+
+def lit(rom, n):
+    """location n gets the day/night palette (mode 2: outdoors); high
+    nibble of the location table byte, as $01DCA8 reads it"""
+    return rom[0xD63E7 + 4 * n] >> 4 & 7 == 2
+
+
 NVAR = 8                    # noise variants per material and phase
 SOLID = os.environ.get("ROP_SOLID", "0") == "1"  # materials one colour
 NOISE = os.environ.get("ROP_NOISE", "0") == "1"  # materials as noise (off:
@@ -992,10 +1003,10 @@ def hud_copy(rom):
 
 def build(rom: bytes) -> bytes:
     cache = (Path(__file__).resolve().parent.parent / "build" /
-             ("ow-atlas30-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X-w%d-f%d-x%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16, SHIMMER, FIRE, CHESTS)))
+             ("ow-atlas31-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X-w%d-f%d-x%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16, SHIMMER, FIRE, CHESTS)))
     if cache.is_file():
         return cache.read_bytes()
-    acache = cache.with_name("ow-areas13-%s-k%d-g%d-f%d-x%d.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID, FIRE, CHESTS))
+    acache = cache.with_name("ow-areas14-%s-k%d-g%d-f%d-x%d.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID, FIRE, CHESTS))
     import pickle
     if acache.is_file():
         ar = pickle.loads(acache.read_bytes())
