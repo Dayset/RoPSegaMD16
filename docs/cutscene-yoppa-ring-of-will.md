@@ -141,12 +141,12 @@ it returns `$FF` and the handler reads a garbage byte at `$FF02CA +
 `w6=0` resolves to Buc wherever the leader's `+0x14` link points at
 Buc (slot_0-calibrated: leader char 0 has `+0x14=1` →
 `char[1].+0x26` = 1 → Buc). `w6=193` is Yoppa's scaffold id in *this*
-scene's char setup. Neither 193 nor the Buc link was observed live in
-this scene's own setup — 193 does not resolve in `slot_0`'s char
-setup (no char there has `+0x02` = 193) — so the speaker attribution
-is static reasoning from the entry tree and the line content, while
-the text-resolution mechanism is live-proven on the sibling scenes
-(§9).
+scene's char setup. 193 does not resolve in the probe setup either (loc 156 char setup,
+§9): the two `w6=193` lines enqueued with speaker picture byte
+`$00` — the garbage byte at `$FF3E96` — while the `w6=0` lines
+enqueued with picture `$17` (Buc). So Buc's speaker byte is now
+observed live; Yoppa's is not, and his attribution remains static
+reasoning from the entry tree and the line content.
 
 Why identity 107 is Yoppa: he speaks the greeting ("So Buc, you have
 tracked me here. I assume you are after the Ring of Will.") and the
@@ -221,23 +221,27 @@ not traced.
 
 ## 9. Live-proven vs static-only
 
-**Live-proven (mechanism only):** the op-6 `+$60` text resolution and
-the pause-until-dismissed engine behavior were proven live on the
-sibling scenes with the identical code path — case 2 (probe
-`probe_case2`, `cut_log_case2_v2.txt`: `w4=366/367` displayed texts
-462/463) and case 7 (probe `probe_case7`, `cut_log_case7.txt`:
-`w4=571–583` displayed texts 667–679), both in
-`.scratch-cutscenes/case2-3-5-7/`. No case-5 probe was run: it would
-only re-confirm the same handler for four more lines, and the
-speakers (0 → Buc, 193 → Yoppa) are the same in kind as the proven
-cases. A case-5 probe (arm `$FFC384=$1A4C0`, freeze at `$1A4E8`) is a
-cheap follow-up if the lead wants this scene's own log.
+**Live-proven (this scene's own dialog, 2026-12-13):** probe
+`tools/cutscene_probe.py 5` (stable-retro; VBlank-hook probe ROM
+arming `$FFC384=$1A4C0, $FF0110=$FFFF, $FF010A=2, $FFA7FA=0` on
+reaching loc 156, freezing at `$FFC384=$1A4E8`; A/B/C rotation
+dismisses each line). The message buffer `$FFBB86` showed, in order,
+texts **565, 566, 567, 568** exactly as quoted in §4 — the op-6
+`+$60` resolution and pause-until-dismissed behavior in this scene
+itself, not just the sibling cases 2/7. Speaker picture bytes in the
+message ring (`$FFBC94` slot +0): 565/567 (`w6=0`) = `$17` (Buc,
+observed); 566/568 (`w6=193`) = `$00`, because 193 does not resolve
+in the loc-156 char setup and the handler reads the garbage byte at
+`$FF3E96` (§3) — Yoppa's real speaker/portrait byte remains
+unobserved. The op-0 at `$1A4E0` executed (pointer reached
+`$1A4E8`, `$FF0110` cleared); no mode/location change followed
+within 120 frames in this setup, which does not settle what
+`combat_battle_end` does in the real confrontation setup (§6, §10).
 
 **Static-only** (verified verbatim against ROM bytes / `rop.s`, not
-run live): this scene's entry record and dispatch; the speaker
-attribution (`w6=0` → Buc, `w6=193` → Yoppa — 193 does not resolve in
-`slot_0`, so no live portrait/speaker byte was observed); the op-0
-`combat_battle_end` call and what it does here; the location.
+run live): this scene's entry record, greeting 564 and dispatch; the
+Yoppa speaker attribution and portrait; the op-0
+`combat_battle_end` branch in the real setup; the location.
 
 ## 10. Open items
 
@@ -248,5 +252,3 @@ attribution (`w6=0` → Buc, `w6=193` → Yoppa — 193 does not resolve in
   `char[leader]+0x29` in this scene's setup.
 - Which TALK-verb call site yields kind 10 (the menu option text for
   option 10 for Yoppa needs the `$32D4C` menu-table trace).
-- Optional follow-up: a case-5 probe (same shape as the case-2/7
-  probes) for this scene's own live log.

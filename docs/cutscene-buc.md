@@ -250,8 +250,11 @@ this ignition sting — not a Stun cast.
 ## 5. Dialog (verbatim)
 
 All spoken by Thalmus (`w6=1` → speaker id 1 → Thalmus), except 226,
-whose record has `w6=0xFF` so the speaker is `b3=36` (meaning of
-speaker 36 open). From `disasm/text/records_ddbd8.txt`. **Op-6 displays
+whose record has `w6=0xFF` so the speaker is `b3=36`. Live probe
+(2026-12-13, `tools/cutscene_probe.py 1`): every line 221–226
+enqueued with speaker picture byte `$24` = 36 — Thalmus's picture —
+so `b3=36` is Thalmus's portrait index, the same picture the
+`w6=1` lines resolve to; 226 is Thalmus speaking, not a narrator. From `disasm/text/records_ddbd8.txt`. **Op-6 displays
 record w4 + 96** — the numbers below are the displayed records; the
 script's `w4` values are in the §2 table.
 
@@ -353,9 +356,11 @@ major 16, minor 1 → `xp_grant` (`$02C4E2`): +25 XP to each of the 6
 party members (clamped to 13000, level recomputed). Then clears
 `$FF0110` (dialog unlock) and control returns to the player. If the XP
 crosses a level boundary, `xp_grant` plays song 8 (`$02C634`) as the
-level-up sting. The exit past `$1A378` (text 225) was not live-observed
-(the probes ended at text 225); the op-0 handler and the XP path are
-verified statically.
+level-up sting. The exit past `$1A378` is now live-observed
+(2026-12-13 probe): text 226 displayed, the op-0 executed (pointer
+reached `$1A398`, `$FF0110` cleared), and a post-scene transition
+followed (mode 1, location word `$FFFF` at freeze+120 frames) — the
+transition's destination/trigger remains as documented in §11.
 
 ## 8. Camera
 
@@ -392,7 +397,12 @@ positions; all HPs unchanged at max; the four op-13 cast poses
 `0x0096`, caster 3, slots 16/17, 1 cell/tick west along row 26,
 despawn at the wall cell (2,26)); the re-aimed projectile travelling
 east to Imino's cell (10,26) with Imino staying 20/20; the script
-advancing through `$1A378` (text 225).
+advancing through `$1A378` (text 225); and (2026-12-13,
+`tools/cutscene_probe.py 1`, stable-retro message-buffer logging)
+the full dialog 221–226 verbatim in `$FFBB86` (221 captured in the
+message-ring slot, overwritten in the buffer by the chained 222),
+speaker picture `$24` on all six lines, text 226, the op-0, and the
+post-scene transition.
 
 **Static-only** (verified verbatim against ROM bytes / `rop.s`, not
 run live): the op-13/op-4/op-6/op-10/op-0 handler bodies; the
@@ -400,8 +410,8 @@ run live): the op-13/op-4/op-6/op-10/op-0 handler bodies; the
 guard and its non-firing for the students; the entry menu-choice
 mechanism (`menu_select_screen` case 1 via `npc_attitude_positive`);
 SFX 3 from the op-4 handler (the SFX itself is not visible in the
-song state); the op-0 25-XP grant and `$FF0110` clear; text 226 and
-the exit past `$1A378`.
+song state); the op-0 25-XP grant amount itself (the op-0 execution
+and `$FF0110` clear are live-observed, the +25 XP was not read back).
 
 ## 11. Open items
 
