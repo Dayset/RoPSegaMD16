@@ -459,6 +459,12 @@ CLEARBUF	equ $011DE8	; clear_decode_buffer
 CHUNKPOS	equ $01BA4E	; map_chunk_pos(cx, cy): the 10 x 10 iso render
 DESC2		equ $05EDC4	; iso cell descriptors (word per tile)
 ISOFAST		equ $100000	; fast terrain streams (2 MB ROM, tools/iso_fast_streams.py)
+TFAST		equ $1A0000	; their tiled form (tools/tile_fast_streams.py)
+TF_XL		equ $10
+TF_LENS		equ $490
+TF_STUBS	equ $600
+TF_EMPTY	equ $9A00
+TF_HDR		equ $9E00
 TI_LMAX		equ 160		; linear render: lines drawn (rows 20-22 are never
 				; committed; their 3,456 B hold td_extract's save)
 TI_XSAVE	equ DECBUF+TI_LMAX*144	; 640 B
@@ -5674,11 +5680,11 @@ ti_cdb:	; clear_decode_buffer for its callers ($012EAA hook, td_tick):
 ti_e358:
 	ifd	SIZE2M
 	tst.w	TD_REND
-	beq.s	.orig
+	beq.w	tf_e358			; original view: the tiled fast form
 	tst.w	TD_ILIN
 	bne.s	ti_fast
 	endif
-.orig:	moveq	#0,d2			; the two instructions the hook replaced
+ti_e3o:	moveq	#0,d2			; the two instructions the hook replaced
 	move.w	4(a7),d2
 	jmp	(E358+6).l
 
@@ -5759,6 +5765,117 @@ ti_fast:
 	move.b	(a5,d5.w),d6
 	adda.w	d6,a0
 	bra.s	.cl
+
+;-----------------------------------------------------------------------
+; tf_e358 — the same call in the original (tiled) view, from the fast
+; form's bytes: a run list per stream and path, a column table and run
+; stubs that step over the tile edges (tools/tile_fast_streams.py,
+; at TFAST; exact against $E358 for every call it takes). It takes a
+; call only where the original's tables are regular (record and run
+; columns 0-143, last line <= 183), otherwise the original runs. It
+; saves the original's registers and leaves the last handler address
+; the original pushes, so the words below the stack match too. Most of
+; the view's calls are for stream 495, which is empty: they return at
+; once.
+;-----------------------------------------------------------------------
+tf_e358:
+	moveq	#0,d2
+	move.w	4(a7),d2		; stream
+	cmpi.w	#944,d2
+	bcc.w	ti_e3o
+	lea	TFAST+TF_EMPTY,a0	; an empty stream (most calls: stream 495)
+	tst.b	(a0,d2.w)		; draws nothing: the original only leaves
+	beq.s	.full			; its saved registers below the stack
+	movem.l	d4-d6/a3-a6,-28(a7)
+	rts
+.full:	move.w	8(a7),d1		; line
+	cmpi.w	#-21,d1
+	blt.w	ti_e3o
+	add.w	d2,d2			; entry = stream * 2 + (d3 != 0)
+	tst.w	10(a7)
+	beq.s	.a
+	addq.w	#1,d2
+.a:	lsl.l	#5,d2
+	lea	TFAST+TF_HDR,a0
+	adda.l	d2,a0
+	move.w	6(a7),d0		; x & $FFFE in its range, line <= last
+	andi.w	#$FFFE,d0
+	cmp.w	(a0)+,d0
+	blt.w	ti_e3o
+	cmp.w	(a0)+,d0
+	bgt.w	ti_e3o
+	cmp.w	(a0)+,d1
+	bgt.w	ti_e3o
+	movem.l	d4-d6/a3-a6,-(a7)	; as the original
+	moveq	#0,d6			; d6 = its last pushed handler (0: none):
+	moveq	#0,d4			; there is one if records > max(0, -line)
+	tst.w	d1
+	bpl.s	.p
+	sub.w	d1,d4
+.p:	cmp.w	10(a0),d4
+	bcc.s	.np
+	moveq	#0,d3			; dispatch index kh | ((x + kl) & 6)
+	move.b	13(a0),d3
+	add.w	d0,d3
+	andi.w	#6,d3
+	or.b	12(a0),d3
+	add.w	d3,d3
+	add.w	d3,d3
+	lea	$00DF58,a5
+	move.l	(a5,d3.w),d6
+.np:	lea	TFAST+TF_XL,a4		; a4 = column table at x / 2 + base
+	adda.w	(a0)+,a4
+	add.w	d0,d0
+	add.w	d0,d0
+	adda.w	d0,a4
+	movea.l	(a0)+,a1		; runs
+	movea.l	(a0),a0			; data
+	lea	MASKT,a2
+	lea	TFAST+TF_STUBS+$4800,a3
+	move.w	d1,d5			; d5 = line table at line, less $80
+	ext.l	d5
+	add.l	d5,d5
+	addi.l	#$436E0-$80,d5
+	moveq	#0,d0
+	moveq	#0,d2
+	tst.w	d1
+	bmi.s	.clip
+.go:	lea	.nx(pc),a6
+.nx:	move.w	(a1)+,d3		; P.b, 8 * column.b / $80 + 2 * line
+	move.b	d3,d0
+	bmi.s	.mk
+	clr.b	d3
+	movea.l	(a4,d0.w),a5
+	adda.w	d4,a5
+	add.w	4(a4,d0.w),d3
+	jmp	(a3,d3.w)		; stub: draws, then jmp (a6)
+.mk:	cmpi.b	#$FF,d0
+	beq.s	.out
+	movea.l	d5,a5
+	move.w	(a5,d0.w),d4		; the line's offset
+	bra.s	.nx
+.out:	tst.l	d6
+	beq.s	.o2
+	move.l	d6,-4(a7)
+.o2:	movem.l	(a7)+,d4-d6/a3-a6
+	rts
+.clip:	moveq	#0,d3			; lines above the top are skipped:
+	sub.w	d1,d3			; to the first line $80 + 2 * line
+	add.w	d3,d3			; >= $80 - 2 * line
+	addi.w	#$80,d3
+	lea	TFAST+TF_LENS,a5
+.cl:	move.w	(a1),d1
+	cmp.b	d3,d1
+	bcc.s	.go
+	addq.l	#2,a1
+.cr:	move.w	(a1),d1
+	tst.b	d1
+	bmi.s	.cl
+	addq.l	#2,a1
+	lsr.w	#8,d1
+	move.b	(a5,d1.w),d0		; its data bytes
+	adda.w	d0,a0
+	bra.s	.cr
 	endif
 
 ;=======================================================================
