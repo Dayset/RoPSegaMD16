@@ -10390,6 +10390,19 @@ ta_look:	; d5 = row, d4 = column -> d0.l = tile id, -1 blank
 ta_look1:
 	cmpi.w	#1,TA_AR		; the world (area 0) wraps both ways,
 	bne.s	ta_look0		; 352 x 224 cells: cell (x, y) is at
+	tst.w	d4			; (no lap either way, the usual: no
+	bmi.s	.sl			; divisions; x - y is d4 / 2 here)
+	move.w	d4,d0
+	lsr.w	#1,d0
+	move.w	d5,d1
+	add.w	d0,d1
+	cmpi.w	#2*352,d1
+	bcc.s	.sl
+	move.w	d5,d2
+	sub.w	d0,d2
+	cmpi.w	#2*224,d2
+	bcs.s	ta_look0
+.sl:
 	movem.l	d4-d5,-(a7)		; row x + y, column 14 (x - y) / 8, so
 	move.w	d4,d0			; a lap is (352, 44 CU/8) or (224, -28 CU/8)
 	lsl.w	#3,d0			; tiles: a tile past an edge is the
