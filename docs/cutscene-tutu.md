@@ -205,12 +205,12 @@ and chunk.
 
 | call | event record | effect |
 |---|---|---|
-| `$1A418` w4=79, b3=0 | ev79: w0=`0x8000` kind 0, loc 389, chunk 0, b4=0, b5=0 | Bit 79 set. If at location 389: tile `0x112`+0 = **274** at offset (0,0). |
+| `$1A418` w4=79, b3=0 | ev79: w0=`0x8000` kind 0, loc 389, chunk 0, b4=0, b5=0 | Bit 79 **cleared** (b3 is the bitmap value). If at location 389: tile `0x112`+0 = **274** at offset (0,0). |
 | `$1A420` w4=80, b3=1 | ev80: w0=`0x0000` kind 0, loc 390, chunk 0, b4=0, b5=0 | Bit 80 set. If at location 390: tile `0x112`+1 = **275** at offset (0,0). |
-| `$1A438` w4=81, b3=0 | ev81: w0=`0x8863` kind 1, loc 391, chunk 6, b4=5, b5=4 | Bit 81 set. If at location 391: tile `0x107`+0 = **263** at offset (5,4). |
-| `$1A480` w4=81, b3=1 | ev81 (same record) | Bit 81 set (again). If at location 391: tile `0x107`+1 = **264** at offset (5,4). |
+| `$1A438` w4=81, b3=0 | ev81: w0=`0x8863` kind 1, loc 391, chunk 6, b4=5, b5=4 | Bit 81 **cleared**. If at location 391: tile `0x107`+0 = **263** at offset (5,4). |
+| `$1A480` w4=81, b3=1 | ev81 (same record) | Bit 81 **set**. If at location 391: tile `0x107`+1 = **264** at offset (5,4). |
 
-The scene fires all three events in sequence. The scene is at anchor 391 (§8), so only ev81's tile writes take effect: the op-11 calls write tile 263 then 264 at (5,4) (kind-1 base 0x107 in `npc_attitude_event_apply`); ev79 and ev80 only set their bitmap bits, their tile gates are anchors 389 and 390, and kind-0 events have no entry effect in the 3rd loop. Note the two paths disagree on the base: re-entering anchor 391 nibble 6 with bit 81 set writes tile 275 at (5,4) through the 3rd loop's kind-1 base 0x112 (bit set), or 274 if the bit is clear. What tiles 274/275 and 263/264 depict (door? cell bars?) is open — it needs the tile/terrain lookup.
+The scene fires all three events in sequence. The scene is at anchor 391 (§8), so only ev81's tile writes take effect: the op-11 calls write tile 263 then 264 at (5,4) (kind-1 base 0x107 in `npc_attitude_event_apply`); ev79 and ev80 only write their bitmap bits (79 cleared, 80 set — live-observed 2026-12-14, §9), their tile gates are anchors 389 and 390, and kind-0 events have no entry effect in the 3rd loop. Note the two paths disagree on the base: re-entering anchor 391 nibble 6 with bit 81 set writes tile 275 at (5,4) through the 3rd loop's kind-1 base 0x112 (bit set), or 274 if the bit is clear. What tiles 274/275 and 263/264 depict (door? cell bars?) is open — it needs the tile/terrain lookup.
 
 ### The op-15 resolve — `$02D67C`
 
@@ -227,12 +227,19 @@ The all-zero op-15 at `$1A450` runs the op-15 handler verbatim
    silently. Event 174 is a kind-1 tile event (w0=`0x0022`, loc
    264, offset (0,36)); what sets bit 174 is unpinned.
 4. Else: clear `$FF0110`, `text_show_message(0x4A = 74, 0x25 = 37)`,
-   `$FF0112 = 1`, `song_request(4)`, `msg_queue_consume(1)` ×3. The
-   message's displayed line is not yet pinned (it resolves via
-   `text_pick_record(0, 37)` over the `$D2EC2` table — see §10).
+   `$FF0112 = 1`, `song_request(4)`, `msg_queue_consume(1)` ×3.
+   **Live-pinned 2026-12-14 (§9):** picture byte `$4A` (74) and the
+   line *"You rot forever in the jail cell. You should have helped
+   more people out when they were in trouble with the law."* — a
+   jail game-over. Clearing `$FF0110` gates `sys_event_run` off, so
+   the script **aborts at op-15** and the game resets to title
+   shortly after; Fiver's spawn, text 504 and the 500 XP never run.
 
-So in this scene op-15 most likely shows a message and plays song 4 —
-unless bit 174 is already set, in which case it does nothing.
+So in this scene op-15 is a jail game-over abort — unless bit 174 is
+already set, in which case it returns silently and the scene
+proceeds. Whether bit 174 is normally set before the tower (its
+setter is unpinned, §10) decides whether the shipped scene can
+complete at all; that is now the scene's sharpest open question.
 
 ### The rest
 
@@ -321,6 +328,33 @@ a small red tablet on the ground. The earlier "none is safe with the
 save on hand" caveat is superseded by this method. Everything else
 above is from ROM bytes and `disasm/src/rop.s` unless marked open.
 
+**Script probes (2026-12-14, `tools/cutscene_probe.py`, armed by
+pointer at loc 156).** The full script cannot run there: op-1
+teleports the leader, then the pointer sticks at `$1A3C0` — the
+op-3 place of id 389, which does not resolve at loc 156 — and the
+game resets ~126 frames later. Text 503, the event-bit writes,
+text 504 and the XP grant are therefore proved as segments, and
+the op-15 behaviour both ways:
+
+- `--script 0x1A3C8 --freeze 0x1A3D0`: text **503** enqueued
+  verbatim; speaker picture byte `$00` — `raise_by_id(389)` does
+  not resolve at loc 156, so Tutu's portrait (44, static) is
+  unobserved live.
+- `--script 0x1A418` (plain): ev79 cleared (1→0), ev80 set (0→1),
+  ev81 cleared (1→0), leader moves run, then op-15 takes the jail
+  fallback (picture `$4A`, jail line, lock cleared, reset). The
+  records after op-15 never run.
+- `--script 0x1A418 --set-event-bit 174`: op-15 returns silently;
+  Fiver spawns, moves and poses; text **504** enqueued verbatim
+  with picture byte `$4B` (75, the b3 override); ev81 set (0→1);
+  op-7 runs; op-0 grants **500 XP** (leader XP 0→500, HP
+  unchanged) and clears the lock at `$1A4C0`.
+
+Not live-proven: op-1 teleport, op-3 place, Tutu's op-5 moves and
+op-13 pose (id 389 unresolved at loc 156), the entry greeting 502,
+tile writes at anchor 391, and whether bit 174 is set in normal
+play before the tower.
+
 ## 10. Open items
 
 1. **Which `$D1D00` record is Tutu's tower — ANSWERED 2026-11-24
@@ -332,10 +366,13 @@ above is from ROM bytes and `disasm/src/rop.s` unless marked open.
    lookup (tile 263 is also the bit-10 maze-wall tile; whether the
    tower's tile change is a door, cell bars, or something else is
    unknown).
-3. **The op-15 fallback message (74, 37)** — its displayed line is not
-   pinned; it resolves via `text_pick_record(0, 37)` over `$D2EC2`.
+3. **The op-15 fallback message (74, 37) — ANSWERED 2026-12-14:**
+   picture `$4A`, *"You rot forever in the jail cell…"* (§5, §9).
 4. **What sets event-bit 174** (the op-15 silent-return gate) — no
-   op-11 w4=174 exists in any cutscene script; its setter is unpinned.
+   op-11 w4=174 exists in any cutscene script; its setter is
+   unpinned. Sharpened 2026-12-14: with bit 174 clear the scene
+   aborts into the jail game-over at op-15, so either something
+   sets it before the tower or the shipped scene cannot complete.
 5. **The menu-option text that yields event 406** — the menu-choice →
    `$02A6` mapping is untraced.
 6. **Move/pose compass mapping** — op-5 b3 values (0–3) and op-13 b3

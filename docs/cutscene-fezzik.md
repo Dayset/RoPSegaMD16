@@ -182,15 +182,21 @@ The all-zero op-15 at `$1A4E8` runs the op-15 handler verbatim
 4. If template 342 is **not** found, the else branch (`L02D740`)
    runs: location 392 → release `party[0]` + spell effect 9; else
    bit 174 test → return; else message (74, 37) + song 4. Not expected
-   in this scene.
+   in this scene. **Live-pinned 2026-12-14 (§9):** that message is
+   picture `$4A` with *"You rot forever in the jail cell. You should
+   have helped more people out when they were in trouble with the
+   law."*, the lock clears, the script aborts and the game resets —
+   a jail game-over, not a benign fallback.
 
 Note the order: the op-15 gem check runs **before** the cutscene's
-own lines. If Buc lacks a gem, text 637 is shown — and the script then
-continues unconditionally into text 638 (*"I have both of the gems
-Fezzik."*), which contradicts it. The script has no branch on the
-op-15 outcome; whether the contradiction is visible in play (does the
-scene even start without both gems, or does the entry dialog gate it?)
-is open.
+own lines. If Buc lacks a gem, text 637 is shown; the script record
+sequence then continues into text 638 (*"I have both of the gems
+Fezzik."*), which contradicts it. But the lacks-a-gem branch also
+clears `$FF0110`, which gates `sys_event_run` off — the same lock
+clear that live-aborts the script in the jail fallback (§9) — so
+text 638 most likely never displays and the contradiction never
+plays out. That last step is static inference: the lacks-a-gem
+branch itself needs template 342 present to run live.
 
 ### The op-11 event call — `npc_attitude_event_apply` (`$02B6E0`)
 
@@ -321,6 +327,29 @@ a gold key on the ground. The earlier "none is safe with the save on
 hand" caveat is superseded by this method. Everything else above is
 from ROM bytes and `disasm/src/rop.s` unless marked open.
 
+**Script probes (2026-12-14, `tools/cutscene_probe.py 6`, armed by
+pointer at loc 156).** Plain, the script aborts at its first
+record: template 342 is absent at loc 156 and bit 174 is clear, so
+op-15 takes the jail fallback (picture `$4A`, *"You rot forever in
+the jail cell…"*, lock cleared at `$1A4E8`, pointer stops at
+`$1A4F0`, game resets). With `--set-event-bit 174` op-15 returns
+silently — the same observable flow as the both-gems-present
+branch — and the rest of the script runs to completion:
+
+- Text **638** verbatim, picture `$17` (leader/Buc, `raise_by_id(0)`).
+- Text **639** verbatim, picture `$00` — `raise_by_id(342)` does
+  not resolve at loc 156, so Fezzik's portrait (50, static) is
+  unobserved live.
+- Text **640** verbatim, picture `$0D` (13, the b3 narration face).
+- Op-11 sets event-bit **100** (0→1, live-observed in `$FFC326`).
+- Text **641** verbatim, picture `$00` (Fezzik unresolved, as 639).
+- Op-0: XP 0→0, items bitmap unchanged (no ring grant), lock
+  cleared, pointer ends at `$1A520`.
+
+Not live-proven: the entry greeting 636, the lacks-a-gem text 637
+branch (needs template 342 present), Fezzik's portrait byte, and
+the scene at anchor 405 itself.
+
 ## 10. Open items
 
 1. **Who is portrait 13? — ANSWERED 2026-11-24 (issue #273, item 1).**
@@ -341,11 +370,12 @@ from ROM bytes and `disasm/src/rop.s` unless marked open.
    cutscene script, so how the Ring is picked up / whether it ever
    enters the inventory is still open. Is bit 100 the "Perfection" flag
    — it is the spawn gate for the Ring's ground item, at least.
-3. **The gem-check contradiction.** Op-15 shows text 637 when Buc
-   lacks a gem, then the script continues unconditionally to text 638
-   (*"I have both of the gems Fezzik."*). Is the scene gated before
-   entry (so 637 never shows in practice), or does the contradiction
-   play out? Needs a live check from a save at the trap room.
+3. **The gem-check contradiction — mostly answered 2026-12-14.**
+   The lacks-a-gem branch clears `$FF0110`, and the identical lock
+   clear in op-15's jail fallback live-aborts the script (§9), so
+   text 638 most likely never follows 637. Still open: a live run
+   of the 637 branch itself (needs template 342 present), and
+   whether entry is gated on the gems before the scene starts.
 4. **The crystal-ball thread.** The Ahab / Bandit Hole / "Here, take
    the Ring" lines (raw text records 540–546) are the raw records for
    events 540–546, whose displayed texts are 636–642. Text 541 (the

@@ -99,10 +99,10 @@ Status carries live-verified vs static-only and open items, per scene.
 | [x] | **Thalmus dies** (case 0) | `$19F90` (83 recs, ends `$1A220`, 65 XP) | TALK to Thalmus, menu option → case 0 | The game's opening: Thalmus lectures on the Rings of Power and the Rod of Creation; Darius fires twice south at him (no damage on contact); Thalmus dies by script (op-8) and disperses the students; the party wakes outside a strange city seeking Hack. | Script flow, walk, firing, kill, op-7/op-11 **live-verified** (probes k–k7); dialog text 210–220 **live-verified** (2026-12-13 message-buffer probe, speaker pictures `$24`/`$25`/`$0D`); entry menu text, post-scene transition trigger, location 15 open. | `docs/cutscene-thalmus-death.md` |
 | [x] | **Buc, the STUN lesson** (case 1) | `$1A228` (46 recs, ends `$1A390`, 25 XP) | TALK to Thalmus, menu option → case 1 | Thalmus demonstrates STUN, firing four shots west at the wall while his five students stand by; students protected twice (aim + collision). | **Documented on main** (`docs/cutscene-buc.md`); walk/fire/exit live-verified; dialog 221–226 **live-verified** (2026-12-13 message-buffer probe, speaker picture `$24` on all six lines — `b3=36` is Thalmus's portrait); the +96/handler corrections are applied in the Buc doc — see below. | `docs/cutscene-buc.md` |
 | [x] | **Imino, Ring of Advancing** (case 2) | `$1A398` (3 recs, ends `$1A3A8`, 0 XP) | TALK to Imino (identity 2289), menu option 10 → case 2 | Imino found the Ring of Advancing on Old Richi and challenges Buc to take it from him (2 lines + exit grant). | Dialog **live-verified** (probe_case2); speakers, exit transition, location number static-only. | `docs/cutscene-imino-ring-of-advancing.md` |
-| [x] | **Thespian, false mustache** (case 3) | `$1A3B0` (1 rec, op-0, 0 XP) | TALK to the thespian (identity 2432), menu option 25 → case 3 | The thespian hands Buc his false mustache (entry grant: item-flag bit 20 + song 8); the script is a 1-record unlock. | **Static-only** (no theatre save state on hand). | `docs/cutscene-thespian-false-mustache.md` |
-| [x] | **Tutu's tower** (case 4) | `$1A3B8` (33 recs, ends `$1A4B8`, 500 XP) | TALK to Tutu, event 406 → case 4 | Buc walks into the Great Enchanter Tutu's tower, is frozen and imprisoned, and is offered help by Fiver, who works for Tutu. | **Static-only** (`slot_0` resolves neither 389 nor 218). | `docs/cutscene-tutu.md` |
+| [x] | **Thespian, false mustache** (case 3) | `$1A3B0` (1 rec, op-0, 0 XP) | TALK to the thespian (identity 2432), menu option 25 → case 3 | The thespian hands Buc his false mustache (entry grant: item-flag bit 20 + song 8); the script is a 1-record unlock. | Script record **live-proven** (2026-12-14 probe: op-0 unlocks, no dialog, XP/bitmaps unchanged, item-flag bit 20 stays clear — grant is entry-side); entry greeting/grant/song static-only (no theatre save state). | `docs/cutscene-thespian-false-mustache.md` |
+| [x] | **Tutu's tower** (case 4) | `$1A3B8` (33 recs, ends `$1A4B8`, 500 XP) | TALK to Tutu, event 406 → case 4 | Buc walks into the Great Enchanter Tutu's tower, is frozen and imprisoned, and is offered help by Fiver, who works for Tutu. | Dialog **live-verified in segments** (2026-12-14 probes: text 503, picture `$00` unresolved; text 504 picture `$4B`; ev79 cleared/ev80 set/ev81 cleared-then-set; 500 XP observed). Full script hangs at op-3 place id 389 at loc 156; op-15 jail fallback live-pinned (picture `$4A`). Entry greeting, Tutu moves/pose, tile writes static-only. | `docs/cutscene-tutu.md` |
 | [x] | **Yoppa, Ring of Will** (case 5) | `$1A4C0` (5 recs, ends `$1A4E8`, 0 XP) | TALK to Yoppa (identity 107), menu option 10 → case 5 | Buc demands the Ring of Will; Yoppa refuses under the High Priest's orders to deliver it to the Temple and tells Buc he must fight him for it (4 lines + exit grant). | Dialog **live-verified** (2026-12-13 probe, texts 565–568; Buc picture `$17` observed, Yoppa's `w6=193` unresolved in loc 156 so his picture byte is unobserved); entry greeting, exit transition, location static-only. | `docs/cutscene-yoppa-ring-of-will.md` |
-| [x] | **Fezzik, Ring of Perfection** (case 6) | `$1A4E8` (7 recs, ends `$1A518`, 0 XP) | TALK to Fezzik, event 540 → case 6 | Buc brings the Sun and Moon gems; the gems are fitted, the Ring of Perfection materializes — and Fezzik takes it. No ring is granted anywhere in the scene. | **Static-only** (`slot_0` lacks template 342). | `docs/cutscene-fezzik.md` |
+| [x] | **Fezzik, Ring of Perfection** (case 6) | `$1A4E8` (7 recs, ends `$1A518`, 0 XP) | TALK to Fezzik, event 540 → case 6 | Buc brings the Sun and Moon gems; the gems are fitted, the Ring of Perfection materializes — and Fezzik takes it. No ring is granted anywhere in the scene. | Dialog **live-verified conditionally** (2026-12-14 probe with event-bit 174 set: texts 638–641, pictures `$17`/`$00`/`$0D`/`$00`, bit 100 set, no XP/item grant). Plain at loc 156 the script aborts at op-15 into the jail game-over. Entry greeting, text 637 branch, Fezzik portrait static-only. | `docs/cutscene-fezzik.md` |
 | [x] | **Darius, endgame monologue** (case 7) | `$1A520` (14 recs, ends `$1A588`, 0 XP) | TALK to Darius (identity 2472), menu option 10 → case 7 | Darius reveals he let the others find the Rings while he waited in Kaos, thanks Buc for bringing him all eleven, and reveals VOID (13 lines + exit grant). Greeting 666 arrives by the TALK path; bark 680 ("Die Sssorcerer sscum!") is a hostile TALK, not in the script. | Dialog **live-verified, all 13 lines** (probe_case7); speakers, exit transition, location number static-only. | `docs/cutscene-darius-endgame.md` |
 | [x] | **Case 8 — battle-start stub** | `$1A590` (5 recs, ends `$1A5B0`, 0 XP) | **None reachable** | Op-15 resolution + three no-ops + 0 XP. Its only other caller (`$0368D8` in `combat_battle_start`) is dead code: two gates that cannot both pass. | **Static-only, unreachable.** | `docs/cutscene-case8.md` |
 | [x] | **Case 9 — 50-XP grant** | `$1A5B8` (1 rec, op-0, 50 XP) | **None found** | A single op-0 granting 50 XP; no TALK trigger, no caller passes 9. Possibly a vestigial reward for a removed quest step. | **Static-only, unreachable.** | `docs/cutscene-case9.md` |
@@ -110,15 +110,29 @@ Status carries live-verified vs static-only and open items, per scene.
 
 ## Status summary
 
-- **Dialog text live-verified (message buffer logged):** cases 0, 1, 2, 5, 7.
-  Cases 0 (texts 210–220), 1 (221–226) and 5 (565–568) were logged
-  2026-12-13 with `tools/cutscene_probe.py` (stable-retro, VBlank-hook
-  probe ROMs arming the script at loc 156); cases 2 and 7 by the earlier
-  BlastEm probes. 5 of 10 menu scripts have live dialog-text proof.
-- **Static-only:** cases 3, 4, 6, final animation. The only save state on
-  hand is `slot_0` (location 156, Thalmus's room, mid-game); scenes whose
-  actors do not resolve in it cannot be probed without a new save or a
-  forced char setup.
+- **Dialog text live-verified (message buffer logged):** cases 0, 1, 2, 5, 7
+  outright; cases 4 and 6 in segment/conditional probes (below); case 3
+  has no dialog and its single record is live-proven. Cases 0 (texts
+  210–220), 1 (221–226) and 5 (565–568) were logged 2026-12-13 with
+  `tools/cutscene_probe.py` (stable-retro, VBlank-hook probe ROMs arming
+  the script at loc 156); cases 2 and 7 by the earlier BlastEm probes;
+  cases 3, 4, 6 on 2026-12-14 with the same tool. 7 of 10 menu scripts
+  have live dialog-text proof (4 and 6 under the stated conditions);
+  cases 8 and 9 are unreachable.
+- **Cases 4/6 conditions (2026-12-14):** both scripts contain the
+  all-zero op-15. At loc 156 template 342 is absent and event-bit 174
+  is clear, so op-15 takes its fallback: picture `$4A`, *"You rot
+  forever in the jail cell…"*, dialog lock cleared, script aborted,
+  game resets — a jail game-over, now live-pinned. Case 6's dialog
+  (638–641) is proved with bit 174 forced set (op-15 returns
+  silently, the same flow as both-gems-present). Case 4 additionally
+  hangs at its op-3 place of id 389 (unresolved at loc 156), so its
+  dialog/effects are proved as segments from `$1A3C8` and `$1A418`.
+- **Static-only:** the final animation, plus per-scene remainders
+  (entry greetings, real-location triggers, unresolved speaker
+  portraits). The only save state on hand is `slot_0` (location 156,
+  Thalmus's room, mid-game); actors who do not resolve there leave
+  picture byte `$00` in the probe log, recorded as unobserved.
 - **Unreachable in the shipped ROM:** cases 8, 9.
 - **No scene casts a spell record.** Case 0 and case 1 both fire mode-6
   projectiles (op-13 pose + op-4 spawn) that look like spells and are not:
@@ -159,7 +173,10 @@ pointer injected (`$FFC384` = script, `$FF0110` = `$FFFF`): BlastEm
 0.6.3.4 from the `slot_0` state (probes k–k7, probe_case2,
 probe_case7; logs in `.scratch-cutscenes/`), or stable-retro from a
 fresh boot via the Buc route to loc 156 with a VBlank-hook probe ROM
-(`tools/cutscene_probe.py`, cases 0/1/5, 2026-12-13). Injection
+(`tools/cutscene_probe.py`, cases 0/1/5 on 2026-12-13, cases 3/4/6 on
+2026-12-14 — case 4 as segments, case 6 also with event-bit 174
+forced; the tool's `--script`/`--set-event-bit` flags reproduce
+exactly those conditions). Injection
 bypasses the TALK menu, so entry menu text and the pre-menu greeting are
 static-only everywhere except where the `$D3102` record pins them.
 "Static-only" means traced to ROM bytes / `disasm/src/rop.s` and quoted
@@ -176,19 +193,23 @@ verbatim, but never run. Nothing here claims live proof it does not have.
   branch after op-0 w4 = 1.
 - **Case 3:** confirm item-flag bit 20 is the false mustache (find the read
   site testing bit 20 of `$FFC340`); Lucius's location and which spell text
-  494 grants; needs a theatre save state to probe.
+  494 grants; entry grant needs a theatre save state to probe (the
+  script record is live-proven, 2026-12-14).
 - **Case 4:** tower record is **391** (answered 2026-11-24, issue #273:
   both Tutu templates spawn at 391; record 389 is only an op-11
-  tile-event location); tile 274/275/263/264 visuals; op-15
-  fallback message; bit-174 setter.
+  tile-event location); tile 274/275/263/264 visuals; op-15 fallback
+  is the jail game-over (answered 2026-12-14); bit-174 setter — now
+  load-bearing, since with it clear the scene aborts at op-15.
 - **Case 5:** confrontation site (unknown); Yoppa's speaker/portrait byte
   (needs his real char setup — `w6=193` does not resolve at loc 156).
 - **Case 6:** whose portrait 13 is (answered 2026-11-24, issue #273:
-  the unattributed narration face, `$B86AE` rec 13); where the Ring of
-  Perfection goes (no grant of 650 exists anywhere; a reader of bit 100
-  HAS been found — `world_enter_location`'s kind-3 loop spawns ev100 as
-  a mode-5 ground item at (2,5) in anchor 405; pickup still open); the
-  gem-check contradiction (637 then 638 unconditionally).
+  the unattributed narration face, `$B86AE` rec 13; live picture byte
+  `$0D` on text 640, 2026-12-14); where the Ring of Perfection goes
+  (no grant of 650 exists anywhere; a reader of bit 100 HAS been
+  found — `world_enter_location`'s kind-3 loop spawns ev100 as a
+  mode-5 ground item at (2,5) in anchor 405; pickup still open); the
+  gem-check contradiction (637's branch clears the lock, so 638 most
+  likely never follows — live run of the 637 branch still open).
 - **Case 7:** Darius's char-slot setup in Kaos; the fight trigger after the
   monologue; who says text 680.
 - **Case 8:** ever reachable in an earlier build? What the `+14` == 251
