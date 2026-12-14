@@ -404,6 +404,7 @@ TQ_NMID		equ TQ+14	; long (VBCNT): window words written mid-frame
 TQ_NQ		equ TQ+18	; long (VBCNT): words queued
 TQ_BUF		equ TQ+22	; runs: address, count, words
 TQ_SZ		equ 256		; (ends $FFDB86)
+TQ_DEF		equ TQ_BUF+TQ_SZ	; 1: this VBlank left the queue (2/8 MB)
 TD_CSUM		equ TQ_BUF+TQ_SZ+2	; 23 longs: the game's picture upload, a
 TD_CINV		equ TD_CSUM+92	; sum per 36-tile row; 1: sums invalid
 TQ_NSYNC	equ TD_CINV+2	; long (VBCNT): words written out at any line
@@ -1512,7 +1513,6 @@ td_vhl:	; VDP-free helpers with a link frame (callers checked)
 	dc.l	0
 	endif
 td_vwl:	; [start, end) of game routines with no VDP access of their own
-	dc.l	tq_w0,tq_w1		; tq_put waiting for the queue to empty
 	dc.l	$00DD5C,$00DE02		; sys_lzss_decompress
 	dc.l	$00DE8E,$00DF58		; mul32 .. math_udiv32 (register-call
 					; arithmetic leaves, no VDP)
@@ -1917,9 +1917,21 @@ td_frame_ns:
 td_fwrap:
 	btst	#3,VDP_CTRL+1		; the oldest window words first, a few
 	beq.s	.nb			; (the queue fills while it waits for
+	ifd	SIZE2M
+	tst.w	TQ_OPN			; the game part way through its text
+	beq.s	.go			; (a sequence open): its words wait
+	tst.w	TQ_DEF			; for the next VBlank, one at most, to
+	bne.s	.go			; go out whole (#289: a message's
+	move.w	#1,TQ_DEF		; rewrite went out half, its letters
+	bra.s	.nb			; gone for a frame)
+.go:	clr.w	TQ_DEF
+	endif
 	move.w	d0,-(a7)		; VBlank time the update would take)
 	moveq	#TQ_BUD+1,d0
-	bsr.w	tq_write
+	tst.w	TD_MSG			; a message up: all of them (#289: its
+	beq.s	.bd			; rewrite took two VBlanks, the box
+	moveq	#0,d0			; blank meanwhile)
+.bd:	bsr.w	tq_write
 	move.w	(a7)+,d0
 .nb:
 	addq.w	#1,TD_BUSY
@@ -1928,6 +1940,11 @@ td_fwrap:
 	ifd	SIZE8M
 	bsr.w	tb_flush		; the map's writes next (the picture
 	endif				; first: leader images, sprites)
+	ifd	SIZE2M
+	tst.w	TQ_DEF			; (held back this VBlank)
+	beq.w	tq_flush
+	rts
+	endif
 	bra.w	tq_flush		; the game's window words in what is left
 					; of VBlank (the picture first, #289)
 td_frame_go:
@@ -2195,8 +2212,8 @@ td_vctl:
 ;             goes to the queue while a queued sequence is open.
 ;   tq_flush  from td_fwrap / td_wv / td_poll_vb, in VBlank: the queue
 ;             to VRAM, stopping where VBlank ends (the rest next frame).
-;   tq_put    a full queue waits for VBlank at tq_w0..tq_w1; td_vint
-;             updates the picture there (td_vwl), which flushes it.
+;   tq_put    a word for a cell already queued replaces it (2/8 MB); a
+;             full queue is written out at once, interrupts masked.
 ; Outside the top-down view the queue is written out first and the game
 ; writes as before.
 ;=======================================================================
@@ -2439,17 +2456,43 @@ tq_data:	; jmp from $00D9F2 and td_vdw (d0 = word; returns to the caller)
 	move.w	d0,VDP_DATA
 	rts
 
-tq_put:	; d0 = word -> the open run (keeps all registers)
+tq_put:	; d0 = word -> the open run (keeps all registers). 2/8 MB: a
+	; word for a cell that already waits in the queue takes that word's
+	; place (#289: the game rewrites the message text, often clearing it
+	; first; queued as it came, that overflowed the queue, so VBlank sent
+	; half a rewrite and the letters flickered while you moved)
 	ifd	SIZE2M
 	cmpi.w	#2,TQ_OPN
 	beq.w	tq_s0
 	endif
-	movem.l	d1/a0,-(a7)
+	movem.l	d1-d3/a0,-(a7)
 	ifd	VBCNT
 	addq.l	#1,TQ_NQ
 	endif
 	lea	TQ_BUF,a0
-tq_ag:	move.w	TQ_TL,d1
+tq_ag:
+	ifd	SIZE2M
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr		; (VBlank takes words out of it too)
+	move.w	TQ_HD,d1		; the cell already waiting?
+.sc:	cmp.w	TQ_TL,d1
+	bcc.s	.add
+	move.w	TQ_ADR,d2
+	sub.w	(a0,d1.w),d2
+	move.w	2(a0,d1.w),d3
+	add.w	d3,d3
+	cmp.w	d3,d2			; (unsigned: below the run too)
+	bcs.s	.rep
+	addq.w	#4,d1
+	add.w	d3,d1
+	bra.s	.sc
+.rep:	add.w	d2,d1
+	move.w	d0,4(a0,d1.w)
+	move.w	#-1,TQ_RUN		; (the next new cell starts a run)
+	bra.s	.nx
+.add:
+	endif
+	move.w	TQ_TL,d1
 	tst.w	TQ_RUN
 	bpl.s	.in
 	cmpi.w	#TQ_SZ-6,d1		; a new run: address, count, word
@@ -2466,22 +2509,23 @@ tq_ag:	move.w	TQ_TL,d1
 	move.w	d1,TQ_TL
 	move.w	TQ_RUN,d1
 	addq.w	#1,2(a0,d1.w)
-	addq.w	#2,TQ_ADR
-	movem.l	(a7)+,d1/a0
+.nx:	addq.w	#2,TQ_ADR
+	ifd	SIZE2M
+	move.w	(a7)+,sr
+	endif
+	movem.l	(a7)+,d1-d3/a0
 	rts
-.full:	move.w	d2,-(a7)		; full: wait here for VBlank to empty it
-	move.w	#30000,d2		; (bound: about 6 frames)
-tq_w0:	move.w	TQ_TL,d1
-	beq.s	tq_w1
-	dbra	d2,tq_w0
-tq_w1:	move.w	(a7)+,d2
-	tst.w	TQ_TL
-	beq.s	tq_ag
-	move.w	d0,-(a7)		; no update came: write it out here
+.full:					; full: written out now, VBlank held off
+	ifnd	SIZE2M			; till it is done (#289: waiting for
+	move.w	sr,-(a7)		; VBlank showed half a redraw, the
+	ori.w	#$0700,sr		; cleared message for frames, while you
+	endif				; held a button in a conversation)
+	move.w	d0,-(a7)
 	moveq	#-1,d0
 	bsr.w	tq_write
 	move.w	(a7)+,d0
-	bra.s	tq_ag
+	move.w	(a7)+,sr
+	bra.w	tq_ag
 
 	ifd	SIZE2M
 ;=======================================================================
@@ -10159,6 +10203,15 @@ ta_drop:	; the cell (d5, d4) stops using its slot
 .o:	rts
 
 ta_fill:	; the cell (d5, d4) <- its atlas tile (keeps d2-d7)
+	tst.w	TQ_TL			; game text waiting, and VBlank: out
+	beq.s	.nt			; first (#289: a refill after a
+	btst	#3,VDP_CTRL+1		; conversation's portrait ran 35 frames
+	beq.s	.nt			; and the next question's words waited,
+	move.w	sr,-(a7)		; the box blank meanwhile)
+	move.w	#$2700,sr
+	bsr.w	tq_flush
+	move.w	(a7)+,sr
+.nt:
 	movem.l	d2-d3/a2,-(a7)
 	bsr.w	ta_look
 	tst.l	d0
@@ -10174,7 +10227,7 @@ ta_fill:	; the cell (d5, d4) <- its atlas tile (keeps d2-d7)
 	bra.s	.put
 .blank:	move.w	#$FFFF,d0
 .put:	move.w	d0,d3
-	bsr.s	ta_cell
+	bsr.w	ta_cell
 	lea	TA_SH,a2
 	cmp.w	(a2,d0.w),d3
 	beq.s	.o
