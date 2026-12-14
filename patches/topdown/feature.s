@@ -331,6 +331,9 @@ TD_SCVP		equ TA_MSGT+8	; stay); the game's sprite words: set now
 				; and, if queued, once TQ is empty (SCVP)
 TA_HUDK		equ TA_MSGT+12	; ta_hud: the game wrote the HUD rows
 TA_CEL		equ TA_MSGT+10	; ta_ctl: frames since it last ran (1-3)
+TA_OVPEND	equ TA_MSGT+14	; overlay tiles in OVBUF, not yet in VRAM: 1 new
+				; place set, 3 in the list (ta_ovl), 2 staged in
+				; TP (they go up with those sprites: ta_ovw)
 TA_SY		equ TA_SX+2	; a new drawn facing, seen once (2 frames turn it)	; how far a step goes before the game takes it
 TA_OVT		equ 1958	; its 16 tiles: TA_N's last 16 slots
 OVBUF		equ DECBUF+21376	; 512 B scratch (past the slot tables)
@@ -2801,6 +2804,9 @@ tb_drop:	; the queue empty, unwritten (all drawn again from scratch)
 	move.w	#$8000,TB_FL
 	clr.l	TP_ON			; (and TP_PF)
 	clr.w	TP_NI
+	clr.w	TA_OVPEND		; (the overlay too: ta_occ again)
+	clr.w	TA_OVOK
+	move.w	#$8000,TA_OVK
 	rts
 
 tb_at:	; d0 = VRAM address of the next words (interrupts masked)
@@ -2940,9 +2946,6 @@ tb_flush:	; VBlank, after the picture: TB_CAP words of the queue at most;
 	clr.w	TB_HMK
 	move.w	TA_L,TB_FL
 	move.w	TA_T,TB_FT
-	cmpi.w	#2,TA_OVOK		; the overlay's tiles are in: it shows
-	bne.s	.x
-	move.w	#1,TA_OVOK
 .x:	rts
 	endif
 
@@ -3774,12 +3777,18 @@ td_sprites:
 	tst.w	TP_ON
 	beq.s	.now
 	bset	#0,TP_PF+1
+	cmpi.w	#3,TA_OVPEND		; the overlay's new tiles: up with
+	bne.s	.lkd			; these sprites (tp_flush)
+	move.w	#2,TA_OVPEND
 	bra.s	.lkd
 .now:	bsr.w	tp_sat
-	bra.s	.lkd
+	bra.s	.ovw
 .dir:	move.w	a0,d0			; written: link them
 	move.w	d6,d1
 	bsr.w	tp_lnk
+.ovw:	cmpi.w	#2,TA_OVPEND		; (and the overlay's new tiles)
+	bcs.s	.lkd
+	bsr.w	ta_ovw
 	bra.s	.lkd
 	endif
 	move.w	TD_GHEAD,d2
@@ -8304,8 +8313,11 @@ ta_dxy:	dc.w	0,-1, 1,0, 0,1, -1,0
 ; just in front of him (depth + 4).
 ;=======================================================================
 ta_ovl:
-	cmpi.w	#1,TA_OVOK		; (2: its tiles still queued)
-	bne.s	.o
+	cmpi.w	#1,TA_OVPEND		; a new place: in this list (its tiles go
+	bne.s	.p			; up with these sprites, td_sprites)
+	move.w	#3,TA_OVPEND
+.p:	tst.w	TA_OVOK
+	beq.s	.o
 	tst.w	TD_LEADOK
 	beq.s	.o
 	cmpi.w	#TD_NFIG,TD_NB
@@ -8381,11 +8393,9 @@ ta_occ:
 	move.w	TA_AR,d0
 	cmp.w	8(a2),d0
 	beq.w	.same
-.new:	move.w	#520,d1			; (the queue short of room for its
-	bsr.w	tb_room			; tiles: next frame)
-	bhi.w	.same
-	clr.w	TA_OVOK			; (off while its tiles change: never
-	move.w	d2,(a2)			; new place, old pixels)
+.new:	tst.w	TA_OVPEND		; (the last one's tiles not yet up:
+	bne.w	.same			; OVBUF stays, next frame)
+	move.w	d2,(a2)
 	move.w	d3,2(a2)
 	move.w	d4,4(a2)
 	move.w	TA_PH,6(a2)
@@ -8457,29 +8467,14 @@ ta_occ:
 	cmpi.w	#4,d3
 	bcs.w	.ci
 	tst.w	d6
-	beq.w	.done
-	lea	OVBUF,a0		; up: to the queue (shown once it is
-	move.w	#TA_OVT*32,d2		; written, TA_OVOK 2 -> 1 in tb_flush)
-	move.w	sr,-(a7)
-	move.w	#$2700,sr
-	bsr.w	tb_q
+	beq.w	.none
+	lea	OVBUF,a0		; up: with the sprites that show it at
+	move.w	#TA_OVT*32,d2		; its new place, in one VBlank (the old
+	bsr.w	tb_q			; one shows till then: no blinking off)
 	bne.s	.ud
-	move.w	#520,d1			; (the queue filled meanwhile: all
-	bsr.w	tb_room			; again next frame)
-	bhi.s	.ur
-	move.w	d2,d0
-	bsr.w	tb_at
-	moveq	#16-1,d3
-.uq:	bsr.w	tb_32
-	dbra	d3,.uq
-	move.w	(a7)+,sr
-	moveq	#2,d6
+	moveq	#-1,d6
 	bra.s	.uk
-.ur:	move.w	(a7)+,sr
-	move.w	#$8000,TA_OVK
-	bra.w	.done
-.ud:	move.w	(a7)+,sr
-	moveq	#8-1,d3			; (or 64 bytes at a time, masked)
+.ud:	moveq	#8-1,d3			; (or 64 bytes at a time, masked)
 .u:	move.w	sr,-(a7)
 	ifd	VBCNT
 	btst	#3,VDP_CTRL+1
@@ -8501,18 +8496,29 @@ ta_occ:
 .uk:
 	move.w	TA_OVK,d0
 	lsl.w	#3,d0
+	move.w	TA_OVK+2,d1
+	lsl.w	#3,d1
+	addq.w	#6,d1
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
 	move.w	d0,TA_OVX
-	move.w	TA_OVK+2,d0
-	lsl.w	#3,d0
-	addq.w	#6,d0
-	move.w	d0,TA_OVY
-	move.w	d6,TA_OVOK
+	move.w	d1,TA_OVY
+	move.w	#1,TA_OVOK
+	tst.w	d6
+	bpl.s	.uv
+	move.w	#1,TA_OVPEND
+.uv:	move.w	(a7)+,sr
+	bra.s	.done
+.none:	clr.w	TA_OVOK
 .done:
 .same:	movem.l	(a7)+,d2-d7/a2-a4
 	rts
 .off:	clr.w	TA_OVOK
 	move.w	#$8000,TA_OVK
-	rts
+	cmpi.w	#1,TA_OVPEND		; (a new place not in a list yet:
+	bne.s	.o			; dropped)
+	clr.w	TA_OVPEND
+.o:	rts
 
 .copy:	; tile a4 -> a3 (32 bytes, a3 past it)
 	movem.l	d2/a2,-(a7)
@@ -8524,6 +8530,29 @@ ta_occ:
 .cl:	move.l	(a0)+,(a3)+
 	dbra	d1,.cl
 	rts
+
+ta_ovw:	; the overlay's new tiles (OVBUF) into VRAM, with the sprites
+	; that show them at their new place (tp_flush, td_sprites)
+	tst.w	TA_OVPEND
+	beq.s	.x
+	clr.w	TA_OVPEND
+	cmpi.w	#$5A71,TA_ON
+	bne.s	.x
+	movem.l	d0-d1/a0-a1,-(a7)
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	move.w	#TA_OVT*32,d0
+	bsr.w	td_vwrite
+	lea	OVBUF,a0
+	lea	VDP_DATA,a1
+	moveq	#16-1,d1
+.w:	rept	8
+	move.l	(a0)+,(a1)
+	endr
+	dbra	d1,.w
+	move.w	(a7)+,sr
+	movem.l	(a7)+,d0-d1/a0-a1
+.x:	rts
 
 ta_nib:	; mask byte -> 8 nibbles ($F where the bit is set)
 	dc.l	$00000000,$0000000F,$000000F0,$000000FF,$00000F00,$00000F0F,$00000FF0,$00000FFF
@@ -11028,6 +11057,9 @@ tp_flush:	; VBlank's start (td_frame_go): the picture staged last frame
 .ni:	btst	#0,TP_PF+1
 	beq.s	.ns
 	bsr.s	tp_sat
+	cmpi.w	#2,TA_OVPEND		; the overlay's new tiles with the
+	bne.s	.ns			; sprites that show them
+	bsr.w	ta_ovw
 .ns:	btst	#1,TP_PF+1
 	beq.s	.nv
 	bsr.w	tp_scw
@@ -11075,15 +11107,18 @@ tp_lnk:	; d1 = our sprites in slots TD_SLOT0.., d0 = the last one's size
 	beq.s	.none
 	moveq	#TD_SLOT0-1,d0		; last sprite -> game's first sprite
 	add.w	d1,d0
-	lsl.w	#3,d0
-	add.w	SPRBASE,d0
+	move.w	d0,TD_STAIL		; (tq_s0: the game's sprite 0 link writes,
+	or.w	d2,TD_STAIL		; sprite_set_link once a step while the pad
+	lsl.w	#3,d0			; walks, cut ours off mid-frame: the
+	add.w	SPRBASE,d0		; figures blinked)
 	addq.w	#2,d0
 	bsr.w	td_vwrite
 	or.w	TD_GHEAD,d2
 	move.w	d2,VDP_DATA
 	moveq	#TD_SLOT0,d2		; sprite 0 -> first of ours
 	bra.s	.lk
-.none:	move.w	TD_GHEAD,d2
+.none:	clr.w	TD_STAIL
+	move.w	TD_GHEAD,d2
 .lk:	andi.w	#$FF80,d3
 	or.w	d2,d3
 	move.w	SPRBASE,d0
