@@ -1342,18 +1342,17 @@ td_fdstep:	; (a0) palette at level d1 (0-8) -> CRAM, one VBlank
 ; frame started, then the two displaced instructions.
 ;=======================================================================
 td_poll:
-	movem.l	d0-d7/a0-a6,-(a7)
-	cmpi.w	#$7D7D,TD_MAGIC
-	bne.s	.skip
-	move.w	FRAME,d0
+	cmpi.w	#$7D7D,TD_MAGIC		; (the checks first: d0 is the displaced
+	bne.s	.skip			; instruction's, no registers saved
+	move.w	FRAME,d0		; for the many polls that do nothing)
 	cmp.w	TD_LASTFR,d0
 	beq.s	.skip
-	move.w	VDP_CTRL,d0		; only inside VBlank (no mid-frame
-	btst	#3,d0			; scroll change = no tearing); a later
-	beq.s	.skip			; poll in this VBlank or the next does it
+	btst	#3,VDP_CTRL+1		; only inside VBlank (no mid-frame
+	beq.s	.skip			; scroll change = no tearing); a later
+	movem.l	d1-d7/a0-a6,-(a7)	; poll in this VBlank or the next does it
 	bsr.w	td_frame
+	movem.l	(a7)+,d1-d7/a0-a6
 .skip:
-	movem.l	(a7)+,d0-d7/a0-a6
 	move.w	d4,d0
 	muls.w	#$34,d0
 	rts
@@ -1414,6 +1413,21 @@ td_poll_pgc:
 ; never touch the VDP (and not inside our own code), update the picture
 ; right here (no streaming, no image extraction), so long ticks do not
 ; hold the picture. Elsewhere the main-thread polls do it.
+	ifd	PROF
+th_prof:
+	move.l	d0,-(a7)
+	move.l	a0,-(a7)
+	moveq	#0,d0
+	move.w	$FFF800,d0
+	lea	$FFF804,a0
+	move.l	10(a7),(a0,d0.w)
+	addq.w	#4,d0
+	andi.w	#63,d0
+	move.w	d0,$FFF800
+	movea.l	(a7)+,a0
+	move.l	(a7)+,d0
+	rte
+	endif
 td_vint:
 	addq.l	#1,$FF0010
 	ifd	SIZE2M
@@ -1545,12 +1559,11 @@ td_vwl:	; [start, end) of game routines with no VDP access of their own
 	dc.l	0
 
 td_poll_vb:
+	btst	#3,VDP_CTRL+1		; (outside VBlank, most polls: nothing)
+	beq.s	.no
 	movem.l	d0-d7/a0-a6,-(a7)
 	cmpi.w	#$7D7D,TD_MAGIC
 	bne.s	.skip
-	move.w	VDP_CTRL,d1
-	btst	#3,d1
-	beq.s	.skip
 	move.w	FRAME,d0
 	cmp.w	TD_LASTFR,d0
 	bne.s	.up
@@ -1558,7 +1571,7 @@ td_poll_vb:
 	bra.s	.skip
 .up:	bsr.w	td_frame
 .skip:	movem.l	(a7)+,d0-d7/a0-a6
-	rts
+.no:	rts
 
 ;=======================================================================
 ; td_wv — wait_vblank's wait loop ($013876: move.w $FF0016,d0). Wait as
@@ -1915,6 +1928,10 @@ td_frame:
 td_frame_ns:
 	moveq	#0,d1
 td_fwrap:
+	ifd	PROF			; debug: the horizontal interrupt samples
+	move.w	#$8014,VDP_CTRL		; the PC every 16 lines (tools/md_prof.py)
+	move.w	#$8A0F,VDP_CTRL
+	endif
 	btst	#3,VDP_CTRL+1		; the oldest window words first, a few
 	beq.s	.nb			; (the queue fills while it waits for
 	ifd	SIZE2M
@@ -4386,7 +4403,7 @@ td_plane_check:
 ; room-bitmap tile at the transparent font blank.
 ;=======================================================================
 td_winfix:
-	movem.l	d2-d6/a2,-(a7)
+	movem.l	d2-d7/a2,-(a7)
 	moveq	#0,d2			; found: bit 0 upper text, 1 message,
 	moveq	#0,d6			; 2 HUD box (committed at the end, so
 					; updates during the scan see the last
@@ -4404,17 +4421,31 @@ td_winfix:
 	move.w	#$2700,sr
 	move.l	d0,VDP_CTRL
 	lea	TD_WROW,a2
-	moveq	#40-1,d1
-.rd:	move.w	VDP_DATA,(a2)+
+	moveq	#20-1,d1
+.rd:	move.l	VDP_DATA,(a2)+		; (two words a read)
 	dbra	d1,.rd
 	move.w	(a7)+,sr
 	lea	TD_WROW,a2
 	moveq	#0,d4			; column 0..39
 	move.w	FONTBLK,d3		; the word most cells hold: nothing to do
-	cmpi.w	#TD_WBROW,d6
-	bcs.s	.col
+	ifd	SIZE8M
+	cmpi.w	#$5A71,TA_ON		; (pre-drawn: the shadow mode is off, a
+	beq.s	.cl			; priority makes no difference, and
+	endif				; td_iso_winfix puts the plain blank: the
+	cmpi.w	#TD_WBROW,d6		; two scans undid each other, ~250 cells
+	bcs.s	.cl			; a scan)
 	ori.w	#$8000,d3
-.col:	move.w	(a2)+,d0
+.cl:	move.w	d3,d7			; (two of them at once: most cells)
+	swap	d7
+	move.w	d3,d7
+.col:	cmpi.w	#39,d4
+	bcc.s	.c1
+	cmp.l	(a2),d7
+	bne.s	.c1
+	addq.l	#4,a2
+	addq.w	#1,d4
+	bra.w	.nx
+.c1:	move.w	(a2)+,d0
 	cmp.w	d3,d0
 	beq.w	.nx
 	move.w	d0,d1
@@ -4425,8 +4456,7 @@ td_winfix:
 	bcs.w	.nx			; the map under them is not shadowed
 	tst.w	d0
 	bmi.w	.nx
-	move.w	FONTBLK,d1
-	ori.w	#$8000,d1
+	move.w	d3,d1
 	bra.s	.fix
 .nb:	move.w	d0,d1
 	andi.w	#$F800,d1		; no palette / priority / flips
@@ -4434,11 +4464,9 @@ td_winfix:
 	sub.w	BANKBASE,d0
 	cmpi.w	#828,d0
 	bcc.s	.txt
-	move.w	FONTBLK,d1		; a room-bitmap word: blank it
-	cmpi.w	#TD_WBROW,d6
-	bcs.s	.fix
-	ori.w	#$8000,d1
-.fix:	move.w	d4,d0
+	move.w	d3,d1			; a room-bitmap word: blank it
+.fix:
+	move.w	d4,d0
 	add.w	d0,d0
 	add.w	d5,d0
 	move.w	sr,-(a7)		; (a VBlank update between the address
@@ -4492,7 +4520,7 @@ td_winfix:
 	btst	#2,d2
 	sne	d0
 	move.w	d0,TD_HASBOX
-	movem.l	(a7)+,d2-d6/a2
+	movem.l	(a7)+,d2-d7/a2
 	rts
 
 td_hsrc:	; columns of the game's HUD words, rows 20-25 (lo, hi)
@@ -7264,31 +7292,48 @@ td_iso_winfix:
 	endif
 	move.w	#1,TD_INWF
 	moveq	#0,d6			; row
+	tst.w	TD_UNFR
+	beq.s	.row
+	bsr.w	ti_erow			; (the frame off: every row the same)
 .row:	tst.w	TD_UNFR
 	bne.s	.r0
 	bsr.w	td_poll_vb
 .r0:	bsr.w	ta_barrow
-	beq.s	.nr
+	beq.w	.nr
 	move.w	d6,d0
 	lsl.w	#7,d0
 	add.w	#$1000,d0
 	move.w	d0,d5
 	bsr.w	td_vcmd
 	lea	TD_WROW,a2
-	moveq	#40-1,d1
+	moveq	#20-1,d1
 	move.w	sr,-(a7)
 	ori.w	#$0700,sr
 	move.l	d0,VDP_CTRL
-.rd:	move.w	VDP_DATA,(a2)+
+.rd:	move.l	VDP_DATA,(a2)+		; (two words a read)
 	dbra	d1,.rd
 	move.w	(a7)+,sr
+	tst.w	TD_UNFR
+	bne.s	.ne
 	bsr.w	ti_erow			; the row's frame words (TD_EROW)
-	lea	TD_WROW,a2
+.ne:	lea	TD_WROW,a2
 	lea	TD_EROW,a3
 	moveq	#0,d4
-.col:	move.w	(a2)+,d0		; as it should be: next (most cells,
-	move.w	(a3)+,d3		; one compare; per-cell table walks
-	cmp.w	d3,d0			; made the scan 6-9 frames, #289)
+.col:	move.l	(a2)+,d0		; as it should be: two cells, one
+	cmp.l	(a3)+,d0		; compare (most cells; per-cell table
+	beq.s	.n2			; walks made the scan 6-9 frames, #289)
+	subq.l	#4,a2
+	subq.l	#4,a3
+	bsr.s	.cell
+	bsr.s	.cell
+	bra.s	.nn
+.n2:	addq.w	#2,d4
+.nn:	cmpi.w	#40,d4
+	bcs.s	.col
+	bra.s	.nr
+.cell:	move.w	(a2)+,d0
+	move.w	(a3)+,d3
+	cmp.w	d3,d0
 	beq.s	.nx
 	bsr.s	ti_blankish
 	bne.s	.nx
@@ -7301,11 +7346,10 @@ td_iso_winfix:
 	move.w	d3,VDP_DATA
 	move.w	(a7)+,sr
 .nx:	addq.w	#1,d4
-	cmpi.w	#40,d4
-	bcs.s	.col
+	rts
 .nr:	addq.w	#1,d6
 	cmpi.w	#28,d6
-	bcs.s	.row
+	bcs.w	.row
 	clr.w	TD_INWF
 	movem.l	(a7)+,d2-d6/a2-a3
 	rts
@@ -9878,7 +9922,7 @@ ta_shim:	; main loop: every 20 frames the shallow water (tile ids from
 	; fire, flag and fountain tiles) turns to its other phase, TA_SW;
 	; the slots in use follow, a sweep of up to 240 slots and 20
 	; uploads a frame (the swap is a wave, not a jump; #330)
-	movem.l	d0-d6/a0-a2,-(a7)
+	movem.l	d0-d7/a0-a2,-(a7)
 	move.w	FRAME,d0
 	sub.w	TA_SWT,d0
 	cmpi.w	#20,d0
@@ -9887,21 +9931,18 @@ ta_shim:	; main loop: every 20 frames the shallow water (tile ids from
 	eori.w	#1,TA_SW
 	clr.w	TA_SWC
 .sw:	move.w	TA_SWC,d3
+	cmpi.w	#TA_N,d3
+	bcc.s	.s			; (the sweep is done: most frames)
 	moveq	#20-1,d5
 	move.w	#240-1,d6
+	bsr.s	.ptr
 .n:	cmpi.w	#TA_N,d3
 	bcc.s	.s
-	move.w	d3,d1
-	lsl.w	#2,d1
-	lea	TA_ID,a1
-	move.l	(a1,d1.w),d4
+	move.l	(a1),d4
 	bmi.s	.k
-	cmp.l	ATL+746,d4
+	cmp.l	d7,d4
 	bcs.s	.k
-	move.w	d3,d1
-	add.w	d1,d1
-	lea	TA_RC,a1
-	tst.w	(a1,d1.w)
+	tst.w	(a2)
 	beq.s	.k
 	move.w	#36+TB_SZ-TB_IDLE,d1	; (the queue busy with the walk: the
 	bsr.w	tb_room			; rest of the sweep next frame)
@@ -9910,12 +9951,25 @@ ta_shim:	; main loop: every 20 frames the shallow water (tile ids from
 	bsr.w	ta_up
 	subq.w	#1,d5
 	bmi.s	.nx
+	bsr.s	.ptr
 .k:	addq.w	#1,d3
+	addq.l	#4,a1
+	addq.l	#2,a2
 	dbra	d6,.n
 	bra.s	.s
 .nx:	addq.w	#1,d3
 .s:	move.w	d3,TA_SWC
-.o:	movem.l	(a7)+,d0-d6/a0-a2
+.o:	movem.l	(a7)+,d0-d7/a0-a2
+	rts
+.ptr:	move.l	ATL+746,d7		; the sweep's pointers: this slot's
+	move.w	d3,d1			; id (a1) and count (a2)
+	lsl.w	#2,d1
+	lea	TA_ID,a1
+	adda.w	d1,a1
+	move.w	d3,d1
+	add.w	d1,d1
+	lea	TA_RC,a2
+	adda.w	d1,a2
 	rts
 
 ta_vstream:	; VBlank, the main thread busy in game logic (a long tick
