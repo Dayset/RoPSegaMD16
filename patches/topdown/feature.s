@@ -52,9 +52,10 @@
 	org ORGVAL
 
 ; ---- tuning ----------------------------------------------------------
-	ifd	SIZE8M			; pre-drawn view: a quicker walk (#308)
-TD_T1		equ 10		; frames per world tick, overworld (orig avg 26.5)
-TD_T2		equ 8		; frames per world tick, rooms (orig 17.0)
+	ifd	SIZE8M			; pre-drawn view: one steady walk
+TD_WALK		equ 16		; frames per cell walked, overworld and rooms
+TD_T1		equ TD_WALK	; frames per world tick, overworld (orig avg 26.5)
+TD_T2		equ TD_WALK	; frames per world tick, rooms (orig 17.0)
 	else
 TD_T1		equ 26		; frames per world tick, overworld (orig avg 26.5)
 TD_T2		equ 17		; frames per world tick, rooms (orig 17.0)
@@ -63,7 +64,7 @@ TD_TC		equ 2		; combat arena tick period (frames)
 TD_TF		equ 22		; overworld on the dragon (orig attract flight 22.0)
 TD_TS		equ 10		; boat / ship (orig over open sea 17-19)
 	ifd	SIZE8M
-TD_TB		equ 8		; big rooms: no render to wait for in the
+TD_TB		equ TD_WALK	; big rooms: no render to wait for in the
 	else			; pre-drawn view (and the grid search is fast)
 TD_TB		equ 22		; big (32x32) rooms (orig room 156: 22)
 	endif
@@ -298,7 +299,7 @@ TA_OVK		equ TA_BLIFT+2	; overlay key: column, row, depth, phase, area
 TA_OVOK		equ TA_OVK+10	; overlay drawn (TA_OVT), at global TA_OVX/Y
 TA_OVX		equ TA_OVOK+2
 TA_OVY		equ TA_OVX+2
-TA_WFF		equ TA_OVY+2	; frames the window is cleaned every 4th
+TA_WFF		equ TA_OVY+2	; frames the window is cleaned every 8th (bit 15: due)
 TA_DFACE	equ TA_WFF+2	; the facing drawn: the way he moves (a
 TA_POX		equ TA_DFACE+2	; corrected step goes sideways), TA_FACE
 TA_POY		equ TA_POX+2	; standing
@@ -354,8 +355,8 @@ FIGIMG		equ $6D0000	; tools/ow_atlas.py FIG
 	endif
 TD_END2		equ TD_VDIF+8
 TD_ARN		equ TD_END2	; combat arena shown by the game itself
-TD_RLAST	equ TD_ARN+2	; frame td_tick last handed back to the game
-TD_RPER		equ TD_RLAST+2	; frames its ticks take (peak, slow decay)
+TD_RLAST	equ TD_ARN+2	; (free)
+TD_RPER		equ TD_RLAST+2	; (free)
 TD_FDK		equ TD_RPER+2	; $FDA5: td_fdstep's faded palette (TD_FDP) waits for
 TD_FDP		equ TD_FDK+2	; td_vint to write it first thing in VBlank (long)
 TD_HB1		equ TD_FDP+4	; 32 B: a half-width tile doubled (ta_up)
@@ -654,44 +655,7 @@ ti_tw0:
 	else
 	bra.w	.wait
 	endif
-.tk:	move.w	d0,d1			; how long the game's ticks really take
-	sub.w	TD_RLAST,d1		; (its own work in a busy room runs
-	move.w	d0,TD_RLAST		; past the period: the walk is paced
-	move.w	TD_PERIOD,d2		; to that, not left waiting, #308):
-	move.w	d2,d3			; peak, decaying by a quarter of the
-	add.w	d3,d3			; difference; ticks over 2 periods
-	cmp.w	d3,d1			; (loads, menus) not counted, at most
-	bhi.s	.tk1			; 1.5 periods
-	lsr.w	#1,d3
-	add.w	d2,d3
-	cmp.w	d3,d1
-	bls.s	.tkc
-	move.w	d3,d1
-.tkc:	move.w	TD_RPER,d2
-	cmp.w	d2,d1
-	bcs.s	.tkd
-	cmpi.w	#2,MODE			; rooms: the peak at once (a long tick
-	beq.s	.tk0			; there left the walk standing: stop
-	sub.w	d2,d1			; and go, #308)
-	addq.w	#1,d1
-	lsr.w	#1,d1
-	add.w	d2,d1
-	bra.s	.tk0
-.tkd:
-	sub.w	d1,d2
-	cmpi.w	#2,MODE			; (and in rooms down by a 16th only)
-	bne.s	.tkq
-	add.w	#15,d2
-	lsr.w	#4,d2
-	bra.s	.tkn
-.tkq:	addq.w	#3,d2
-	lsr.w	#2,d2
-.tkn:	neg.w	d2
-	add.w	TD_RPER,d2
-	move.w	d2,d1
-.tk0:	move.w	d1,TD_RPER
-.tk1:
-	move.w	d0,TD_TICKFR		; game logic starts near the top of
+.tk:	move.w	d0,TD_TICKFR		; game logic starts near the top of
 ti_tw1:
 	movem.l	(a7)+,d0-d7/a0-a6	; a frame, right after an update
 	rts
@@ -1458,10 +1422,11 @@ td_vint:
 	tst.w	TD_BUSY
 	bne.w	.q
 	tst.w	TD_VALID
-	beq.s	.q
+	beq.w	.q
 	movem.l	d0-d7/a0-a6,-(a7)
 	move.l	66(a7),d0		; interrupted PC (regs 60, return 4, SR 2)
-
+	btst	#3,VDP_CTRL+1		; taken late (the last update here ran
+	beq.w	.out			; past VBlank): the game first (#308)
 	cmpi.l	#ti_tw0,d0		; td_tick's wait (main thread idle, no
 	bcs.s	.lst			; VDP sequence open): the full update
 	cmpi.l	#ti_tw1,d0		; here, in VBlank, not late
@@ -4896,6 +4861,18 @@ ta_iframe:	; the pre-drawn view's frame in VBlank (#289): last frame's
 	; than VBlank: shown a frame later, with no write after VBlank; the
 	; walk step first, ta_ctl, as before), the game's sprite priorities
 	; and the HUD's words (queued)
+	move.w	TA_WFF,d0		; frames the window is scanned after a
+	move.w	d0,d1			; change: one less; every 8th, bit 15
+	andi.w	#$7FFF,d1		; asks ta_stream for a scan
+	beq.s	.wf
+	andi.w	#$8000,d0
+	subq.w	#1,d1
+	or.w	d1,d0
+	andi.w	#7,d1
+	bne.s	.wf0
+	ori.w	#$8000,d0
+.wf0:	move.w	d0,TA_WFF
+.wf:
 	bsr.w	td_layers		; (tp_flush wrote last frame's picture)
 	bsr.w	tb_flush
 	bsr.w	ta_ctl
@@ -8076,17 +8053,9 @@ ta_ctl:
 	move.w	TA_OY,d3
 .t:	move.w	TA_OX,TA_POX		; (where he was: the way he moves)
 	move.w	TA_OY,TA_POY
-	move.w	#256,d6			; speed: a cell per tick period
-	ext.l	d6
-	move.w	TD_RPER,d0		; (or per tick when the game's ticks
-					; run longer)
-	cmp.w	TD_PERIOD,d0
-	bls.s	.sp
-	divu.w	d0,d6
-	bra.s	.sp1
-.sp:	divu.w	TD_PERIOD,d6
-	addq.w	#1,d6
-.sp1:	mulu.w	TA_CEL,d6		; (the frames it missed too)
+	move.l	#256,d6			; speed: a cell per tick period, steady
+	divu.w	TD_PERIOD,d6		; (a late tick waits at TA_CAP)
+	mulu.w	TA_CEL,d6		; (the frames it missed too)
 	clr.w	TA_MOV
 	tst.w	d2			; moving along x: y back to 0 first
 	beq.s	.ny
@@ -8522,17 +8491,6 @@ ta_padf:	; td_pad: d0 = the popped pad byte. With the controller on, the
 	beq.s	.o
 	or.b	TA_CMT+1,d0
 	clr.w	TA_CMT
-	movem.l	d1-d2,-(a7)		; the frames between the steps the game
-	move.w	FRAME,d1		; takes pace the walk too: one taken
-	sub.w	TA_CF,d1		; later than the walk expected raises it
-	move.w	TD_PERIOD,d2		; at once (no stop and go in a busy
-	add.w	d2,d2			; room, #308); a pause (2 periods or
-	cmp.w	d2,d1			; more) does not count
-	bcc.s	.nr
-	cmp.w	TD_RPER,d1
-	bls.s	.nr
-	move.w	d1,TD_RPER
-.nr:	movem.l	(a7)+,d1-d2
 	move.w	FRAME,TA_CF
 	bne.s	.o
 	move.w	#1,TA_CF		; (frame 0)
@@ -9787,11 +9745,8 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	bsr.w	ta_bar			; the bars and their numbers
 	bsr.w	ta_occ			; terrain in front of the leader
 	tst.w	TA_WFF			; the window, often after a change
-	beq.s	.nw
-	subq.w	#1,TA_WFF
-	move.w	TA_WFF,d0
-	andi.w	#7,d0			; (every 8th frame: a scan is ~1 frame)
-	bne.s	.nw
+	bpl.s	.nw			; (every 8th frame, ta_iframe counts:
+	bclr	#7,TA_WFF		; this loop misses frames when busy)
 	bsr.w	td_winfix
 	move.w	#1,TD_UNFR
 	bsr.w	td_iso_winfix
