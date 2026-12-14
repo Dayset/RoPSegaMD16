@@ -9744,11 +9744,9 @@ ta_stream:	; main loop, every frame: the window follows the camera
 .nl:	bsr.w	ta_hud			; no HUD words, every frame
 	bsr.w	ta_bar			; the bars and their numbers
 	bsr.w	ta_occ			; terrain in front of the leader
-	tst.w	TA_INV			; the window, often after a change
-	bne.s	.nw			; (not from VBlank: a scan takes frames)
-	tst.w	TA_WFF			; (every 8th frame, ta_iframe counts:
-	bpl.s	.nw			; this loop misses frames when busy)
-	bclr	#7,TA_WFF
+	tst.w	TA_WFF			; the window, often after a change
+	bpl.s	.nw			; (every 8th frame, ta_iframe counts:
+	bclr	#7,TA_WFF		; this loop misses frames when busy)
 	bsr.w	td_winfix
 	move.w	#1,TD_UNFR
 	bsr.w	td_iso_winfix
