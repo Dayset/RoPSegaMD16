@@ -497,15 +497,18 @@ def wrapped(cells, m=3, w=352, h=224):
             for y in range(-m, h + m) for x in range(-m, w + m)]
 
 
-CHESTS = os.environ.get("ROP_CHESTS", "1") == "1"   # chests show open or closed as the game has them (#330)
-CHEST_T = (0x107, 0x108)    # map tile types: closed, open
+CHESTS = os.environ.get("ROP_CHESTS", "1") == "1"   # chests and doors show open or closed as the game has them (#330)
+PAIRS = ((0x107, 0x108),    # map tile types: chest closed, open
+         (0x112, 0x113))    # door closed, open (a key toggles it, $02A7B8)
 
 
 def chest_alt(ab, cells, tor, sky, base):
-    """-> None, or (chests [(x, y, rom open)], rows, cols, chest index, tiles
-    (n, 32)): where the tile pictures of the area change if each chest is the
-    other way round (one chest at a time, rendered whole)"""
-    ch = [(x, y, t) for x, y, t in cells if (t & 0x1FF) in CHEST_T]
+    """-> None, or (chests [(x, y, closed tile << 4 | rom open)], rows, cols,
+    chest index, tiles (n, 32)): where the tile pictures of the area change
+    if each chest or door is the other way round (one at a time, rendered
+    whole)"""
+    pair = dict((c, p) for p in PAIRS for c in p)
+    ch = [(x, y, t) for x, y, t in cells if (t & 0x1FF) in pair]
     if not ch:
         return None
     if tor:
@@ -515,7 +518,8 @@ def chest_alt(ab, cells, tor, sky, base):
     a = u0[t0]
     rows, cols, idx, data = [], [], [], []
     for k, (x, y, t) in enumerate(ch):
-        flip = (t & ~0x1FF) | CHEST_T[(t & 0x1FF) == CHEST_T[0]]
+        p = pair[t & 0x1FF]
+        flip = (t & ~0x1FF) | p[(t & 0x1FF) == p[0]]
         r2 = render(ab, [(cx, cy, flip if (cx, cy) == (x, y) else ct)
                          for cx, cy, ct in cells], tor, sky)
         assert r2[1].shape == t0.shape and r2[4] == base[4], "chest canvas moved"
@@ -525,14 +529,15 @@ def chest_alt(ab, cells, tor, sky, base):
         cols += d[:, 1].tolist()
         idx += [k] * len(d)
         data.append(b[d[:, 0], d[:, 1]])
-    return ([(x, y, int((t & 0x1FF) == CHEST_T[1])) for x, y, t in ch],
+    return ([(x, y, pair[t & 0x1FF][0] << 4 | int((t & 0x1FF) == pair[t & 0x1FF][1]))
+             for x, y, t in ch],
             np.array(rows), np.array(cols), np.array(idx),
             np.concatenate(data) if data else np.zeros((0, 32), np.uint8))
 
 
 def chest_block(c, ids):
-    """one area's chest block: u16 chests, u16 entries, per chest (x, y, rom
-    open) as u16, per entry (atlas row << 16 | column, chest << 24 | tile
+    """one area's chest block: u16 chests, u16 entries, per chest (x, y,
+    closed tile << 4 | rom open) as u16, per entry (atlas row << 16 | column, chest << 24 | tile
     id of the other way round) sorted by place"""
     ch, rows, cols, idx, _t = c
     assert len(ch) <= 80 and int(ids.max(initial=0)) < 1 << 24
@@ -1003,10 +1008,10 @@ def hud_copy(rom):
 
 def build(rom: bytes) -> bytes:
     cache = (Path(__file__).resolve().parent.parent / "build" /
-             ("ow-atlas31-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X-w%d-f%d-x%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16, SHIMMER, FIRE, CHESTS)))
+             ("ow-atlas32-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X-w%d-f%d-x%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16, SHIMMER, FIRE, CHESTS)))
     if cache.is_file():
         return cache.read_bytes()
-    acache = cache.with_name("ow-areas14-%s-k%d-g%d-f%d-x%d.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID, FIRE, CHESTS))
+    acache = cache.with_name("ow-areas15-%s-k%d-g%d-f%d-x%d.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID, FIRE, CHESTS))
     import pickle
     if acache.is_file():
         ar = pickle.loads(acache.read_bytes())
