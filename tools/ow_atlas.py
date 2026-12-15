@@ -14,11 +14,10 @@ past the save RAM window):
            dx), u32 tile base, u32 blank tile id, then u32 per block
            (BR x BC, row-major): its record, 0 = all blank
   header   +16: the area's filler pattern (after the block table): u16
-           TH, TW (the period an 11x11 zone repeats with past its canvas,
-           0 = the pattern), u16 pr, pc, then 2 x pr*pc u32 ids (phase 0,
-           1; index (row % pr) pc + column % pc; the pointer is to the
-           ids): 2 x 7 tiles, a building's 7 x 13 (the arena's
-           starfield); drawn past the canvas and in blocks not stored
+           TH, TW (0: the pattern), u16 pr, pc, then 2 x pr*pc u32
+           ids (phase 0, 1; index (row % pr) pc + column % pc; the
+           pointer is to the ids): the overworld's 2 x 7 tiles, a
+           location's 7 x 13 (the arena's starfield); drawn past the canvas and in blocks not stored
   record   16x16 u8 pair index (row-major), u16 m, then m u24 phase-1
            ids, then a u24 phase-0 id per pair. Pairs 0..m-1 differ
            between the phases; pair k >= m shows its phase-0 tile in
@@ -131,10 +130,6 @@ def lattice(ab, tile, p):
     return px[y0 - oy:y0 - oy + 16, x0 - ox:x0 - ox + 2 * CW], x0, y0
 
 
-TP = 12                     # torus period (cells): an 11x11 zone + a
-TH, TW = 24, 6 * CW // 2    # filler row and column; in tiles (0,192 px
-                            # and 24 CW,0 px: tile-aligned)
-
 PR, PC = 7, 13              # filler pattern past a building's canvas:
                             # PR x PC tiles (row % PR, column % PC)
 # the arena's starfield (map rec 35, tileset rec 34, palette 30) in the
@@ -187,66 +182,24 @@ def star_pattern(img):
     return (t[..., 0::2] << 4 | t[..., 1::2]).reshape(PR * PC, 32)
 
 
-def torus(ab, cells, fill, p):
-    """the zone repeated on a 12-cell lattice (its 12th row and column
-    the filler cell), rendered and cut to a window around the zone of at
-    least TH x TW tiles: the picture past it repeats with that period"""
-    zone = dict(((x, y), t) for x, y, t in cells)
-    _, (oxa, oya), wa, ha = ab.render_canvas(cells, p)
-    assert wa <= TW * 8, wa
-    ww, hh = TW * 8, max(ha, TH * 8)        # exactly one period across,
-    xs = oxa - ((ww - wa) // 2) // 8 * 8      # on the global tile grid
-    xs -= (xs - KX0) % 8
-    ys = oya - ((hh - ha) // 2) // 8 * 8    # (no pad columns: they would
-    #                                         show a seam where it repeats)
-    tc = []
-    for i in range(-2, 3):
-        for j in range(-2, 3):
-            cx = (i - j) * TP * CW
-            cy = (i + j) * TP * 8
-            if abs(cx) > 43 * CW or abs(cy) > 420:
-                continue
-            for y in range(TP):
-                for x in range(TP):
-                    tc.append((x + TP * i, y + TP * j, zone.get((x, y), fill)))
-    cv, (ox, oy), w, h = ab.render_canvas(tc, p)
-    b = np.frombuffer(bytes(cv), np.uint8).reshape(h, w // 2)
-    x0, y0 = xs - ox, ys - oy
-    assert x0 % 2 == 0 and y0 % 8 == 0 and x0 >= 0 and y0 >= 0, (x0, y0, xs, ys, ox, oy, ww, hh, w, h)
-    b = b[y0:y0 + hh, x0 // 2:(x0 + ww) // 2]
-    if GRID:
-        ab.own = ab.own[y0:y0 + hh, x0:x0 + ww]
-    assert b.shape == (hh, ww // 2), (b.shape, hh, ww)
-    return bytearray(b.tobytes()), (xs, ys), ww, hh, tc
-
-
-def render(ab, cells, tor=False, sky=None):
+def render(ab, cells, sky=None):
     """-> (u0, t0, u1, t1, (dx, dy) in tiles, (smin, sup, mask),
     (pattern tiles phase 0, phase 1): 2 x 7 tiles, row r % 2, col c % 7,
     (rows, cols) of the picture's period past the canvas, 0 = pattern)
     Pixels no cell paints show the filler cell's lattice, as does all
     past the canvas (the runtime repeats the pattern tiles there).
-    tor: an 11x11 zone repeated all around instead (#308)
     sky: star image (stars()): what a building shows past its walls and
     wherever no cell paints, instead of the filler cell's lattice"""
     ph = []
     dep = None
     fill = filler(ab, cells)
-    tor = tor and fill is not None and sky is None
     for p in ((0, 1) if FIRE or not GRID else (0,)):  # (grid: tile pieces only)
-        if tor:
-            canvas, (ox, oy), w, h, ocells = torus(ab, cells, fill, p)
-        else:
-            canvas, (ox, oy), w, h = ab.render_canvas(cells, p)
-            ocells = cells
+        canvas, (ox, oy), w, h = ab.render_canvas(cells, p)
         kx, ky = KX0 - ox, KY0 - oy
         pad = -kx % 8               # left pad: tiles on the global grid
-        rpad = 8 - pad              # (a torus window is cut on the grid)
-        if tor:
-            assert pad == 0, pad
-            rpad = 0
+        rpad = 8 - pad
         if p == 0:
-            own = np.pad(owners(ab, ocells, ox, oy, w, h),
+            own = np.pad(owners(ab, cells, ox, oy, w, h),
                          ((0, 0), (pad, rpad)), constant_values=-1)
             dep = depths(np.where(own >= 0, own - OWN0, own) if GRID else own)
         b = np.frombuffer(bytes(canvas), np.uint8).reshape(h, w // 2)
@@ -277,7 +230,7 @@ def render(ab, cells, tor=False, sky=None):
         ph.append(ph[0])
     (u0, t0, k0, p0), (u1, t1, k1, p1) = ph
     assert k0 == k1 and t0.shape == t1.shape
-    return (u0, t0, u1, t1, k0, dep, (p0, p1), ((TH, TW) if tor else (0, 0)),
+    return (u0, t0, u1, t1, k0, dep, (p0, p1), (0, 0),
             (PR, PC) if sky is not None else (2, PW // 8))
 
 
@@ -502,7 +455,7 @@ PAIRS = ((0x107, 0x108),    # map tile types: chest closed, open
          (0x112, 0x113))    # door closed, open (a key toggles it, $02A7B8)
 
 
-def chest_alt(ab, cells, tor, sky, base):
+def chest_alt(ab, cells, sky, base):
     """-> None, or (chests [(x, y, closed tile << 4 | rom open)], rows, cols,
     chest index, tiles (n, 32)): where the tile pictures of the area change
     if each chest or door is the other way round (one at a time, rendered
@@ -511,9 +464,6 @@ def chest_alt(ab, cells, tor, sky, base):
     ch = [(x, y, t) for x, y, t in cells if (t & 0x1FF) in pair]
     if not ch:
         return None
-    if tor:
-        print("chests in a repeated zone: %d (not handled)" % len(ch))
-        return None
     u0, t0 = base[0], base[1]
     a = u0[t0]
     rows, cols, idx, data = [], [], [], []
@@ -521,7 +471,7 @@ def chest_alt(ab, cells, tor, sky, base):
         p = pair[t & 0x1FF]
         flip = (t & ~0x1FF) | p[(t & 0x1FF) == p[0]]
         r2 = render(ab, [(cx, cy, flip if (cx, cy) == (x, y) else ct)
-                         for cx, cy, ct in cells], tor, sky)
+                         for cx, cy, ct in cells], sky)
         assert r2[1].shape == t0.shape and r2[4] == base[4], "chest canvas moved"
         b = r2[0][r2[1]]
         d = np.argwhere((a != b).any(-1))
@@ -551,10 +501,11 @@ def chest_block(c, ids):
 
 
 def areas(rom):
+    """every location shows the arena's stars past its walls (#308's
+    repeated zones and floor lattices are gone); the overworld keeps
+    its filler lattice"""
     ab = (GridAB if GRID else AtlasBuilder)(rom)
-    ocells = overworld_cells(ab)
-    ow = render(ab, wrapped(ocells))
-    use = collections.Counter(t & 0x1FF for _x, _y, t in ocells)
+    ow = render(ab, wrapped(overworld_cells(ab)))
     sky = stars(rom)
     rooms = {}
     for n in range(NLOC):
@@ -566,28 +517,11 @@ def areas(rom):
         edge = {121: 11, 1024: 32}.get(len(words))
         if edge:
             cells = room_cells(ab, ch, edge)
-            fill = filler(ab, cells)
-            # a building: its filler tile (floor) is rare outdoors, or
-            # fairly rare in a place the clock doesn't light (the inn's
-            # floor shows up 167 times outdoors)
-            u = use[fill & 0x1FF] if fill is not None else 0
-            indoor = u < INDOOR or (u < 2 * INDOOR and not lit(rom, n))
-            tor, sk = edge == 11 and not indoor, sky if indoor else None
-            r = render(ab, cells, tor, sk)
+            r = render(ab, cells, sky)
             if CHESTS and GRID:
-                r = r + (chest_alt(ab, cells, tor, sk, r),)
+                r = r + (chest_alt(ab, cells, sky, r),)
             rooms[n] = r
     return ow, rooms
-
-
-INDOOR = 100                # overworld cells with the filler tile, below
-                            # which a small zone is a building
-
-
-def lit(rom, n):
-    """location n gets the day/night palette (mode 2: outdoors); high
-    nibble of the location table byte, as $01DCA8 reads it"""
-    return rom[0xD63E7 + 4 * n] >> 4 & 7 == 2
 
 
 NVAR = 8                    # noise variants per material and phase
@@ -1008,10 +942,10 @@ def hud_copy(rom):
 
 def build(rom: bytes) -> bytes:
     cache = (Path(__file__).resolve().parent.parent / "build" /
-             ("ow-atlas32-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X-w%d-f%d-x%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16, SHIMMER, FIRE, CHESTS)))
+             ("ow-atlas33-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X-w%d-f%d-x%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16, SHIMMER, FIRE, CHESTS)))
     if cache.is_file():
         return cache.read_bytes()
-    acache = cache.with_name("ow-areas15-%s-k%d-g%d-f%d-x%d.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID, FIRE, CHESTS))
+    acache = cache.with_name("ow-areas16-%s-k%d-g%d-f%d-x%d.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID, FIRE, CHESTS))
     import pickle
     if acache.is_file():
         ar = pickle.loads(acache.read_bytes())
@@ -1026,7 +960,7 @@ def build(rom: bytes) -> bytes:
     return data
 
 
-FIG = 0x6D0000              # every $E358 image pre-drawn as td_extract
+FIG = 0x700000              # every $E358 image pre-drawn as td_extract
                             # would (#308): 944 streams x 2 variants x
                             # 16 tiles, column by column, 512 bytes each
 
