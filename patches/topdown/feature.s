@@ -3141,6 +3141,9 @@ td_chars:
 	beq.w	.gone
 	move.w	$C(a3),d2		; cell x
 	move.w	$E(a3),d3		; cell y
+	ifd	SIZE2M
+	bsr.w	td_rcell		; (where the game draws it)
+	endif
 	cmpi.w	#NOPOS,(a4)
 	bne.s	.known
 	move.w	d2,(a4)			; first sighting: no slide
@@ -3296,6 +3299,68 @@ td_chars:
 	endif
 	movem.l	(a7)+,d2-d7/a2-a4
 	rts
+
+;=======================================================================
+; td_rcell — a3 = char, d2/d3 = its cell -> d2/d3 = the cell its draw
+; record sits in, the place the game draws it. A scripted step onto a
+; taken cell ($FF0110 set, combat_move_unit $024DB8) moves the char but
+; leaves its record behind: in the first cutscene Buc stops a cell short
+; of Yoppa while the camera takes the last step. Only while a talk or
+; a cutscene runs: in play the record trails the cell by one walk and
+; the figures keep their 16-frame glide from the cell. Rooms only (grid
+; up to 32x32, index x*32+y); the char's own cell, then its neighbours.
+;=======================================================================
+	ifd	SIZE2M
+td_rcell:
+	tst.w	$FF0110			; a talk or a cutscene?
+	beq.s	.x
+	movem.l	d0-d1/d4-d6/a0-a2,-(a7)
+	movea.l	GRIDPTR,a0
+	move.w	(a0),d4			; W
+	move.w	2(a0),d5		; H
+	cmpi.w	#32,d4
+	bhi.s	.o
+	cmpi.w	#32,d5
+	bhi.s	.o
+	move.w	4(a3),d6		; record
+	lea	td_rcd(pc),a0
+	lea	$FFB36C,a1
+	lea	$FFB76C,a2
+	moveq	#8,d1
+.l:	move.b	(a0)+,d0		; dx
+	ext.w	d0
+	add.w	d2,d0
+	bmi.s	.n
+	cmp.w	d4,d0
+	bcc.s	.n
+	lsl.w	#5,d0
+	move.w	d0,-(a7)
+	move.b	(a0),d0
+	ext.w	d0
+	add.w	d3,d0
+	bmi.s	.p
+	cmp.w	d5,d0
+	bcc.s	.p
+	add.w	(a7)+,d0
+	cmp.b	(a1,d0.w),d6
+	beq.s	.f
+	cmp.b	(a2,d0.w),d6
+	beq.s	.f
+	bra.s	.n
+.p:	addq.l	#2,a7
+.n:	addq.l	#1,a0
+	dbra	d1,.l
+	bra.s	.o
+.f:	move.b	-1(a0),d0
+	ext.w	d0
+	add.w	d0,d2
+	move.b	(a0),d0
+	ext.w	d0
+	add.w	d0,d3
+.o:	movem.l	(a7)+,d0-d1/d4-d6/a0-a2
+.x:	rts
+td_rcd:	dc.b	0,0, 0,-1, 1,0, 0,1, -1,0, -1,-1, 1,-1, 1,1, -1,1
+	endif
 
 ;=======================================================================
 ; td_figure — the char's figure image as a sprite tile word (d0), or -1.
@@ -8137,6 +8202,9 @@ ta_ctl:
 	bne.w	.off
 	tst.w	$FF00AC			; a menu
 	bne.w	.off
+	tst.w	$FF0110			; a talk or a cutscene: the script
+	bne.w	.off			; walks and turns him, the camera is
+					; the game's (no pad facing, no glide)
 	cmpi.l	#$FFB0BC,GRIDPTR	; combat
 	beq.w	.off
 	move.w	FRAME,d0
