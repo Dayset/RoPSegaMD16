@@ -10049,9 +10049,10 @@ ta_chsel:	; TA_AR = the area to show: its chest block (ATL+758: a table
 .o:	movem.l	(a7)+,d0-d1/a0
 	rts
 
-ta_chest:	; main loop: 4 chests a call: the game's cell (tile 0x107 closed,
-	; 0x108 open) against the way the atlas draws it; a change: that
-	; chest's tiles in the window again (the game opens it in a room)
+ta_chest:	; main loop: 4 chests a call: the game's cell (chest 0x107 closed,
+	; 0x108 open; door 0x112 / 0x113, a key swaps them) against the way
+	; the atlas draws it; a change: that chest's or door's tiles in the
+	; window again (the game opens it in a room)
 	tst.l	TA_CHA
 	beq.w	.r
 	tst.w	TB_PK			; (a line under way, or the queue short
@@ -10077,10 +10078,13 @@ ta_chest:	; main loop: 4 chests a call: the game's cell (tile 0x107 closed,
 	movea.l	d0,a0
 	move.w	(a0),d0
 	andi.w	#$1FF,d0
-	subi.w	#$107,d0		; 0 closed, 1 open
+	move.w	4(a3),d1		; closed tile << 4 | open in the atlas
+	move.w	d1,d2
+	lsr.w	#4,d2
+	sub.w	d2,d0			; 0 closed, 1 open
 	cmpi.w	#1,d0
 	bhi.s	.n			; (neither: as it was)
-	move.w	4(a3),d1
+	andi.w	#1,d1
 	eor.w	d1,d0			; 1 = the other way round
 	lea	TA_CHS,a0
 	cmp.b	(a0,d5.w),d0
