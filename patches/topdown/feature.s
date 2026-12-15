@@ -3059,6 +3059,59 @@ td_chr_reset:
 	rts
 
 ;=======================================================================
+; td_far — td_chars: d5/d6 = a figure's place (cell pixels) -> ne: off
+; the screen, so it is not listed and takes none of the TD_NFIG slots (a
+; room with more figures than slots, like the Lobotomy Club's 12, lost
+; the last ones in char order wherever they stood); eq: list it. The
+; bounds are td_sprites' (4 px wider in the pre-drawn view, whose depth
+; test is ti_spr_xform's; 16 px in the flat view): the camera is last
+; frame's.
+;=======================================================================
+td_far:
+	movem.l	d0-d2,-(a7)
+	move.w	d5,d0
+	move.w	d6,d1
+	tst.w	TD_ISO
+	bne.s	.iso
+	sub.w	TD_CAMY,d1		; top-down: screen y
+	cmpi.w	#-48,d1
+	blt.s	.far
+	cmpi.w	#224+16+16,d1		; (figure top = y - 16)
+	bgt.s	.far
+	move.w	d1,d2			; x less its row's shear
+	add.w	#8-TD_VC,d2
+	asr.w	#1,d2
+	sub.w	TD_CAMX,d0
+	sub.w	d2,d0
+	cmpi.w	#-48+8,d0		; (figure left = x - 8)
+	blt.s	.far
+	cmpi.w	#320+16+8,d0
+	bgt.s	.far
+	bra.s	.near
+.iso:	move.w	d0,d2			; iso: global x = CW (x - y),
+	sub.w	d1,d2			; y = 8 (x + y)
+	muls.w	#TI_CU/16,d2
+	asr.l	#3,d2
+	add.w	d1,d0
+	asr.w	#1,d0
+	sub.w	TD_IGY,d0
+	cmpi.w	#-64,d0
+	blt.s	.far
+	cmpi.w	#264,d0
+	bgt.s	.far
+	sub.w	TD_IGX,d2		; (td_sprites shows -32 < x < 320)
+	cmpi.w	#-36,d2
+	blt.s	.far
+	cmpi.w	#324,d2
+	bgt.s	.far
+.near:	movem.l	(a7)+,d0-d2		; (flags kept)
+	ori	#4,ccr			; eq: list it
+	rts
+.far:	movem.l	(a7)+,d0-d2
+	andi	#$FB,ccr		; ne: far
+	rts
+
+;=======================================================================
 ; td_chars — walk the 56 chars; update slide state; build the blob
 ; list (world pixel positions) and the leader position.
 ;=======================================================================
@@ -3159,6 +3212,8 @@ td_chars:
 .fig:	bsr.w	td_figure		; d0 = figure tile word, or -1
 	tst.w	d0
 	bmi.s	.blob
+	bsr.w	td_far			; well off the screen: no slot taken
+	bne.s	.lchk
 	cmpi.w	#TD_NFIG,TD_NB
 	bcc.s	.lchk
 	move.w	d5,(a2)+
@@ -3188,7 +3243,8 @@ td_chars:
 	cmp.w	LEADER,d0
 	bne.s	.add
 .lead:	moveq	#0,d1			; variant 0 (yellow)
-.add:
+.add:	bsr.w	td_far
+	bne.s	.lchk
 	cmpi.w	#TD_NFIG,TD_NB
 	bcc.s	.lchk
 	move.w	d5,(a2)+
