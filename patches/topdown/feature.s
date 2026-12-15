@@ -1764,6 +1764,12 @@ td_pad:
 ; room bitmap as before.
 ;=======================================================================
 td_restore:
+	ifd	SIZE2M
+	bsr.s	td_unview
+	jsr	($0162FE).l		; world_map_redraw
+	rts
+td_unview:				; the same, for a screen that draws its own
+	endif				; (td_mapin)
 	clr.w	TD_VALID
 	clr.w	TD_TILES
 	bsr.w	td_unlay
@@ -1797,8 +1803,48 @@ td_restore:
 	clr.l	-(a7)
 	jsr	($00DC16).l
 	addq.w	#8,a7
+	ifnd	SIZE2M
 	jsr	($0162FE).l		; world_map_redraw
+	endif
 	rts
+
+;=======================================================================
+; td_mapin — the map screen opens (map_view $016678, outdoors; replaces
+; its pea of the palette set). The map screen draws on Plane A and the
+; window in layout G, so the view would go on updating under it: our
+; planes, scroll and sprites showed through the map, and the world came
+; back broken. It is handled like the combat arena: our view off now
+; (the game's own registers, scroll 0, sprites unhooked), and td_tick
+; brings the chosen view back from scratch on its first tick after the
+; map (TD_ARN, .narn). 2 MB and larger (the 1 MB blob has no room).
+;=======================================================================
+	ifd	SIZE2M
+td_mapin:
+	movem.l	d0-d7/a0-a6,-(a7)
+	cmpi.w	#$7D7D,TD_MAGIC
+	bne.s	.x
+	tst.w	TD_OFF			; original view (or already off): as is
+	bne.s	.x
+	addq.w	#1,TD_BUSY
+	ifd	SIZE8M
+	cmpi.w	#$5A71,TA_ON
+	bne.s	.a1
+	bsr.w	ta_pblank
+	bsr.w	ta_out
+.a1:
+	endif
+	tst.w	TD_ISO
+	beq.s	.a2
+	bsr.w	td_iso_off
+.a2:	bsr.w	td_unview
+	move.w	#1,TD_OFF
+	move.w	#1,TD_ARN
+	subq.w	#1,TD_BUSY
+.x:	movem.l	(a7)+,d0-d7/a0-a6
+	move.l	(a7),-(a7)		; the displaced pea.l $0CCAF8
+	move.l	#$0CCAF8,4(a7)
+	rts
+	endif
 
 ;=======================================================================
 ; td_sync — (re)install the view when the scene changed under us.
@@ -9545,6 +9591,9 @@ ta_reset:
 	bsr.w	ta_norc
 	clr.w	TA_HAND
 	clr.w	TA_BAD
+	clr.w	TA_OVOK			; the overlay in front of the leader
+	move.w	#$8000,TA_OVK		; drawn again (the map screen's tiles
+					; went over TA_OVT)
 	move.w	FONTBLK,d0		; the font blank blank again
 	lsl.w	#5,d0
 	move.w	sr,-(a7)
