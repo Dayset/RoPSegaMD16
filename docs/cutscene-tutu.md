@@ -224,8 +224,11 @@ The all-zero op-15 at `$1A450` runs the op-15 handler verbatim
    `party[0]` and start spell effect 9. The tower is not record 392,
    so this does not fire here.
 3. Else if `sys_bitmap_test($FFC326, 0xAE = 174)` != 0 → return
-   silently. Event 174 is a kind-1 tile event (w0=`0x0022`, loc
-   264, offset (0,36)); what sets bit 174 is unpinned.
+   silently. Bit 174 is byte 21, mask `$40`, of the `$FFC326`
+   bitmap. There is no event record 174: the `$D601E` table has
+   161 records (0–160), so the bytes at `$D601E + 6*174` are song
+   data, not a tile event (an earlier kind-1/loc-264 reading of
+   those bytes is withdrawn). Its setter is pinned below.
 4. Else: clear `$FF0110`, `text_show_message(0x4A = 74, 0x25 = 37)`,
    `$FF0112 = 1`, `song_request(4)`, `msg_queue_consume(1)` ×3.
    **Live-pinned 2026-12-14 (§9):** picture byte `$4A` (74) and the
@@ -237,9 +240,62 @@ The all-zero op-15 at `$1A450` runs the op-15 handler verbatim
 
 So in this scene op-15 is a jail game-over abort — unless bit 174 is
 already set, in which case it returns silently and the scene
-proceeds. Whether bit 174 is normally set before the tower (its
-setter is unpinned, §10) decides whether the shipped scene can
-complete at all; that is now the scene's sharpest open question.
+proceeds.
+
+**What sets bit 174 — PINNED 2026-12-14: helping Fiver leave town.**
+Dialogue event 324 (`$D3102 + 12*324 = $D4032`, bytes
+`0032 08da 0000 916f c10d d035`) is a mode/topic-50 record for
+identity `0x8DA - 0x800 = 218` (Fiver), displaying text 420
+(*"<Fiver darts out the door>"*). Its first-dispatch word
+`wA = $D035` is key 13 CLEAR operand 53 — ev53 is Fiver's spawn
+gate at anchor 249 (key (152,19), dest 69; template 218 at
+nibble 3, (2,9), init SET), so clearing it removes him on
+re-entry. Its second-dispatch word `w8 = $C10D` is key 12 SET
+operand 269, and `npc_attitude_event_apply` (`$02B6E0`) maps
+operands ≥ 256 to bit `operand - 95` (`sub.w #$5f` at `$02B6F4`),
+so 269 sets bit **174**. That ≥256 encoding is why earlier
+searches for operand/op-11 `w4 = 174` found nothing: bits
+161–183 are all set this way, by operands 256–278.
+
+The surrounding records are the Fiver quest: the Magistrate and
+jailer want him killed for cheating the Regent at poker (texts
+412–414), a friend says to ask him to leave instead (text 416),
+Fiver pleads his case (texts 417–418), and the mode-50 records
+323/324/325 are his thanks (text 419), his exit (text 420, the
+bit-174 setter), and his plea (text 421). The three records score
+identically in `shop_record_score` (`$0331A4`: identity + topic,
+attitude range skipped via `b7 = $6F`, no state condition), so
+selection among them is the RNG tie-break (`rand_next($400)` at
+`$03362A`) with seen-record exclusion (bitmap `$FFB00A`,
+`$03367C`/`$03372A`); repeating topic 50 to Fiver reaches 324.
+No prerequisite bit gates it (`b5 = 0`), and Fiver stands at
+anchor 249 from new game (ev53 init SET), so bit 174 is
+reachable well before the tower. This is exactly what text 504
+means by *"since you helped me out when I was in need"*, and the
+jail line's *"helped more people out when they were in trouble
+with the law"*: enter Tutu's tower without having helped Fiver
+and the shipped scene aborts into the jail game-over; help him
+first and op-15 returns silently and Fiver rescues Buc.
+
+Uniqueness, by family searched 2026-12-14: all 1,005 `$D3102`
+dialogue records (first dispatch key 12 SET / 13 CLEAR / 5
+TOGGLE: 34 records; second dispatch key 12/13: 35 records;
+effective bit 174 occurs once, event 324 SET, and no clearer);
+all 198 cutscene-script records (12 op-11s, effective bits
+0–6, 79–81, 100 — none 174 or 269); all 15 `sys_bitmap_write`
+call sites on `ram_event_flags` (init `shop_merchant_scan`
+`$02B5F4` sets bits 0–160 from record top bits and **clears
+161–183**, so 174 starts clear; shop writes clear 62/63 and set
+180; lookup-driven writes take their bit from
+`sys_copy_stride6_2d284`, which scans only records 0–160;
+save/load restores bits 0–183 from the save buffer); and no
+direct byte writes to `$FFC326`–`$FFC33D` exist in
+`disasm/src/rop.s` (no literal or equate in that range except
+`ram_event_flags` itself). Readers: op-15's test at `$02D76E`
+is the only hard-coded reader of 174; the dialogue state
+conditions cover bits 161–183 via `b5 = $FC/$FD`, `b4 = bit-161`,
+for every value except `b4 = 13` (bit 174), and the
+`world_enter_location` event loops scan only records 0–160.
 
 ### The rest
 
@@ -352,8 +408,10 @@ the op-15 behaviour both ways:
 
 Not live-proven: op-1 teleport, op-3 place, Tutu's op-5 moves and
 op-13 pose (id 389 unresolved at loc 156), the entry greeting 502,
-tile writes at anchor 391, and whether bit 174 is set in normal
-play before the tower.
+tile writes at anchor 391, and a live run of dialogue event 324
+setting bit 174 (the setter is static-pinned, §5; the topic-50
+menu-option text is untraced, as with the other scenes' entry
+options).
 
 ## 10. Open items
 
@@ -368,11 +426,14 @@ play before the tower.
    unknown).
 3. **The op-15 fallback message (74, 37) — ANSWERED 2026-12-14:**
    picture `$4A`, *"You rot forever in the jail cell…"* (§5, §9).
-4. **What sets event-bit 174** (the op-15 silent-return gate) — no
-   op-11 w4=174 exists in any cutscene script; its setter is
-   unpinned. Sharpened 2026-12-14: with bit 174 clear the scene
-   aborts into the jail game-over at op-15, so either something
-   sets it before the tower or the shipped scene cannot complete.
+4. **What sets event-bit 174 — ANSWERED 2026-12-14 (§5):**
+   dialogue event 324, Fiver leaving town (mode/topic 50,
+   identity 218, text 420; `w8 = $C10D` SET operand 269 →
+   bit 269−95 = 174, `wA = $D035` CLEAR ev53, his spawn gate at
+   anchor 249). Reachable before the tower; without it the
+   scene aborts at op-15 into the jail game-over, with it Fiver
+   rescues Buc. Remainder: live-prove event 324 firing and pin
+   the topic-50 menu-option text.
 5. **The menu-option text that yields event 406** — the menu-choice →
    `$02A6` mapping is untraced.
 6. **Move/pose compass mapping** — op-5 b3 values (0–3) and op-13 b3

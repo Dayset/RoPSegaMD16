@@ -198,8 +198,11 @@ verbatim, but never run. Nothing here claims live proof it does not have.
 - **Case 4:** tower record is **391** (answered 2026-11-24, issue #273:
   both Tutu templates spawn at 391; record 389 is only an op-11
   tile-event location); tile 274/275/263/264 visuals; op-15 fallback
-  is the jail game-over (answered 2026-12-14); bit-174 setter — now
-  load-bearing, since with it clear the scene aborts at op-15.
+  is the jail game-over (answered 2026-12-14); bit-174 setter **pinned 2026-12-14**: dialogue event 324
+  (Fiver leaving town, `w8 = $C10D` SET operand 269 → bit 174;
+  see `docs/cutscene-tutu.md` §5) — with it clear the scene
+  aborts at op-15 into the jail game-over, so helping Fiver
+  first is required to complete the scene.
 - **Case 5:** confrontation site (unknown); Yoppa's speaker/portrait byte
   (needs his real char setup — `w6=193` does not resolve at loc 156).
 - **Case 6:** whose portrait 13 is (answered 2026-11-24, issue #273:
