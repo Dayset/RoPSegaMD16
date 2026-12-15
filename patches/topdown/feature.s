@@ -1095,8 +1095,8 @@ td_fadeout:	; hook at $01DA7C, the displaced clr.w $FF0142
 	clr.w	($FF0142).l
 	cmpi.w	#$7D7D,TD_MAGIC
 	bne.s	.x
-	cmpi.w	#1,8(a6)		; a location entry (not combat, victory)
-	bne.s	.x
+	cmpi.w	#1,8(a6)		; a location entry or a walk back out
+	bhi.s	.x			; to the map (not combat, victory)
 	tst.w	TD_DK
 	bne.s	.x
 	movem.l	d0-d7/a0-a2,-(a7)
@@ -9469,7 +9469,11 @@ ta_rub:	; rubber-band camera (td_iso_cam): still while the leader's cell
 	tst.w	TD_LEADOK
 	beq.s	.gx
 	move.w	TD_LEADX,d0		; 1/16 cell -> 112/16
-	mulu.w	#TI_CU/16,d0
+	bpl.s	.lx			; (past the area's left or top edge,
+	moveq	#0,d0			; walking out: the edge. Negative, the
+.lx:	mulu.w	#TI_CU/16,d0		; unsigned view math put the camera
+					; 8000 px away: a black redraw of
+					; nowhere before the exit)
 .gx:	move.w	TA_LX,d1
 	lea	TD_CMX,a0
 	bsr.s	.ax
@@ -9480,7 +9484,9 @@ ta_rub:	; rubber-band camera (td_iso_cam): still while the leader's cell
 	tst.w	TD_LEADOK
 	beq.s	.gy
 	move.w	TD_LEADY,d0
-	mulu.w	#TI_CU/16,d0
+	bpl.s	.ly
+	moveq	#0,d0
+.ly:	mulu.w	#TI_CU/16,d0
 .gy:	move.w	TA_LY,d1
 	lea	TD_CMY,a0
 .ax:	move.w	d0,(a0)			; the camera is the leader: no dead
@@ -9971,8 +9977,10 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	clr.w	TB_DIR
 	move.w	TA_L,TB_FL
 	move.w	TA_T,TB_FT
-	move.w	#$8174,VDP_CTRL		; showed old and new mixed, #308)
-	subq.w	#1,TD_BUSY
+	cmpi.w	#1,TD_DK		; showed old and new mixed, #308);
+	beq.s	.dk			; loading in the dark: td_fadein lights
+	move.w	#$8174,VDP_CTRL		; it (on here, the new place flashed
+.dk:	subq.w	#1,TD_BUSY		; at full colour, then went black)
 	ifd	HELDPC
 	move.w	FRAME,($FF7E32).l
 	endif
