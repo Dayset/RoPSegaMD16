@@ -75,7 +75,16 @@ reached from TALK-dialog event 406:
   selecting Tutu in his tower fires text 502 and case 4 directly;
   there is no menu text to pick. **Live-proven at anchor 391
   2026-12-16 (§9):** text 502 with picture byte `$2C` (44), case 4
-  starting in the same dispatch.
+  starting in the same dispatch. **Normal-play selection
+  live-proven 2026-12-16 (§9):** Tutu never proximity-selects
+  (his AI mode 2 is the stationary arm of `npc_place_char`
+  `$0337EE`, dispatch table `$0346F2` index 2 → `$0339A0` return;
+  only modes 5 and 17 run the proximity arms `$0339A4`/`$033B8C`
+  that set `$FF0120`). The player walks up and presses **C
+  (TALK)** facing him; the shipped scan-ahead selects him
+  (`$FF02A0` = his slot, `$FF02A5` = 10) and the greeting fires.
+  In menus, **B is PICK** and **A is MORE** (message advance);
+  C in a menu closes it without picking (all live-observed, §9).
 
 ### The TALK menu → topic mapping (pinned 2026-12-15)
 
@@ -239,22 +248,43 @@ Op-11 (`$02DB06`) calls `npc_attitude_event_apply(w4, b3)`. The
 routine first sets/clears bit w4 in the event bitmap at `$FFC326`
 (`sys_bitmap_write`), then looks up the 6-byte record at
 `$D601E + 6*w4` and dispatches on its kind
-(`rol5(word0) & 0xF`, jump table `$02BBB4`: kind 0 → `$02B73C`,
-1 → `$02B7CE`, 2 → `$02B860`, 3 → `$02B9B8`; kinds ≥ 4 return after the
-bitmap write only). Kinds 0/1 are change-a-map-tile events via
-`world_pos_add_x` (`$0319EC`), which writes `value & 0x1FF` into the
-map cell at (gridX+dx, gridY+dy), preserving high bits — and only if
-the current location (`$FF0E92 & 0x3FF`) matches the record's location
-and chunk.
+(`rol5(word0) & 0xF`, jump table `$02BBB4`, offsets from
+`$02BBCC`: kind 0 → `$02B9B8`, 1 → `$02B73C`, 2 → `$02B7CE`,
+3 → `$02B860`; kinds ≥ 4 return after the bitmap write only).
+**Correction (2026-12-16):** an earlier reading rotated this
+mapping by one (kind 0/1 as the tile kinds); the live tile cell
+below exposed it, and `docs/npc-by-location.md` had it right.
+Kind 0 is the template spawn/remove gate (record +2 = template
+id); kinds 1/2 are change-a-map-tile events via
+`world_pos_add_x` (`$0319EC`, tile bases `0x112`/`0x107`
+respectively — 0x107/0x108 is the closed/open chest pair), which
+writes `value & 0x1FF` into the map cell at (b4, b5), preserving
+high bits, only if the current location (`$FF0E92 & 0x3FF`) and
+chunk nibble match the record's +2 word; kind 3 spawns a mode-5
+ground item.
 
 | call | event record | effect |
 |---|---|---|
-| `$1A418` w4=79, b3=0 | ev79: w0=`0x8000` kind 0, loc 389, chunk 0, b4=0, b5=0 | Bit 79 **cleared** (b3 is the bitmap value). If at location 389: tile `0x112`+0 = **274** at offset (0,0). |
-| `$1A420` w4=80, b3=1 | ev80: w0=`0x0000` kind 0, loc 390, chunk 0, b4=0, b5=0 | Bit 80 set. If at location 390: tile `0x112`+1 = **275** at offset (0,0). |
-| `$1A438` w4=81, b3=0 | ev81: w0=`0x8863` kind 1, loc 391, chunk 6, b4=5, b5=4 | Bit 81 **cleared**. If at location 391: tile `0x107`+0 = **263** at offset (5,4). |
-| `$1A480` w4=81, b3=1 | ev81 (same record) | Bit 81 **set**. If at location 391: tile `0x107`+1 = **264** at offset (5,4). |
+| `$1A418` w4=79, b3=0 | ev79: w0=`0x8000` kind 0, template 389 | Bit 79 **cleared** (b3 is the bitmap value): template 389's spawn gate closes (first-meeting Tutu removed). |
+| `$1A420` w4=80, b3=1 | ev80: w0=`0x0000` kind 0, template 390 | Bit 80 set: template 390's spawn gate opens (post-scene Tutu on later entries). |
+| `$1A438` w4=81, b3=0 | ev81: w0=`0x8863` kind 1, loc 391, chunk 6, b4=5, b5=4 | Bit 81 **cleared**. At location 391: tile `0x112`+0 = **274** at (5,4). |
+| `$1A480` w4=81, b3=1 | ev81 (same record) | Bit 81 **set**. At location 391: tile `0x112`+1 = **275** at (5,4). |
 
-The scene fires all three events in sequence. The scene is at anchor 391 (§8), so only ev81's tile writes take effect: the op-11 calls write tile 263 then 264 at (5,4) (kind-1 base 0x107 in `npc_attitude_event_apply`); ev79 and ev80 only write their bitmap bits (79 cleared, 80 set — live-observed 2026-12-14, §9), their tile gates are anchors 389 and 390, and kind-0 events have no entry effect in the 3rd loop. Note the two paths disagree on the base: re-entering anchor 391 nibble 6 with bit 81 set writes tile 275 at (5,4) through the 3rd loop's kind-1 base 0x112 (bit set), or 274 if the bit is clear. What tiles 274/275 and 263/264 depict (door? cell bars?) is open — it needs the tile/terrain lookup.
+The scene fires all three events in sequence. Ev79/ev80 flip
+the two Tutu spawn gates (79 cleared, 80 set — live-observed
+2026-12-14, §9); ev81 flips the tile at (5,4) between 274 and
+275. **Tile cell live-read 2026-12-16 (§9):** chunk-199 buffer
+(via the `$FFA896` pointer table), cell index 4×11+5: entry
+(init SET) `0x0113` = 275, after the `$1A438` op-11 `0x0112` =
+274, after the `$1A480` op-11 (bit-174 run) 275 again — the
+op-11 path and the entry loop agree on base `0x112`, contrary
+to the earlier rotated kind mapping. On screen (5,4) is the
+chest/door-like object between the entry path and Tutu;
+pressing B (GET) facing it from (5,5) before the scene says
+*"It is locked and will not budge."* Tile 275 is also the
+Fount-door tile (ev143, `docs/cutscene-final-animation.md`), so
+274/275 is a closed/open door pair; whether this cell is
+Buc's cell door specifically is not pinned beyond that.
 
 ### The op-15 resolve — `$02D67C`
 
@@ -581,9 +611,54 @@ above. Regression with the extended tool, same day:
 bit 174 set, Fiver absent on re-entry) and case 5 still freezes at
 `$1A4E8` with texts 565–568.
 
-Not live-proven: walking to anchor 391 / cursor selection in
-normal play, and the ev81 tile cell values at (5,4) (bitmap and
-gate observed; tile RAM not read).
+**Normal-play walk + select at anchor 391 (2026-12-16,
+`tools/cutscene_probe.py --tutu-walk`).** The hook waits 200
+VBlanks after the Buc route reaches loc 156 (forging earlier, or
+at delays 0/120/300, races the Academy entry and can trip
+error 24 / reset; delays 60/160/200/240/360/480 worked), sets
+only `$FF0E92 = $6187` and calls the shipped
+`world_location_transition(1, 122, -1)` (`$01DA6C`), which
+releases the Academy chars, sets the 11×11 grid and location
+mode, and enters 391 nibble 6 (leader twin (5,9), Tutu slot 2 /
+twin 3 at (5,3), cell (5,4) = 275). No merchant setup, menu
+byte or selection call is forged. Real pads only: hold Up,
+leader twin (5,9) → (5,5) (frames 4400–4462; walking straight
+into Tutu's cell also works, his twin is displaced — he never
+proximity-selects, §1), then C (TALK) facing north: frame 4582
+`$FF02A5 = 10`, frame 4601 text **502** picture `$2C` with
+`$FFC384 = $1A3B8`, `$FF0110 = $FFFF`, `$FF02A0 = 2` — the
+shipped input path selects Tutu and case 4 starts. Plain run:
+text 503, cell (5,4) 275 → 274 at the ev81 op-11 (frame 5259,
+ptr `$1A440`), op-15 jail abort frame 5487. Conditional
+`--set-event-bit 174` (labelled; shipped setter is event 324):
+cell 274 → 275 at frame 5791, text 504, ptr `$1A4C0`, leader
+XP 0 → 500. Forged, labelled: the anchor word and the
+transition call (arriving at 391). Not proved: walking to
+anchor 391 overland in normal play.
+
+**Normal-play TALK cursor + City + Yes at anchor 249
+(2026-12-16, `--fiver-walk`).** Same method (transition(1, 69,
+-1), `$FF0E92 = $30F9`; leader twin (9,5), Fiver slot 2 at
+(2,9)). Real pads: walk to (8,9), C facing west — scan-ahead
+selects Fiver (frame 4977, `$FF02A0 = 2`, `$FF02A5 = 10`),
+topic-10 greeting *"Doggon's slime bucket Regent sent you,
+right?…"* picture `$4B`, TALK menu 23 opens at index 0. Two
+6-frame Down taps step the cursor 0 → 1 → 2 (City; held Down
+auto-repeats ~every 6 frames, highlight rendering observed in
+the menu screenshots), B (PICK): frame 5453 `$FF02A5 = 24`,
+question text, frame 5488 event **322** (`$FF02A6 = 322`, text
+418, ANSWER menu 19 index 0 = Yes). A (MORE) advances the
+message, B picks Yes: frame 5823 `$FF02A5 = 47`, *"Yes, of
+course."*, frame 5844 text 420 with ev53 cleared, frame 5847
+bit **174** set; bitmap `…fcfe62fb…a70100…` →
+`…fcfe42fb…a70140…`, exactly the `--fiver-leave` diff. So the
+full Fiver chain is now live-proven through real cursor
+navigation, superseding the hook-context `verb_exec` limit of
+`--fiver-city`. Forged, labelled: anchor word + transition
+call. Not proved: walking to anchor 249 overland.
+Regression with the extended tool, same day: `--fiver-leave`
+(322 → yes → 324, Fiver absent on re-entry), `--tutu-greeting`
+(jail abort, cell 274) and case 5 (freeze `$1A4E8`) all pass.
 
 ## 10. Open items
 
@@ -592,10 +667,13 @@ gate observed; tile RAM not read).
    at 391 — 389 at nibble 6, 390 at nibble 5 — and the live probe
    entering 391 nibble 5 spawns Tutu (template 390) plus ev85. Record
    389 is only an op-11 tile-event location, not the tower.
-2. **What tiles 274/275 and 263/264 depict** — needs the tile/terrain
-   lookup (tile 263 is also the bit-10 maze-wall tile; whether the
-   tower's tile change is a door, cell bars, or something else is
-   unknown).
+2. **What tiles 274/275 depict — largely answered 2026-12-16:**
+   the ev81 cell (5,4) live-reads 275 → 274 → 275 across the
+   scene (§5/§9); 275 is the Fount-door tile, so the pair is
+   closed/open door. (Tiles 263/264 were the rotated kind
+   mapping's error; kind 2's 0x107 base is the chest pair and
+   is not used here.) Whether (5,4) is Buc's cell door
+   specifically remains unpinned.
 3. **The op-15 fallback message (74, 37) — ANSWERED 2026-12-14:**
    picture `$4A`, *"You rot forever in the jail cell…"* (§5, §9).
 4. **What sets event-bit 174 — ANSWERED 2026-12-14,

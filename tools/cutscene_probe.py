@@ -97,6 +97,43 @@ location entry and, per mode, the merchant-setup call + topic-10
 byte or the combat_select_unit call itself. Writes
 <out>/probe_tutu[_bit174].gen / probe_tutuselect[_bit174].gen and
 matching _log.json files.
+
+--tutu-walk (no case) is the normal-play variant: the hook waits
+200 VBlanks after the Buc route reaches loc 156 (forging the
+transition earlier, or at some other delays, races the Academy
+entry and can trip error 24 / reset -- observed at delays 0, 120
+and 300; 60, 160, 200, 240, 360 and 480 worked, 200 is used),
+sets only the anchor word $FF0E92=$6187 and calls the shipped
+world_location_transition(1, 122, -1) ($01DA6C), which releases
+the Academy chars, sets the 11x11 grid base and location mode,
+and enters anchor 391 nibble 6 through world_enter_location.
+No merchant setup, no menu byte, no selection call is forged:
+the runner then drives real pads only -- idle, hold Up (leader
+twin (5,9) -> (5,5), north toward Tutu at (5,3); Tutu's AI mode
+2 never proximity-selects, unlike modes 5/17), then C (TALK) --
+and the shipped input path selects Tutu ($FF02A0, $FF02A5=10),
+dispatches topic 10 and starts case 4. A/B/C rotation after the
+script starts only dismisses messages. The log also records the
+ev81 tile cell (5,4): chunk 199 buffer via the $FFA896 pointer
+table, cell index 4*11+5, word masked to tile id & $1FF.
+Forged, labelled: the anchor word and the transition call (i.e.
+arriving at anchor 391); walking within the tower and selecting
+Tutu are real input. Walking to anchor 391 overland is still
+not proved. Writes probe_tutuwalk[_bit174].gen/_log.json plus
+phase/greeting/end screenshots.
+
+--fiver-walk (no case) is the same normal-play method at anchor
+249: delayed shipped transition(1, 69, -1) with $FF0E92=$30F9,
+then real pads only -- walk (9,5) -> (8,9), C (TALK) facing west
+(scan-ahead selects Fiver at (2,9); topic-10 greeting, TALK menu
+23 opens at index 0), two short Down taps (held Down auto-repeats
+about every 6 frames; 6-frame taps step once) to index 2 = City,
+B (PICK) -> topic 24 -> event 322 -> ANSWER menu 19, A (MORE) to
+advance the message, B to pick Yes (index 0) -> topic 47 ->
+323 -> 324, ev53 cleared and bit 174 set. Forged, labelled: the
+anchor word and transition call; walking, selection, cursor
+navigation and the answer are real input. Writes
+probe_fiverwalk.gen/_log.json plus menu/city/answer/end shots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -745,8 +782,10 @@ TUTU_SELECT_CALL = ("        move.w  $FFD80E,-(a7)\n"
                     "        addq.w  #4,a7\n")
 
 
-def build_tutu_probe_rom(rom_path, out_dir, select=False, set_event_bit=None):
-    stem = "probe_tutuselect" if select else "probe_tutu"
+def build_tutu_probe_rom(rom_path, out_dir, select=False, set_event_bit=None,
+                         walk=False):
+    stem = ("probe_tutuwalk" if walk else
+            "probe_tutuselect" if select else "probe_tutu")
     if set_event_bit is not None:
         stem += f"_bit{set_event_bit}"
     asm = TUTU_ASM.replace(
@@ -755,8 +794,31 @@ def build_tutu_probe_rom(rom_path, out_dir, select=False, set_event_bit=None):
         "        ori.b   #$%02X,$%06X\n"
         % (1 << (set_event_bit & 7), 0xFFC326 + (set_event_bit >> 3)))
     asm = asm.replace("@SELECT@",
+                      "" if walk else
                       TUTU_SELECT_CALL if select else TUTU_GREETING_SELECT)
-    asm = asm.replace("@ARM@", "" if select else TUTU_GREETING_ARM)
+    asm = asm.replace("@ARM@", "" if select or walk else TUTU_GREETING_ARM)
+    if walk:
+        # Delay the forged transition until the Academy entry has
+        # settled, then enter through the shipped transition
+        # (releases chars, grid base, location mode, song, target
+        # clear) instead of world_enter_location alone, which
+        # leaves the party/render state in the Academy and does
+        # not support normal-play movement.
+        asm = asm.replace(
+            "        tst.w   $FF0110\n        bne.w   .out\n"
+            "        move.b  #1,$FFD800",
+            "        tst.w   $FF0110\n        bne.w   .out\n"
+            "        addq.w  #1,$FFD804\n        cmpi.w  #200,$FFD804\n"
+            "        blt.w   .out\n        clr.w   $FFD804\n"
+            "        move.b  #1,$FFD800", 1)
+        asm = asm.replace(
+            "        move.w  #$6187,$FF0E92\n        move.w  #122,$FF0E98\n"
+            "        move.l  #$00FFB09C,$FFA7FC\n        jsr     $03090A",
+            "        move.w  #$6187,$FF0E92\n"
+            "        move.w  #$FFFF,-(a7)\n        move.w  #122,-(a7)\n"
+            "        move.w  #1,-(a7)\n        jsr     $01DA6C\n"
+            "        lea     6(a7),a7")
+        assert "#200,$FFD804" in asm and "$01DA6C" in asm
     assert "@" not in asm
     src = out_dir / f"{stem}.s"
     src.write_text(asm)
@@ -776,7 +838,7 @@ def build_tutu_probe_rom(rom_path, out_dir, select=False, set_event_bit=None):
     return out, stem
 
 
-def run_tutu_probe(probe_rom, out_dir, stem, max_frames=30000):
+def run_tutu_probe(probe_rom, out_dir, stem, max_frames=30000, walk=False):
     sys.path.insert(0, str(REPO / "tools"))
     os.chdir(REPO)
     from md_run import MD, parse_route
@@ -806,12 +868,42 @@ def run_tutu_probe(probe_rom, out_dir, stem, max_frames=30000):
         return (int(r[0xC326 + (n >> 3)]) >> (n & 7)) & 1
 
     log, last, done_at, jail_at, last_change, done_r = [], None, None, None, 0, None
+    entry_at, shots = None, set()
+    # Real-pad program for --tutu-walk, relative to the forged
+    # transition (phase 1): settle, walk north (5,9)->(5,5),
+    # settle, press C (TALK) facing Tutu at (5,3).
+    walk_pads = [""] * 240 + ["U"] * 90 + [""] * 60 + ["C"] * 30 + [""] * 600
+
+    def cell54(r):
+        buf = (w(r, 0xFFA896 + 4 * 199) << 16) | w(r, 0xFFA896 + 4 * 199 + 2)
+        if 0xFF0000 <= buf < 0x1000000 - 2 * 49:
+            return w(r, buf + 2 * 49)
+        return -1
+
+    def twin_xy(r, slot):
+        if slot >= 56:
+            return (-1, -1)
+        base = 0xFF02B4 + 52 * slot
+        return (w(r, base + 0xC), w(r, base + 0xE))
+
+    def shot(name):
+        try:
+            from PIL import Image
+            Image.fromarray(md.screen()).save(out_dir / f"{stem}_{name}.png")
+        except Exception:
+            pass
     for f in range(max_frames):
         r = md.ram()
         phase = int(r[0xD800])
         idx = w(r, 0xFFC324)
         slot = 0xFFBC94 + (idx % 8) * 210
         ptr = (w(r, 0xFFC384) << 16) | w(r, 0xFFC386)
+        if walk and phase >= 1 and entry_at is None:
+            entry_at = f
+        if walk and phase >= 2 and "walk" not in shots:
+            shots.add("walk"); shot("walk")
+        if walk and ptr >= 0x1A3B8 and "greeting" not in shots:
+            shots.add("greeting"); shot("greeting")
         grid = (w(r, 0xFFA7FC) << 16) | w(r, 0xFFA7FE)
         leader = w(r, 0xFF02B2)
         lbase = 0xFF02B4 + 52 * (leader % 56)
@@ -823,7 +915,9 @@ def run_tutu_probe(probe_rom, out_dir, stem, max_frames=30000):
                  w(r, 0xFF010A), w(r, 0xFF0112), grid,
                  w(r, grid + 0xA) if 0xFF0000 <= grid < 0x1000000 else -1,
                  leader, w(r, lbase + 0xC), w(r, lbase + 0xE),
-                 w(r, 0xFF0E16), w(r, 0xFF010E))
+                 w(r, 0xFF0E16), w(r, 0xFF010E), cell54(r),
+                 twin_xy(r, w(r, lbase + 0x14)),
+                 twin_xy(r, w(r, 0xFFD80E)), w(r, 0xFF0120))
         if state != last:
             log.append({"frame": f, "phase": phase, "loc": state[8],
                         "locword": "%04X" % state[9], "ptr": "%06X" % ptr,
@@ -842,6 +936,11 @@ def run_tutu_probe(probe_rom, out_dir, stem, max_frames=30000):
                         "leader": state[21], "leader_x": state[22],
                         "leader_y": state[23], "FF0E16": state[24],
                         "combat_flags": "%04X" % state[25],
+                        "cell54": "%04X" % (state[26] & 0xFFFF),
+                        "cell54_tile": state[26] & 0x1FF,
+                        "leader_twin_xy": state[27],
+                        "tutu_twin_xy": state[28],
+                        "FF0120": state[29],
                         "buf": state[1], "event_bitmap": state[5]})
             last = state
             last_change = f
@@ -858,9 +957,14 @@ def run_tutu_probe(probe_rom, out_dir, stem, max_frames=30000):
             break  # reset/title after the jail abort; hook may not finish
         if phase == 0:
             pad = pads[f] if f < len(pads) else ""
+        elif walk and ptr < 0x1A3B8:
+            rel = f - entry_at if entry_at is not None else 0
+            pad = walk_pads[rel] if rel < len(walk_pads) else ""
         else:  # dismiss messages so dialogue/script advance
             pad = "ABC"[(f // 40) % 3] if f % 40 < 20 else ""
         md.step(pad)
+    if walk:
+        shot("end")
     r = done_r if done_r is not None else md.ram()
     bitmaps = {}
     for name, off in [("pre_entry", 0xD820), ("post_entry", 0xD840),
@@ -897,7 +1001,10 @@ def run_tutu_probe(probe_rom, out_dir, stem, max_frames=30000):
              "FF0110": "%04X" % w(r, 0xFF0110), "loc": w(r, 0xFF0E98),
              "locword": "%04X" % w(r, 0xFF0E92),
              "FF02A0": w(r, 0xFF02A0), "FF02A5": int(r[0x02A5]),
-             "FF02A2": "%04X" % w(r, 0xFF02A2), "FF02A6": w(r, 0xFF02A6)}
+             "FF02A2": "%04X" % w(r, 0xFF02A2), "FF02A6": w(r, 0xFF02A6),
+             "entry_at": entry_at,
+             "cell54_final": "%04X" % (cell54(r) & 0xFFFF),
+             "cell54_tile_final": cell54(r) & 0x1FF}
     (out_dir / f"{stem}_log.json").write_text(
         json.dumps({"final": final, "bitmaps": bitmaps, "ring": ring,
                     "party": party, "log": log}, indent=1))
@@ -910,12 +1017,176 @@ def run_tutu_probe(probe_rom, out_dir, stem, max_frames=30000):
                   "lock", e["FF0110"], "02A5", e["FF02A5"],
                   "ev79/80/81", e["ev79"], e["ev80"], e["ev81"],
                   "bit174", e["bit174"], "arg0", e["slot_arg0"],
-                  "buf=", repr(e["buf"]))
+                  "cell54", e["cell54"], e["leader_twin_xy"],
+                  e["tutu_twin_xy"], "buf=", repr(e["buf"]))
     for e in ring:
         if e["text"]:
             print("ring", e["slot"], "arg0", e["arg0"], repr(e["text"]))
     return final
 
+
+
+def build_fiver_walk_rom(rom_path, out_dir):
+    stem = "probe_fiverwalk"
+    asm = TUTU_ASM.replace("@SETBIT@", "").replace("@SELECT@", "")
+    asm = asm.replace("@ARM@", "")
+    asm = asm.replace(
+        "        tst.w   $FF0110\n        bne.w   .out\n"
+        "        move.b  #1,$FFD800",
+        "        tst.w   $FF0110\n        bne.w   .out\n"
+        "        addq.w  #1,$FFD804\n        cmpi.w  #200,$FFD804\n"
+        "        blt.w   .out\n        clr.w   $FFD804\n"
+        "        move.b  #1,$FFD800", 1)
+    asm = asm.replace(
+        "        move.w  #$6187,$FF0E92\n        move.w  #122,$FF0E98\n"
+        "        move.l  #$00FFB09C,$FFA7FC\n        jsr     $03090A",
+        "        move.w  #$30F9,$FF0E92\n"
+        "        move.w  #$FFFF,-(a7)\n        move.w  #69,-(a7)\n"
+        "        move.w  #1,-(a7)\n        jsr     $01DA6C\n"
+        "        lea     6(a7),a7")
+    asm = asm.replace("cmpi.w  #389,2(a0)", "cmpi.w  #218,2(a0)")
+    asm = asm.replace("cmpi.w  #390,2(a0)", "cmpi.w  #999,2(a0)")
+    assert "@" not in asm and "$01DA6C" in asm and "#218" in asm
+    src = out_dir / f"{stem}.s"
+    src.write_text(asm)
+    subprocess.run([str(REPO / "tools/vasm/vasmm68k_mot"), "-Fbin",
+                    "-o", str(out_dir / f"{stem}.bin"), str(src)],
+                   check=True, capture_output=True)
+    code = (out_dir / f"{stem}.bin").read_bytes()
+    rom = bytearray(Path(rom_path).read_bytes())
+    assert rom[0x1272:0x127A].hex() == "33fc000000ff0016", "hook site mismatch"
+    assert all(b == 0xFF for b in rom[0xFD400:0xFD400 + len(code)]), "scratch not free"
+    rom[0x1272:0x127A] = bytes.fromhex("4ef9000fd4004e71")  # jmp $FD400; nop
+    rom[0xFD400:0xFD400 + len(code)] = code
+    out = out_dir / f"{stem}.gen"
+    out.write_bytes(rom)
+    subprocess.run([sys.executable, str(REPO / "tools/checksum.py"),
+                    "fix-all", str(out), str(out)], check=True, capture_output=True)
+    return out, stem
+
+
+def run_fiver_walk(probe_rom, out_dir, stem, max_frames=24000):
+    sys.path.insert(0, str(REPO / "tools"))
+    os.chdir(REPO)
+    from md_run import MD, parse_route
+    md = MD(str(probe_rom))
+    pads = []
+    for n, pad in parse_route("tools/playtest_route_buc_orig.txt"):
+        pads += [pad] * n
+    # Real-pad program relative to the forged transition (phase 1).
+    prog = ([""] * 240 + ["D"] * 90 + ["L"] * 60 + ["D"] * 120
+            + ["L"] * 210 + [""] * 60 + ["C"] * 30 + [""] * 300
+            + ["D"] * 6 + [""] * 90 + ["D"] * 6 + [""] * 90
+            + ["B"] * 30 + [""] * 300 + ["A"] * 20 + [""] * 20
+            + ["B"] * 20 + [""] * 900)
+
+    def w(r, a):
+        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+
+    def s(r, a, maxlen=210):
+        out, prev0 = [], False
+        for i in range(maxlen):
+            c = int(r[a - 0xFF0000 + i])
+            if c == 0:
+                if prev0:
+                    break
+                prev0 = True
+                out.append("|")
+                continue
+            prev0 = False
+            out.append(chr(c) if 32 <= c < 127 else "\\x%02x" % c)
+        return "".join(out).rstrip("|")
+
+    def bit(r, n):
+        return (int(r[0xC326 + (n >> 3)]) >> (n & 7)) & 1
+
+    def shot(name):
+        try:
+            from PIL import Image
+            Image.fromarray(md.screen()).save(out_dir / f"{stem}_{name}.png")
+        except Exception:
+            pass
+
+    log, last, entry_at, bit174_at, shots = [], None, None, None, set()
+    for f in range(max_frames):
+        r = md.ram()
+        phase = int(r[0xD800])
+        if phase >= 1 and entry_at is None:
+            entry_at = f
+        leader = w(r, 0xFF02B2)
+        lbase = 0xFF02B4 + 52 * (leader % 56)
+        twin = w(r, lbase + 0x14)
+        tbase = 0xFF02B4 + 52 * (twin % 56) if twin < 56 else lbase
+        idx = w(r, 0xFFC324)
+        slot = 0xFFBC94 + (idx % 8) * 210
+        state = (phase, w(r, 0xFF0E98), w(r, 0xFF0E92), w(r, 0xFF02A0),
+                 int(r[0x02A5]), w(r, 0xFF02A6), w(r, 0xFF00AC),
+                 int(r[0xA7F8]), int(r[0xBB72]),
+                 (w(r, tbase + 0xC), w(r, tbase + 0xE)),
+                 s(r, 0xFFBB86), w(r, slot), bit(r, 53), bit(r, 174),
+                 bytes(r[0xC326:0xC326 + 26]).hex())
+        if state != last:
+            log.append({"frame": f, "phase": phase, "loc": state[1],
+                        "locword": "%04X" % state[2], "FF02A0": state[3],
+                        "FF02A5": state[4], "FF02A6": state[5],
+                        "FF00AC": "%04X" % state[6], "menu": state[7],
+                        "menu_idx": state[8], "leader_twin_xy": state[9],
+                        "buf": state[10], "slot_arg0": "%04X" % state[11],
+                        "ev53": state[12], "bit174": state[13],
+                        "event_bitmap": state[14]})
+            last = state
+        if entry_at is not None:
+            if state[7] == 23 and "menu" not in shots:
+                shots.add("menu"); shot("menu")
+            if state[7] == 23 and state[8] == 2 and "city" not in shots:
+                shots.add("city"); shot("city")
+            if state[7] == 19 and "answer" not in shots:
+                shots.add("answer"); shot("answer")
+            if state[13] and bit174_at is None:
+                bit174_at = f; shot("end")
+        if bit174_at is not None and f > bit174_at + 600:
+            break
+        if phase == 5:
+            break
+        if entry_at is None:
+            pad = pads[f] if f < len(pads) else ""
+        else:
+            rel = f - entry_at
+            pad = prog[rel] if rel < len(prog) else ""
+        md.step(pad)
+    r = md.ram()
+    bitmaps = {}
+    for name, off in [("pre_entry", 0xD820), ("post_entry", 0xD840)]:
+        bm = bytes(r[off:off + 26])
+        bitmaps[name] = {"event_bitmap": bm.hex(),
+                         "ev53": (bm[6] >> 5) & 1,
+                         "bit174": (bm[21] >> 6) & 1}
+    bm = bytes(r[0xC326:0xC326 + 26])
+    bitmaps["final"] = {"event_bitmap": bm.hex(),
+                        "ev53": (bm[6] >> 5) & 1,
+                        "bit174": (bm[21] >> 6) & 1}
+    final = {"frames": md.n, "phase": int(r[0xD800]),
+             "entry_at": entry_at, "bit174_at": bit174_at,
+             "fiver_slot": w(r, 0xFFD802), "loc": w(r, 0xFF0E98),
+             "locword": "%04X" % w(r, 0xFF0E92),
+             "FF02A0": w(r, 0xFF02A0), "FF02A5": int(r[0x02A5]),
+             "FF02A6": w(r, 0xFF02A6), "menu": int(r[0xA7F8]),
+             "menu_idx": int(r[0xBB72])}
+    (out_dir / f"{stem}_log.json").write_text(
+        json.dumps({"final": final, "bitmaps": bitmaps, "log": log},
+                   indent=1))
+    print(stem, final)
+    for name, bm in bitmaps.items():
+        print(name, bm)
+    for e in log:
+        if e["phase"] >= 1:
+            print(e["frame"], "phase", e["phase"], "02A0", e["FF02A0"],
+                  "A5", e["FF02A5"], "02A6", e["FF02A6"],
+                  "menu", e["menu"], "idx", e["menu_idx"],
+                  e["leader_twin_xy"], "ev53", e["ev53"],
+                  "bit174", e["bit174"], "arg0", e["slot_arg0"],
+                  "buf=", repr(e["buf"]))
+    return final
 
 
 def main():
@@ -936,9 +1207,15 @@ def main():
     ap.add_argument("--tutu-greeting", action="store_true",
                     help="live-prove Tutu's topic-10 greeting at anchor "
                          "391 (no case; see module docstring)")
+    ap.add_argument("--tutu-walk", action="store_true",
+                    help="normal-play walk + C (TALK) select Tutu at "
+                         "anchor 391 (no case; see module docstring)")
     ap.add_argument("--tutu-select", action="store_true",
                     help="as --tutu-greeting but call shipped "
                          "combat_select_unit instead of forging topic 10")
+    ap.add_argument("--fiver-walk", action="store_true",
+                    help="normal-play walk + TALK cursor to City + "
+                         "Yes at anchor 249 (no case; see docstring)")
     ap.add_argument("--fiver-city", action="store_true",
                     help="as --fiver-leave but select TALK>City via "
                          "verb_exec instead of forging topic 24, then "
@@ -946,11 +1223,16 @@ def main():
     a = ap.parse_args()
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
-    if a.tutu_greeting or a.tutu_select:
+    if a.tutu_greeting or a.tutu_select or a.tutu_walk:
         rom, stem = build_tutu_probe_rom(a.rom, out_dir,
                                          select=a.tutu_select,
-                                         set_event_bit=a.set_event_bit)
-        run_tutu_probe(rom, out_dir, stem)
+                                         set_event_bit=a.set_event_bit,
+                                         walk=a.tutu_walk)
+        run_tutu_probe(rom, out_dir, stem, walk=a.tutu_walk)
+        return
+    if a.fiver_walk:
+        rom, stem = build_fiver_walk_rom(a.rom, out_dir)
+        run_fiver_walk(rom, out_dir, stem)
         return
     if a.fiver_leave or a.fiver_city:
         rom = build_fiver_probe_rom(a.rom, out_dir, city=a.fiver_city)
@@ -958,7 +1240,7 @@ def main():
         return
     if a.case is None:
         ap.error("case is required unless --fiver-leave/--fiver-city/"
-                 "--tutu-greeting/--tutu-select")
+                 "--tutu-greeting/--tutu-select/--tutu-walk")
     suffix = "" if a.set_event_bit is None else f"_bit{a.set_event_bit}"
     if a.script is not None:
         suffix += f"_s{a.script:06X}"
