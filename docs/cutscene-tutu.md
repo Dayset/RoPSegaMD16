@@ -63,7 +63,9 @@ reached from TALK-dialog event 406:
   Topic 10 is not produced by any TALK-menu entry (the menu topics
   are 22–25, below): it is queued when a new talk target is selected.
   `combat_select_unit` (`$02A2CA`), on selecting a different NPC
-  outside combat, calls `shop_merchant_setup` (`$02A3DC`), sets
+  outside combat, calls `shop_merchant_setup` (`$02A454`; arg push
+  `$02A3DC`, call `$02A3E0` — an earlier `$02A3DC` citation of the
+  routine itself was wrong), sets
   `$FF02A2` bit 1 and `$FF02A5 = 10` (`$02A3F2`); the tick
   (`npc_merchant_attitude_tick` `$021FE6`, code-10 arm `L0220AA`)
   then calls `npc_attitude_positive(char, 10)` the first time
@@ -71,8 +73,9 @@ reached from TALK-dialog event 406:
   `shop_merchant_setup` at `$02A466` and set by the tick at
   `$0220D2`), and topic 12 on a repeat selection. So walking up to /
   selecting Tutu in his tower fires text 502 and case 4 directly;
-  there is no menu text to pick. Static-pinned; the greeting itself
-  has not been run live at anchor 391.
+  there is no menu text to pick. **Live-proven at anchor 391
+  2026-12-16 (§9):** text 502 with picture byte `$2C` (44), case 4
+  starting in the same dispatch.
 
 ### The TALK menu → topic mapping (pinned 2026-12-15)
 
@@ -519,9 +522,68 @@ event bitmap unchanged by the re-entry,
 `bff7…fcfe42fb…a70140…`). Forged: the re-entry call itself, as with
 the first entry; the spawn gating is the shipped code.
 
-Not live-proven: op-1 teleport, op-3 place, Tutu's op-5 moves and
-op-13 pose (id 389 unresolved at loc 156), the entry greeting 502,
-and tile writes at anchor 391.
+**Entry greeting live-proven at anchor 391 (2026-12-16,
+`tools/cutscene_probe.py --tutu-greeting`).** From the Buc route at
+loc 156 the hook forges entry to anchor 391 nibble 6
+(`$FF0E92 = $6187`, `$FF0E98 = 122`, 11x11 grid base
+`$FFA7FC = $FFB09C` — the write `world_location_transition` makes
+for dest < 153 at `$01DC08`; leaving loc 156's 32x32 grid base in
+place resets the game one frame after the greeting arm, observed
+before this was added), calls `world_enter_location` (`$03090A`)
+and Tutu spawns by the shipped ev79 gate: template 389 char slot 2,
+mode-4 twin slot 3, twin portrait byte **44**, `+0x20 = 19`,
+`+0x22 = 70`; template 390 absent (`$FFFF`); bitmap unchanged by
+entry (`bff7…f3dcbe…a70100…`, ev79 = 1, ev80 = 0, ev81 = 1). The
+hook then calls `shop_merchant_setup` (`$02A454`) on him and arms
+`$FF02A5 = 10` with `$FF02A2` bit 1 once — exactly
+`combat_select_unit`'s writes at `$02A3E4`–`$02A3F2` — and the main
+loop's own tick dispatches topic 10: frame 4084 text **502**
+(*"Stop Invader! I didn't invite you into my tower. FREEZE!"*,
+picture byte `$2C` = 44, Tutu's portrait observed live) with
+`$FFC384 = $1A3B8` and `$FF0110 = $FFFF` — event 406 and case 4 in
+one dispatch. The full script then runs at the real location:
+frame 4126 text **503** (picture `$2C` — `raise_by_id(389)`
+resolves at 391, unlike loc 156), Tutu/leader moves and pose
+(pointer steps `$1A3D0`–`$1A448`), ev79 cleared and ev80 set
+(bitmap `…f3dcbe…` → `…f35cbd…` at script end), ev81 cleared at
+its op-11 (the loc-391 tile-263 write's gate is satisfied; the
+tile cell itself was not read). Plain (bit 174 clear) op-15 takes
+the jail fallback at the real location: frame 4979 picture `$4A`,
+*"You rot forever in the jail cell…"*, lock cleared, pointer stops
+at `$1A458`, game resets to title shortly after. Forged, labelled:
+the location entry (incl. grid base), the merchant-setup call, and
+the topic-10 byte. Not proved: walking to anchor 391 and selecting
+Tutu with the cursor in normal play.
+
+**Conditional completion at anchor 391 (2026-12-16,
+`--tutu-greeting --set-event-bit 174`).** Same forged entry and
+greeting (text 502, picture `$2C`, frame 4084), with bit 174 set by
+the hook after entry (labelled conditional — the shipped setter is
+event 324, §5). Op-15 returns silently, Fiver spawns/moves/poses,
+text **504** runs (frame 5289, picture `$4B`), ev81 is set again
+(bitmap `…f35cbf…a70140…`), op-7 runs, and op-0 completes the
+scene at the real location: pointer `$1A4C0`, lock cleared, leader
+XP 0 → 500. So the whole case-4 scene, greeting included, is now
+live-proven at anchor 391 under exactly the bit-174 condition the
+shipped game requires.
+
+**Shipped selection call (2026-12-16, `--tutu-select`).** Same
+forged entry, but no menu byte forged: the hook calls the shipped
+`combat_select_unit` (`$02A2CA`, selector = leader's twin slot 1,
+target = Tutu's twin slot 3) once. It queues the greeting exactly
+as traced — `$FF02A0 = 2` (Tutu), `$FF02A5 = 10`, `$FF02A2 =
+$000A` — but the call runs in VBlank-hook context (it opens the
+cmd24 menu) and the game does not resume afterwards, the same
+limit as `--fiver-city`'s `verb_exec`. This proves the queue
+writes live, not the dispatch; the dispatch is `--tutu-greeting`
+above. Regression with the extended tool, same day:
+`--fiver-leave` still runs 322 → yes → 323 → 324 (ev53 cleared,
+bit 174 set, Fiver absent on re-entry) and case 5 still freezes at
+`$1A4E8` with texts 565–568.
+
+Not live-proven: walking to anchor 391 / cursor selection in
+normal play, and the ev81 tile cell values at (5,4) (bitmap and
+gate observed; tile RAM not read).
 
 ## 10. Open items
 
