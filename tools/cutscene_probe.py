@@ -53,10 +53,23 @@ menu is still unanswered 1200 frames after it opens does the
 hook force $FF02A5=47 + bit 1 (the yes code); the log records
 whether that fallback armed. Forged, and labelled as such: the
 location entry, the merchant setup call, and the topic-24 menu
-byte (which menu-option text yields code 24 is untraced). The
+byte (the menu text is TALK > City, pinned 2026-12-15; see
+--fiver-city). After bit 174 sets, anchor 249 is re-entered with
+ev53 clear and the char table rescanned for template 218 (Fiver's
+removal on re-entry; $FFD814 = slot or $FFFF if absent). The
 actor, selection, dispatch, chain, texts and bit writes are the
 shipped code running in the main loop. Writes
 <out>/probe_fiver324.gen and <out>/probe_fiver324_log.json.
+
+--fiver-city: as --fiver-leave, but the topic-24 byte is not forged;
+the TALK menu state is forged instead (menu 23 "TALK" at $CD310,
+selection index 2 = "City" at $CD338, leader talk target = Fiver)
+and the shipped verb_exec ($01F296) is called once, proving which
+menu-option text yields topic 24: event 322 fires with text 418.
+verb_exec runs in VBlank-hook context here and the game does not
+resume cleanly afterwards, so the runner stops once 322 + its text
+are observed; the full chain and re-entry are --fiver-leave's. Writes
+<out>/probe_fivercity.gen and <out>/probe_fivercity_log.json.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -269,6 +282,37 @@ probe:
         beq.w   .arm24
         cmpi.b  #3,$FFD800
         beq.w   .wait2
+        cmpi.b  #4,$FFD800
+        beq.w   .reenter
+        bra.w   .out
+.reenter:
+        addq.w  #1,$FFD818
+        cmpi.w  #240,$FFD818
+        blt.w   .out
+        movem.l d0-d7/a0-a6,-(a7)
+        move.w  #$30F9,$FF0E92
+        move.w  #69,$FF0E98
+        jsr     $03090A
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.rscan: move.w  (a0),d0
+        andi.w  #$F,d0
+        beq.w   .rnext
+        cmpi.w  #218,2(a0)
+        beq.w   .rfound
+.rnext: lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .rscan
+        move.w  #$FFFF,d1
+.rfound: move.w d1,$FFD814
+        lea     $FFC326,a0
+        lea     $FFD8A0,a1
+        moveq   #25,d0
+.p4:    move.b  (a0)+,(a1)+
+        dbra    d0,.p4
+        movem.l (a7)+,d0-d7/a0-a6
+        move.b  #5,$FFD800
         bra.w   .out
 .wait1:
         addq.w  #1,$FFD804
@@ -326,27 +370,48 @@ probe:
         jmp     $127A
 """
 
+# --fiver-city variant: same forged anchor-249 entry + merchant setup,
+# but instead of forging $FF02A5=24 it forges the TALK menu state
+# (menu 23 at $CD310, selection index 2 = "City", leader talk target =
+# Fiver) and calls the shipped verb_exec ($01F296) once. If "City"
+# yields topic 24, event 322 fires (text 418, $FF02A6=322) and the
+# deal-menu yes chain runs as in --fiver-leave. After bit 174 sets it
+# re-enters anchor 249 (world_enter_location again, ev53 now clear)
+# and rescans for template 218: $FFD814 = slot or $FFFF if absent.
+FIVER_CITY_ASM = FIVER_ASM.replace(
+    "        bra.w   .arm24\n.arm24:\n        cmpi.w  #322,$FF02A6\n        beq.w   .to3\n        move.b  #24,$FF02A5\n        lea     $FF02A2,a0\n        andi.w  #$FFFB,(a0)\n        ori.w   #$2,(a0)\n        bra.w   .out\n",
+    "        bra.w   .armcity\n.armcity:\n        move.l  #$000CD310,$FFBB82\n        move.b  #23,$FFA7F8\n        move.b  #2,$FFBB72\n        move.b  #1,$FFBB80\n        clr.b   $FFBB6C\n        clr.b   $FFBB6D\n        clr.b   $FFBB6E\n        clr.b   $FFBB6F\n        move.w  $FF02B2,d0\n        mulu.w  #52,d0\n        lea     $FF02B4,a0\n        adda.l  d0,a0\n        move.w  $FF02B2,$14(a0)\n        move.b  $FFD803,$26(a0)\n        move.b  #6,$FFD800\n        jsr     $01F296\n        move.b  $FFBB6C,$FFD81A\n        move.w  $FF02A6,$FFD81C\n        bra.w   .out\n")
+FIVER_CITY_ASM = FIVER_CITY_ASM.replace(
+    "        cmpi.b  #3,$FFD800\n        beq.w   .wait2\n        bra.w   .out\n",
+    "        cmpi.b  #3,$FFD800\n        beq.w   .wait2\n        cmpi.b  #6,$FFD800\n        beq.w   .wait322\n        bra.w   .out\n.wait322:\n        cmpi.w  #322,$FF02A6\n        beq.w   .to3\n        addq.w  #1,$FFD816\n        cmpi.w  #7200,$FFD816\n        bgt.w   .to4\n        bra.w   .out\nbra.w   .out\n")
+FIVER_CITY_ASM = FIVER_CITY_ASM.replace("beq.w   .arm24", "beq.w   .armcity")
+assert ".armcity" in FIVER_CITY_ASM and ".reenter" in FIVER_CITY_ASM
+assert "#24,$FF02A5" not in FIVER_CITY_ASM
 
-def build_fiver_probe_rom(rom_path, out_dir):
-    src = out_dir / "probe_fiver324.s"
-    src.write_text(FIVER_ASM)
+
+def build_fiver_probe_rom(rom_path, out_dir, city=False):
+    stem = "probe_fivercity" if city else "probe_fiver324"
+    src = out_dir / f"{stem}.s"
+    src.write_text(FIVER_CITY_ASM if city else FIVER_ASM)
     subprocess.run([str(REPO / "tools/vasm/vasmm68k_mot"), "-Fbin",
-                    "-o", str(out_dir / "probe_fiver324.bin"), str(src)],
+                    "-o", str(out_dir / f"{stem}.bin"), str(src)],
                    check=True, capture_output=True)
-    code = (out_dir / "probe_fiver324.bin").read_bytes()
+    code = (out_dir / f"{stem}.bin").read_bytes()
     rom = bytearray(Path(rom_path).read_bytes())
     assert rom[0x1272:0x127A].hex() == "33fc000000ff0016", "hook site mismatch"
     assert all(b == 0xFF for b in rom[0xFD400:0xFD400 + len(code)]), "scratch not free"
     rom[0x1272:0x127A] = bytes.fromhex("4ef9000fd4004e71")  # jmp $FD400; nop
     rom[0xFD400:0xFD400 + len(code)] = code
-    out = out_dir / "probe_fiver324.gen"
+    out = out_dir / f"{stem}.gen"
     out.write_bytes(rom)
     subprocess.run([sys.executable, str(REPO / "tools/checksum.py"),
                     "fix-all", str(out), str(out)], check=True, capture_output=True)
     return out
 
 
-def run_fiver_probe(probe_rom, out_dir, max_frames=24000):
+def run_fiver_probe(probe_rom, out_dir, max_frames=24000, city=False):
+    stem = "probe_fivercity" if city else "probe_fiver324"
+    done_phase = 5
     sys.path.insert(0, str(REPO / "tools"))
     os.chdir(REPO)
     from md_run import MD, parse_route
@@ -392,7 +457,13 @@ def run_fiver_probe(probe_rom, out_dir, max_frames=24000):
                         "slot_arg0": "%04X" % state[3], "buf": state[1],
                         "event_bitmap": state[5]})
             last = state
-        if phase == 4 and done_at is None:
+        if phase == done_phase and done_at is None:
+            done_at = f
+        # City mode: verb_exec runs in the VBlank hook; it fires event
+        # 322 (observed below) but the game does not resume cleanly
+        # from interrupt context, so stop once 322 + its text are seen.
+        if city and done_at is None and w(r, 0xFF02A6) == 322 \
+                and "Do we have a deal?" in state[1]:
             done_at = f
         if done_at is not None and f > done_at + 300:
             break
@@ -407,7 +478,8 @@ def run_fiver_probe(probe_rom, out_dir, max_frames=24000):
     r = md.ram()
     bitmaps = {}
     for name, off in [("pre_entry", 0xD820), ("post_entry", 0xD840),
-                      ("after_event322", 0xD860), ("final", 0xD880)]:
+                      ("after_event322", 0xD860), ("final", 0xD880),
+                      ("after_reentry", 0xD8A0)]:
         bm = bytes(r[off:off + 26])
         bitmaps[name] = {"event_bitmap": bm.hex(),
                          "ev53": (bm[6] >> 5) & 1, "bit174": (bm[21] >> 6) & 1}
@@ -422,8 +494,11 @@ def run_fiver_probe(probe_rom, out_dir, max_frames=24000):
              "FF02A2_after_event322": "%04X" % w(r, 0xFFD808),
              "yes_fallback_armed": w(r, 0xFFD812),
              "FF02A6_final": w(r, 0xFFD80E),
-             "FF02A2_final": "%04X" % w(r, 0xFFD810)}
-    (out_dir / "probe_fiver324_log.json").write_text(
+             "FF02A2_final": "%04X" % w(r, 0xFFD810),
+             "bb6c_after_verb_exec": int(r[0xD81A]),
+             "FF02A6_after_verb_exec": w(r, 0xFFD81C),
+             "fiver_slot_after_reentry": w(r, 0xFFD814)}
+    (out_dir / f"{stem}_log.json").write_text(
         json.dumps({"final": final, "bitmaps": bitmaps, "ring": ring,
                     "log": log}, indent=1))
     print("fiver324", final)
@@ -456,15 +531,19 @@ def main():
     ap.add_argument("--fiver-leave", action="store_true",
                     help="live-prove dialogue event 324 setting bit 174 "
                          "(no case; see module docstring)")
+    ap.add_argument("--fiver-city", action="store_true",
+                    help="as --fiver-leave but select TALK>City via "
+                         "verb_exec instead of forging topic 24, then "
+                         "re-enter anchor 249 (see module docstring)")
     a = ap.parse_args()
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
-    if a.fiver_leave:
-        rom = build_fiver_probe_rom(a.rom, out_dir)
-        run_fiver_probe(rom, out_dir)
+    if a.fiver_leave or a.fiver_city:
+        rom = build_fiver_probe_rom(a.rom, out_dir, city=a.fiver_city)
+        run_fiver_probe(rom, out_dir, city=a.fiver_city)
         return
     if a.case is None:
-        ap.error("case is required unless --fiver-leave")
+        ap.error("case is required unless --fiver-leave/--fiver-city")
     suffix = "" if a.set_event_bit is None else f"_bit{a.set_event_bit}"
     if a.script is not None:
         suffix += f"_s{a.script:06X}"
