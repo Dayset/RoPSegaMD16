@@ -34,7 +34,8 @@ assistant glass-blower NPCs, not this scene's dialog.
 - **Location:** anchor **195** nibble 3 (key (52,84) = 5°2′/8°4′,
   dest 159, chunk 236 32×32; §8) — the Great Cathedral interior, on
   Keef's directions (dialogue event 465 sets the spawn gate, bit
-  139). Live-proven 2026-12-16 (§9).
+  139; Keef chain live-proven 2026-12-17, §8/§9). Live-proven
+  2026-12-16 (§9).
 - **Entry:** select Yoppa (C/TALK facing him): topic-10 greeting
   event 468, text 564, then case 5 in `menu_select_screen`
   (`$02D3DC`) in the same dispatch — no menu option to pick (§1).
@@ -294,9 +295,23 @@ the leaf shows 560 then 561, takes the leaf, and sets bit 139.
 Yoppa then stands at anchor 195 on the next entry. (Keef's wider
 tree, identity 190, events 457–467 / texts 553–563: he found the
 Ring of Will in a bagel, text 557, and wants the Fluffi leaf from
-Gomez, texts 558–559.) Which verb/menu path yields topic 9, and
-the leaf quest itself, were not traced or run live here; the
-chain above is static, verified against ROM bytes.
+Gomez, texts 558–559.)
+
+**Which verb yields topic 9 — pinned 2026-12-17: TALK → Show.**
+Menu 23 TALK (`$CD310`) index 7 is Show, C-code 23, kind 1. In
+`verb_exec` (`$01F296`) the C-code dispatch at `L02068E` lands
+C 23 on arm `L020430`, which — if the message queue
+(`queue_depth($FF0E18)`) is empty — calls
+`npc_attitude_positive(char, 9)`: topic **9** (the same dispatch
+gives Bribe C 25 → `L020466` → topic 8, and Job/Class/City/Quest
+C 50–53 → topics 22–25). So the normal-play route is: **talk to
+Keef, pick Show while holding the leaf**. Code 856 is category
+13 (856 = 13×64 + 24): the items bitmap `$FFC340` bit 24, tested
+by `item_category_of(leader, 856)` (`$02C8F2`) and written by
+`inv_apply_resource` (`$02BBD2`) with the bitmap value taken from
+its 4th argument — the take arm's (leader, 856, −1, 0) clears
+the bit. The chain is live-proven (§9); obtaining the leaf
+itself (the Gomez/Asylum quest, texts 558–559) was not run.
 
 ## 9. Live-proven vs static-only
 
@@ -353,11 +368,60 @@ logged texts 565–568 in order (Buc picture `$17`; Yoppa lines
 by the anchor-195 run above; kept as the dialog-order proof in
 isolation.
 
+**Keef chain live-proven at the real location (2026-12-17):**
+probe `tools/cutscene_probe.py --keef-walk [--grant-leaf]`
+(stable-retro). Forged, labelled: the anchor word `$FF0E92 =
+$1134` (nibble 1 | anchor 308), the shipped
+`world_location_transition(1, 104, -1)` call (arriving at anchor
+308 nibble 1, party enters (9,5) dir 3), and in the leaf run
+`inv_apply_resource(leader, 856, +1, 1)` before entry (the leaf
+quest itself not run; shipped count `item_category_of(leader,
+856)` 0 → 1, still 1 after entry). Everything after arrival is
+real pads: hold Up (leader twin (9,5) → (9,3), Keef's row), Left
+to (8,3) facing west, C (TALK) — scan-ahead selected Keef
+(`$FF02A0` = 2, his type-1 slot; twin slot 3, `+0x02` = 190, at
+(2,3), portrait byte `+0x16` = `$03`), topic-10 greeting "Hello
+traveler." picture `$03` (frame 4607; no identity-190 topic-10
+record exists, so the generic greeting), TALK menu 23 open at
+index 0. Seven Down taps stepped the cursor 0 → 7 = **Show**
+(the `------` separator at index 4 is not skipped), B (PICK) at
+frame 5543 set `$FF02A5` = 9. Observed, both runs: frame 5558
+Buc's "Take a look at this." (text 117) picture `$17`. Then:
+
+- **Leaf run:** frame 5576 text **560** verbatim (§8), picture
+  `$03` (ring slot arg0); frame 5577 text **561** verbatim and
+  **bit 139 clear → set** in the same dispatch — event bitmap
+  diff post-entry → at-set is exactly byte 17 `$37` → `$3F`
+  (bit 3), no other byte changed; the resulting bitmap equals
+  the conditional `--yoppa-walk --set-event-bit 139` post-entry
+  bitmap byte for byte. Code-856 count at bit-set = **0** (leaf
+  taken; items bitmap `$FFC340` back to `01 00 00 00 00`), and
+  the end screenshot shows the type-14 message "LEAF LOST.
+  (ITEMS)". So events 464 → 465 fire chained from TALK → Show,
+  take the leaf, and set Yoppa's spawn gate, all in shipped code
+  driven by real input after the forged arrival/grant.
+- **Plain control (no leaf):** frame 5576 "You have nothing
+  that interests me." (text 118, the generic topic-9 response)
+  picture `$03`; events 464/465 did not fire and bit 139 stayed
+  clear through the end of the pad program (frame 7669; later
+  A/MORE presses produced only generic lines, "Thanks again!" /
+  "I have nothing more to say on that topic."). Event bitmap
+  unchanged pre-entry → post-entry → final.
+
+**Regression (2026-12-17):** `cutscene_probe.py 5` plain at
+loc 156 (armed 3937, texts 565–568, pictures `$17`/`$00`,
+pointer `$1A4E8`), `--yoppa-walk` plain (Yoppa absent, slots
+`$FFFF`, bit 139 clear, Ak Thul selected) and `--yoppa-walk
+--set-event-bit 139` (template 193 slot 22, twin 23 at (15,17),
+portrait `$36`, battle loc 80, combat flags `$0801`) all still
+run as before — the tool extension did not break the earlier
+modes.
+
 **Static-only** (verified verbatim against ROM bytes / `rop.s`,
-not run live): the Keef chain 464 → 465 setting bit 139 and
-taking code 856 (§8); which verb yields topic 9; the Cathedral
-name identification (§8, scoped there); the battle victory
-path / ring grant after op-0; walking to anchor 195 overland.
+not run live): the Cathedral name identification (§8, scoped
+there); the battle victory path / ring grant after op-0;
+walking to anchors 195/308 overland; obtaining the Fluffi leaf
+(the Gomez/Asylum quest) in normal play.
 
 ## 10. Open items
 
@@ -367,12 +431,14 @@ path / ring grant after op-0; walking to anchor 195 overland.
   respawns on re-entry until beaten — unobserved either way).
   Needs a party strong enough to win, or a forged-stat probe
   (labelled as such).
-- The Keef conversation live: topic 9's verb/menu path, holding
-  code 856 (the Fluffi leaf), events 464 → 465 firing, leaf
-  taken, bit 139 set by the shipped dialogue rather than forged.
-- Walking to anchor 195 overland (in-room walk, C-select,
-  greeting, script and battle transition are live-proven;
-  arrival was a forged transition).
+- Obtaining the Fluffi leaf (code 856) in normal play — the
+  Gomez/Asylum quest behind texts 558–559. The Keef conversation
+  itself is live-proven (§9): TALK → Show = topic 9, events
+  464 → 465, leaf taken, bit 139 set by the shipped dialogue;
+  only the leaf grant and arrival were forged.
+- Walking to anchors 195/308 overland (in-room walk, C-select,
+  TALK cursor to Show, greeting, script and battle transition
+  are live-proven; arrivals were forged transitions).
 - Anchor 195's name in a name table, if one exists — checked
   tables/docs do not name it (§8); "Great Cathedral" rests on
   Keef's text 561 + key proximity + occupants.
