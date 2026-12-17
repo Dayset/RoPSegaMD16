@@ -3209,11 +3209,11 @@ td_chars:
 .np:
 	endif
 	bsr.w	td_ilift		; lift of its target cell
+	bsr.w	td_far			; well off the screen: no slot taken,
+	bne.w	.lchk			; and no cache slot either
 .fig:	bsr.w	td_figure		; d0 = figure tile word, or -1
 	tst.w	d0
 	bmi.s	.blob
-	bsr.w	td_far			; well off the screen: no slot taken
-	bne.s	.lchk
 	cmpi.w	#TD_NFIG,TD_NB
 	bcc.s	.lchk
 	move.w	d5,(a2)+
@@ -3231,6 +3231,8 @@ td_chars:
 	endif
 	bra.s	.lchk
 .blob:	; no image yet: a 16x16 blob (yellow = the leader's figure)
+	cmpi.w	#$5A71,TA_ON		; pre-drawn view: none (its terrain slots
+	beq.s	.lchk			; reuse the blob tiles: a "broken" figure)
 	moveq	#1,d1			; variant 1 (white)
 	cmp.w	LEADER,d7
 	beq.s	.lead
@@ -3243,9 +3245,7 @@ td_chars:
 	cmp.w	LEADER,d0
 	bne.s	.add
 .lead:	moveq	#0,d1			; variant 0 (yellow)
-.add:	bsr.w	td_far
-	bne.s	.lchk
-	cmpi.w	#TD_NFIG,TD_NB
+.add:	cmpi.w	#TD_NFIG,TD_NB
 	bcc.s	.lchk
 	move.w	d5,(a2)+
 	move.w	d6,(a2)+
