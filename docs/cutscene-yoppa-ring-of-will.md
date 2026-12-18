@@ -428,6 +428,10 @@ x/y/sensor-mask, passable classes {5,6,7,9,17,18,19,25,26,27,
 461-step solve from (1,1) to (16,17) facing the leaf, each
 sensor stepped exactly once, order **0,2,1,3,7,4,6,5** — the
 path is embedded in `tools/cutscene_probe.py` (`LEAF_PATH`).
+Sensor state lives in the cached chunk-251 buffer: leaving
+the cave does not reset it, but eviction from the 4-slot
+chunk cache during a longer absence does (live-proven §9,
+`--leaf-reset`).
 
 ## 9. Live-proven vs static-only
 
@@ -633,14 +637,83 @@ loc 156 (armed 3937, texts 565–568, pointer `$1A4E8`) and
 still run as before — the tool extension did not break the
 earlier modes.
 
+**Leaving the cave does not reset the sensors; cache eviction
+does (live-proven 2026-12-18):** probe
+`tools/cutscene_probe.py --leaf-reset` (stable-retro, short and
+long hook variants, deterministic across runs). Static
+mechanism: `map_chunk_load` (`$019692`) is a 4-slot round-robin
+cache (counter `$FFA894` & 3, slot→index `$FFA884`, pointer
+table `$FFA896`, buffers `$FF868C` + slot×2048);
+`map_chunk_load_buf` (`$01C802`) loads only on a null cached
+pointer, and eviction clears the evicted chunk's pointer —
+no invalidation on leaving a location. Forged, labelled: the
+anchor word `$FF0E92 = $3191`, the shipped
+`world_location_transition(1, 174, -1)` arrival, the exit
+through the shipped `world_location_transition(0, 0, -1)`
+(shipped call site `$026ADA`; hook-triggered after standing at
+the entry cell, not the shipped exit path), the re-entry
+transition, and battle HP during the overworld phase (leader
+twin 140, other mode-4 chars 5, as the victory probe — random
+battles have no flee option and killed the solo party in an
+unforged exploratory run; the forge touches neither cache nor
+sensors). Everything else is real pads. Both runs: entry frame
+4146, chunk 251 loaded into slot 0 (`$FF868C`; slots
+[251, 36, 47, 233], counter 0), all 8 sensor cells `$0801`
+(bit 11 set) and door cells `$00CD` pre-toggle (frame 4385);
+real-pad walk (1,1)→(4,1) via (2,2)/(3,2)/(4,2) stepped
+sensor 0 once — sensor 0 `$0801` → **`$0001`**, door 0
+`$00CD` → **0** (frame 4609), other sensors/doors unchanged;
+back to (1,1), exit frame **4981** (loc `$FFFF`, locword
+`$33FF`, leader restored to the saved overworld cell
+(117,113)) with cache and cells byte-identical to pre-exit —
+the exit transition itself loads no chunk and resets nothing.
+
+- **Short excursion (control):** 2 cells south and back
+  ((117,114), (117,115), (117,114), (117,113); frames
+  5086–5169), re-entry frame **5234**. Cache unchanged
+  throughout ([251, 36, 47, 233], counter 0, ptr251 `$FF868C`);
+  post-re-entry settled (frame 5834) sensor 0 still `$0001`,
+  door 0 still 0, sensors 1–7 still `$0801`/`$00CD`. Leaving
+  and returning does **not** reset the puzzle while chunk 251
+  stays cached.
+- **Long excursion:** south-preferring adaptive walk, 114
+  steps to the (116,125)/(116,126) area. At frame 10673–10683
+  overworld neighbour chunks loaded in round-robin order —
+  37 into slot 1, 36 into slot 2, 47 into slot 3 (counter
+  0 → 3, slots [251, 37, 36, 47]) — chunk 251 still cached,
+  sensor 0 still toggled. A random battle at frame 17374
+  (loc 27) loaded chunk 104 into slot 0 at frame **17383**,
+  evicting chunk 251 (ptr251 → null); battle arena chunk 157
+  followed into slot 1, the battle was won under the labelled
+  HP forge, and the hook re-entered anchor 401 at frame
+  **18024**, reloading chunk 251 into slot 2 (`$FF968C`).
+  Post-re-entry settled (frame 18624): **all 8 sensors back
+  to `$0801`, all 8 doors back to `$00CD`** — the puzzle had
+  reset, exactly and only because its chunk was evicted and
+  reloaded from ROM. (Exploratory variants agree: east is a
+  town complex whose anchor tiles enter loc 22/23, and an
+  idle long absence also evicted 251 via battle/NPC chunk
+  loads; the committed long run is the south walk above.)
+
+So the reset is conditional on 4-slot cache eviction, not on
+leaving: a short trip out and back keeps opened doors open,
+while enough other chunk loads during the absence (overworld
+neighbours, interiors, battles) cycle the cache and the next
+entry reloads the cave pristine. The leaf grant gate (bit
+141) is unaffected either way.
+
+**Regression (2026-12-18):** `cutscene_probe.py 5` plain at
+loc 156 (armed 3937, pointer `$1A4E8`), `--keef-walk` plain
+(no leaf, bit 139 clear, menu index 7) and `--leaf-walk`
+(grant frame 15771, re-entry 16775, code-856 count 1) still
+run as before — the tool extension did not break the earlier
+modes.
+
 **Static-only** (verified verbatim against ROM bytes / `rop.s`,
 not run live): the Cathedral name identification (§8, scoped
-there); walking to anchors 195/308/401 overland; whether a
-genuine leave-to-overworld-and-return resets chunk 251's
-sensors (the probe's re-entry retained them in cache, §9);
-winning the Yoppa battle with an un-forged party (the
-victory/grant path itself is live-proven above under the
-labelled stat forge).
+there); walking to anchors 195/308/401 overland; winning the
+Yoppa battle with an un-forged party (the victory/grant path
+itself is live-proven above under the labelled stat forge).
 
 ## 10. Open items
 
@@ -651,10 +724,11 @@ labelled stat forge).
   live-proven end to end in pieces: leaf at anchor 401 (§8/§9)
   → Keef TALK → Show, leaf taken, bit 139 set → Yoppa at
   anchor 195 → battle victory, ring code 640 (forged-stat).
-- Whether leaving the Fluffi cave to the overworld and
-  returning resets chunk 251's sensors (probe re-entry
-  retained them in the chunk cache; the repeat B grant gate,
-  bit 141, is live-proven either way).
+- ~~Whether leaving the Fluffi cave to the overworld and
+  returning resets chunk 251's sensors~~ — answered
+  2026-12-18 (§9): no reset on leaving/returning while chunk
+  251 stays in the 4-slot cache; reset only after eviction
+  and reload during a longer absence.
 - Anchor 195's name in a name table, if one exists — checked
   tables/docs do not name it (§8); "Great Cathedral" rests on
   Keef's text 561 + key proximity + occupants.
