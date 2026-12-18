@@ -5,7 +5,19 @@ is the 10 MB pre-drawn view. The shared routines also affect smaller builds.
 This review covers motion, sprite positioning, and the handoff to the VBlank
 writer. It does not certify the entire disassembly or cartridge timing.
 
-## Findings and changes
+## Playtest regression (#394)
+
+The 8 MB audit build showed Intro dragon teleports, incorrect animation
+speed and a missing right edge of the Lobotomy club knight dialogue.
+The same scenes passed on 70b7981. Restoring uncapped easing alone did
+not correct flight. The responsible change remains unidentified.
+
+The complete feature.s has been restored to 70b7981. The findings and
+synthetic comparisons below describe the withdrawn experiment. Before
+reintroducing changes, test slide/lift and camera separately against
+both scenes with the same 8 MB build settings.
+
+## Withdrawn changes
 
 * **A stationary figure can replay a step.** td_slidepos used a word age
   with a permanent origin. At age 65536 it became zero again. A figure
@@ -23,8 +35,7 @@ writer. It does not certify the entire disassembly or cartridge timing.
 * **Dragon cap depended on assembler handling.** MOVEQ encodes a signed
   byte. Encoding 128 as $80 produces -128, which behaves as a very
   large unsigned cap. An assembler may also reject or rewrite it.
-  The source now explicitly loads a positive long. Confirm the emitted
-  instruction in the listing before attributing any observed jerk to this.
+  The experiment loaded +128 explicitly. The intended cap remains open.
 * **Unnecessary frame work.** ta_rub returned before its spring code.
   Remove that dead block, its direction calculations, and the unused
   elapsed-time work on the pre-drawn path. Keep its RAM offsets reserved.
