@@ -8142,6 +8142,12 @@ ta_sprw:
 ;=======================================================================
 	ifd	SIZE8M
 ta_ctl:
+	cmpi.w	#TD_TF,TD_PERIOD	; flight uses td_slidepos, not one-cell pad steps
+	bne.s	.walkctl
+	clr.w	TA_CMT			; no pending walk may shorten a flight tick
+	clr.w	TA_CF
+	bra.w	.off
+.walkctl:
 	cmpi.w	#$5A71,TA_ON
 	bne.w	.off
 	tst.w	$FF00AC			; a menu
@@ -9454,8 +9460,11 @@ ta_spr:	; the game's sprites showing records 16-17 (pad, gauges): off
 
 ta_rub:	; Track the controller's figure, else the game camera cell.
 	; The projected target is eased once in ta_clamp.
+	cmpi.w	#TD_TF,TD_PERIOD	; follow the sliding dragon even with TA_CTL off
+	beq.s	.figure
 	tst.w	TA_CTL
 	beq.s	.cell
+.figure:
 	tst.w	TD_LEADOK
 	beq.s	.cell
 	move.w	TD_LEADX,d0

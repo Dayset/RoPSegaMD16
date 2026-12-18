@@ -23,8 +23,16 @@ writer. It does not certify the entire disassembly or cartridge timing.
 * **Dragon cap depended on assembler handling.** MOVEQ encodes a signed
   byte. Encoding 128 as $80 produces -128, which behaves as a very
   large unsigned cap. An assembler may also reject or rewrite it.
-  The source now explicitly loads a positive long. Confirm the emitted
-  instruction in the listing before attributing any observed jerk to this.
+  The explicit +128 limit is provisional. Removing it did not resolve
+  the Intro regression in #394.
+* **Dragon flight and walking control.** ta_ctl clears offsets on moves
+  larger than one cell. With TA_CTL set, td_chars then replaces the
+  interpolated position with that cell plus zero offset. Dragon steps
+  span 4–6 cells. During TD_TF, disable walking control and its pending
+  handoff so td_slidepos and the slide animation use the full 22 frames.
+  ta_rub follows the drawn leader when available. This conflict predates
+  the audit. Its role in the reported regression needs an 8 MB playtest.
+  Check Intro continuity, manual steering and walking after landing.
 * **Unnecessary frame work.** ta_rub returned before its spring code.
   Remove that dead block, its direction calculations, and the unused
   elapsed-time work on the pre-drawn path. Keep its RAM offsets reserved.
