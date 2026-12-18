@@ -1,7 +1,19 @@
 # Cutscene: The Final Animation (game completed, 11 rings found)
 
-> **Status (2026-11-24, issue #275 work): O5 live-proven, O1/O2/O3/O6
-> closed statically, O4 partly closed.** The four "missing" ring grants
+> **Status (2026-12-18, issue #274 room-170 batch): the whole
+> ending chain is now live-proven end to end** (`tools/cutscene_probe.py`
+> `--darius-walk` / `--darius-victory`; forged arrival + door bit
+> labelled, real pads inside): Darius spawns in room 170 (bit 144
+> init-SET), TALK gives greeting 666 (portrait `$25`) → case-7
+> monologue 667–679 → op-0 into battle (loc 80); forged-stat
+> victory clears bit 144 (870 gold / 50 XP) and the first step
+> back in room 170 at Y≤20 fires spell effect 9 → `scene_draw`
+> (`$17B88`) plays the ending (Book of Buc scroll, Nexus/Buc/
+> castle pictures, credits), then text 1121 and play resumes at
+> the Academy. The bit-144-clear control (Darius absent) and the
+> bit-143-clear closed-door control are also live. Earlier status
+> (2026-11-24, issue #275 work): O5 live-proven, O1/O2/O3/O6
+> closed statically, O4 partly closed. The four "missing" ring grants
 > (642/643/647/649) were found and live-proven, and the Holy Seal gate
 > was live-proven (probes `probe_o5`/`probe_o5b`/`probe_o5c`, §
 > Live-proven). The Bandit HQ (O1), the grid-base/`$03B224` check (O2),
@@ -43,10 +55,10 @@
 | Trigger | `USE` the Holy Seal (item code 861) while standing on location 392, with all 11 ring bits set on the leader and event bit 143 clear |
 | Gate routine | `$02DD9A` inside `sys_dispatch_action_2dcce` (`$02DCCE`) — the **only** "all 11" check in the ROM |
 | Driver | Mixed: the Darius monologue IS a `sys_event_run` script (case 7, `$1A520`); the Holy Seal gate is a branch of the item-USE dispatcher, followed by the normal location-transition system; not `intro_helper`/`snd_music_start` |
-| Final battle | vs Darius (spawn 105, name idx 145) — greeting 666 (TALK path) + monologue 667–679 (case-7 script) + bark 680 (hostile TALK), at Kaos per text 668 |
+| Final battle | vs Darius group (template 424, spawnlist [110, 114, 117, 127, 138, 143]) in room 170 — greeting 666 (TALK path) + monologue 667–679 (case-7 script) + op-0 battle; bark 680 is a separate VOID-cultist TALK bark. Text 668's Kaos is where Darius had been living, not the fight site (live-proven 2026-12-18) |
 | Door location | Loc 392, key (12, 184), destination room 170, `$FF013E` = 6 (scripted encounter) |
 | Room 170 | Fount of Heaven interior, placement (15, 30), song 7; sole placed occupant is Darius (placement template 424, key 392, at (15, 9), gated on event bit 144 — see Room 170) |
-| Live-proven | **O5 (2026-11-24):** all four "missing" ring grants live-proven (probe_o5/o5b) and the Holy Seal gate live-proven (probe_o5c). The Darius monologue dialog was live-proven earlier (probe_case7). The rest is static analysis. |
+| Live-proven | **O5 (2026-11-24):** all four "missing" ring grants (probe_o5/o5b), Holy Seal gate (probe_o5c), monologue dialog (probe_case7). **Room 170 (2026-12-18):** spawn, TALK → greeting/monologue → battle, forged-stat victory → bit 144 clear → ending sequence → Academy return, plus bit-144/143 controls (`--darius-walk`/`--darius-victory`). Forged, labelled: arrival, bit-143 door set, victory HP. |
 
 ## Entry / trigger
 
@@ -460,7 +472,11 @@ work) and was not chased here.
 
 The confrontation is texts **666–680** (verbatim in Dialog below) — but they
 arrive over **three delivery paths**, not one script. Text 668 places
-Darius "living it up at Kaos", so the battle is at Kaos, not at the Fount.
+Darius "living it up at Kaos" for the past few months; the fight
+itself is in room 170, where template 424 places him (live-proven
+2026-12-18, `--darius-walk`). An earlier version of this doc put
+the battle at Kaos; anchor 125 (Kaos, dest 88) holds only Nobody
+templates 136–139, and no Darius template is placed there.
 The walkthrough (fan site,
 `docs/research/ringsofpower-co-uk-remaining.md`) agrees: final battle vs
 Darius/Derek, also called Void; Part 3: Holy Seal, Bandit HQ 30′-18′;
@@ -495,8 +511,12 @@ Darius/Derek, also called Void; Part 3: Holy Seal, Bandit HQ 30′-18′;
   "Void is my masster. Join him or die."), so 680 is a cultist bark,
   not a Darius line.
 
-Darius: spawn-table record 105 (`$CECF0` rec 105: `00 91 25 16 01 00`,
-name idx 145 = "Darius"). The other four ring-holders of text 668 are
+Darius: template 424's spawnlist is [110, 114, 117, 127, 138, 143]
+(Darius + five Nobodies, live at (15,9)/(16,8)/(14,8)/(15,8)/
+(16,7)/(14,7), HP 140/140/125/125/140/125, Darius portrait byte
+`$25` = 37, attitude +$22 = 9000). The spawn-table record 105
+(`$CECF0` rec 105: `00 91 25 16 01 00`, name idx 145 = "Darius")
+cited earlier is not the record template 424 spawns. The other four ring-holders of text 668 are
 spawn 101 Roakus, 102 Imino, 103 Yoppa, 104 Fezzik (name idx 141–144).
 
 The dispatch tables are decoded — **correction (2026-11-24):** the
@@ -578,18 +598,35 @@ themselves do not wedge the main loop (o4d/o4e ran fine with them
 present). In the real game `$FF02A0` is set by `shop_merchant_setup`
 to the merchant's char, so the mismatch branch is the normal TALK
 path — the wedge is a probe artifact, not evidence the real path is
-broken. What remains open is the full probe C (TALK to Darius in real
-Kaos game state, verb-menu options, fight trigger / case-7 arming)
-and probes A/B (fabricated endgame state → Holy Seal → room 170 →
-Darius at (15,9); bit-144 clear → walk north past Y=20 in room 170 →
-spell effect 9 → text 1121).
+broken. Probe C is now done (2026-12-18, `--darius-walk`): real-pad walk
+around the walled column 15 via (15,26)→(10,26)→(10,10)→(15,10),
+C select facing Darius (`$FF02A0` = 2, `$FF02A5` = 10, menu 23,
+leader +`0x29` = 2), greeting 666 portrait `$25`, monologue
+667–679 (Buc lines portrait `$17`), op-0 → battle loc 80,
+combat flags 1, bit 144 still set. No verb-menu pick is needed:
+the greeting dispatch arms case 7 directly, as with Tutu/Yoppa.
+**Aura caveat (observed):** the first run of this probe inherited
+the Academy aura (`$D63E4` rec 156 byte 3 `$8D` → `$FF0140` =
+`$FFFF`; the dest-170 hazard branch never clears `$FF0140`) and
+op-0 showed aura text 1122 with no battle. Real arrival is from
+the overworld, where exit transition(0,0,-1) clears `$FF0140`
+(`$01DF02`); the probe replicates that exit first, after which
+`$FF0140` = 0 in room 170 and the battle starts. The earlier
+claim that 1122 cannot fire in room 170 was wrong in the
+inherited-aura case and right for normal overworld arrival.
 
 The combat-victory path is `npc_attitude_adjust` (`$035656`): gold/XP
 split, then the `$2D284` event lookup → grant (see Entry / trigger).
 `$FFC40A` = battle-won flag; `$FFC40C` gold total; `$FFC40E` XP total.
-No post-victory routine specific to Darius/Void has been found — no
-routine runs after that victory that has been identified as an ending
-sequence (open item O6).
+Post-victory (live-proven 2026-12-18, `--darius-victory`,
+labelled continuous HP forge): return to loc 170, bit 144
+cleared (bitmap byte 18 `$01`→`$00`, the only bitmap change),
+870 gold / 50 XP; the first step at Y≤20 with bit 144 clear
+fires step-event case 6 → spell effect 9 → `scene_draw`
+(`$17B88`) ending sequence (below). One-shot HP forges
+(140/5, 500/1) still lose to the 6-char group (observed);
+battle setup resets HP, so the forge holds enemy HP 1 /
+leader twin 500 every VBlank in phase 4.
 
 ### Room 170 — the Fount of Heaven interior
 
@@ -613,7 +650,14 @@ byte 2, y = template byte 3, heading = `(word rol 6) & 3`.
   `$FFC326`. Bit-144 lifecycle: SET at new game by
   `shop_merchant_scan` (`$02B5F4`), CLEARED by `npc_attitude_adjust`
   after beating Darius — so Darius spawns in room 170 only while bit
-  144 is set, and after the victory he is gone.
+  144 is set, and after the victory he is gone. Live (2026-12-18):
+  bit 144 is SET in the Buc-route state before entry (init-SET
+  confirmed), template 424 spawns slot 2 / twin slot 3 at (15,9);
+  with bit 144 forged clear before entry neither spawns. Column
+  15 is walled at rows 11–20; the chamber is reached via the west
+  column x=10. The door cell (15,27) repaints tile 274 (closed,
+  walk blocked at (15,28) — bit-143-clear control) or 275 (road,
+  bit 143 set), so the Holy Seal bit does gate reaching Darius.
 - **Template 28 is Rashiid, not the room-170 Woman.** Word `0x38AA`
   (key **170**, nibble 3), bytes 2–3 = (5, 3), heading 2 — it spawns on
   entering **anchor 170** (dest room 29), via branch 1, alongside
@@ -629,11 +673,12 @@ byte 2, y = template byte 3, heading = `(word rol 6) & 3`.
 
 Putting the chain together, the visible ending sequence as coded is:
 
-1. Darius's confrontation at Kaos: greeting 666 (TALK path) → monologue
-   667–679 (`sys_event_run` case-7 script `$1A520`, dialog live-proven)
-   → op-0 exit → the final battle, started by `combat_battle_end` iff
-   the leader's `+0x29` combat-opponent link is set (O4; the bark 680
-   is a separate VOID-cultist TALK bark, not part of the fight trigger).
+1. Darius's confrontation in room 170: greeting 666 (TALK path) →
+   monologue 667–679 (`sys_event_run` case-7 script `$1A520`) →
+   op-0 exit → the final battle (loc 80), started by
+   `combat_battle_end` with leader +`0x29` = 2 (all live-proven
+   2026-12-18; the bark 680 is a separate VOID-cultist TALK bark,
+   not part of the fight trigger).
 2. At the Fount door (loc 392): USE the Holy Seal → text 1119, an
    all-white palette flash (`$CCC58`), SFX 19 + SFX 1, and tile 275
    (Road) painted over the door cell at (15, 27) — the door opens.
@@ -642,16 +687,27 @@ Putting the chain together, the visible ending sequence as coded is:
    anchor.
 4. Entry into room 170 (song 7, placement (15, 30)) and Darius
    standing at (15, 9) — the room-170 fight.
+5. After the victory (bit 144 cleared), stepping at Y≤20 in room
+   170 fires step-event case 6 (`$0328BC`): spell effect 9
+   (`$FF013C` = 9, 10-frame fly-in), then `scene_draw` (`$17B88`,
+   called from `spell_effect_step` `$03E062`) plays the ending:
+   song 11, the "From the Book of Buc" scroll (stream rec 55,
+   `$B3D40`), Nexus/Void and Buc pictures, castle picture, credits
+   (rec 59, `$195B4` inside `scene_draw`), waiting for button
+   presses at picture stages. Then text 1121 (portrait `$0D`),
+   the Academy greeting, and play resumes in the overworld at
+   the Academy (anchor 30 in the control run). Live-proven
+   2026-12-18 in both the bit-144-clear control (ending trigger
+   frame 4585, return frame 10203) and the forged-stat victory
+   run (trigger 14376, return 19996).
 
-There is **no picture sequence, no credits roll, no return-to-title and
-no "The End" text** anywhere in the dialog corpus (searched:
-congratulations, quest complete, Rod reform, victory, "You have won",
-saved the world — only text 1095, the Nexus dream, and the jackpot
-texts 596/1110/1111 hit). The ending is picture/effect-driven, not
-dialog-driven — or the post-battle sequence has no text at all. If a
-distinct "final animation" routine exists beyond the four links above,
-it has **not** been found; the doc says so plainly rather than forcing a
-driver.
+**Correction (2026-12-18):** an earlier version of this doc said
+there is no picture sequence, credits roll, or ending routine.
+That was wrong: the sequence exists but its text is the Book of
+Buc stream, not the dialog corpus, and its driver is
+`scene_draw`, reached via the step event — neither was in the
+searched set. There is still no return-to-title or "The End"
+text; play resumes at the Academy.
 
 ## Actors
 
@@ -728,8 +784,19 @@ live-proven); 680 is a hostile TALK bark (`$D3102` idx 584 + 96). See
 >
 > 1122: "An aura permeates this place, you can not use magic or attack anyone."
 
-Texts 1121/1122 sit immediately after 1119/1120 in the corpus and read
-like post-entry lines. **Their callers are pinned (2026-11-24, issue #275 work):** 1121 from `$03E07C` inside `spell_effect_step` mode-9 arm (live-proven, post-victory step greeting in room 170, not a TALK result); 1122 from `$035A74` inside `combat_battle_end` (run A live-proven, run B not live-observed). Neither fires in room 170 in normal play (1122: room 170's byte 3 is `0x07`, bit clear). Texts 1121/1122 cannot come from `$D3102`. `$0217AA` shows text 1105, not 1122 (see O6 below).
+Texts 1121/1122 sit immediately after 1119/1120 in the corpus.
+**Callers pinned (2026-11-24) and live-proven in room 170
+(2026-12-18):** 1121 from `$03E07C` inside `spell_effect_step`
+mode-9 arm — it lands in the message buffer (portrait `$0D`)
+after the `scene_draw` ending, before the Academy greeting, in
+both the bit-144-clear control and the victory run; 1122 from
+`$035A74` inside `combat_battle_end` when the aura flag
+`$FF0140` is set — observed in room 170 only with the Academy
+aura inherited through the dest-170 branch (probe artifact);
+normal overworld arrival clears `$FF0140` and the battle
+starts instead. Room 170's own song-record byte 3 is `0x07`
+(aura bit clear). Texts 1121/1122 cannot come from `$D3102`.
+`$0217AA` shows text 1105, not 1122 (see O6 below).
 
 ## Effects
 
@@ -739,18 +806,20 @@ like post-entry lines. **Their callers are pinned (2026-11-24, issue #275 work):
 | SFX 19 + SFX 1 | `$02DE46` | `sfx_request(0x13, -1)`, `sfx_request(1, -1)` |
 | Palette `$0CCCD8` + SFX 19 | `$03261A` (ambient case 6) | 1/8 per tick at loc 392; `$FF0124` latch |
 | Door tile painted | Event 143 → `$02B73C` → `world_pos_add_x(0x113, 15, 27)` | Tile 275, terrain 9 Road, at grid offset (15, 27) |
-| Spell effect 9 | `$0328BC` (step case 6) | `spell_effect_start(9)`; 10-frame tile fly-in, then a greeting (NPC unpinned) |
+| Spell effect 9 | `$0328BC` (step case 6) | `spell_effect_start(9)`; 10-frame fly-in, then `scene_draw` ending + text 1121 + Academy return (live 2026-12-18) |
+| Ending sequence | `scene_draw` `$17B88` via `spell_effect_step` `$03E062` | Song 11, Book of Buc scroll (rec 55), pictures, credits (rec 59); button presses advance picture stages |
 | Song 7 | Room 170 (`$D63E4` rec 170) | Also the loc-392 anchor song |
 
 ## Exit
 
-**None found.** No return-to-title, credits roll, reset, or attract-mode
-return has been identified after room-170 entry or after the Darius
-battle. The game presumably continues in room 170 with the "Woman"
-present. What she says or does — whether TALK triggers texts 1121/1122,
-a ring hand-over, or a further sequence — is the principal open item
-(O6). If the ending is simply "walk into room 170 and the game
-continues", that is itself the finding, but it has not been live-proven.
+**Live-proven (2026-12-18).** After the Darius victory (bit 144
+cleared), stepping at Y≤20 in room 170 plays the `scene_draw`
+ending (Book of Buc scroll, pictures, credits), shows text
+1121, and play resumes in the overworld at the Academy. No
+return-to-title or reset. The same ending fires in the
+bit-144-clear control without the fight, so the trigger is the
+step event + cleared bit, not the battle itself. There is no
+"Woman" in room 170 (see Room 170 correction).
 
 ## Location
 
@@ -758,7 +827,9 @@ continues", that is itself the finding, but it has not been live-proven.
   destination room 170, placement (15, 30, 0), song 7, `$FF013E` = 6.
 - **Fount interior:** room 170, chunk 247 (32×32), placement (15, 30),
   song 7.
-- **Final battle:** Kaos (per text 668); exact anchor unpinned.
+- **Final battle:** room 170 (anchor 392), Darius group at
+  (15,9)–(16,7); battle plane loc 80. Kaos (anchor 125) is
+  where Darius had been living per text 668, not the fight site.
 - **Ring-holder sites** (from `$D601E` type-3 records): loc 357 (Bile),
   loc 393 (Variatin), loc 405 (Perfctin, Chamber of Perfection),
   loc 403 (Thought).
@@ -831,15 +902,41 @@ VBlank-hook scratch ROMs at `$FD400`, hook at `$1272`, breakpoint on
   the scan pairs only type-4 chars); the `$FF02A0`-mismatch scan run
   (probe_o4c) hung twice (see the wedge note in the Darius section).
 
+**Live-proven (2026-12-18, issue #274, `tools/cutscene_probe.py`
+`--darius-walk`/`--darius-victory`, stable-retro; forged arrival,
+bit-143 door set, and victory HP labelled; real pads inside):**
+
+- Plain: bit 144 SET pre-entry; Darius template 424 slot 2, twin
+  slot 3 (id 110) at (15,9), HP 140, portrait `$25`, group
+  [110,114,117,127,138,143] HP 140/140/125/125/140/125;
+  `$FF013E` = 6, `$FF0140` = 0 after the shipped overworld exit.
+  Walk (15,30)→(15,26)→(10,26)→(10,10)→(15,10), face north, C:
+  `$FF02A0` = 2, `$FF02A5` = 10, menu 23, leader +`0x29` = 2,
+  greeting 666 portrait `$25`, monologue 667–679 (Buc 676–677
+  portrait `$17`), ptr `$1A520`→`$1A590`, op-0 → battle loc 80,
+  combat flags 1, bitmap unchanged (bit 144 still set).
+- Bit-144-clear control: no template-424/twin spawn; walk north
+  fires spell effect 9 at (15,20) (`$FF013C` = 9, counter to 10),
+  `scene_draw` ending (Book of Buc, pictures, credits; A taps
+  advance), text 1121 portrait `$0D`, Academy greeting, overworld
+  anchor 30, mode 1. Trigger frame 4585, return 10203.
+- Bit-143-clear control: Darius spawns, walk blocked at (15,28)
+  by closed door tile 274 at (15,27); no select, no script.
+- Victory (continuous HP forge, labelled): battle won, return
+  loc 170, bit 144 cleared (only bitmap change), 870 gold /
+  50 XP, first step fires the ending, text 1121, Academy return.
+  Trigger frame 14376, return 19996. One-shot forges lose.
+- Aura artifact run (first probe version, no overworld exit):
+  `$FF0140` = `$FFFF` inherited from the Academy, op-0 showed
+  text 1122, no battle. Reproducible only by removing the exit
+  transition; recorded here as the reason the probe exits first.
+
 **Static-only (verified verbatim against ROM bytes / `rop.s`, not run
-live):** the entry record and its dispatch; the speaker attribution
-(`w6=424` → Darius, `w6=0` → Buc — 424 does not resolve in `slot_0`,
-so no live portrait/speaker byte was observed); the op-0
-`combat_battle_end` call and what it does in the Kaos setup; the exact
-Kaos location number; the pre-paint door tile and any bit-143
-transition check; the seal-item 861 obtainability; the rec442
-fight-arm live effect; the event-15 SET live delta (bit already set in
-slot_0).
+live):** the seal-item 861 obtainability; the rec442 fight-arm
+live effect; the event-15 SET live delta (bit already set in
+slot_0); walking to anchor 392 overland and the Holy Seal USE
+at the door in normal play (gate logic itself live-proven
+probe_o5c); an un-forged Darius victory.
 
 ### What a live probe would need (remaining designs — Probe A is done)
 
@@ -857,22 +954,12 @@ is impassable before the paint — the pre-paint tile and any bit-143
 transition check are still open (O2 residual). Every forced value is
 logged as forced.
 
-Probe B — the Darius talk (now specifiable): TALK to Darius (spawn 105)
-with the `$D3102` event-9/50 state and log the resolved record and the
-texts shown. The greeting path is pinned (`$D3102` idx 570, kind 10,
-identity 2472 → text 666), then the second dispatch arms case 7
-(`$1A520`, 667–679) → op-0. The fight-trigger mechanism is live-proven
-(probe_o4d/o4e — the scan-ahead pairing; see Live-proven). Still open:
-the combat start after the monologue in real Kaos game state (O4,
-probe C) — the link itself is proven; what remains is observing it
-happen from a real TALK, with the verb-menu options and the Kaos char
-setup.
-
-Probe C — room 170 after entry: TALK to Darius (placement template
-424, at (15, 9)) and log every text shown, any event-bit changes, and
-any mode change. This is the probe that would settle whether there is
-any further ending sequence (O6). (The earlier design said TALK to the
-"Woman" (spawn 28) — superseded: no Woman is placed in room 170.)
+Probe B/C — the Darius talk in room 170: **DONE (2026-12-18,
+`--darius-walk`)** — see Live-proven. Greeting 666 → monologue
+667–679 → op-0 battle from a real TALK, no verb-menu pick; the
+bit-144-clear control settles the ending sequence (O6). (The
+earlier design said TALK to the "Woman" (spawn 28) — superseded:
+no Woman is placed in room 170.)
 
 Harness rules (proven pattern, probe_case7 / probe_o5* / probe_o4*):
 BlastEm at `/usr/games/blastem`, `DISPLAY=:99`, reuse the running Xvfb,
@@ -901,9 +988,10 @@ filenames — check generated names after sed.
   open.** (a) Entry-time repaint and USE-time paint touch the same grid
   (same routine, same `$D601E` record fields — see "What event 143
   does"). (b) `$03B224` is a `damage_calc` flat-damage-70 comparison,
-  unrelated to bit 143. Residual: does anything check bit 143 (or the
-  painted tile) before `world_location_transition` to room 170, and
-  what tile the door cell holds before the paint.
+  unrelated to bit 143. Residual closed live (2026-12-18): entry
+  itself is not gated (bit-143-clear entry reaches room 170), but
+  the painted tile gates reaching Darius — tile 274 blocks the
+  walk at (15,28), tile 275 (bit 143 set) lets it through.
 - **O3 — Double-Rashiid spawn: CLOSED statically (2026-11-24); live
   confirmation deferred.** Read from `world_enter_location` (`$03090A`)
   template loop (d6 = 0..461): branch-1 key match OR branch-2
@@ -943,13 +1031,11 @@ filenames — check generated names after sed.
   pairs only type-4 chars); the `$FF02A0`-mismatch scan run (probe_o4c)
   hung twice in the merchant-setup branch with a fabricated
   non-merchant char (probe artifact, see the wedge note in the Darius
-  section). Remaining: the full probe C (TALK to Darius in real Kaos
-  game state, verb-menu options, fight trigger / case-7 arming) and
-  probes A/B (fabricated endgame state → Holy Seal → room 170 →
-  Darius at (15,9); bit-144 clear → walk north past Y=20 in room 170 →
-  spell effect 9 → text 1121) — both need pad-injection /
-  game-driving, unlike the function-call probes used here; static
-  evidence for both is strong.
+  section). Remaining: nothing for the fight trigger — probe C done live
+  (2026-12-18, `--darius-walk`: real TALK → greeting/monologue →
+  battle loc 80; bit-144 clear → spell effect 9 → ending → text
+  1121). Overland arrival at anchor 392 and an un-forged victory
+  remain unrun.
 - **O5 — Ring grants for codes 642/643/647/649: CLOSED statically +
   live (2026-11-24).** All four granted by dialog via first-dispatch
   arm 6 (`$029B0C`): 643 Division rec313, 642 Intuitin rec442, 649
@@ -987,12 +1073,12 @@ filenames — check generated names after sed.
   fight happens. After victory, `npc_attitude_adjust` clears bit 144,
   so Darius no longer spawns in room 170 and repeat TALK there is
   impossible; at Kaos before the fight, repeat = greeting → menu →
-  monologue again. Still open: what happens inside room 170 after
-  entry (TALK to Darius at (15,9) — probe C, not yet run); whether the
-  spawn-table-28 "Woman" appears anywhere or is Nexus; the callers of
-  texts 1121/1122 beyond the paths pinned above; any routine that runs
-  after the Darius victory (picture sequence, `intro_helper`-like
-  loop, reset/attract return, or nothing).
+  monologue again. Closed live (2026-12-18): inside room 170, TALK to Darius →
+  greeting/monologue → battle; victory clears bit 144; stepping
+  at Y≤20 then plays the `scene_draw` ending (Book of Buc,
+  pictures, credits), text 1121, and play resumes at the
+  Academy. Still open: whether the spawn-table-28 "Woman"
+  appears anywhere or is Nexus.
 - **O7 — `$015400` region.** The `$15C08` callers at `$0154EC` /
   `$01550C` / `$01553A` are all inside `intro_helper`
   (`$015012`–`$015BB7`); the `$0195BE` caller is in the title region.

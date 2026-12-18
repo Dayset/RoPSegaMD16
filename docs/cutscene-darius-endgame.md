@@ -9,6 +9,17 @@ spawns, no poses, no SFX. The longest pure-dialog scene in the
 `menu_select_screen` set. Documented here as part of the RE spec for
 the tribute remake (M7).
 
+> **Update (2026-12-18, #274): the confrontation is live-proven in
+> room 170** (Fount of Heaven interior, anchor 392), not Kaos —
+> Kaos is where Darius had been living (text 668). Real-pad TALK
+> (`tools/cutscene_probe.py --darius-walk`): greeting 666 portrait
+> `$25`, monologue 667–679, op-0 → battle loc 80 (leader
+> +`0x29` = 2, Darius slot 2/twin 3). Forged-stat victory clears
+> bit 144 and the next step at Y≤20 plays the `scene_draw`
+> ending. See `docs/cutscene-final-animation.md` Live-proven.
+> Sections below that place the scene at Kaos / leave the fight
+> trigger open are superseded by this note.
+
 **How the dialog works in these scenes — read first.** Op-6's `w4` is
 *not* the text record. The op-6 handler (`$02D964`) calls
 `text_event_resolve` (`$032D4C`) with kind 11; the kind-11 path
