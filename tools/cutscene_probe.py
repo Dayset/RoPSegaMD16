@@ -188,6 +188,37 @@ the code-856 grant. Walking to anchor 308 overland and obtaining
 the leaf in normal play are still not proved. Writes
 probe_keefwalk[_leaf].gen/_log.json plus entry/menu/show/end
 screenshots.
+
+--leaf-walk (no case) live-proves obtaining the Fluffi leaf
+(code 856) itself, the step before Keef: delayed shipped
+transition(1, 174, -1) with $FF0E92=$3191 (anchor 401 nibble 3,
+key (7,192) = 0'7"/19'2" of text 569, chunk 251 32x32, party
+enters (1,1) dir 0), then real pads only. The grant is $D601E
+event 141 (type 6, code 856, init SET, key anchor 401 nibble 3
+cell (17,17)): world_step_tile ($02A562, B button facing the
+cell, input code $23) looks the cell up via
+sys_copy_stride6_2d284(6, key) and, while bit 141 is set, grants
+inv_apply_resource(leader, 856, +1, 1), enqueues the type-12
+"GAINED" message, and clears bit 141 ($02AC2E-$02AD00). The
+cell is behind the 8-sensor/8-door puzzle ($01B4EE table,
+world_step_event case 5 toggles a sensor's bit 11, ambient
+case 5 writes its door cell tile $CD closed / 0 open): the
+runner first does a plain B control at the entry cell (no
+grant), then closed-loop walks the BFS solve path over chunk
+251 (461 steps, each sensor stepped exactly once, order
+0,2,1,3,7,4,6,5, ending (16,17) facing the leaf at (17,17)),
+presses B, and -- after the hook re-enters anchor 401 through
+the shipped transition (via dest 159, so chunk 251 reloads and
+the sensors reset, as leaving and re-entering would) -- solves
+and presses B a second time
+(repeat check: bit 141 stays clear, count stays 1). The hook
+logs item_category_of(leader, 856) pre-entry, post-entry, at
+bit-141-clear, and continuously after re-entry, plus event and
+items bitmaps at the same points. Forged, labelled: the anchor
+word and the transition calls (arriving/re-entering); the
+puzzle, the grant and the repeat behaviour are shipped code on
+real pads. Walking to anchor 401 overland is still not proved.
+Writes probe_leafwalk.gen/_log.json plus entry/leaf/end shots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -2126,6 +2157,439 @@ def run_keef_walk(probe_rom, out_dir, stem, max_frames=30000):
     return final
 
 
+# --leaf-walk: forged entry to anchor 401 nibble 3 (dest 174;
+# $FF0E92=$3191) through the shipped transition, then real pads
+# only: plain B control at entry, closed-loop BFS solve of the
+# 8-sensor puzzle to (16,17), B facing the leaf cell (17,17)
+# (event 141 type-6 grant, bit 141 clears), hook re-entry, solve
+# + B again (repeat check). Scratch: $FFD80C leader, $FFD810
+# selector, $FFD812 timeout flag, $FFD8C8/$FFD8CA code-856 count
+# pre/post entry, $FFD8CC count at bit-141-clear, $FFD8CE count
+# sampled every VBlank after re-entry; event bitmaps $FFD820
+# pre-entry, $FFD840 post-entry, $FFD860 at bit-141-clear,
+# $FFD880 after re-entry; items bitmaps (5 bytes) $FFD8D0/$FFD8D8/
+# $FFD8E0/$FFD8E8 at the same points. Phases: 1 entered, 4 grant
+# captured (900-frame settle, then re-enter), 6 re-entered,
+# 5 timeout.
+LEAF_ASM = r"""
+        org $FD400
+probe:
+        tst.b   $FFD800
+        bne.w   .phase
+        cmpi.w  #156,$FF0E98
+        bne.w   .out
+        tst.w   $FF0110
+        bne.w   .out
+        addq.w  #1,$FFD804
+        cmpi.w  #200,$FFD804
+        blt.w   .out
+        clr.w   $FFD804
+        move.b  #1,$FFD800
+        movem.l d0-d7/a0-a6,-(a7)
+        lea     $FFC326,a0
+        lea     $FFD820,a1
+        moveq   #25,d0
+.pre:   move.b  (a0)+,(a1)+
+        dbra    d0,.pre
+        lea     $FFC340,a0
+        lea     $FFD8D0,a1
+        moveq   #4,d0
+.prei:  move.b  (a0)+,(a1)+
+        dbra    d0,.prei
+        move.w  #856,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8C8
+        move.w  #$3191,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #174,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        move.w  #856,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8CA
+        move.w  $FF02B2,$FFD80C
+        move.w  $FF02B2,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        move.w  $14(a0),$FFD810
+        lea     $FFC326,a0
+        lea     $FFD840,a1
+        moveq   #25,d0
+.post:  move.b  (a0)+,(a1)+
+        dbra    d0,.post
+        lea     $FFC340,a0
+        lea     $FFD8D8,a1
+        moveq   #4,d0
+.posti: move.b  (a0)+,(a1)+
+        dbra    d0,.posti
+        movem.l (a7)+,d0-d7/a0-a6
+        bra.w   .out
+.phase:
+        cmpi.b  #1,$FFD800
+        beq.w   .waitbit
+        cmpi.b  #4,$FFD800
+        beq.w   .waitdone
+        cmpi.b  #6,$FFD800
+        beq.w   .sample
+        bra.w   .out
+.waitbit:
+        btst    #5,$FFC337
+        beq.w   .bitclear
+        addq.w  #1,$FFD80A
+        cmpi.w  #30000,$FFD80A
+        bgt.w   .timeout
+        bra.w   .out
+.timeout:
+        move.w  #1,$FFD812
+        move.b  #5,$FFD800
+        bra.w   .out
+.bitclear:
+        movem.l d0-d7/a0-a6,-(a7)
+        move.w  #856,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8CC
+        lea     $FFC326,a0
+        lea     $FFD860,a1
+        moveq   #25,d0
+.p2:    move.b  (a0)+,(a1)+
+        dbra    d0,.p2
+        lea     $FFC340,a0
+        lea     $FFD8E0,a1
+        moveq   #4,d0
+.p2i:   move.b  (a0)+,(a1)+
+        dbra    d0,.p2i
+        movem.l (a7)+,d0-d7/a0-a6
+        move.b  #4,$FFD800
+        bra.w   .out
+.waitdone:
+        addq.w  #1,$FFD818
+        cmpi.w  #900,$FFD818
+        blt.w   .out
+        movem.l d0-d7/a0-a6,-(a7)
+        move.w  #$30C3,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #159,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        move.w  #$3191,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #174,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        lea     $FFC326,a0
+        lea     $FFD880,a1
+        moveq   #25,d0
+.p3:    move.b  (a0)+,(a1)+
+        dbra    d0,.p3
+        lea     $FFC340,a0
+        lea     $FFD8E8,a1
+        moveq   #4,d0
+.p3i:   move.b  (a0)+,(a1)+
+        dbra    d0,.p3i
+        movem.l (a7)+,d0-d7/a0-a6
+        move.b  #6,$FFD800
+        bra.w   .out
+.sample:
+        movem.l d0-d7/a0-a6,-(a7)
+        move.w  #856,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8CE
+        movem.l (a7)+,d0-d7/a0-a6
+        bra.w   .out
+.out:
+        move.w  #0,$FF0016
+        jmp     $127A
+"""
+
+# BFS solve over chunk 251 (passable classes {5,6,7,9,17,18,19,
+# 25,26,27,28} or >=$23, doors passable only while their sensor
+# has been stepped an odd number of times), state (x, y, sensor
+# mask), from entry (1,1) to (16,17). Sensors (4,1) (1,6) (9,9)
+# (19,11) (22,28) (12,24) (9,26) (25,9); doors (7,3) (28,6)
+# (19,29) (15,22) (6,18) (1,23) (11,12) (14,17) ($01B4EE table).
+# 461 steps; sensor step order 0,2,1,3,7,4,6,5, each once.
+LEAF_PATH = ("RDRRUDRRDRRURURRRDDDLLDLLDDRRRDDLLRRUULLLUULLLLDLLLRRURRRRRR"
+             "RURRUUURRRRRRDDDDLLULLDDDDDDDRRURRDRLULLDLLUUUUUUURRDRRUUURR"
+             "RURRRRRDRRRRDDDLDLLLLDLLDDLDDRRRUUDDLLLUURUURRURRDDRRRDDLLDD"
+             "LDLLDDRRRRRDDDDDDDDDLLULLLULLLDDRDRRDDDDDLLLUUDDRRRUUUUULLUL"
+             "UURRRDRRRDRRUUUUUUUUULLDDLLLLLULLDDDDLDDLLDLDDDRRDDDDLLLUULU"
+             "UUUUUULULLLDDLDDDLDURUUULLDLDDDDDDDRRRRUUURUUUDDDDDLDLLLLUUU"
+             "UUUURURRRUULLULUUUULLDDDDDDLDDLLDDRDDDDDLLLUUUUUUUUURURUURUU"
+             "UULLUULUUURRRDDDRRRRRRRRDRRDDLLLLDDRRRRRR")
+LEAF_SENSORS = [(4, 1), (1, 6), (9, 9), (19, 11),
+                (22, 28), (12, 24), (9, 26), (25, 9)]
+# Repeat walk after re-entry: doors still open (chunk-cache
+# sensor state persists), sensor cells avoided (stepping one
+# would close its door). BFS, 201 steps, (1,1) -> (16,17).
+LEAF_PATH2 = ("RDRRRRDRRURURRRRRRRRRDRRRURRRRRDRRRRDDDLDLLDDRRRDDLLDDLDLLDD"
+              "RRRDDLLLLLULLDDDDLDDLLDLDDDRRDDDDLLLUULUUUUUUULULLLLLULUUUUL"
+              "LDDDDDDLDDLLDDRDDDDDLLLUUUUUUUUURURUURUUUULLUULUUURRRDDDRRRR"
+              "RRRRDRRDDLLLLDDRRRRRR")
+
+
+def build_leaf_walk_rom(rom_path, out_dir):
+    stem = "probe_leafwalk"
+    src = out_dir / f"{stem}.s"
+    src.write_text(LEAF_ASM)
+    subprocess.run([str(REPO / "tools/vasm/vasmm68k_mot"), "-Fbin",
+                    "-o", str(out_dir / f"{stem}.bin"), str(src)],
+                   check=True, capture_output=True)
+    code = (out_dir / f"{stem}.bin").read_bytes()
+    rom = bytearray(Path(rom_path).read_bytes())
+    assert rom[0x1272:0x127A].hex() == "33fc000000ff0016", "hook site mismatch"
+    assert all(b == 0xFF for b in rom[0xFD400:0xFD400 + len(code)]), "scratch not free"
+    rom[0x1272:0x127A] = bytes.fromhex("4ef9000fd4004e71")  # jmp $FD400; nop
+    rom[0xFD400:0xFD400 + len(code)] = code
+    out = out_dir / f"{stem}.gen"
+    out.write_bytes(rom)
+    subprocess.run([sys.executable, str(REPO / "tools/checksum.py"),
+                    "fix-all", str(out), str(out)], check=True, capture_output=True)
+    return out, stem
+
+
+def run_leaf_walk(probe_rom, out_dir, stem, max_frames=120000):
+    sys.path.insert(0, str(REPO / "tools"))
+    os.chdir(REPO)
+    from md_run import MD, parse_route
+    assert len(LEAF_PATH) == 461 and len(LEAF_PATH2) == 201
+    md = MD(str(probe_rom))
+    pads = []
+    for n, pad in parse_route("tools/playtest_route_buc_orig.txt"):
+        pads += [pad] * n
+
+    def w(r, a):
+        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+
+    def s(r, a, maxlen=210):
+        out, prev0 = [], False
+        for i in range(maxlen):
+            c = int(r[a - 0xFF0000 + i])
+            if c == 0:
+                if prev0:
+                    break
+                prev0 = True
+                out.append("|")
+                continue
+            prev0 = False
+            out.append(chr(c) if 32 <= c < 127 else "\\x%02x" % c)
+        return "".join(out).rstrip("|")
+
+    def bit(r, n):
+        return (int(r[0xC326 + (n >> 3)]) >> (n & 7)) & 1
+
+    def shot(name):
+        try:
+            from PIL import Image
+            Image.fromarray(md.screen()).save(out_dir / f"{stem}_{name}.png")
+        except Exception:
+            pass
+
+    # Closed-loop real-pad driver. Stages: settle, plain B control
+    # at the entry cell, solve 1, B at the leaf, idle for the hook
+    # re-entry (phase 6), settle, solve 2, B again, settle, done.
+    # Each path step holds the direction until the leader twin's
+    # cell equals the step target, then idles 8 frames (30 after a
+    # sensor cell, so the ambient door rewrite lands).
+    delta = {"U": (0, -1), "R": (1, 0), "D": (0, 1), "L": (-1, 0)}
+    log, last, entry_at, grant_at, reentry_at = [], None, None, None, None
+    stage, stage_f, step_i, step_f, stuck = "settle", 0, 0, 0, None
+    b_retry = {}  # (stage, step_i) -> frames spent in B-retry
+    b_tried = set()
+    xy = (1, 1)
+    sensor_steps = []
+    for f in range(max_frames):
+        r = md.ram()
+        phase = int(r[0xD800])
+        if phase >= 1 and entry_at is None:
+            entry_at = f
+            shot("entry")
+        leader = w(r, 0xFF02B2)
+        lbase = 0xFF02B4 + 52 * (leader % 56)
+        ltwin = w(r, lbase + 0x14)
+        ltbase = 0xFF02B4 + 52 * (ltwin % 56) if ltwin < 56 else lbase
+        twin_xy = (w(r, ltbase + 0xC), w(r, ltbase + 0xE))
+        idx = w(r, 0xFFC324)
+        slot = 0xFFBC94 + (idx % 8) * 210
+        state = (phase, w(r, 0xFF0E98), w(r, 0xFF0E92), twin_xy,
+                 bit(r, 141), bytes(r[0xC326:0xC326 + 26]).hex(),
+                 bytes(r[0xC340:0xC340 + 5]).hex(),
+                 s(r, 0xFFBB86), w(r, slot), s(r, slot + 10),
+                 w(r, 0xFF010E), int(r[0xA7F8]))
+        if state != last:
+            log.append({"frame": f, "phase": phase, "loc": state[1],
+                        "locword": "%04X" % state[2],
+                        "leader_twin_xy": state[3], "bit141": state[4],
+                        "event_bitmap": state[5],
+                        "items_bitmap": state[6], "buf": state[7],
+                        "slot_arg0": "%04X" % state[8],
+                        "slot_text": state[9],
+                        "combat_flags": "%04X" % state[10],
+                        "menu": state[11], "stage": stage,
+                        "step_i": step_i})
+            last = state
+        if entry_at is not None and not bit(r, 141) and grant_at is None:
+            grant_at = f
+            shot("leaf")
+        if phase >= 6 and reentry_at is None:
+            reentry_at = f
+            shot("reentry")
+        if phase == 5:
+            stuck = stuck or "hook timeout"
+            break
+        if entry_at is None:
+            pad = pads[f] if f < len(pads) else ""
+            md.step(pad)
+            continue
+        stage_f += 1
+        pad = ""
+        if stage == "settle":
+            if stage_f > 240:
+                stage, stage_f = "control_b", 0
+        elif stage == "control_b":
+            pad = "B" if stage_f <= 20 else ""
+            if stage_f > 180:
+                stage, stage_f, step_i, xy = "solve1", 0, 0, (1, 1)
+        elif stage in ("solve1", "solve2"):
+            path = LEAF_PATH if stage == "solve1" else LEAF_PATH2
+            if step_i >= len(path):
+                stage, stage_f = ("leaf_b" if stage == "solve1"
+                                  else "leaf_b2"), 0
+            else:
+                ch = path[step_i]
+                dx, dy = delta[ch]
+                target = (xy[0] + dx, xy[1] + dy)
+                if twin_xy == target:
+                    if target in LEAF_SENSORS:
+                        sensor_steps.append(
+                            {"stage": stage, "step_i": step_i,
+                             "sensor": LEAF_SENSORS.index(target),
+                             "xy": target, "frame": f})
+                    xy = target
+                    step_i += 1
+                    step_f = 0
+                    stage, stage_f = stage + "_idle", 0
+                    pad = ""
+                elif twin_xy != xy:
+                    stuck = ("twin at %s, expected %s or %s, step %d %s"
+                             % (twin_xy, xy, target, step_i, ch))
+                    break
+                elif (stage, step_i) in b_retry:
+                    # B facing the blocked cell (ground-item pickup,
+                    # world_step_tile mode-5 arm), then retry the step.
+                    # Needed once: the forged transition from the
+                    # Academy carries its ev10 ground item (code 66)
+                    # into the cave at (11,4), on the solve path.
+                    b_retry[(stage, step_i)] += 1
+                    n = b_retry[(stage, step_i)]
+                    pad = "B" if n <= 20 else ""
+                    if n > 120:
+                        del b_retry[(stage, step_i)]
+                        step_f = 0
+                else:
+                    pad = ch
+                    step_f += 1
+                    if step_f == 150 and (stage, step_i) not in b_tried:
+                        b_tried.add((stage, step_i))
+                        b_retry[(stage, step_i)] = 0
+                    elif step_f > 900:
+                        stuck = ("step %d %s to %s not taken in 900f"
+                                 % (step_i, ch, target))
+                        break
+        elif stage in ("solve1_idle", "solve2_idle"):
+            wait = 30 if xy in LEAF_SENSORS else 8
+            if stage_f > wait:
+                stage, stage_f, step_f = stage[:-5], 0, 0
+        elif stage in ("leaf_b", "leaf_b2"):
+            pad = "B" if 60 < stage_f <= 80 else ""
+            if stage == "leaf_b" and stage_f == 200:
+                shot("gained")
+            if stage == "leaf_b" and stage_f > 300:
+                stage, stage_f = "wait_reentry", 0
+            elif stage == "leaf_b2" and stage_f > 600:
+                break
+        elif stage == "wait_reentry":
+            pad = "A" if stage_f in (30, 90) else ""
+            if reentry_at is not None and stage_f > 240:
+                stage, stage_f, step_i, xy = "solve2", 0, 0, (1, 1)
+            elif stage_f > 3000:
+                stuck = "no re-entry"
+                break
+        md.step(pad)
+    shot("end")
+    r = md.ram()
+    bitmaps = {}
+    for name, off, ioff in [("pre_entry", 0xD820, 0xD8D0),
+                            ("post_entry", 0xD840, 0xD8D8),
+                            ("at_bit141_clear", 0xD860, 0xD8E0),
+                            ("after_reentry", 0xD880, 0xD8E8)]:
+        bm = bytes(r[off:off + 26])
+        bitmaps[name] = {"event_bitmap": bm.hex(),
+                         "bit141": (bm[17] >> 5) & 1,
+                         "items_bitmap": bytes(r[ioff:ioff + 5]).hex()}
+    bm = bytes(r[0xC326:0xC326 + 26])
+    bitmaps["final"] = {"event_bitmap": bm.hex(),
+                        "bit141": (bm[17] >> 5) & 1,
+                        "items_bitmap": bytes(r[0xC340:0xC340 + 5]).hex()}
+    ring = []
+    for i in range(8):
+        slot = 0xFFBC94 + i * 210
+        ring.append({"slot": i, "arg0": "%04X" % w(r, slot),
+                     "arg1": "%04X" % w(r, slot + 6),
+                     "arg2": "%04X" % w(r, slot + 8), "text": s(r, slot + 10)})
+    final = {"frames": md.n, "phase": int(r[0xD800]),
+             "timeout_flag": w(r, 0xFFD812), "entry_at": entry_at,
+             "grant_at": grant_at, "reentry_at": reentry_at,
+             "stage": stage, "step_i": step_i, "stuck": stuck,
+             "leader": w(r, 0xFFD80C), "selector": w(r, 0xFFD810),
+             "code856_pre_entry": w(r, 0xFFD8C8),
+             "code856_post_entry": w(r, 0xFFD8CA),
+             "code856_at_bit141_clear": w(r, 0xFFD8CC),
+             "code856_after_reentry_sampled": w(r, 0xFFD8CE),
+             "sensor_steps": sensor_steps,
+             "loc": w(r, 0xFF0E98), "locword": "%04X" % w(r, 0xFF0E92),
+             "bit141": bit(r, 141),
+             "chars": [{"slot": i,
+                        "mode": w(r, 0xFF02B4 + 52 * i) & 0xF,
+                        "id": w(r, 0xFF02B4 + 52 * i + 2),
+                        "xy": (w(r, 0xFF02B4 + 52 * i + 0xC),
+                               w(r, 0xFF02B4 + 52 * i + 0xE))}
+                       for i in range(56)
+                       if (w(r, 0xFF02B4 + 52 * i) & 0xF) != 0],
+             "items_bitmap": bytes(r[0xC340:0xC340 + 5]).hex()}
+    (out_dir / f"{stem}_log.json").write_text(
+        json.dumps({"final": final, "bitmaps": bitmaps, "ring": ring,
+                    "log": log}, indent=1))
+    print(stem, final)
+    for name, bm in bitmaps.items():
+        print(name, bm)
+    for e in log:
+        if e["phase"] >= 1 and (e["buf"] or e["slot_text"]
+                                or e["stage"] not in ("solve1", "solve2",
+                                                      "solve1_idle",
+                                                      "solve2_idle")):
+            print(e["frame"], "phase", e["phase"], e["stage"],
+                  "step", e["step_i"], e["leader_twin_xy"],
+                  "bit141", e["bit141"], "items", e["items_bitmap"],
+                  "arg0", e["slot_arg0"], "buf=", repr(e["buf"]),
+                  "slot=", repr(e["slot_text"]))
+    for e in ring:
+        if e["text"]:
+            print("ring", e["slot"], "arg0", e["arg0"], repr(e["text"]))
+    return final
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("case", type=int, nargs="?", default=None,
@@ -2174,6 +2638,10 @@ def main():
     ap.add_argument("--grant-leaf", action="store_true",
                     help="with --keef-walk: grant code 856 via shipped "
                          "inv_apply_resource before entry (forged)")
+    ap.add_argument("--leaf-walk", action="store_true",
+                    help="normal-play sensor-puzzle solve + B at the "
+                         "leaf cell (17,17) at anchor 401, twice "
+                         "(grant + repeat; see module docstring)")
     a = ap.parse_args()
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -2200,6 +2668,10 @@ def main():
         rom, stem = build_keef_walk_rom(a.rom, out_dir,
                                         grant_leaf=a.grant_leaf)
         run_keef_walk(rom, out_dir, stem)
+        return
+    if a.leaf_walk:
+        rom, stem = build_leaf_walk_rom(a.rom, out_dir)
+        run_leaf_walk(rom, out_dir, stem)
         return
     if a.fiver_leave or a.fiver_city:
         rom = build_fiver_probe_rom(a.rom, out_dir, city=a.fiver_city)

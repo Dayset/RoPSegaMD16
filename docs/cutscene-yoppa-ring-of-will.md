@@ -35,7 +35,9 @@ assistant glass-blower NPCs, not this scene's dialog.
   dest 159, chunk 236 32×32; §8) — the Great Cathedral interior, on
   Keef's directions (dialogue event 465 sets the spawn gate, bit
   139; Keef chain live-proven 2026-12-17, §8/§9). Live-proven
-  2026-12-16 (§9).
+  2026-12-16 (§9). The leaf Keef wants is obtained at anchor
+  401 (Fluffi cave, sensor puzzle, event 141 type-6 tile
+  grant at (17,17); live-proven 2026-12-17, §8/§9).
 - **Entry:** select Yoppa (C/TALK facing him): topic-10 greeting
   event 468, text 564, then case 5 in `menu_select_screen`
   (`$02D3DC`) in the same dispatch — no menu option to pick (§1).
@@ -360,8 +362,72 @@ Keef, pick Show while holding the leaf**. Code 856 is category
 by `item_category_of(leader, 856)` (`$02C8F2`) and written by
 `inv_apply_resource` (`$02BBD2`) with the bitmap value taken from
 its 4th argument — the take arm's (leader, 856, −1, 0) clears
-the bit. The chain is live-proven (§9); obtaining the leaf
-itself (the Gomez/Asylum quest, texts 558–559) was not run.
+the bit. The chain is live-proven (§9), and obtaining the leaf
+itself is now live-proven too (next subsection).
+
+**Obtaining the leaf — pinned and live-proven 2026-12-17.**
+There is no giver NPC: "Gomez" is the tree's name (Keef texts
+558–559), the Asylum lunatic only gives the coordinates (text
+569, dialogue record 473, topic 25 = Quest, identity
+`0x800+291`: *"Did you know that there is a Fluffi Tree of
+Gomez in a cave at 0'7" 19'2"?"*), and Fen Ho's paper repeats
+the hint (texts 580/1159: eight stumps, eight grass mounds).
+The grant is a **tile pickup**: `$D601E` event **141**
+(`b3 58 31 91 11 11`, type 6, code `w0 & $7FF` = **856**, init
+SET, key `w1 = $3191` = anchor **401** nibble 3, cell
+`w2 = $1111` = **(17,17)**). Anchor 401's `$D1D00` record
+(`$D2CAA`, `00 07 00 C0 AE 21 05 00 10 66`) has key (7,192) =
+0°7′/19°2′ exactly, dest 174, chunk 251 (32×32), party enters
+(1,1) dir 0, no NPC templates. (Its `msg` byte 33, "This
+Citadel is the home of the Holy Order of Paladins of Nexus",
+is the known msg-text artefact — `docs/maps.md`'s "Citadel of
+Nexus sensors" label for this anchor is that artefact; the
+room is the Fluffi cave.) Mechanism: B facing a cell (input
+code `$23`, `menu_verb_input` bit-4 arm) calls
+`world_step_tile` (`$02A562`); for a non-special tile with no
+char on it, `$02AC2E` builds the key (anchor word `$FF0E92`,
+stepped cell x/y) and calls `sys_copy_stride6_2d284(6, key)`;
+on a match with its event bit set it grants
+`inv_apply_resource(leader, 856, +1, 1)` (`$02AC8A`), enqueues
+the type-12 message ("LEAF TAKEN. (ITEMS)", picture byte
+`$56`), plays song 8, and **clears bit 141** — so the leaf can
+be obtained once; a repeat B at the cell falls through to
+"There is nothing of interest there." Uniqueness sweep: all
+1,005 `$D3102` dialogue records checked — operand 856 occurs
+only in record 464 (`w8 = $F358`, the holds-leaf condition)
+and record 465 (`w8 = $7358`, key 7 = take); the give arm is
+first-dispatch key 6 (`$6358`, 31 such records, none 856) and
+second-dispatch key 6 is a no-op. All 161 `$D601E` events
+checked — event 141 is the only code-856 record (type counts
+0:49, 1:31, 2:10, 3:16, 4:10, 5:23, 6:22). All 45
+`inv_apply_resource` call sites checked — immediate code
+arguments are only `$400`/`$401`/`$34C`/`$34F`/`$386`/`$395`/
+`$450`, never 856; the variable-code sites are the dialogue
+operand, event code, battle-reward (= event), shop, save
+restore and spell-category families above. Shop cannot sell
+it either: buy code is merchant-category×64+stock, and
+`shop_merchant_setup`'s category scan keeps the *last*
+shop-code match, so category 13 (shop code 0, with categories
+17/18 also 0 after it) is never the merchant category.
+
+**The puzzle.** The leaf cell (17,17) is behind eight
+sensor/door pairs (table `$01B4EE`, 8×4 bytes
+door-x/door-y/sensor-x/sensor-y): doors (7,3) (28,6) (19,29)
+(15,22) (6,18) (1,23) (11,12) (14,17), sensors (4,1) (1,6)
+(9,9) (19,11) (22,28) (12,24) (9,26) (25,9) — the eight
+bit-11 tile-1 cells of chunk 251. Dest 174 sets
+`$FF013E = 5`: `world_step_event` case 5 (`$032824`) toggles
+a sensor cell's bit 11 when the leader steps on it (sfx
+`$26`), and `world_ambient_event` case 5 (`$032576`) rewrites
+each door cell every tick to tile `$CD` (closed, class 4)
+while its sensor bit is set, tile 0 (open) once cleared.
+Sensors start set (doors closed), so each sensor must be
+stepped an odd number of times. BFS over chunk 251 (state
+x/y/sensor-mask, passable classes {5,6,7,9,17,18,19,25,26,27,
+28} or ≥`$23`, doors passable only while open) gives a
+461-step solve from (1,1) to (16,17) facing the leaf, each
+sensor stepped exactly once, order **0,2,1,3,7,4,6,5** — the
+path is embedded in `tools/cutscene_probe.py` (`LEAF_PATH`).
 
 ## 9. Live-proven vs static-only
 
@@ -515,23 +581,80 @@ clear, Ak Thul selected), `--yoppa-walk --set-event-bit 139`
 `--keef-walk --grant-leaf` (bit 139 set at 5577, leaf taken) and
 `--keef-walk` plain (no bit 139) all still run as before.
 
+**Leaf obtained live at the real location (2026-12-17):**
+probe `tools/cutscene_probe.py --leaf-walk` (stable-retro).
+Forged, labelled: the anchor word `$FF0E92 = $3191`, the
+shipped `world_location_transition(1, 174, -1)` call (arriving
+at anchor 401 nibble 3, party enters (1,1)), and the re-entry
+transitions (via dest 159) for the repeat check. Everything
+else is real pads, closed-loop on the leader twin's cell.
+Observed:
+
+- **Plain control first:** B at the entry cell (frame 4426)
+  enqueued "There is nothing of interest there." (arg0 `$0D`);
+  bit 141 stayed set, items bitmap unchanged
+  (`01 00 00 00 00`), code-856 count 0 pre- and post-entry
+  (shipped `item_category_of`).
+- **Solve + grant:** the 461-step BFS path walked cell by
+  cell; sensor steps at frames 4666 (sensor 0, (4,1)), 5611
+  (2, (9,9)), 6002 (1, (1,6)), 7054 (3, (19,11)), 8470 (7,
+  (25,9)), 10243 (4, (22,28)), 12461 (6, (9,26)), 13090 (5,
+  (12,24)) — each once, every door crossed after its sensor.
+  One artefact en route: the forged transition from the
+  Academy carries its ev10 mode-5 ground item (code 66) into
+  the cave at (11,4), on the path (its ev9 sibling, code 768
+  at (4,3), was left alone); B facing it picked it up by the
+  shipped mode-5 arm (frame 5224, arg0 `$48`, event bit 10
+  cleared) and the walk continued. At (16,17) facing east, B:
+  frame **15769** items bitmap `01 00 00 00 00` →
+  **`01 00 00 01 00`** (bit 24 exactly, as category 13 minor
+  24 predicts), message arg0 `$56`, screenshot *"LEAF TAKEN.
+  (ITEMS)"*; frame **15771** bit 141 set → clear. Hook count
+  at bit-clear = **1** (0 → 1). Event bitmap post-entry → at
+  bit-clear diff is exactly byte 1 `$F7` → `$F3` (bit 10, the
+  Academy-item pickup above) and byte 17 `$37` → `$17`
+  (bit 141), no other byte changed; pre-entry → post-entry
+  and at-clear → after-re-entry → final diffs are empty.
+- **Repeat / re-entry:** hook re-entered anchor 401 (frame
+  16775, via dest 159); chunk 251's sensor state persisted in
+  the chunk cache across that re-entry (doors still open —
+  stepping sensor 0 on the first repeat attempt closed door 0
+  again, observed, so the committed repeat walk is the
+  doors-open 201-step path avoiding sensor cells). Second
+  walk to (16,17) + B (frame 21536): "There is nothing of
+  interest there." (arg0 `$0D`, screenshot), bit 141 stayed
+  clear, items bitmap unchanged, sampled code-856 count stayed
+  **1**. No giver to respawn; the leaf cell simply stops
+  granting once bit 141 is clear.
+
+**Regression (2026-12-17):** `cutscene_probe.py 5` plain at
+loc 156 (armed 3937, texts 565–568, pointer `$1A4E8`) and
+`--keef-walk` plain (no leaf, bit 139 clear, menu index 7)
+still run as before — the tool extension did not break the
+earlier modes.
+
 **Static-only** (verified verbatim against ROM bytes / `rop.s`,
 not run live): the Cathedral name identification (§8, scoped
-there); walking to anchors 195/308 overland; obtaining the
-Fluffi leaf (the Gomez/Asylum quest) in normal play; winning the
-Yoppa battle with an un-forged party (the victory/grant path
-itself is live-proven above under the labelled stat forge).
+there); walking to anchors 195/308/401 overland; whether a
+genuine leave-to-overworld-and-return resets chunk 251's
+sensors (the probe's re-entry retained them in cache, §9);
+winning the Yoppa battle with an un-forged party (the
+victory/grant path itself is live-proven above under the
+labelled stat forge).
 
 ## 10. Open items
 
-- Obtaining the Fluffi leaf (code 856) in normal play — the
-  Gomez/Asylum quest behind texts 558–559. The Keef conversation
-  itself is live-proven (§9): TALK → Show = topic 9, events
-  464 → 465, leaf taken, bit 139 set by the shipped dialogue;
-  only the leaf grant and arrival were forged.
-- Walking to anchors 195/308 overland (in-room walk, C-select,
-  TALK cursor to Show, greeting, script and battle transition
-  are live-proven; arrivals were forged transitions).
+- Walking to anchors 195/308/401 overland (in-room walks,
+  C-select, TALK cursor to Show, greeting, script, battle
+  transition, sensor puzzle and leaf grant are live-proven;
+  arrivals were forged transitions). The full chain is now
+  live-proven end to end in pieces: leaf at anchor 401 (§8/§9)
+  → Keef TALK → Show, leaf taken, bit 139 set → Yoppa at
+  anchor 195 → battle victory, ring code 640 (forged-stat).
+- Whether leaving the Fluffi cave to the overworld and
+  returning resets chunk 251's sensors (probe re-entry
+  retained them in the chunk cache; the repeat B grant gate,
+  bit 141, is live-proven either way).
 - Anchor 195's name in a name table, if one exists — checked
   tables/docs do not name it (§8); "Great Cathedral" rests on
   Keef's text 561 + key proximity + occupants.
