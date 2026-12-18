@@ -8239,6 +8239,16 @@ ta_ctl:
 	clr.w	TA_BLK
 	move.w	#-1,TA_LH
 	move.w	#1,TA_CTL
+	move.w	4(a0),d0		; his facing is the game's now (a script
+	cmpi.w	#56,d0			; or a fight turned him while the pad was
+	bcc.s	.on			; off): not the pad's old one
+	mulu.w	#12,d0
+	lea	RECS,a0
+	move.w	2(a0,d0.w),d0
+	andi.w	#3,d0
+	move.w	d0,TA_FACE
+	move.w	d0,TA_DFACE
+	move.w	d0,TA_DCAND
 .on:	move.w	d2,d0			; the cell changed: the offset follows
 	sub.w	TA_G0X,d0
 	move.w	d3,d1
