@@ -20,10 +20,13 @@
 ;     measured average pace), and the waiting time is spent updating the
 ;     picture once per frame.
 ;
-; A+B+C cycles original -> top-down -> smooth iso (#252: the game's own
-; iso render, run only on a camera step and resumable across ticks, tiled
-; into a pool on Plane B at global positions, hardware-scrolled behind a
-; fixed parchment frame; see "SMOOTH ISO VIEW" below) -> original.
+; A+B+C cycles smooth fullscreen (free leader controller) -> original
+; -> quantized cell steps with smooth fullscreen view (the game owns
+; movement, pad passes untouched, camera glides) -> top-down -> smooth
+; fullscreen again (#252: the game's own iso render, run only on a
+; camera step and resumable across ticks, tiled into a pool on Plane B
+; at global positions, hardware-scrolled behind a fixed parchment
+; frame; see "SMOOTH ISO VIEW" below).
 ;
 ; The window plane keeps the HUD, messages and menus exactly as the game
 ; draws them; the room-bitmap cells of the window are pointed at the
@@ -261,7 +264,7 @@ TA_GY		equ TA_GX+2
 TA_A		equ TA_GY+2	; long: header of the area shown
 TA_AR		equ TA_A+4	; 1 + its area number
 TA_BAD		equ TA_AR+2	; the plane lost our tiles: fill it again
-TA_LX		equ TA_BAD+2	; the leader's last step (-1..1 per axis)
+TA_LX		equ TA_BAD+2	; reserved (former camera lead, keep RAM layout)
 TA_LY		equ TA_LX+2
 TA_PH		equ TA_LY+2	; terrain phase drawn (0/1)
 TA_PR		equ TA_PH+2	; phase sweep: next window row, -1 none
@@ -339,9 +342,6 @@ TA_OVT		equ 1958	; its 16 tiles: TA_N's last 16 slots
 OVBUF		equ DECBUF+21376	; 512 B scratch (past the slot tables)
 TA_LT		equ TA_MISS+2	; 5 x (cell x, y, lift): the leader's cell and
 				; its neighbours, read ahead (main loop)
-TA_DZ		equ TI_CU	; camera: dead zone, lead, speed cap (units)
-TA_LEAD		equ 2*TI_CU
-TA_VMAX		equ 16
 TA_CMTP		equ 16		; progress (1/256 cell) the step goes to the game
 TA_TURN		equ 3		; frames a new facing is held before a step
 TA_N		equ 1182	; tile slots (42 x 28 = 1176 cells: never short): bank 64-272, 401-827, rec 6's 436-873,
@@ -358,7 +358,8 @@ FIGIMG		equ $700000	; tools/ow_atlas.py FIG
 	endif
 TD_END2		equ TD_VDIF+8
 TD_ARN		equ TD_END2	; combat arena shown by the game itself
-TD_RLAST	equ TD_ARN+2	; (free)
+TD_QUANT	equ TD_ARN+2	; quantized cell steps, smooth fullscreen view
+TD_RLAST	equ TD_QUANT	; (former free word, now TD_QUANT)
 TD_RPER		equ TD_RLAST+2	; (free)
 TD_FDK		equ TD_RPER+2	; $FDA5: td_fdstep's faded palette (TD_FDP) waits for
 TD_FDP		equ TD_FDK+2	; td_vint to write it first thing in VBlank (long)
@@ -490,8 +491,8 @@ td_tick:
 	movem.l	d0-d7/a0-a6,-(a7)
 	cmpi.w	#$7D7D,TD_MAGIC
 	bne.w	.on
-	tst.w	TD_REQ			; A+B+C: original -> top-down ->
-	beq.w	.noreq			; smooth iso -> original
+	tst.w	TD_REQ			; A+B+C: free fullscreen -> original ->
+	beq.w	.noreq			; quantized fullscreen -> top-down -> free
 	clr.w	TD_REQ
 	tst.w	TD_ARN			; (not in the arena)
 	bne.w	.noreq
@@ -505,12 +506,22 @@ td_tick:
 .na:
 	endif
 	tst.w	TD_OFF
-	bne.s	.toon
+	bne.s	.toquant
+	tst.w	TD_QUANT
+	bne.s	.totop
 	tst.w	TD_ISOU
 	bne.s	.toorg
-	move.w	#1,TD_ISOU		; top-down -> iso (switched below)
+	move.w	#1,TD_ISOU		; top-down -> free iso (switched below)
+	clr.w	TD_QUANT
 	bra.s	.noreq
-.toorg:	clr.w	TD_ISOU			; iso -> original
+.totop:	clr.w	TD_QUANT			; quantized -> top-down
+	clr.w	TD_ISOU
+	clr.w	TD_ISO
+	clr.w	TD_VALID
+	clr.w	TD_TILES
+	bra.s	.noreq
+.toorg:	clr.w	TD_QUANT			; free iso -> original
+	clr.w	TD_ISOU
 	addq.w	#1,TD_BUSY
 	tst.w	TD_ISO
 	beq.s	.o1
@@ -519,12 +530,10 @@ td_tick:
 	move.w	#1,TD_OFF
 	subq.w	#1,TD_BUSY
 	bra.s	.noreq
-.toon:	clr.w	TD_OFF			; original -> top-down (ISOONLY: iso)
-	ifd	ISOONLY
-	move.w	#1,TD_ISOU
-	else
-	clr.w	TD_ISOU
-	endif
+.toquant:
+	clr.w	TD_OFF			; original -> quantized fullscreen
+	move.w	#1,TD_ISOU		; (ISOONLY: same smooth iso picture)
+	move.w	#1,TD_QUANT
 	clr.w	TD_ISO
 	clr.w	TD_VALID		; reinstall from scratch
 	clr.w	TD_TILES
@@ -664,7 +673,23 @@ ti_tw0:
 	else
 	bra.w	.wait
 	endif
-.tk:	move.w	d0,TD_TICKFR		; game logic starts near the top of
+.tk:	tst.w	TD_QUANT	; quantized: ticks on a fixed grid, so
+	beq.s	.tk0		; a late tick (bridge streaming, water
+	tst.w	$FF0110		; phase) does not push every later step:
+	bne.s	.tk0		; the next wait is shorter by the lateness
+	cmpi.w	#TD_WALK,TD_PERIOD	; and the average pace stays even.
+	bne.s	.tk0		; Behind a whole period or more: drop
+	cmp.w	TD_PERIOD,d1
+	bcs.s	.tk0
+	move.w	TD_PERIOD,d2	; the backlog instead of bursting.
+	add.w	d2,d2
+	cmp.w	d2,d1
+	bcc.s	.tk0
+	move.w	TD_TICKFR,d2
+	add.w	TD_PERIOD,d2
+	move.w	d2,TD_TICKFR
+	bra.s	ti_tw1
+.tk0:	move.w	d0,TD_TICKFR		; game logic starts near the top of
 ti_tw1:
 	movem.l	(a7)+,d0-d7/a0-a6	; a frame, right after an update
 	rts
@@ -3673,12 +3698,34 @@ ti_xswap:	; iso linear render in progress: swap td_extract's 640 bytes
 ; pixel; t0). -> d5/d6 = drawn world pixel now. Uses d0, d4.
 ;=======================================================================
 td_slidepos:
+	tst.w	$FF0110		; a talk or a cutscene: scripted movement
+	bne.s	.glide		; glides as scripted, never quantized
+	tst.w	TD_QUANT		; quantized mode: figures teleport cell
+	beq.s	.glide			; to cell as in the original ROM, no
+	cmpi.w	#TD_TF,TD_PERIOD	; subcell sprite translation (the dragon
+	beq.s	.glide			; flight slide is not a pad step: glide)
+	move.w	TD_PERIOD,d4		; settled at the target cell: exact
+	move.w	(a4),d5		; position and lift, original phase
+	lsl.w	#4,d5			; walk frame; the camera still glides
+	move.w	2(a4),d6		; in ta_clamp (smooth fullscreen view)
+	lsl.w	#4,d6
+	rts
+.glide:
 	move.w	FRAME,d4		; elapsed = min(now - t0, T)
 	sub.w	8(a4),d4
-	bmi.s	.full
-	cmp.w	TD_PERIOD,d4
-	bls.s	.el
-.full:	move.w	TD_PERIOD,d4
+	bpl.s	.age
+	move.w	FRAME,d4		; refresh old timestamps before a word
+	sub.w	#64,d4			; wrap replays the slide and its lift
+	move.w	d4,8(a4)
+	bra.s	.full
+.age:	cmp.w	TD_PERIOD,d4
+	bcs.s	.el
+.full:	move.w	TD_PERIOD,d4		; settled: no multiply or divide
+	move.w	(a4),d5
+	lsl.w	#4,d5
+	move.w	2(a4),d6
+	lsl.w	#4,d6
+	rts
 .el:	move.w	4(a4),d5		; x: fpx + (lx*16 - fpx) * el / T
 	move.w	(a4),d0
 	lsl.w	#4,d0
@@ -5193,35 +5240,30 @@ td_iso_cam:
 	cmp.w	TD_CGY,d1
 	beq.s	.el
 .ns:
-	ifd	SIZE8M
-	move.w	d0,d2			; the step's direction (rubber band)
-	sub.w	TD_CGX,d2
-	bsr.w	ta_sgn
-	move.w	d2,TA_LX
-	move.w	d1,d2
-	sub.w	TD_CGY,d2
-	bsr.w	ta_sgn
-	move.w	d2,TA_LY
-	endif
 	move.w	d0,TD_CGX
 	move.w	d1,TD_CGY
 	move.w	TD_CMX,TD_CFX
 	move.w	TD_CMY,TD_CFY
 	move.w	FRAME,TD_CT0
-.el:	move.w	FRAME,d4		; d4 = elapsed (0..T)
-	sub.w	TD_CT0,d4
-	bmi.s	.full
-	cmp.w	TD_PERIOD,d4
-	bls.s	.e1
-.full:	move.w	TD_PERIOD,d4
-.e1:
+.el:
 	ifd	SIZE8M
-	cmpi.w	#$5A71,TA_ON		; pre-drawn view: rubber band
+	cmpi.w	#$5A71,TA_ON		; pre-drawn: ta_clamp owns the easing
 	bne.s	.nr
 	bsr.w	ta_rub
 	bra.s	.xy
 .nr:
 	endif
+	move.w	FRAME,d4
+	sub.w	TD_CT0,d4
+	bpl.s	.age
+	move.w	FRAME,d4		; keep a completed glide expired on wrap
+	sub.w	#64,d4
+	move.w	d4,TD_CT0
+	bra.s	.full
+.age:	cmp.w	TD_PERIOD,d4
+	bls.s	.e1
+.full:	move.w	TD_PERIOD,d4
+.e1:
 	move.w	TD_CGX,d0
 	move.w	TD_ICX,d1
 	ifd	PAGES
@@ -5257,7 +5299,11 @@ td_iso_cam:
 	moveq	#0,d1
 	move.w	TD_CMY,d1
 	add.l	d1,d0
+	ifd	SIZE8M
+	lsr.l	#4,d0			; TI_CU = 128, unsigned sum / 16
+	else
 	divu.w	#TI_CU/8,d0		; 8 (x + y) / TI_CU
+	endif
 	sub.w	#98,d0
 	move.w	d0,TD_IGY
 	ifd	SIZE8M
@@ -5275,20 +5321,21 @@ td_iso_cam:
 	bls.s	.gl
 	move.w	d0,(a0)
 	rts
-.gl:	sub.w	d5,d0			; want = start + (cell - start) el / T
+.gl:	cmp.w	TD_PERIOD,d4
+	bcc.s	.bound			; already at the target, still clamp it
+	sub.w	d5,d0			; want = start + (cell - start) el / T
 	muls.w	d4,d0
 	divs.w	TD_PERIOD,d0
 	add.w	d5,d0
-	move.w	d1,d2			; ... within one cell of the picture
-	sub.w	#TI_CU,d2
-	cmp.w	d2,d0
+.bound:	sub.w	d1,d0			; clamp the relative offset: the window
+	cmpi.w	#-TI_CU,d0		; can straddle $8000 near cell 292
 	bge.s	.c1
-	move.w	d2,d0
-.c1:	add.w	#2*TI_CU,d2
-	cmp.w	d2,d0
+	move.w	#-TI_CU,d0
+.c1:	cmpi.w	#TI_CU,d0
 	ble.s	.c2
-	move.w	d2,d0
-.c2:	sub.w	(a0),d0			; ... at most TI_CMAX per frame
+	move.w	#TI_CU,d0
+.c2:	add.w	d1,d0
+	sub.w	(a0),d0
 	cmpi.w	#TI_CMAX,d0
 	ble.s	.m1
 	moveq	#TI_CMAX,d0
@@ -5420,14 +5467,17 @@ td_ilift:
 	move.w	224(a1),d1
 .gl:	lea	TD_LF0,a0
 	move.w	d1,(a0,d0.w)
-.in:	lea	TD_LF0,a0
+.in:	move.w	224(a1),d2
+	cmp.w	TD_PERIOD,d4		; settled: the exact lift, even if a
+	bcc.s	.save			; delayed map read just changed it
+	lea	TD_LF0,a0
 	move.w	(a0,d0.w),d1
-	move.w	224(a1),d2
 	sub.w	d1,d2
+	beq.s	.flat
 	muls.w	d4,d2
 	divs.w	TD_PERIOD,d2
-	add.w	d1,d2
-	lea	TD_LFD,a0
+.flat:	add.w	d1,d2
+.save:	lea	TD_LFD,a0
 	move.w	d2,(a0,d0.w)
 	move.w	d2,TD_TLIFT
 	movem.l	(a7)+,d0-d3/a0-a2
@@ -8198,6 +8248,12 @@ ta_sprw:
 ;=======================================================================
 	ifd	SIZE8M
 ta_ctl:
+	cmpi.w	#TD_TF,TD_PERIOD	; flight uses td_slidepos, not one-cell pad steps
+	bne.s	.walkctl
+	clr.w	TA_CMT			; no pending walk may shorten a flight tick
+	clr.w	TA_CF
+	bra.w	.off
+.walkctl:
 	cmpi.w	#$5A71,TA_ON
 	bne.w	.off
 	tst.w	$FF00AC			; a menu
@@ -8207,6 +8263,8 @@ ta_ctl:
 					; the game's (no pad facing, no glide)
 	cmpi.l	#$FFB0BC,GRIDPTR	; combat
 	beq.w	.off
+	tst.w	TD_QUANT		; quantized mode: the game owns movement,
+	bne.w	.off			; pad passes untouched, camera glides
 	move.w	FRAME,d0
 	cmp.w	TA_CFR,d0
 	beq.w	.o
@@ -8535,7 +8593,10 @@ ta_ovl:
 ;=======================================================================
 ta_occ:
 	tst.w	TA_CTL
-	beq.w	.off
+	bne.s	.on
+	tst.w	TD_QUANT	; quantized: controller off, but the
+	beq.w	.off		; terrain overlay must still occlude Buc
+.on:
 	tst.w	TD_LEADOK
 	beq.w	.off
 	movem.l	d2-d7/a2-a4,-(a7)
@@ -9521,86 +9582,27 @@ ta_spr:	; the game's sprites showing records 16-17 (pad, gauges): off
 .o:	movem.l	(a7)+,d1-d4
 	rts
 
-ta_sgn:	; d2 = sign(d2), a jump of more than one cell -> 0
-	cmpi.w	#1,d2
-	bgt.s	.z
-	cmpi.w	#-1,d2
-	bge.s	.o
-.z:	moveq	#0,d2
-.o:	rts
-
-ta_rub:	; rubber-band camera (td_iso_cam): still while the leader's cell
-	; is within TA_DZ of it, then a spring toward the cell plus a lead
-	; of TA_LEAD in the walking direction (while walking)
-	moveq	#0,d4
-	move.w	FRAME,d0
-	sub.w	TD_CT0,d0
-	move.w	TD_PERIOD,d1
-	add.w	d1,d1
-	cmp.w	d1,d0
-	bcc.s	.nl
-	moveq	#1,d4
-.nl:	move.w	TD_CGX,d0
-	mulu.w	#TI_CU,d0
-	tst.w	TA_CTL			; (the controller: the leader's figure)
-	beq.s	.gx
-	tst.w	TD_LEADOK
-	beq.s	.gx
-	move.w	TD_LEADX,d0		; 1/16 cell -> 112/16
-	mulu.w	#TI_CU/16,d0
-.gx:	move.w	TA_LX,d1
-	lea	TD_CMX,a0
-	bsr.s	.ax
-	move.w	TD_CGY,d0
-	mulu.w	#TI_CU,d0
+ta_rub:	; Track the controller's figure, else the game camera cell.
+	; The projected target is eased once in ta_clamp.
+	cmpi.w	#TD_TF,TD_PERIOD	; follow the sliding dragon even with TA_CTL off
+	beq.s	.figure
 	tst.w	TA_CTL
-	beq.s	.gy
+	beq.s	.cell
+.figure:
 	tst.w	TD_LEADOK
-	beq.s	.gy
-	move.w	TD_LEADY,d0
+	beq.s	.cell
+	move.w	TD_LEADX,d0
+	move.w	TD_LEADY,d1
 	mulu.w	#TI_CU/16,d0
-.gy:	move.w	TA_LY,d1
-	lea	TD_CMY,a0
-.ax:	move.w	d0,(a0)			; the camera is the leader: no dead
-	rts				; zone, lead or spring (a reversed walk
-					; made it hold, then race at 2 px a
-					; frame: the zigzag). The easing in
-					; ta_clamp makes the glide (#308)
-	tst.w	d4
-	beq.s	.w
-	muls.w	#TA_LEAD,d1
-	add.w	d1,d0
-.w:	sub.w	(a0),d0			; d0 = want - camera
-	move.w	d0,d2
-	bpl.s	.p
-	neg.w	d2
-.p:	cmpi.w	#8*TI_CU,d2		; far (door, scene): snap (a turned
-					; walk lead is a glide, not a jump)
-	bls.s	.s
-	add.w	d0,(a0)
+	mulu.w	#TI_CU/16,d1
+	bra.s	.set
+.cell:	move.w	TD_CGX,d0
+	move.w	TD_CGY,d1
+	mulu.w	#TI_CU,d0
+	mulu.w	#TI_CU,d1
+.set:	move.w	d0,TD_CMX
+	move.w	d1,TD_CMY
 	rts
-.s:	sub.w	#TA_DZ,d2
-	bls.s	.o
-	tst.w	d4			; stopped: no glide back against the
-	bne.s	.sw			; last walk (the lead stays)
-	move.w	d1,d3
-	eor.w	d0,d3
-	bpl.s	.sw
-	tst.w	d1
-	beq.s	.sw
-	sub.w	#TA_LEAD,d2
-	bls.s	.o
-.sw:
-	lsr.w	#4,d2			; 1/16 of the way out of the zone
-	addq.w	#1,d2
-	cmpi.w	#TA_VMAX,d2
-	bls.s	.v
-	moveq	#TA_VMAX,d2
-.v:	tst.w	d0
-	bpl.s	.a
-	neg.w	d2
-.a:	add.w	d2,(a0)
-.o:	rts
 
 ta_pcheck:	; td_frame_go: one cell of the window still ours? (-> d0 = 0;
 	; if not, the window is filled again)
@@ -9895,12 +9897,19 @@ ta_clamp:	; td_iso_cam: the camera stays inside the loaded window
 	bne.s	.ld
 	cmpi.l	#192*16,d2
 	bcc.s	.sx
-	moveq	#8*16,d3
+	move.l	#8*16,d3		; +128 is outside MOVEQ's signed byte
 	bra.s	.le
 .ld:	cmpi.l	#64*16,d2
 	bcc.s	.sx
 .le:	addq.l	#8,d2			; a 16th, rounded, the sign put back
-	lsr.l	#4,d2
+	tst.w	TD_QUANT	; quantized: an 8th, so the camera
+	beq.s	.le16		; settles inside one step instead of
+	tst.w	$FF0110		; surging after each teleport and
+	bne.s	.le16		; decaying till the next (uneven pace)
+	lsr.l	#3,d2
+	bra.s	.lecap
+.le16:	lsr.l	#4,d2
+.lecap:
 	cmp.l	d3,d2
 	bls.s	.l2
 	move.l	d3,d2
