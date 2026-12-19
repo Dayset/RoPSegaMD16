@@ -2020,6 +2020,8 @@ td_menufmt:
 	beq.s	.go
 	tst.w	TD_MSG
 	beq.s	.go
+	tst.w	$FF0098			; map-chunk redraw (leaving a place):
+	bne.s	.go			; the message stays, not an ending
 	tst.w	$FF00AC			; menu closed: nested quick C close
 	beq.s	.blank			; bypassed redraw_check, blank anyway
 	cmpi.w	#7,$FF0E7E		; greeting type 7 leaves rows 20-21
