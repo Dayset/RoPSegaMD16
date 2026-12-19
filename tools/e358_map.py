@@ -54,7 +54,6 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import numpy as np  # noqa: E402
 
 from decode_chunks import decode_record, parse_table  # noqa: E402
 from e358 import BUF_BASE, BUF_END, E358, RAM_LEN  # noqa: E402
@@ -116,6 +115,7 @@ class MapReplayer:
         return words[off]
 
     def replay(self, ram, complete=False):
+        import numpy as np  # lazy: CI has no numpy; tests skip without ROM
         """Replay the terrain calls of one render from a RAM snapshot.
 
         Returns (port_buf, written_mask, info). port_buf is the 26,496

@@ -1,5 +1,13 @@
 # Smooth-motion patch — Rings of Power (Mega Drive)
 
+> **CORRECTION (2026-12-14, frame test — docs/037-frame-test.md): this
+> patch does not move the map.** The scroll registers step 1 px/frame
+> as measured below, but the overworld map is drawn on the window
+> plane, which has no scroll; the patch slides only the frame/HUD
+> (plane B) around a static map, then the delayed DMA teleports the
+> map a whole cell — exactly Dayset's 2026-11-10 visual rejection.
+> Kept as a documented dead end; do not ship as a smooth-motion fix.
+
 Pixel-precision camera for the overworld: when the camera steps one tile,
 the scroll registers step 1 px/frame instead of the whole 16-px (2-tile)
 snap at once. Game logic stays tile-based (`$1C21A`, `$32C56` untouched).
