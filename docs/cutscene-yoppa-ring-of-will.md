@@ -31,15 +31,20 @@ assistant glass-blower NPCs, not this scene's dialog.
   `abs(byte0)`, negative `byte0` chains to the next record,
   non-negative `byte0` pauses. Pointer `$FFC384`, engine
   `sys_event_run` (`$02D56A`).
-- **Location:** not pinned (Yoppa was bringing the Ring "back to the
-  Cathedral"; the confrontation site is unknown, §8).
-- **Entry:** TALK to Yoppa, pick the menu option that yields case 5 in
-  `menu_select_screen` (`$02D3DC`).
+- **Location:** anchor **195** nibble 3 (key (52,84) = 5°2′/8°4′,
+  dest 159, chunk 236 32×32; §8) — the Great Cathedral interior, on
+  Keef's directions (dialogue event 465 sets the spawn gate, bit
+  139). Live-proven 2026-12-16 (§9).
+- **Entry:** select Yoppa (C/TALK facing him): topic-10 greeting
+  event 468, text 564, then case 5 in `menu_select_screen`
+  (`$02D3DC`) in the same dispatch — no menu option to pick (§1).
 - **The scene:** four lines, Buc and Yoppa alternating. Buc demands
   the Ring; Yoppa refuses under the High Priest's orders; Buc must
   fight him for it.
 - **Exit:** op-0 grants 0 XP and clears the dialog lock (`$FF0110`),
-  then calls `combat_battle_end` (`$03599C`) because `w4=1`.
+  then calls `combat_battle_end` (`$03599C`) because `w4=1`, which
+  transitions into a real battle against Yoppa's group (loc
+  159 → 80, live-proven §6/§9).
 
 ## 1. Entry
 
@@ -47,9 +52,17 @@ assistant glass-blower NPCs, not this scene's dialog.
 pointers; case 5 is `$1A4C0` (dispatch table `$02D480`, base `$02D4A4`).
 The only in-game caller is `$02A188`, inside `npc_attitude_positive`
 (`$0298D2`): it pushes a local `-$6(a6) & 0xFFF` as the case — the local
-is the out-param of a `$32D4C` text/menu call, i.e. the player's
-TALK-dialog menu choice. So the entry is: **TALK to Yoppa, pick the
-menu option that yields case 5**.
+is the out-param of a `$32D4C` text/menu call. Record 468's word0 is
+topic **10**, so (as pinned for Tutu's event 406, 2026-12-15) this is
+not a TALK-menu option: topic 10 is queued when a new talk target is
+selected (`combat_select_unit` `$02A2CA` sets `$FF02A5 = 10`; the tick
+dispatches topic 10 first selection, 12 on repeat). So the entry is:
+**walk up to Yoppa and select him (C/TALK facing him)** — greeting
+564 and case 5 fire in the same dispatch. An earlier reading ("pick
+the menu option that yields case 5") is corrected here.
+Live-proven 2026-12-16 (§9): real-pad walk + C at anchor 195,
+`$FF02A0` = 22 (Yoppa's type-1 slot), `$FF02A5` = 10, text 564,
+script pointer `$1A4C0`, lock `$FFFF`.
 
 The entry record is `$D3102` index 468 (12 bytes, verbatim
 `00 0A 00 6B 00 00 91 6F 40 05 F0 00`): kind 10, identity 107
@@ -63,9 +76,9 @@ first dispatch (table `$029F8A`) runs on the top nibble of record+10
 (`0xF000` → nibble 15, falls through to `$029FBA`); the second dispatch
 (table `$02A1EE`) runs on the top nibble of record+8 (`0x4005` →
 nibble 4 → `$02A17C` → `menu_select_screen` with case = `0x4005 &
-0xFFF` = 5). Kind 10 is NPC-menu option 10 (the `$022xxx` menu
-dispatch, `$0220AA`: option 10 yields kind 10 when bit 0 of `$FF02A2`
-is clear, kind 12 when set).
+0xFFF` = 5). Kind 10 is the first-selection greeting topic (the `$022xxx` tick
+dispatch, `$0220AA`: topic 10 when bit 0 of `$FF02A2` is clear,
+topic 12 on repeat selection).
 
 Other same-case records ruled out as entries (their `w8` top nibble
 is not 4, so the second dispatch never reaches `menu_select_screen`):
@@ -140,13 +153,16 @@ it returns `$FF` and the handler reads a garbage byte at `$FF02CA +
 0xFF*0x34` = `$FF3E96` — a harmless byte read, no crash.
 `w6=0` resolves to Buc wherever the leader's `+0x14` link points at
 Buc (slot_0-calibrated: leader char 0 has `+0x14=1` →
-`char[1].+0x26` = 1 → Buc). `w6=193` is Yoppa's scaffold id in *this*
-scene's char setup. 193 does not resolve in the probe setup either (loc 156 char setup,
-§9): the two `w6=193` lines enqueued with speaker picture byte
-`$00` — the garbage byte at `$FF3E96` — while the `w6=0` lines
-enqueued with picture `$17` (Buc). So Buc's speaker byte is now
-observed live; Yoppa's is not, and his attribution remains static
-reasoning from the entry tree and the line content.
+`char[1].+0x26` = 1 → Buc). `w6=193` is Yoppa's template id: at anchor 195 the type-1 char
+(slot 22 in the §9 probe) carries `+0x02` = 193 and `+0x14` = 23,
+its type-4 twin (slot 23, `+0x02` = 107 = spawnlist[0], at (15,17))
+carries `+0x26` = 23 and portrait byte `+0x16` = `$36`. So the
+speaker resolution lands on the twin and Yoppa's picture byte is
+**`$36` (54), observed live** on the greeting and lines 566/568
+(§9). 193 does not resolve in the loc-156 char setup, which is why
+the 2026-12-13 probe enqueued `$00` (the garbage byte at `$FF3E96`)
+for the `w6=193` lines there; that was a probe-setup artefact, not
+the scene's portrait.
 
 Why identity 107 is Yoppa: he speaks the greeting ("So Buc, you have
 tracked me here. I assume you are after the Ring of Will.") and the
@@ -161,12 +177,13 @@ One asymmetry to note: the entry identity (107) and the speaker id
 Darius (2472 − `0x800` = 424 = `w6`), where entry scoring and speaker
 resolution converge on the same `+0x02` value. Identity 107 is below
 `0x800`, so `shop_record_score` matches it directly against the
-talked-to char's `+0x02` (small path, `$0332A8`); the speaker `w6=193`
-is a separate per-scene scaffold id whose type-1 char links (`+0x14`)
-to Yoppa. The Yoppa attribution therefore rests on the tree + the
-line content (the entry NPC speaks the greeting and two of the four
-lines; the `w6=193` lines are Yoppa's first-person refusal), not on
-converging arithmetic.
+talked-to char's `+0x02` (small path, `$0332A8`) — live at anchor
+195 that is the type-4 twin's `+0x02` = 107 (spawnlist[0] of template
+193's group [107, 113, 121, 129, 137, 145], Yoppa + five Nobodies at
+(14–16, 18–19)); the speaker `w6=193` matches the type-1 char's
+`+0x02` = 193 (the template id), whose `+0x14` links to the twin.
+Both halves are now observed in the same live setup (§9), so the
+attribution no longer rests on the tree + line content alone.
 
 ## 4. Dialog (verbatim)
 
@@ -197,12 +214,23 @@ only state change the script itself makes is the op-0 exit (§6).
 
 Op-0 (`$1A4E0`, handler `$02D5D4`): 0 XP to each party member
 (`w6=0`), clears `$FF0110` (dialog unlock), and because `w4=1` calls
-`combat_battle_end` (`$03599C`). What `combat_battle_end` does in this
-context — which branch it takes in this scene's setup, and what
-`char[leader]+0x29` is there — is open (§10). The closing line ("you
-must fight me for it...") reads as the lead-in to a fight; whether
-the battle-end call transitions into one or merely cleans up the TALK
-encounter state is not established.
+`combat_battle_end` (`$03599C`) with (leader, `char[leader]+0x29`).
+In the real setup that byte is **22** — Yoppa's type-1 slot, written
+by the selection path (`$FF02A0` = 22 likewise; at entry, before any
+selection, it is `$FF`, and in the plain absent-Yoppa control C
+selected Ak Thul's slot 4 and the byte became 4). So the call is not
+skipped: **it transitions into a real battle** against Yoppa's
+group. Live (§9): lock cleared at frame 5221, loc 159 → 80 and the
+leader twin moved to (5,7) by frame 5239, combat flags `$FF010E`
+went `$0000` → `$0001` → `$0801`/`$2803`, and the leader twin took
+damage (HP 20 → 4 by frame 5419; in the exploratory run the party
+was killed outright, *"You have been killed in battle."*). The
+closing line ("you must fight me for it...") is literal: winning
+that fight is how the Ring of Will changes hands — no grant record
+exists in the script itself. What the battle's victory path grants
+(the ring item bit, any post-battle dialog) was not observed: the
+probe party is too weak to win it, and the runner stops 300 frames
+after op-0. That remainder is static/open (§10).
 
 ## 7. Camera
 
@@ -211,44 +239,140 @@ where the entry TALK left it; the scene plays in place.
 
 ## 8. Location
 
-Not pinned. Yoppa was "bringing it back to the Cathedral" (text 670),
-so the confrontation is somewhere on his route — but no dialog line
-and no traced table names the room. The `$D1D00` location table (455
-records × 10 B, +4 byte = location number) is dumped at
-`.scratch-cutscenes/case2-3-5-7/d1d00_dump.txt` for the follow-up;
-pinning the site needs Yoppa's char setup / spawn location, which was
-not traced.
+**Anchor 195, nibble 3 — pinned 2026-12-16.** Template 193
+(`$CF1AC + 24*193 = $D03C4`, key word `$30C3`, placement (15,17)
+dir 0, home 60, w12 10, b18 90, b19 2, spawnlist
+[107, 113, 121, 129, 137, 145] = Yoppa + five Nobodies) is the only
+Yoppa template besides the classroom template 6 at anchor 43
+(ev3-gated, cleared by the intro script). Anchor 195's `$D1D00`
+record (`$D249E`, bytes `00 34 00 54 9F 19 05 00 10 66`): key
+(52,84) = 5°2′/8°4′, dest 159, msg 25, chunk 236 (32×32); the
+party enters at (15,1) dir 2, song 3. The other templates there
+are 184 Nobody, 185 Ak Thul (15,24), 186–192 Men, and 194 NEXUS
+(5,9) — a large pillared hall, consistent with the Great
+Cathedral: the walkthrough Cathedral coordinate 5°0′/8°2′
+(key (50,82), `docs/maps.md`) has no exact anchor, and 195
+(52,84) is the nearest anchor key to it (next nearest is 201 at
+(51,74)). Scoped negative: no table or doc checked names anchor
+195 directly — the anchor `msg` byte 25 ("The center entrance to
+this huge building leads to the Conjurors' Guild hall and the
+Library of Perfection") does not name it either, and `msg` is
+known not to index location names (`docs/npc-by-location.md`).
+The Cathedral identification rests on Keef's directions (below),
+the key proximity, the NEXUS occupant, and the hall itself, not
+on a name table.
+
+**The spawn gate and its setter.** Template 193 is gated by event
+bit **139** (kind-0 event; init CLEAR — `shop_merchant_scan` sets
+bit *i* from event *i*'s w0 top bit, and event 139's is clear).
+Plain entry to anchor 195 therefore has no Yoppa (§9 control).
+The setter is dialogue event **465** (`$D3102 + 12*465 = $D46CE`,
+bytes `00 32 00 BE 00 00 91 6F 73 58 C0 8B`): topic 50, identity
+190 (Keef — template 298 at anchor 308 nibble 1, spawnlist
+[190, 73]), text **561** *"He said he was going to the Great
+Cathedral with his prize. You can look for him there."* Its
+first-dispatch word `wA = $C08B` is key **12 = SET**, operand 139
+— bit 139 directly (operands < 256 are not shifted; the −95
+mapping in `npc_attitude_event_apply` `$02B6E0` applies only at
+≥ 256). Its second-dispatch word `w8 = $7358` is key 7, operand
+856: `inv_apply_resource(leader, 856, -1, 0)` at `$02A11A` plus a
+type-14 message — the Fluffi leaf (code 856) handed over. A full
+scan of the 1,005 `$D3102` records finds event 465 the **only**
+SET/CLEAR/TOGGLE of effective bit 139, and the only record whose
+operand chains to 465 is event 464.
+
+How 465 is reached: event **464** (`$D46C2`, bytes
+`00 09 00 BE 00 FE 91 6F F3 58 01 D1`) is topic 9, identity 190,
+text **560** *"You actually found the leaf -- amazing. Well, I'm
+really sorry, but I traded my Ring to a priest named Yoppa for a
+good luck charm."* Its byte+5 = `$FE` is the state condition
+"leader holds code 856" (`$2C8F2(leader, w8 & 0xFFF) != 0`, per
+`docs/logic-audit.md` §25.2; here `w8 = $F358`, operand 856), and
+its `wA = $01D1` is key 0, operand **465** — chain into event 465
+in the same dispatch, so one conversation with Keef while holding
+the leaf shows 560 then 561, takes the leaf, and sets bit 139.
+Yoppa then stands at anchor 195 on the next entry. (Keef's wider
+tree, identity 190, events 457–467 / texts 553–563: he found the
+Ring of Will in a bagel, text 557, and wants the Fluffi leaf from
+Gomez, texts 558–559.) Which verb/menu path yields topic 9, and
+the leaf quest itself, were not traced or run live here; the
+chain above is static, verified against ROM bytes.
 
 ## 9. Live-proven vs static-only
 
-**Live-proven (this scene's own dialog, 2026-12-13):** probe
-`tools/cutscene_probe.py 5` (stable-retro; VBlank-hook probe ROM
-arming `$FFC384=$1A4C0, $FF0110=$FFFF, $FF010A=2, $FFA7FA=0` on
-reaching loc 156, freezing at `$FFC384=$1A4E8`; A/B/C rotation
-dismisses each line). The message buffer `$FFBB86` showed, in order,
-texts **565, 566, 567, 568** exactly as quoted in §4 — the op-6
-`+$60` resolution and pause-until-dismissed behavior in this scene
-itself, not just the sibling cases 2/7. Speaker picture bytes in the
-message ring (`$FFBC94` slot +0): 565/567 (`w6=0`) = `$17` (Buc,
-observed); 566/568 (`w6=193`) = `$00`, because 193 does not resolve
-in the loc-156 char setup and the handler reads the garbage byte at
-`$FF3E96` (§3) — Yoppa's real speaker/portrait byte remains
-unobserved. The op-0 at `$1A4E0` executed (pointer reached
-`$1A4E8`, `$FF0110` cleared); no mode/location change followed
-within 120 frames in this setup, which does not settle what
-`combat_battle_end` does in the real confrontation setup (§6, §10).
+**Live-proven at the real location (2026-12-16):** probe
+`tools/cutscene_probe.py --yoppa-walk --set-event-bit 139`
+(stable-retro). Forged, labelled: the anchor word `$FF0E92 =
+$30C3`, the shipped `world_location_transition(1, 159, -1)` call
+(arriving at anchor 195), and bit 139 set before entry (the
+shipped setter is Keef's dialogue event 465, §8 — not run live).
+Everything after arrival is real pads: hold Down, leader twin
+(15,1) → (15,15), settle, C (TALK). Observed:
 
-**Static-only** (verified verbatim against ROM bytes / `rop.s`, not
-run live): this scene's entry record, greeting 564 and dispatch; the
-Yoppa speaker attribution and portrait; the op-0
-`combat_battle_end` branch in the real setup; the location.
+- **Spawn:** template 193 spawned by the shipped ev139 gate —
+  type-1 slot 22 (`+0x02` = 193, `+0x14` = 23), type-4 twin
+  slot 23 (`+0x02` = 107) at (15,17), twin portrait byte
+  `+0x16` = `$36`, `+0x20` = 80, `+0x22` = 5000. The five
+  Nobody group members stood at (14–16, 18–19).
+- **Greeting + entry:** C selected him (`$FF02A0` = 22,
+  `$FF02A5` = 10, `char[leader]+0x29` = 22 at frame 4861);
+  frame 4880 greeting text **564** with picture byte **`$36`**,
+  script pointer `$1A4C0`, dialog lock `$FFFF` — topic-10
+  greeting and case 5 in the shipped dispatch, no menu pick.
+- **Lines:** 565 picture `$17` (frame 4905), 566 picture
+  **`$36`** (4984), 567 `$17` (5063), 568 **`$36`** (5142),
+  texts verbatim as §4. Yoppa's real speaker/portrait byte is
+  `$36` (54); the `$00` of the loc-156 probe was the unresolved
+  garbage byte (§3).
+- **Exit:** op-0 at `$1A4E0` cleared the lock (frame 5221) and
+  `combat_battle_end` transitioned into battle: loc 159 → 80,
+  leader twin (5,7) (5239), pointer `$1A4E8` (5262), combat
+  flags `$0801`/`$2803`, leader-twin HP 20 → 4 (5419). Bit 139
+  stayed set throughout (bitmaps pre/post-entry, script
+  start/end). Runner stopped 300 frames after phase 5; the
+  fight's outcome was not observed in this run (exploratory
+  run: party killed).
+
+**Plain control (2026-12-16):** `--yoppa-walk` without the bit:
+entry at frame 4146, loc 159, templates 184–192 + 194 spawned,
+**no template 193 / twin 107** (slots `$FFFF`), bit 139 clear.
+The same walk + C at (15,15)/(15,16) selected Ak Thul (slot 4,
+`char[leader]+0x29` = 4) with a generic greeting; no script
+started. So Yoppa's presence at anchor 195 is exactly the
+bit-139 gate, nothing else.
+
+**Regression (2026-12-16):** `cutscene_probe.py 5` plain at
+loc 156 still runs as before (armed 3937, texts 565–568,
+pictures `$17`/`$00`/`$17`/`$00`, pointer `$1A4E8`, lock
+cleared) — the tool extension did not break the case modes.
+
+**Earlier live proof (2026-12-13):** probe
+`tools/cutscene_probe.py 5` armed the script at loc 156 and
+logged texts 565–568 in order (Buc picture `$17`; Yoppa lines
+`$00` unresolved there). Superseded for portrait/exit/location
+by the anchor-195 run above; kept as the dialog-order proof in
+isolation.
+
+**Static-only** (verified verbatim against ROM bytes / `rop.s`,
+not run live): the Keef chain 464 → 465 setting bit 139 and
+taking code 856 (§8); which verb yields topic 9; the Cathedral
+name identification (§8, scoped there); the battle victory
+path / ring grant after op-0; walking to anchor 195 overland.
 
 ## 10. Open items
 
-- The confrontation site / location number (and Yoppa's char-slot
-  setup there — which slot carries `+0x02` = 193).
-- What `combat_battle_end` does after the op-0 with `w4=1` in this
-  context — fight transition or encounter cleanup — and the value of
-  `char[leader]+0x29` in this scene's setup.
-- Which TALK-verb call site yields kind 10 (the menu option text for
-  option 10 for Yoppa needs the `$32D4C` menu-table trace).
+- The battle after op-0: victory path — ring grant (which item
+  bit/code), any post-battle dialog, and whether bit 139 clears
+  (no clearer exists in the `$D3102` scan, so Yoppa presumably
+  respawns on re-entry until beaten — unobserved either way).
+  Needs a party strong enough to win, or a forged-stat probe
+  (labelled as such).
+- The Keef conversation live: topic 9's verb/menu path, holding
+  code 856 (the Fluffi leaf), events 464 → 465 firing, leaf
+  taken, bit 139 set by the shipped dialogue rather than forged.
+- Walking to anchor 195 overland (in-room walk, C-select,
+  greeting, script and battle transition are live-proven;
+  arrival was a forged transition).
+- Anchor 195's name in a name table, if one exists — checked
+  tables/docs do not name it (§8); "Great Cathedral" rests on
+  Keef's text 561 + key proximity + occupants.

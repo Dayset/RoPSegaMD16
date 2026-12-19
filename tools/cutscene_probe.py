@@ -134,6 +134,31 @@ advance the message, B to pick Yes (index 0) -> topic 47 ->
 anchor word and transition call; walking, selection, cursor
 navigation and the answer are real input. Writes
 probe_fiverwalk.gen/_log.json plus menu/city/answer/end shots.
+
+--yoppa-walk (no case) is the normal-play method at anchor 195
+(case 5, Yoppa / Ring of Will): delayed shipped transition
+(1, 159, -1) with $FF0E92=$30C3 (anchor 195 nibble 3, 32x32
+chunk 236, party enters (15,1) dir 2), then real pads only --
+hold Down (leader twin (15,1) -> (15,15), south toward Yoppa's
+twin at (15,17)), settle, C (TALK). Template 193 is gated by
+event bit 139 (init CLEAR; shipped setter is dialogue event
+465, Keef telling Buc Yoppa went to the Great Cathedral), so
+the plain run is the absent-Yoppa control and
+--set-event-bit 139 sets the bit BEFORE the transition (the
+spawn gate is read at entry; labelled conditional) so template
+193 spawns by the shipped gate. Selecting Yoppa dispatches
+topic 10 into record 468 (greeting text 564) and case 5
+($1A4C0) in the shipped path; A/B/C rotation after the script
+starts only dismisses messages. The runner stops 300 frames
+after the hook sees the script pointer reach $1A4E8 (op-0
+done), logging loc/mode/combat flags, leader +$29 and HPs so
+the op-0 combat_battle_end outcome is recorded before the
+resulting fight can kill the party. Forged, labelled: the
+anchor word, the transition call, and (conditional run) bit
+139. Walking to anchor 195 overland and the Keef dialogue
+that sets bit 139 in normal play are still not proved.
+Writes probe_yoppawalk[_bit139].gen/_log.json plus
+entry/greeting/end screenshots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -1189,6 +1214,375 @@ def run_fiver_walk(probe_rom, out_dir, stem, max_frames=24000):
     return final
 
 
+# --yoppa-walk: forged entry to anchor 195 nibble 3 (dest 159;
+# $FF0E92=$30C3) through the shipped transition, optional forged
+# bit-139 set BEFORE entry (spawn gate), then real pads only.
+# Scratch: $FFD802 template-193 slot, $FFD806 twin (+2=107) slot,
+# $FFD80C leader, $FFD80E twin via +$14, $FFD810 selector,
+# $FFD812 timeout flag, $FFD814 template-193 slot at script end,
+# $FFD81A twin portrait byte (+$16), $FFD81C selector +$27,
+# $FFD81E twin +$27, $FFD8C0 twin x/y/+$20/+$22 words; bitmaps
+# $FFD820 pre-entry, $FFD840 post-entry, $FFD860 at script start,
+# $FFD880 at script end.
+YOPPA_ASM = r"""
+        org $FD400
+probe:
+        tst.b   $FFD800
+        bne.w   .phase
+        cmpi.w  #156,$FF0E98
+        bne.w   .out
+        tst.w   $FF0110
+        bne.w   .out
+        addq.w  #1,$FFD804
+        cmpi.w  #200,$FFD804
+        blt.w   .out
+        clr.w   $FFD804
+        move.b  #1,$FFD800
+        movem.l d0-d7/a0-a6,-(a7)
+        lea     $FFC326,a0
+        lea     $FFD820,a1
+        moveq   #25,d0
+.pre:   move.b  (a0)+,(a1)+
+        dbra    d0,.pre
+@SETBIT@        move.w  #$30C3,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #159,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.scan:  move.w  (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #1,d0
+        bne.w   .next
+        cmpi.w  #193,2(a0)
+        beq.w   .found
+.next:  lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .scan
+        move.w  #$FFFF,d1
+        lea     $FF02B4,a0
+.found: move.w  d1,$FFD802
+        move.w  $14(a0),$FFD80E
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.scan2: move.w  (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #4,d0
+        bne.w   .next2
+        cmpi.w  #107,2(a0)
+        beq.w   .found2
+.next2: lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .scan2
+        move.w  #$FFFF,d1
+        lea     $FF02B4,a0
+.found2: move.w d1,$FFD806
+        move.w  $C(a0),$FFD8C0
+        move.w  $E(a0),$FFD8C2
+        move.w  $20(a0),$FFD8C4
+        move.w  $22(a0),$FFD8C6
+        move.w  $FF02B2,$FFD80C
+        move.w  $FF02B2,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        move.w  $14(a0),$FFD810
+        move.w  $FFD810,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        moveq   #0,d0
+        move.b  $27(a0),d0
+        move.w  d0,$FFD81C
+        cmpi.w  #$FFFF,$FFD806
+        beq.w   .nobit
+        move.w  $FFD806,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        moveq   #0,d0
+        move.b  $16(a0),d0
+        move.w  d0,$FFD81A
+        moveq   #0,d0
+        move.b  $27(a0),d0
+        move.w  d0,$FFD81E
+.nobit:
+        lea     $FFC326,a0
+        lea     $FFD840,a1
+        moveq   #25,d0
+.post:  move.b  (a0)+,(a1)+
+        dbra    d0,.post
+        movem.l (a7)+,d0-d7/a0-a6
+        bra.w   .out
+.phase:
+        cmpi.b  #1,$FFD800
+        beq.w   .waitstart
+        cmpi.b  #3,$FFD800
+        beq.w   .waitend
+        cmpi.b  #4,$FFD800
+        beq.w   .waitdone
+        bra.w   .out
+.waitstart:
+        cmpi.l  #$01A4C0,$FFC384
+        bhs.w   .started
+        addq.w  #1,$FFD80A
+        cmpi.w  #14400,$FFD80A
+        bgt.w   .timeout
+        bra.w   .out
+.timeout:
+        move.w  #1,$FFD812
+        move.b  #5,$FFD800
+        bra.w   .out
+.started:
+        move.b  #3,$FFD800
+        move.w  $FF02A2,$FFD808
+        lea     $FFC326,a0
+        lea     $FFD860,a1
+        moveq   #25,d0
+.p2:    move.b  (a0)+,(a1)+
+        dbra    d0,.p2
+        bra.w   .out
+.waitend:
+        cmpi.l  #$01A4E8,$FFC384
+        bhs.w   .ended
+        addq.w  #1,$FFD816
+        cmpi.w  #14400,$FFD816
+        bgt.w   .timeout
+        bra.w   .out
+.ended:
+        movem.l d0-d7/a0-a6,-(a7)
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.escan: move.w  (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #1,d0
+        bne.w   .enext
+        cmpi.w  #193,2(a0)
+        beq.w   .efound
+.enext: lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .escan
+        move.w  #$FFFF,d1
+.efound: move.w d1,$FFD814
+        lea     $FFC326,a0
+        lea     $FFD880,a1
+        moveq   #25,d0
+.p3:    move.b  (a0)+,(a1)+
+        dbra    d0,.p3
+        movem.l (a7)+,d0-d7/a0-a6
+        move.b  #4,$FFD800
+        bra.w   .out
+.waitdone:
+        addq.w  #1,$FFD818
+        cmpi.w  #120,$FFD818
+        blt.w   .out
+        move.b  #5,$FFD800
+        bra.w   .out
+.out:
+        move.w  #0,$FF0016
+        jmp     $127A
+"""
+
+
+def build_yoppa_walk_rom(rom_path, out_dir, set_event_bit=None):
+    stem = "probe_yoppawalk"
+    if set_event_bit is not None:
+        stem += f"_bit{set_event_bit}"
+    asm = YOPPA_ASM.replace(
+        "@SETBIT@",
+        "" if set_event_bit is None else
+        "        ori.b   #$%02X,$%06X\n"
+        % (1 << (set_event_bit & 7), 0xFFC326 + (set_event_bit >> 3)))
+    assert "@" not in asm
+    src = out_dir / f"{stem}.s"
+    src.write_text(asm)
+    subprocess.run([str(REPO / "tools/vasm/vasmm68k_mot"), "-Fbin",
+                    "-o", str(out_dir / f"{stem}.bin"), str(src)],
+                   check=True, capture_output=True)
+    code = (out_dir / f"{stem}.bin").read_bytes()
+    rom = bytearray(Path(rom_path).read_bytes())
+    assert rom[0x1272:0x127A].hex() == "33fc000000ff0016", "hook site mismatch"
+    assert all(b == 0xFF for b in rom[0xFD400:0xFD400 + len(code)]), "scratch not free"
+    rom[0x1272:0x127A] = bytes.fromhex("4ef9000fd4004e71")  # jmp $FD400; nop
+    rom[0xFD400:0xFD400 + len(code)] = code
+    out = out_dir / f"{stem}.gen"
+    out.write_bytes(rom)
+    subprocess.run([sys.executable, str(REPO / "tools/checksum.py"),
+                    "fix-all", str(out), str(out)], check=True, capture_output=True)
+    return out, stem
+
+
+def run_yoppa_walk(probe_rom, out_dir, stem, max_frames=30000):
+    sys.path.insert(0, str(REPO / "tools"))
+    os.chdir(REPO)
+    from md_run import MD, parse_route
+    md = MD(str(probe_rom))
+    pads = []
+    for n, pad in parse_route("tools/playtest_route_buc_orig.txt"):
+        pads += [pad] * n
+
+    def w(r, a):
+        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+
+    def s(r, a, maxlen=210):
+        out, prev0 = [], False
+        for i in range(maxlen):
+            c = int(r[a - 0xFF0000 + i])
+            if c == 0:
+                if prev0:
+                    break
+                prev0 = True
+                out.append("|")
+                continue
+            prev0 = False
+            out.append(chr(c) if 32 <= c < 127 else "\\x%02x" % c)
+        return "".join(out).rstrip("|")
+
+    def bit(r, n):
+        return (int(r[0xC326 + (n >> 3)]) >> (n & 7)) & 1
+
+    def shot(name):
+        try:
+            from PIL import Image
+            Image.fromarray(md.screen()).save(out_dir / f"{stem}_{name}.png")
+        except Exception:
+            pass
+
+    # Real-pad program relative to the forged transition (phase 1):
+    # settle, walk south (15,1)->(15,15), settle, C (TALK) facing
+    # Yoppa's twin at (15,17).
+    prog = [""] * 240 + ["D"] * 375 + [""] * 60 + ["C"] * 30 + [""] * 300
+    log, last, entry_at, done_at, done_r, shots = [], None, None, None, None, set()
+    for f in range(max_frames):
+        r = md.ram()
+        phase = int(r[0xD800])
+        if phase >= 1 and entry_at is None:
+            entry_at = f
+            shot("entry")
+        idx = w(r, 0xFFC324)
+        slot = 0xFFBC94 + (idx % 8) * 210
+        ptr = (w(r, 0xFFC384) << 16) | w(r, 0xFFC386)
+        if ptr >= 0x1A4C0 and "greeting" not in shots:
+            shots.add("greeting"); shot("greeting")
+        leader = w(r, 0xFF02B2)
+        lbase = 0xFF02B4 + 52 * (leader % 56)
+        ltwin = w(r, lbase + 0x14)
+        ltbase = 0xFF02B4 + 52 * (ltwin % 56) if ltwin < 56 else lbase
+        ytwin = w(r, 0xFFD806)
+        ytbase = 0xFF02B4 + 52 * ytwin if ytwin < 56 else lbase
+        state = (phase, s(r, 0xFFBB86), idx, w(r, slot), s(r, slot + 10),
+                 bytes(r[0xC326:0xC326 + 26]).hex(), w(r, 0xFF02A6),
+                 w(r, 0xFF02A2), w(r, 0xFF0E98), w(r, 0xFF0E92), ptr,
+                 w(r, 0xFF0110), int(r[0x02A5]), w(r, 0xFF02A0),
+                 w(r, 0xFF00AE), w(r, 0xFF010E), leader,
+                 int(r[lbase - 0xFF0000 + 0x29]),
+                 (w(r, ltbase + 0xC), w(r, ltbase + 0xE)),
+                 (w(r, ytbase + 0xC), w(r, ytbase + 0xE)) if ytwin < 56 else (-1, -1),
+                 w(r, ltbase + 0x1C),
+                 w(r, ytbase + 0x1C) if ytwin < 56 else -1,
+                 int(r[0xA7F8]))
+        if state != last:
+            log.append({"frame": f, "phase": phase, "loc": state[8],
+                        "locword": "%04X" % state[9], "ptr": "%06X" % ptr,
+                        "FF0110": "%04X" % state[11],
+                        "FF02A5": state[12], "FF02A0": state[13],
+                        "FF02A6": state[6], "FF02A2": "%04X" % state[7],
+                        "bit139": bit(r, 139), "ring_idx": idx,
+                        "slot_arg0": "%04X" % state[3],
+                        "mode": "%04X" % state[14],
+                        "combat_flags": "%04X" % state[15],
+                        "leader": state[16], "leader_plus29": state[17],
+                        "leader_twin_xy": state[18],
+                        "yoppa_twin_xy": state[19],
+                        "leader_twin_hp": state[20],
+                        "yoppa_twin_hp": state[21], "menu": state[22],
+                        "buf": state[1], "event_bitmap": state[5]})
+            last = state
+        if phase == 5 and done_at is None:
+            done_at = f
+            done_r = bytes(r)
+        if done_at is not None and f > done_at + 300:
+            break
+        # Plain control: Yoppa absent, script never starts; stop
+        # after the walk + select program and a settle window.
+        if entry_at is not None and w(r, 0xFFD802) >= 56 \
+                and f - entry_at > len(prog) + 600:
+            done_r = bytes(r)
+            break
+        if entry_at is None:
+            pad = pads[f] if f < len(pads) else ""
+        elif ptr < 0x1A4C0:
+            rel = f - entry_at
+            pad = prog[rel] if rel < len(prog) else ""
+        else:  # dismiss messages so dialogue/script advance
+            pad = "ABC"[(f // 40) % 3] if f % 40 < 20 else ""
+        md.step(pad)
+    shot("end")
+    r = done_r if done_r is not None else md.ram()
+    bitmaps = {}
+    for name, off in [("pre_entry", 0xD820), ("post_entry", 0xD840),
+                      ("at_script_start", 0xD860), ("at_script_end", 0xD880)]:
+        bm = bytes(r[off:off + 26])
+        bitmaps[name] = {"event_bitmap": bm.hex(),
+                         "bit139": (bm[17] >> 3) & 1}
+    ring = []
+    for i in range(8):
+        slot = 0xFFBC94 + i * 210
+        ring.append({"slot": i, "arg0": "%04X" % w(r, slot),
+                     "arg1": "%04X" % w(r, slot + 6),
+                     "arg2": "%04X" % w(r, slot + 8), "text": s(r, slot + 10)})
+    party = []
+    for i in range(6):
+        pidx = w(r, 0xFF0E82 + 2 * i)
+        base = 0xFF02B4 + 52 * pidx
+        party.append({"slot": i, "char": pidx, "id": w(r, base + 2),
+                      "xp": w(r, base + 0x1A), "hp": w(r, base + 0x1C)})
+    final = {"frames": md.n, "phase": int(r[0xD800]),
+             "timeout_flag": w(r, 0xFFD812), "entry_at": entry_at,
+             "yoppa193_slot": w(r, 0xFFD802), "yoppa_twin_slot": w(r, 0xFFD806),
+             "leader": w(r, 0xFFD80C), "yoppa_twin_via_plus14": w(r, 0xFFD80E),
+             "selector": w(r, 0xFFD810),
+             "twin_portrait_byte": w(r, 0xFFD81A),
+             "selector_plus27": w(r, 0xFFD81C), "twin_plus27": w(r, 0xFFD81E),
+             "twin_x": w(r, 0xFFD8C0), "twin_y": w(r, 0xFFD8C2),
+             "twin_plus20": w(r, 0xFFD8C4), "twin_plus22": w(r, 0xFFD8C6),
+             "FF02A2_at_script_start": "%04X" % w(r, 0xFFD808),
+             "yoppa193_slot_at_end": w(r, 0xFFD814),
+             "ptr": "%06X" % ((w(r, 0xFFC384) << 16) | w(r, 0xFFC386)),
+             "FF0110": "%04X" % w(r, 0xFF0110), "loc": w(r, 0xFF0E98),
+             "locword": "%04X" % w(r, 0xFF0E92),
+             "mode": "%04X" % w(r, 0xFF00AE),
+             "combat_flags": "%04X" % w(r, 0xFF010E),
+             "FF02A0": w(r, 0xFF02A0), "FF02A5": int(r[0x02A5]),
+             "FF02A2": "%04X" % w(r, 0xFF02A2), "FF02A6": w(r, 0xFF02A6)}
+    (out_dir / f"{stem}_log.json").write_text(
+        json.dumps({"final": final, "bitmaps": bitmaps, "ring": ring,
+                    "party": party, "log": log}, indent=1))
+    print(stem, final)
+    for name, bm in bitmaps.items():
+        print(name, bm)
+    for e in log:
+        if e["phase"] >= 1:
+            print(e["frame"], "phase", e["phase"], "ptr", e["ptr"],
+                  "lock", e["FF0110"], "02A0", e["FF02A0"],
+                  "A5", e["FF02A5"], "bit139", e["bit139"],
+                  "arg0", e["slot_arg0"], "loc", e["loc"],
+                  "mode", e["mode"], "flags", e["combat_flags"],
+                  "leader+29", e["leader_plus29"],
+                  e["leader_twin_xy"], e["yoppa_twin_xy"],
+                  "hp", e["leader_twin_hp"], e["yoppa_twin_hp"],
+                  "buf=", repr(e["buf"]))
+    for e in ring:
+        if e["text"]:
+            print("ring", e["slot"], "arg0", e["arg0"], repr(e["text"]))
+    return final
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("case", type=int, nargs="?", default=None,
@@ -1220,6 +1614,11 @@ def main():
                     help="as --fiver-leave but select TALK>City via "
                          "verb_exec instead of forging topic 24, then "
                          "re-enter anchor 249 (see module docstring)")
+    ap.add_argument("--yoppa-walk", action="store_true",
+                    help="normal-play walk + C (TALK) select Yoppa at "
+                         "anchor 195 (no case; plain = absent control, "
+                         "--set-event-bit 139 = conditional spawn; "
+                         "see module docstring)")
     a = ap.parse_args()
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1233,6 +1632,11 @@ def main():
     if a.fiver_walk:
         rom, stem = build_fiver_walk_rom(a.rom, out_dir)
         run_fiver_walk(rom, out_dir, stem)
+        return
+    if a.yoppa_walk:
+        rom, stem = build_yoppa_walk_rom(a.rom, out_dir,
+                                         set_event_bit=a.set_event_bit)
+        run_yoppa_walk(rom, out_dir, stem)
         return
     if a.fiver_leave or a.fiver_city:
         rom = build_fiver_probe_rom(a.rom, out_dir, city=a.fiver_city)
