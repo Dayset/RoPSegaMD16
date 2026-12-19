@@ -402,7 +402,9 @@ TA_CHA		equ TD_DKC+20	; long: the area's chest block, 0 none
 TA_CHE		equ TD_DKC+24	; long: its entries
 TA_CHS		equ TD_DKC+28	; 80 B: per chest 1 = the other way round
 TA_RES		equ TD_DKC+108	; cb_rset: resisted target + 1, 0 none
-TD_END		equ TD_DKC+110
+TA_MSGH		equ TD_DKC+110	; cb_msg: -1 while a message is drawn, then
+				; the frame it was (the HUD blanks wait: #401)
+TD_END		equ TD_DKC+112
 	endif
 
 TI_NSLOT	equ 639		; iso tile pool slots (hash table, 24-slot probe)
@@ -1007,9 +1009,89 @@ cb_msg:
 	jsr	($01386A).l		; wait_vblank
 	bra.s	.w
 .ok:	move.w	FRAME,TA_MSGT
-.go:	link.w	a6,#-$F0
+.go:
+	ifd	SIZE8M
+	cmpi.l	#$FFB0BC,GRIDPTR
+	beq.s	cb_body
+	cmpi.w	#$5A71,TA_ON		; (the pre-drawn view: the window is
+	bne.s	cb_body			; ours to repair)
+	moveq	#0,d0
+	bsr.w	cm_port			; the portrait's words in place first
+	move.w	#-1,TA_MSGH
+	jsr	cb_body(pc)
+	moveq	#1,d0
+	bsr.w	cm_port			; and after: the queue is written out
+	move.w	FRAME,TA_MSGH		; whole, a missing one written direct
+	rts
+cb_body:
+	endif
+	link.w	a6,#-$F0
 	movem.l	d4-d7/a3-a4,-(a7)
 	jmp	($0275B8).l
+
+	ifd	SIZE8M
+; cm_hold -> Z clear while cb_msg draws a message and 12 frames after
+; (uses d0)
+cm_hold:
+	move.w	TA_MSGH,d0
+	beq.s	.n
+	addq.w	#1,d0
+	beq.s	.y
+	move.w	FRAME,d0
+	sub.w	TA_MSGH,d0
+	cmpi.w	#12,d0
+	bcs.s	.y
+	clr.w	TA_MSGH
+.n:	moveq	#0,d0
+	rts
+.y:	moveq	#1,d0
+	rts
+
+; cm_port — the left portrait's 36 words (window rows 20-25, columns 3-8,
+; the game's tile base + $E000 + index) of a message that is not type 7.
+; The game draws them only when $FF0114 is set and trusts them still
+; standing otherwise; a busy scene's redraws blank some (the top rows
+; stayed missing, #401). d0 = 0: one differs -> $FF0114 set, the game
+; draws all; 1: the words written to VRAM here where they differ.
+cm_port:
+	cmpi.w	#7,$FF0E7E
+	beq.s	.r
+	tst.w	d0
+	bne.s	.go
+	tst.w	$FF0114
+	bne.s	.r
+.go:	movem.l	d0-d5/a0,-(a7)
+	move.w	d0,d5
+	moveq	#-1,d0
+	bsr.w	tq_write		; (the game's words still queued)
+	move.w	$FF8648,d2
+	addi.w	#$E000,d2
+	move.w	#$1000+20*128+3*2,d3
+	moveq	#6-1,d1
+.row:	moveq	#6-1,d4
+	move.w	d3,a0
+.col:	move.w	a0,d0
+	bsr.w	td_vread
+	cmp.w	d2,d0
+	beq.s	.nx
+	tst.w	d5
+	beq.s	.set
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	move.w	a0,d0
+	bsr.w	td_vwrite
+	move.w	d2,VDP_DATA
+	move.w	(a7)+,sr
+.nx:	addq.w	#1,d2
+	addq.w	#2,a0
+	dbra	d4,.col
+	add.w	#128,d3
+	dbra	d1,.row
+	bra.s	.ok
+.set:	move.w	#$FFFF,$FF0114
+.ok:	movem.l	(a7)+,d0-d5/a0
+.r:	rts
+	endif
 
 ; cb_bolt / cb_spell / cb_rmsg — a resisted shot or spell says so: the
 ; game showed only the target's raised arms and printed nothing
@@ -4771,6 +4853,10 @@ td_hsrc:	; columns of the game's HUD words, rows 20-25 (lo, hi)
 td_hud:
 	tst.w	TD_MSG
 	bne.w	.out
+	ifd	SIZE8M
+	bsr.w	cm_hold
+	bne.w	.out
+	endif
 	ifd	SIZE8M
 	move.w	#1,TD_SCVK		; (TD_ROW is TD_SCOV: built again)
 	endif
@@ -9855,6 +9941,10 @@ ta_out:	; the pre-drawn view off: records 16-17 and 6 back, the game's
 ta_hud:	; no gold, time, food / water words: td_hsrc's cells blank
 	tst.w	TD_MSG			; (unless a message is in those rows)
 	bne.w	.o
+	ifd	SIZE8M
+	bsr.w	cm_hold			; (or one is being drawn: its words
+	bne.w	.o			; are queued, the cells still blank)
+	endif
 	tst.w	TA_HUDK			; only once the game wrote those rows
 	bne.s	.go			; (and every 16th frame): each frame it
 	move.w	FRAME,d0		; read 13 VRAM words and queued 40 more,
