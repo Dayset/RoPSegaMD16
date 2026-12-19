@@ -272,3 +272,23 @@ save-970.eeprom), drive the route by day (24 steps as driven from spawn; 7 steps
 Academy from the fountain plaza, and run the experiment
 inside; the Academy interior is also the largest untested
 location for the #021-follow-on Map purchase.
+
+## Frame-test re-investigation (2026-12-14) — contradiction reconciled
+
+Consecutive rendered frames (stable-retro, patched vs unpatched,
+horizontal and vertical steps; full evidence in
+`docs/037-frame-test.md`): during the patch's interpolation the map
+pixels are **identical** (shift-search error 0.0 at (0,0) on every
+frame) while the GOLD/TIME HUD text translates by exactly the patch
+step counter. A-only/B-only scroll variants prove everything that
+moves is plane B and plane A is invisible: **the map diamond is on the
+window plane, which cannot scroll**, so `$DC16` interpolation can
+never smooth this view. The delayed DMA then teleports the map one
+cell — Dayset's 2026-11-10 report was correct; the register trace
+measured registers, not the screen. Second defect: suppressing the
+`$1B918` rebuild collapses step pacing (~24 frames/step unpatched;
+commits on consecutive frames patched). A register-swap fix (hide
+window, plane B := map table) was tested and breaks composition
+(window-table stride, HUD loss). **Status: mechanism pinned, patch is
+a dead end, #037 remains open** pending the sub-cell/fractional-camera
+rework (docs/subcell.md); small-ROM smooth view stays parked.
