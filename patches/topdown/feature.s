@@ -405,7 +405,8 @@ TA_CHS		equ TD_DKC+28	; 80 B: per chest 1 = the other way round
 TA_RES		equ TD_DKC+108	; cb_rset: resisted target + 1, 0 none
 TA_MSGH		equ TD_DKC+110	; cb_msg: -1 while a message is drawn, then
 				; the frame it was (the HUD blanks wait: #401)
-TD_END		equ TD_DKC+112
+TA_PREV		equ TD_DKC+112	; cb_msg: key of the vendor preview drawn this frame
+TD_END		equ TD_DKC+114
 	endif
 
 TI_NSLOT	equ 639		; iso tile pool slots (hash table, 24-slot probe)
@@ -1000,7 +1001,62 @@ hp_gauge:
 ; message stays a second at least (the next cast's came at once and
 ; replaced it: a cast with no damage told, #308)
 CB_HOLD		equ 60
+cb_panel:	; gfx_fill_panel_flagged call sites: panel erase and
+	; party glyphs one synchronous batch, So row no blink
+	movem.l	d0/a0,-(a7)
+	tst.w	$FF00AC			; vendor buy/sell list scroll:
+	beq.s	.chk			; party panel unchanged, skip redraw
+	move.l	$FFBB82,d0
+	beq.s	.chk
+	movea.l	d0,a0
+	cmpi.b	#$42,10(a0)
+	beq.s	.skip
+	cmpi.b	#$4C,10(a0)
+	bne.s	.chk
+.skip:	movem.l	(a7)+,d0/a0
+	rts
+.chk:
+	cmpi.w	#$7D7D,TD_MAGIC
+	bne.s	.go
+	tst.w	TD_VALID
+	beq.s	.go
+	tst.w	TD_BUSY
+	bne.s	.go
+	cmpi.w	#$2400,SPRBASE
+	bne.s	.go
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	moveq	#-1,d0
+	bsr.w	tq_write		; leftover menu words land first
+	move.w	(a7)+,sr
+	jsr	($026E44).l		; gfx_fill_panel_flagged
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	moveq	#-1,d0
+	bsr.w	tq_write		; erase plus glyphs land together
+	move.w	(a7)+,sr
+	movem.l	(a7)+,d0/a0
+	rts
+.go:	movem.l	(a7)+,d0/a0
+	jmp	($026E44).l
+
 cb_msg:
+	ifd	SIZE8M
+	cmpi.w	#9,$FF0E7E		; vendor preview drawn twice per scroll
+	beq.s	.prev			; step: the second draw, same frame
+	cmpi.w	#15,$FF0E7E		; and item, is pure blink: skip it
+	bne.s	.nprev
+.prev:	move.w	FRAME,d0
+	add.w	$FFBB72,d0
+	add.w	$FF02A8,d0
+	add.w	$FF0E7E,d0
+	cmp.w	TA_PREV,d0
+	beq.s	.skip
+	move.w	d0,TA_PREV
+	bra.s	.nprev
+.skip:	rts
+.nprev:
+	endif
 	cmpi.l	#$FFB0BC,GRIDPTR
 	bne.s	.go
 .w:	move.w	FRAME,d0
