@@ -70,6 +70,33 @@ verb_exec runs in VBlank-hook context here and the game does not
 resume cleanly afterwards, so the runner stops once 322 + its text
 are observed; the full chain and re-entry are --fiver-leave's. Writes
 <out>/probe_fivercity.gen and <out>/probe_fivercity_log.json.
+
+--tutu-greeting / --tutu-select (no case) live-prove Tutu's entry
+greeting at anchor 391 (case 4). The hook waits for loc 156, forges
+entry to anchor 391 nibble 6 (dest 122, Tutu's tower;
+$FF0E92=$6187, 11x11 grid base $FFA7FC=$FFB09C as
+world_location_transition writes for dest < 153) and calls
+world_enter_location ($03090A), so template
+389 spawns by the shipped ev79 gate. --tutu-greeting then calls
+shop_merchant_setup ($02A454) on him and arms $FF02A5=10 with
+$FF02A2 bit 1 -- exactly the writes combat_select_unit ($02A3E4-
+$02A3F2) makes when a new talk target is selected -- and lets the
+main loop's npc_merchant_attitude_tick dispatch topic 10 (first
+selection, bit 0 clear) into dialogue event 406: text 502, then
+menu_select_screen case 4 (script $1A3B8) in the shipped path.
+--tutu-select instead calls the shipped combat_select_unit
+($02A2CA, selector = leader's mode-4 twin, target = Tutu's mode-4
+twin) once from the hook and forges no menu byte; it runs in
+VBlank-hook context, so whether the game resumes cleanly is part
+of what the log shows. Plain (bit 174 clear) the case-4 script is
+expected to abort at op-15 ($1A450) into the jail game-over at the
+real location; --set-event-bit 174 additionally sets bit 174 after
+entry (conditional variant, _bit174 suffix) so op-15 returns
+silently and the scene can complete. Forged, labelled: the
+location entry and, per mode, the merchant-setup call + topic-10
+byte or the combat_select_unit call itself. Writes
+<out>/probe_tutu[_bit174].gen / probe_tutuselect[_bit174].gen and
+matching _log.json files.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -515,6 +542,381 @@ def run_fiver_probe(probe_rom, out_dir, max_frames=24000, city=False):
     return final
 
 
+# --tutu-greeting / --tutu-select: forged entry to anchor 391 nibble 6
+# (dest 122; $FF0E92=$6187), template 389 spawns via ev79. Greeting
+# mode: shop_merchant_setup + forged $FF02A5=10/bit1 (combat_select_
+# unit's own writes), main-loop tick dispatches topic 10. Select mode:
+# shipped combat_select_unit(selector=leader twin, target=Tutu twin)
+# called once in hook context, no menu byte forged. @SETBIT@ is the
+# conditional bit-174 set (after entry, before selection) or empty;
+# @SELECT@/@ARM@ pick the trigger. Scratch: $FFD802 tutu389 slot,
+# $FFD806 tutu390 slot, $FFD80C leader, $FFD80E tutu twin, $FFD810
+# selector, $FFD812 timeout flag, $FFD814 tutu slot at end,
+# $FFD81A twin portrait byte, $FFD81C selector +$27, $FFD81E twin
+# +$27, $FFD8C0 tutu x/y/+$20/+$22 words; bitmaps $FFD820 pre-entry,
+# $FFD840 post-entry, $FFD860 at script start, $FFD880 at script end.
+TUTU_ASM = r"""
+        org $FD400
+probe:
+        tst.b   $FFD800
+        bne.w   .phase
+        cmpi.w  #156,$FF0E98
+        bne.w   .out
+        tst.w   $FF0110
+        bne.w   .out
+        move.b  #1,$FFD800
+        movem.l d0-d7/a0-a6,-(a7)
+        lea     $FFC326,a0
+        lea     $FFD820,a1
+        moveq   #25,d0
+.pre:   move.b  (a0)+,(a1)+
+        dbra    d0,.pre
+        move.w  #$6187,$FF0E92
+        move.w  #122,$FF0E98
+        move.l  #$00FFB09C,$FFA7FC
+        jsr     $03090A
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.scan:  move.w  (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #1,d0
+        bne.w   .next
+        cmpi.w  #389,2(a0)
+        beq.w   .found
+.next:  lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .scan
+        move.w  #$FFFF,d1
+        lea     $FF02B4,a0
+.found: move.w  d1,$FFD802
+        move.w  $14(a0),$FFD80E
+        move.w  $C(a0),$FFD8C0
+        move.w  $E(a0),$FFD8C2
+        move.w  $20(a0),$FFD8C4
+        move.w  $22(a0),$FFD8C6
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.scan2: move.w  (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #1,d0
+        bne.w   .next2
+        cmpi.w  #390,2(a0)
+        beq.w   .found2
+.next2: lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .scan2
+        move.w  #$FFFF,d1
+.found2: move.w d1,$FFD806
+        move.w  $FF02B2,$FFD80C
+        move.w  $FF02B2,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        move.w  $14(a0),$FFD810
+        move.w  $FFD810,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        moveq   #0,d0
+        move.b  $27(a0),d0
+        move.w  d0,$FFD81C
+        move.w  $FFD80E,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        moveq   #0,d0
+        move.b  $16(a0),d0
+        move.w  d0,$FFD81A
+        moveq   #0,d0
+        move.b  $27(a0),d0
+        move.w  d0,$FFD81E
+        lea     $FFC326,a0
+        lea     $FFD840,a1
+        moveq   #25,d0
+.post:  move.b  (a0)+,(a1)+
+        dbra    d0,.post
+        movem.l (a7)+,d0-d7/a0-a6
+        bra.w   .out
+.phase:
+        cmpi.b  #1,$FFD800
+        beq.w   .wait1
+        cmpi.b  #2,$FFD800
+        beq.w   .arm
+        cmpi.b  #3,$FFD800
+        beq.w   .waitend
+        cmpi.b  #4,$FFD800
+        beq.w   .waitdone
+        bra.w   .out
+.wait1:
+        addq.w  #1,$FFD804
+        cmpi.w  #120,$FFD804
+        blt.w   .out
+        cmpi.w  #$FFFF,$FFD802
+        beq.w   .notutu
+        move.b  #2,$FFD800
+        movem.l d0-d7/a0-a6,-(a7)
+@SETBIT@@SELECT@        movem.l (a7)+,d0-d7/a0-a6
+        bra.w   .arm
+.notutu:
+        move.w  #2,$FFD812
+        move.b  #5,$FFD800
+        bra.w   .out
+.arm:
+        cmpi.l  #$01A3B8,$FFC384
+        bhs.w   .started
+        addq.w  #1,$FFD80A
+        cmpi.w  #7200,$FFD80A
+        bgt.w   .timeout
+        cmpi.w  #1,$FFD80A
+        bne.w   .out
+@ARM@        bra.w   .out
+.timeout:
+        move.w  #1,$FFD812
+        move.b  #5,$FFD800
+        bra.w   .out
+.started:
+        move.b  #3,$FFD800
+        move.w  $FF02A2,$FFD808
+        lea     $FFC326,a0
+        lea     $FFD860,a1
+        moveq   #25,d0
+.p2:    move.b  (a0)+,(a1)+
+        dbra    d0,.p2
+        bra.w   .out
+.waitend:
+        cmpi.l  #$01A4C0,$FFC384
+        bhs.w   .ended
+        cmpi.l  #$01A450,$FFC384
+        blo.w   .count3
+        tst.w   $FF0110
+        beq.w   .ended
+.count3:
+        addq.w  #1,$FFD816
+        cmpi.w  #14400,$FFD816
+        bgt.w   .timeout
+        bra.w   .out
+.ended:
+        movem.l d0-d7/a0-a6,-(a7)
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.escan: move.w  (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #1,d0
+        bne.w   .enext
+        cmpi.w  #389,2(a0)
+        beq.w   .efound
+.enext: lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .escan
+        move.w  #$FFFF,d1
+.efound: move.w d1,$FFD814
+        lea     $FFC326,a0
+        lea     $FFD880,a1
+        moveq   #25,d0
+.p3:    move.b  (a0)+,(a1)+
+        dbra    d0,.p3
+        movem.l (a7)+,d0-d7/a0-a6
+        move.b  #4,$FFD800
+        bra.w   .out
+.waitdone:
+        addq.w  #1,$FFD818
+        cmpi.w  #120,$FFD818
+        blt.w   .out
+        move.b  #5,$FFD800
+        bra.w   .out
+.out:
+        move.w  #0,$FF0016
+        jmp     $127A
+"""
+
+TUTU_GREETING_SELECT = ("        move.w  $FFD802,-(a7)\n"
+                        "        jsr     $02A454\n"
+                        "        addq.w  #2,a7\n")
+TUTU_GREETING_ARM = ("        move.b  #10,$FF02A5\n"
+                     "        lea     $FF02A2,a0\n"
+                     "        andi.w  #$FFFB,(a0)\n"
+                     "        ori.w   #$2,(a0)\n")
+TUTU_SELECT_CALL = ("        move.w  $FFD80E,-(a7)\n"
+                    "        move.w  $FFD810,-(a7)\n"
+                    "        jsr     $02A2CA\n"
+                    "        addq.w  #4,a7\n")
+
+
+def build_tutu_probe_rom(rom_path, out_dir, select=False, set_event_bit=None):
+    stem = "probe_tutuselect" if select else "probe_tutu"
+    if set_event_bit is not None:
+        stem += f"_bit{set_event_bit}"
+    asm = TUTU_ASM.replace(
+        "@SETBIT@",
+        "" if set_event_bit is None else
+        "        ori.b   #$%02X,$%06X\n"
+        % (1 << (set_event_bit & 7), 0xFFC326 + (set_event_bit >> 3)))
+    asm = asm.replace("@SELECT@",
+                      TUTU_SELECT_CALL if select else TUTU_GREETING_SELECT)
+    asm = asm.replace("@ARM@", "" if select else TUTU_GREETING_ARM)
+    assert "@" not in asm
+    src = out_dir / f"{stem}.s"
+    src.write_text(asm)
+    subprocess.run([str(REPO / "tools/vasm/vasmm68k_mot"), "-Fbin",
+                    "-o", str(out_dir / f"{stem}.bin"), str(src)],
+                   check=True, capture_output=True)
+    code = (out_dir / f"{stem}.bin").read_bytes()
+    rom = bytearray(Path(rom_path).read_bytes())
+    assert rom[0x1272:0x127A].hex() == "33fc000000ff0016", "hook site mismatch"
+    assert all(b == 0xFF for b in rom[0xFD400:0xFD400 + len(code)]), "scratch not free"
+    rom[0x1272:0x127A] = bytes.fromhex("4ef9000fd4004e71")  # jmp $FD400; nop
+    rom[0xFD400:0xFD400 + len(code)] = code
+    out = out_dir / f"{stem}.gen"
+    out.write_bytes(rom)
+    subprocess.run([sys.executable, str(REPO / "tools/checksum.py"),
+                    "fix-all", str(out), str(out)], check=True, capture_output=True)
+    return out, stem
+
+
+def run_tutu_probe(probe_rom, out_dir, stem, max_frames=30000):
+    sys.path.insert(0, str(REPO / "tools"))
+    os.chdir(REPO)
+    from md_run import MD, parse_route
+    md = MD(str(probe_rom))
+    pads = []
+    for n, pad in parse_route("tools/playtest_route_buc_orig.txt"):
+        pads += [pad] * n
+
+    def w(r, a):
+        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+
+    def s(r, a, maxlen=210):
+        out, prev0 = [], False
+        for i in range(maxlen):
+            c = int(r[a - 0xFF0000 + i])
+            if c == 0:
+                if prev0:
+                    break
+                prev0 = True
+                out.append("|")
+                continue
+            prev0 = False
+            out.append(chr(c) if 32 <= c < 127 else "\\x%02x" % c)
+        return "".join(out).rstrip("|")
+
+    def bit(r, n):
+        return (int(r[0xC326 + (n >> 3)]) >> (n & 7)) & 1
+
+    log, last, done_at, jail_at, last_change, done_r = [], None, None, None, 0, None
+    for f in range(max_frames):
+        r = md.ram()
+        phase = int(r[0xD800])
+        idx = w(r, 0xFFC324)
+        slot = 0xFFBC94 + (idx % 8) * 210
+        ptr = (w(r, 0xFFC384) << 16) | w(r, 0xFFC386)
+        grid = (w(r, 0xFFA7FC) << 16) | w(r, 0xFFA7FE)
+        leader = w(r, 0xFF02B2)
+        lbase = 0xFF02B4 + 52 * (leader % 56)
+        state = (phase, s(r, 0xFFBB86), idx, w(r, slot), s(r, slot + 10),
+                 bytes(r[0xC326:0xC326 + 26]).hex(), w(r, 0xFF02A6),
+                 w(r, 0xFF02A2), w(r, 0xFF0E98), w(r, 0xFF0E92), ptr,
+                 w(r, 0xFF0110), int(r[0x02A5]), w(r, 0xFF02A0),
+                 w(r, 0xFF00AE), w(r, 0xFF00AC), w(r, 0xFF0094),
+                 w(r, 0xFF010A), w(r, 0xFF0112), grid,
+                 w(r, grid + 0xA) if 0xFF0000 <= grid < 0x1000000 else -1,
+                 leader, w(r, lbase + 0xC), w(r, lbase + 0xE),
+                 w(r, 0xFF0E16), w(r, 0xFF010E))
+        if state != last:
+            log.append({"frame": f, "phase": phase, "loc": state[8],
+                        "locword": "%04X" % state[9], "ptr": "%06X" % ptr,
+                        "FF0110": "%04X" % state[11],
+                        "FF02A5": state[12], "FF02A0": state[13],
+                        "FF02A6": state[6], "FF02A2": "%04X" % state[7],
+                        "ev79": bit(r, 79), "ev80": bit(r, 80),
+                        "ev81": bit(r, 81), "bit174": bit(r, 174),
+                        "ring_idx": idx, "slot_arg0": "%04X" % state[3],
+                        "mode": "%04X" % state[14],
+                        "FF00AC": "%04X" % state[15],
+                        "FF0094": "%04X" % state[16],
+                        "FF010A": "%04X" % state[17],
+                        "FF0112": "%04X" % state[18],
+                        "grid": "%06X" % state[19], "grid_a": state[20],
+                        "leader": state[21], "leader_x": state[22],
+                        "leader_y": state[23], "FF0E16": state[24],
+                        "combat_flags": "%04X" % state[25],
+                        "buf": state[1], "event_bitmap": state[5]})
+            last = state
+            last_change = f
+        if phase >= 2 and f - last_change > 3600:
+            break  # frozen (e.g. select mode deadlocks in hook context)
+        if "rot forever in the jail" in state[1] and jail_at is None:
+            jail_at = f
+        if phase == 5 and done_at is None:
+            done_at = f
+            done_r = bytes(r)  # jail abort resets RAM shortly after
+        if done_at is not None and f > done_at + 30:
+            break
+        if jail_at is not None and phase != 5 and f > jail_at + 2400:
+            break  # reset/title after the jail abort; hook may not finish
+        if phase == 0:
+            pad = pads[f] if f < len(pads) else ""
+        else:  # dismiss messages so dialogue/script advance
+            pad = "ABC"[(f // 40) % 3] if f % 40 < 20 else ""
+        md.step(pad)
+    r = done_r if done_r is not None else md.ram()
+    bitmaps = {}
+    for name, off in [("pre_entry", 0xD820), ("post_entry", 0xD840),
+                      ("at_script_start", 0xD860), ("at_script_end", 0xD880)]:
+        bm = bytes(r[off:off + 26])
+        bitmaps[name] = {"event_bitmap": bm.hex(),
+                         "ev79": (bm[9] >> 7) & 1, "ev80": bm[10] & 1,
+                         "ev81": (bm[10] >> 1) & 1,
+                         "bit174": (bm[21] >> 6) & 1}
+    ring = []
+    for i in range(8):
+        slot = 0xFFBC94 + i * 210
+        ring.append({"slot": i, "arg0": "%04X" % w(r, slot),
+                     "arg1": "%04X" % w(r, slot + 6),
+                     "arg2": "%04X" % w(r, slot + 8), "text": s(r, slot + 10)})
+    party = []
+    for i in range(6):
+        idx = w(r, 0xFF0E82 + 2 * i)
+        base = 0xFF02B4 + 52 * idx
+        party.append({"slot": i, "char": idx, "id": w(r, base + 2),
+                      "xp": w(r, base + 0x1A), "hp": w(r, base + 0x1C)})
+    final = {"frames": md.n, "phase": int(r[0xD800]),
+             "timeout_flag": w(r, 0xFFD812), "jail_at": jail_at,
+             "tutu389_slot": w(r, 0xFFD802), "tutu390_slot": w(r, 0xFFD806),
+             "leader": w(r, 0xFFD80C), "tutu_twin": w(r, 0xFFD80E),
+             "selector": w(r, 0xFFD810),
+             "twin_portrait_byte": w(r, 0xFFD81A),
+             "selector_plus27": w(r, 0xFFD81C), "twin_plus27": w(r, 0xFFD81E),
+             "tutu_x": w(r, 0xFFD8C0), "tutu_y": w(r, 0xFFD8C2),
+             "tutu_plus20": w(r, 0xFFD8C4), "tutu_plus22": w(r, 0xFFD8C6),
+             "FF02A2_at_script_start": "%04X" % w(r, 0xFFD808),
+             "tutu389_slot_at_end": w(r, 0xFFD814),
+             "ptr": "%06X" % ((w(r, 0xFFC384) << 16) | w(r, 0xFFC386)),
+             "FF0110": "%04X" % w(r, 0xFF0110), "loc": w(r, 0xFF0E98),
+             "locword": "%04X" % w(r, 0xFF0E92),
+             "FF02A0": w(r, 0xFF02A0), "FF02A5": int(r[0x02A5]),
+             "FF02A2": "%04X" % w(r, 0xFF02A2), "FF02A6": w(r, 0xFF02A6)}
+    (out_dir / f"{stem}_log.json").write_text(
+        json.dumps({"final": final, "bitmaps": bitmaps, "ring": ring,
+                    "party": party, "log": log}, indent=1))
+    print(stem, final)
+    for name, bm in bitmaps.items():
+        print(name, bm)
+    for e in log:
+        if e["phase"] >= 1:
+            print(e["frame"], "phase", e["phase"], "ptr", e["ptr"],
+                  "lock", e["FF0110"], "02A5", e["FF02A5"],
+                  "ev79/80/81", e["ev79"], e["ev80"], e["ev81"],
+                  "bit174", e["bit174"], "arg0", e["slot_arg0"],
+                  "buf=", repr(e["buf"]))
+    for e in ring:
+        if e["text"]:
+            print("ring", e["slot"], "arg0", e["arg0"], repr(e["text"]))
+    return final
+
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -531,6 +933,12 @@ def main():
     ap.add_argument("--fiver-leave", action="store_true",
                     help="live-prove dialogue event 324 setting bit 174 "
                          "(no case; see module docstring)")
+    ap.add_argument("--tutu-greeting", action="store_true",
+                    help="live-prove Tutu's topic-10 greeting at anchor "
+                         "391 (no case; see module docstring)")
+    ap.add_argument("--tutu-select", action="store_true",
+                    help="as --tutu-greeting but call shipped "
+                         "combat_select_unit instead of forging topic 10")
     ap.add_argument("--fiver-city", action="store_true",
                     help="as --fiver-leave but select TALK>City via "
                          "verb_exec instead of forging topic 24, then "
@@ -538,12 +946,19 @@ def main():
     a = ap.parse_args()
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
+    if a.tutu_greeting or a.tutu_select:
+        rom, stem = build_tutu_probe_rom(a.rom, out_dir,
+                                         select=a.tutu_select,
+                                         set_event_bit=a.set_event_bit)
+        run_tutu_probe(rom, out_dir, stem)
+        return
     if a.fiver_leave or a.fiver_city:
         rom = build_fiver_probe_rom(a.rom, out_dir, city=a.fiver_city)
         run_fiver_probe(rom, out_dir, city=a.fiver_city)
         return
     if a.case is None:
-        ap.error("case is required unless --fiver-leave/--fiver-city")
+        ap.error("case is required unless --fiver-leave/--fiver-city/"
+                 "--tutu-greeting/--tutu-select")
     suffix = "" if a.set_event_bit is None else f"_bit{a.set_event_bit}"
     if a.script is not None:
         suffix += f"_s{a.script:06X}"
