@@ -90,8 +90,6 @@ from decode_map import KNOWN  # noqa: E402  (map dims + tileset palettes)
 from assets_import import (  # noqa: E402  (CRAM order, palette table)
     cram_word_to_rgb, load_palette_words)
 
-from PIL import Image  # noqa: E402
-
 ROM_DEFAULT = _here.parent / "rop-original.gen"
 GFX_DEFAULT = _here.parent / "assets" / "gfx"
 
@@ -176,6 +174,10 @@ def write_indexed_png(path, tiles, cols, scale, pal_rgb):
     zeros — which is what makes PIL write bit depth 8 and reproduce
     the committed bytes exactly.
     """
+    # Lazy: Pillow is only needed to write/compare PNGs. CI installs
+    # capstone only and has no ROM (the regeneration tests skip), so
+    # importing this module must not require Pillow.
+    from PIL import Image
     ntiles = len(tiles)
     rows = (ntiles + cols - 1) // cols
     cell = 8 * scale
@@ -343,6 +345,7 @@ def _same_content(a, b):
     output varies by Pillow version, so the file bytes do not); everything
     else compares byte-for-byte."""
     if a.suffix.lower() == ".png" and b.suffix.lower() == ".png":
+        from PIL import Image  # lazy, see write_indexed_png
         with Image.open(a) as ia, Image.open(b) as ib:
             return (ia.mode == ib.mode and ia.size == ib.size
                     and ia.tobytes() == ib.tobytes())
