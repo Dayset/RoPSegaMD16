@@ -1,5 +1,24 @@
 # Cutscene: The Final Animation (game completed, 11 rings found)
 
+> **Status (2026-12-19, issue #274 seal-prereqs batch): both
+> prerequisites forged in the seal-obtain batch are now
+> live-proven** (`--id-chest`, `--lenny-rescue [--grant-flip]`):
+> the Bandit ID chest ev135/136 at anchor 303 (plain run,
+> arrival only forged: B control, grant frame 4812 "ID TAKEN.
+> (PAPERS)", papers bit 25, bits 135 set / 136 clear, tile
+> 263→264, close/reopen empty, re-entry repaint 264 + B again
+> grants nothing, ID count 1) and Lenny's rescue at anchor 90
+> (plain no-Flip-Stone control: greeting 241, Show → "You have
+> nothing that interests me.", bits unchanged; `--grant-flip`
+> forged code-900 grant labelled: Show chains texts 242–245,
+> 900 taken, code 1089 map given, bitmap diff exactly byte 2
+> `$EC`→`$AC` (bit 22 clear) + byte 16 `$24`→`$34` (bit 132
+> set), Lenny absent on re-entry). Still open: overland
+> arrival (anchors 90/303/321/392), obtaining the Flip Stone
+> itself (ev23 mode-5 spawn at anchor 99, static-pinned), an
+> un-forged Darius victory, and the spawn-table-28 Woman
+> identity.
+>
 > **Status (2026-12-19, issue #274 seal-obtain batch): obtaining
 > the Holy Seal is now pinned and live-proven** (`--seal-chest`):
 > it is the unlocked treasury chest at Bandit HQ (anchor 321,
@@ -11,9 +30,7 @@
 > ID-only control (663, treasury locked) and full run
 > (664, "H SEAL TAKEN. (ITEMS)", reopen empty, re-entry
 > repaint + Belmont spawn) all live; forged arrival, ID grant
-> and bit 132 labelled. Still open: overland arrival at
-> anchor 392, an un-forged Darius victory, the spawn-table-28
-> Woman identity, and live runs of the ID chest / Lenny rescue.
+> and bit 132 labelled (both since live-proven, above).
 >
 > **Status (2026-12-18, issue #274 Holy Seal batch): the Holy
 > Seal USE in normal play is now live-proven** (`--seal-use`,
@@ -84,7 +101,7 @@
 | Final battle | vs Darius group (template 424, spawnlist [110, 114, 117, 127, 138, 143]) in room 170 — greeting 666 (TALK path) + monologue 667–679 (case-7 script) + op-0 battle; bark 680 is a separate VOID-cultist TALK bark. Text 668's Kaos is where Darius had been living, not the fight site (live-proven 2026-12-18) |
 | Door location | Loc 392, key (12, 184), destination room 170, `$FF013E` = 6 (scripted encounter) |
 | Room 170 | Fount of Heaven interior, placement (15, 30), song 7; sole placed occupant is Darius (placement template 424, key 392, at (15, 9), gated on event bit 144 — see Room 170) |
-| Live-proven | **O5 (2026-11-24):** all four "missing" ring grants (probe_o5/o5b), Holy Seal gate (probe_o5c), monologue dialog (probe_case7). **Room 170 (2026-12-18):** spawn, TALK → greeting/monologue → battle, forged-stat victory → bit 144 clear → ending sequence → Academy return, plus bit-144/143 controls (`--darius-walk`/`--darius-victory`). **Holy Seal USE (2026-12-18):** real-pad menu USE inside room 170, plain/10-ring/11-ring/repeat/no-seal runs (`--seal-use`). Forged, labelled: arrival, bit-143 door set (darius runs), victory HP, seal grant + ring bits (seal runs). **Seal obtain (2026-12-19):** Bandit HQ treasury chest, plain/ID-only/full runs (`--seal-chest`); forged arrival + ID grant + bit 132 labelled. |
+| Live-proven | **O5 (2026-11-24):** all four "missing" ring grants (probe_o5/o5b), Holy Seal gate (probe_o5c), monologue dialog (probe_case7). **Room 170 (2026-12-18):** spawn, TALK → greeting/monologue → battle, forged-stat victory → bit 144 clear → ending sequence → Academy return, plus bit-144/143 controls (`--darius-walk`/`--darius-victory`). **Holy Seal USE (2026-12-18):** real-pad menu USE inside room 170, plain/10-ring/11-ring/repeat/no-seal runs (`--seal-use`). Forged, labelled: arrival, bit-143 door set (darius runs), victory HP, seal grant + ring bits (seal runs). **Seal obtain (2026-12-19):** Bandit HQ treasury chest, plain/ID-only/full runs (`--seal-chest`); forged arrival + ID grant + bit 132 labelled. **Seal prereqs (2026-12-19):** Bandit ID chest (`--id-chest`, arrival only forged) and Lenny rescue (`--lenny-rescue`, plain control + `--grant-flip` forged 900 labelled). |
 
 ## Entry / trigger
 
@@ -420,7 +437,8 @@ or clears bits 129/130 (full dispatch enumeration), so the seal
 can be obtained exactly once. The Bandit ID itself is the same
 mechanism: code **1113** (cat 17 minor 25, price rec 245 "ID") is
 the contents of chest ev135/136 at anchor 303 nibble 2, cell
-(3,3), also unlocked (static-pinned; not run live).
+(3,3), also unlocked — live-proven 2026-12-19 (`--id-chest`,
+below).
 
 **The two doors.** Neither tile-274 door opens with B: the type-1
 arm (`$02A76A`) looks the door up (code 99) and
@@ -442,8 +460,10 @@ his rescue chain at anchor 90 (template 102, gate ev22): rec145
 (text 241, asks for a Flip Stone), rec146 (kind 9 Show, b5=`$FE`
 holding code 900 FlipSt, a cat-14 goods item), rec147 (text 243,
 takes 900), rec148 (text 244, gives code 1089 map paper), rec149
-(text 245, CLEAR bit 22, SET bit 132) — static-pinned, not run
-live. This fits the lore: text 652, the Holy Seal was stolen by
+(text 245, CLEAR bit 22, SET bit 132) — live-proven 2026-12-19
+(`--lenny-rescue`, below; the code-900 grant itself forged and
+labelled there, its ev23 mode-5 spawn at anchor 99 cell (6,5)
+still static-pinned). This fits the lore: text 652, the Holy Seal was stolen by
 bandits; it sits in their treasury.
 
 **Live-proven (2026-12-19, `--seal-chest`; forged arrival at
@@ -469,6 +489,46 @@ nothing interesting in that chest.", items unchanged); hook
 re-entry repaints doors 275/275 and chest 264 and spawns Belmont
 template 333 (bit 131). Regression: `--seal-use --seal-rings 11`
 re-run green (text 1119, bit 143, walk through).
+
+**Live-proven (2026-12-19, `--id-chest`; forged arrival at
+anchor 303 nibble 2 labelled, real pads inside, nothing else
+forged):** entry (5,1) dest 100 chunk 177, chest tile 263 at
+(3,3), bits 135/136 = [0,1], ID count 0. Plain B control at
+entry: "There is nothing of interest there." Walk to (3,4),
+hold north to turn (the direction byte only updates on a
+successful step or a sustained bump — short taps do not turn
+it), B: frame 4812, chest tile 264, bit 135 set, bit 136
+clear, papers bitmap `$FFC345` bit 25 set (byte 3 `$00`→`$02`),
+screenshot "ID TAKEN. (PAPERS)". B closes (tile 263, bit 135
+clear), B reopens (tile 264, "There is nothing interesting in
+that chest.", papers unchanged); hook re-entry via anchor 90
+repaints tile 264, B close/reopen again grants nothing, ID
+count after re-entry 1 (shipped `item_category_of`). Event
+bitmap diff pre-entry→final (chest left open) exactly byte 16
+`$24`→`$A4` (bit 135) + byte 17 `$37`→`$36` (bit 136).
+
+**Live-proven (2026-12-19, `--lenny-rescue` plain control and
+`--grant-flip` full run; forged arrival at anchor 90 nibble 3
+labelled, real pads inside):** entry (5,9) dest 68 chunk 145,
+Lenny template 102 spawned (bit 22 init SET; twin wandered to
+(3,5) by approach), bits 22/132 = [1,0]. Plain control (no
+Flip Stone): TALK from (3,8) → greeting text 241 ("Pssst! Hey,
+get me a Flip Stone…"), TALK menu Show (index 7, topic 9) →
+"Take a look at this." + "You have nothing that interests
+me.", bits and bitmaps unchanged. Full run (code 900 granted
+via shipped `inv_apply_resource` before entry, count 0→1
+labelled forged): same greeting/Show, chain texts 242 ("You
+kept your end of the bargain…"), 243 (Archer Feather), 244
+("Thanks buddy! Lenny never forgets a favor."), 245 ("<Lenny
+Flips Out>"); flip count 1→0, map code 1089 count 0→1 (papers
+bit 1, byte 0 `$01`→`$03`), event bitmap diff exactly byte 2
+`$EC`→`$AC` (bit 22 clear) + byte 16 `$24`→`$34` (bit 132
+set); hook re-entry via anchor 303: Lenny template 102 absent
+(bit-22 gate), counts flip 0 / map 1. Regressions re-run
+green: `--seal-chest --grant-id --lenny-rescued` (bits
+127–132 = [1,1,1,0,1,1], doors/chest 275/275/264) and
+`--seal-use --seal-rings 11` (text 1119, bit 143, door 275,
+walk to (10,10)).
 
 Text-number resolution, verified: `text_show_message($a)` passes `$a` to
 `text_event_resolve` (`$032D4C`) with `$9==4`, whose dispatch case 4
@@ -1096,9 +1156,15 @@ bits 128+131, chest grant frame 6324, items byte 3 `$00`→`$20`,
 close/reopen empty, re-entry repaint + Belmont spawn). See
 "Obtaining the seal ITEM" above.
 
+**Live-proven (2026-12-19, issue #274, `tools/cutscene_probe.py`
+`--id-chest` / `--lenny-rescue` / `--lenny-rescue --grant-flip`;
+forged arrival labelled, code-900 grant labelled in the full
+Lenny run; real pads inside):** the Bandit ID chest and
+Lenny's rescue chain — see "Obtaining the seal ITEM" above.
+
 **Static-only (verified verbatim against ROM bytes / `rop.s`, not run
-live):** the Bandit ID chest (ev135/136, anchor 303) and Lenny's
-rescue chain (rec145–149, anchor 90); the rec442 fight-arm
+live):** obtaining the Flip Stone (ev23 mode-5 spawn, anchor
+99); the rec442 fight-arm
 live effect; the event-15 SET live delta (bit already set in
 slot_0); walking to anchor 392 overland; an un-forged Darius
 victory.
