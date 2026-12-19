@@ -34,6 +34,29 @@ only the records actually run, under the stated conditions.
 Writes <out>/probe_case<N>.gen and
 <out>/probe_case<N>_log.json; prints each distinct buffer text.
 Needs tools/vasm/vasmm68k_mot and stable-retro on PYTHONPATH.
+
+--fiver-leave (no case) live-proves dialogue event 324 setting
+event bit 174, the op-15 gate for cases 4/6. The hook waits for
+loc 156, forges entry to anchor 249 nibble 3 (dest 69, Fiver's
+room; $FF0E92=$30F9) and calls world_enter_location ($03090A),
+then shop_merchant_setup ($02A454) on the spawned Fiver char
+(+2 = 218) -- the TALK-target setup combat_select_unit performs.
+It then arms the menu-option byte $FF02A5=24 with $FF02A2 bit 1
+(topic 24 in npc_merchant_attitude_tick, $021FE6) and lets the
+main loop run the dialogue itself: event 322 (text 418, the
+deal) sets $FF02A6=322 and opens the yes/no menu (cmd24). The
+runner's A/B/C presses answer it ("Yes, of course."), which
+dispatches topic -1: event 323 (text 419) chains by its w8
+key-0 operand 324 into event 324 (text 420), whose wA clears
+ev53 and whose w8 SET operand 269 sets bit 174. Only if the
+menu is still unanswered 1200 frames after it opens does the
+hook force $FF02A5=47 + bit 1 (the yes code); the log records
+whether that fallback armed. Forged, and labelled as such: the
+location entry, the merchant setup call, and the topic-24 menu
+byte (which menu-option text yields code 24 is untraced). The
+actor, selection, dispatch, chain, texts and bit writes are the
+shipped code running in the main loop. Writes
+<out>/probe_fiver324.gen and <out>/probe_fiver324_log.json.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -200,9 +223,228 @@ def run_probe(case, probe_rom, out_dir, max_frames=24000, suffix="", freeze=None
     return final
 
 
+FIVER_ASM = r"""
+        org $FD400
+probe:
+        tst.b   $FFD800
+        bne.w   .phase
+        cmpi.w  #156,$FF0E98
+        bne.w   .out
+        tst.w   $FF0110
+        bne.w   .out
+        move.b  #1,$FFD800
+        movem.l d0-d7/a0-a6,-(a7)
+        lea     $FFC326,a0
+        lea     $FFD820,a1
+        moveq   #25,d0
+.pre:   move.b  (a0)+,(a1)+
+        dbra    d0,.pre
+        move.w  #$30F9,$FF0E92
+        move.w  #69,$FF0E98
+        jsr     $03090A
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.scan:  move.w  (a0),d0
+        andi.w  #$F,d0
+        beq.w   .next
+        cmpi.w  #218,2(a0)
+        beq.w   .found
+.next:  lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .scan
+        move.w  #$FFFF,d1
+.found: move.w  d1,$FFD802
+        lea     $FFC326,a0
+        lea     $FFD840,a1
+        moveq   #25,d0
+.post:  move.b  (a0)+,(a1)+
+        dbra    d0,.post
+        movem.l (a7)+,d0-d7/a0-a6
+        bra.w   .out
+.phase:
+        cmpi.b  #1,$FFD800
+        beq.w   .wait1
+        cmpi.b  #2,$FFD800
+        beq.w   .arm24
+        cmpi.b  #3,$FFD800
+        beq.w   .wait2
+        bra.w   .out
+.wait1:
+        addq.w  #1,$FFD804
+        cmpi.w  #120,$FFD804
+        blt.w   .out
+        move.b  #2,$FFD800
+        movem.l d0-d7/a0-a6,-(a7)
+        move.w  $FFD802,-(a7)
+        jsr     $02A454
+        addq.w  #2,a7
+        movem.l (a7)+,d0-d7/a0-a6
+        bra.w   .arm24
+.arm24:
+        cmpi.w  #322,$FF02A6
+        beq.w   .to3
+        move.b  #24,$FF02A5
+        lea     $FF02A2,a0
+        andi.w  #$FFFB,(a0)
+        ori.w   #$2,(a0)
+        bra.w   .out
+.to3:
+        move.b  #3,$FFD800
+        move.w  $FF02A2,$FFD808
+        lea     $FFC326,a0
+        lea     $FFD860,a1
+        moveq   #25,d0
+.p2:    move.b  (a0)+,(a1)+
+        dbra    d0,.p2
+        bra.w   .out
+.wait2:
+        btst    #6,$FFC33B
+        bne.w   .to4
+        addq.w  #1,$FFD80A
+        cmpi.w  #7200,$FFD80A
+        bgt.w   .to4
+        cmpi.w  #1200,$FFD80A
+        blt.w   .out
+        move.w  #1,$FFD812
+        move.b  #47,$FF02A5
+        lea     $FF02A2,a0
+        ori.w   #$2,(a0)
+        bra.w   .out
+.to4:
+        move.b  #4,$FFD800
+        move.w  $FF02A6,$FFD80E
+        move.w  $FF02A2,$FFD810
+        lea     $FFC326,a0
+        lea     $FFD880,a1
+        moveq   #25,d0
+.p3:    move.b  (a0)+,(a1)+
+        dbra    d0,.p3
+        bra.w   .out
+.out:
+        move.w  #0,$FF0016
+        jmp     $127A
+"""
+
+
+def build_fiver_probe_rom(rom_path, out_dir):
+    src = out_dir / "probe_fiver324.s"
+    src.write_text(FIVER_ASM)
+    subprocess.run([str(REPO / "tools/vasm/vasmm68k_mot"), "-Fbin",
+                    "-o", str(out_dir / "probe_fiver324.bin"), str(src)],
+                   check=True, capture_output=True)
+    code = (out_dir / "probe_fiver324.bin").read_bytes()
+    rom = bytearray(Path(rom_path).read_bytes())
+    assert rom[0x1272:0x127A].hex() == "33fc000000ff0016", "hook site mismatch"
+    assert all(b == 0xFF for b in rom[0xFD400:0xFD400 + len(code)]), "scratch not free"
+    rom[0x1272:0x127A] = bytes.fromhex("4ef9000fd4004e71")  # jmp $FD400; nop
+    rom[0xFD400:0xFD400 + len(code)] = code
+    out = out_dir / "probe_fiver324.gen"
+    out.write_bytes(rom)
+    subprocess.run([sys.executable, str(REPO / "tools/checksum.py"),
+                    "fix-all", str(out), str(out)], check=True, capture_output=True)
+    return out
+
+
+def run_fiver_probe(probe_rom, out_dir, max_frames=24000):
+    sys.path.insert(0, str(REPO / "tools"))
+    os.chdir(REPO)
+    from md_run import MD, parse_route
+    md = MD(str(probe_rom))
+    pads = []
+    for n, pad in parse_route("tools/playtest_route_buc_orig.txt"):
+        pads += [pad] * n
+
+    def w(r, a):
+        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+
+    def s(r, a, maxlen=210):
+        out, prev0 = [], False
+        for i in range(maxlen):
+            c = int(r[a - 0xFF0000 + i])
+            if c == 0:
+                if prev0:
+                    break
+                prev0 = True
+                out.append("|")
+                continue
+            prev0 = False
+            out.append(chr(c) if 32 <= c < 127 else "\\x%02x" % c)
+        return "".join(out).rstrip("|")
+
+    def bit(r, n):
+        return (int(r[0xC326 + (n >> 3)]) >> (n & 7)) & 1
+
+    log, last, done_at = [], None, None
+    for f in range(max_frames):
+        r = md.ram()
+        phase = int(r[0xD800])
+        idx = w(r, 0xFFC324)
+        slot = 0xFFBC94 + (idx % 8) * 210
+        state = (phase, s(r, 0xFFBB86), idx, w(r, slot), s(r, slot + 10),
+                 bytes(r[0xC326:0xC326 + 26]).hex(), w(r, 0xFF02A6),
+                 w(r, 0xFF02A2), w(r, 0xFF0E98), w(r, 0xFF0E92))
+        if state != last:
+            log.append({"frame": f, "phase": phase, "loc": state[8],
+                        "locword": "%04X" % state[9], "FF02A6": state[6],
+                        "FF02A2": "%04X" % state[7], "ev53": bit(r, 53),
+                        "bit174": bit(r, 174), "ring_idx": idx,
+                        "slot_arg0": "%04X" % state[3], "buf": state[1],
+                        "event_bitmap": state[5]})
+            last = state
+        if phase == 4 and done_at is None:
+            done_at = f
+        if done_at is not None and f > done_at + 300:
+            break
+        if phase == 0:
+            pad = pads[f] if f < len(pads) else ""
+        else:  # dismiss messages; in phase 3 this answers the menu.
+            # Without presses the game resets ~3 frames after the
+            # topic-24 arm and event 322 never fires (observed
+            # 2026-12-15); with them the menu answer is the game's.
+            pad = "ABC"[(f // 40) % 3] if f % 40 < 20 else ""
+        md.step(pad)
+    r = md.ram()
+    bitmaps = {}
+    for name, off in [("pre_entry", 0xD820), ("post_entry", 0xD840),
+                      ("after_event322", 0xD860), ("final", 0xD880)]:
+        bm = bytes(r[off:off + 26])
+        bitmaps[name] = {"event_bitmap": bm.hex(),
+                         "ev53": (bm[6] >> 5) & 1, "bit174": (bm[21] >> 6) & 1}
+    ring = []
+    for i in range(8):
+        slot = 0xFFBC94 + i * 210
+        ring.append({"slot": i, "arg0": "%04X" % w(r, slot),
+                     "arg1": "%04X" % w(r, slot + 6),
+                     "arg2": "%04X" % w(r, slot + 8), "text": s(r, slot + 10)})
+    final = {"frames": md.n, "phase": int(r[0xD800]),
+             "fiver_slot": w(r, 0xFFD802),
+             "FF02A2_after_event322": "%04X" % w(r, 0xFFD808),
+             "yes_fallback_armed": w(r, 0xFFD812),
+             "FF02A6_final": w(r, 0xFFD80E),
+             "FF02A2_final": "%04X" % w(r, 0xFFD810)}
+    (out_dir / "probe_fiver324_log.json").write_text(
+        json.dumps({"final": final, "bitmaps": bitmaps, "ring": ring,
+                    "log": log}, indent=1))
+    print("fiver324", final)
+    for name, bm in bitmaps.items():
+        print(name, bm)
+    for e in log:
+        if e["phase"] >= 2:
+            print(e["frame"], "phase", e["phase"], "02A6", e["FF02A6"],
+                  "ev53", e["ev53"], "bit174", e["bit174"],
+                  "arg0", e["slot_arg0"], "buf=", repr(e["buf"]))
+    for e in ring:
+        if e["text"]:
+            print("ring", e["slot"], "arg0", e["arg0"], repr(e["text"]))
+    return final
+
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("case", type=int, choices=sorted(CASES))
+    ap.add_argument("case", type=int, nargs="?", default=None,
+                    choices=sorted(CASES))
     ap.add_argument("--rom", default=str(REPO / "rop-original.gen"))
     ap.add_argument("--out", default="/tmp/cutscene_probe")
     ap.add_argument("--set-event-bit", type=int, default=None,
@@ -211,9 +453,18 @@ def main():
                     help="override script start address (segment probe)")
     ap.add_argument("--freeze", type=lambda x: int(x, 0), default=None,
                     help="override freeze address (segment probe)")
+    ap.add_argument("--fiver-leave", action="store_true",
+                    help="live-prove dialogue event 324 setting bit 174 "
+                         "(no case; see module docstring)")
     a = ap.parse_args()
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
+    if a.fiver_leave:
+        rom = build_fiver_probe_rom(a.rom, out_dir)
+        run_fiver_probe(rom, out_dir)
+        return
+    if a.case is None:
+        ap.error("case is required unless --fiver-leave")
     suffix = "" if a.set_event_bit is None else f"_bit{a.set_event_bit}"
     if a.script is not None:
         suffix += f"_s{a.script:06X}"

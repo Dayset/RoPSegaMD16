@@ -244,7 +244,7 @@ proceeds.
 
 **What sets bit 174 — PINNED 2026-12-14: helping Fiver leave town.**
 Dialogue event 324 (`$D3102 + 12*324 = $D4032`, bytes
-`0032 08da 0000 916f c10d d035`) is a mode/topic-50 record for
+`0032 08da 0000 916f c10d d035`) is a topic-50 record for
 identity `0x8DA - 0x800 = 218` (Fiver), displaying text 420
 (*"<Fiver darts out the door>"*). Its first-dispatch word
 `wA = $D035` is key 13 CLEAR operand 53 — ev53 is Fiver's spawn
@@ -260,17 +260,33 @@ searches for operand/op-11 `w4 = 174` found nothing: bits
 The surrounding records are the Fiver quest: the Magistrate and
 jailer want him killed for cheating the Regent at poker (texts
 412–414), a friend says to ask him to leave instead (text 416),
-Fiver pleads his case (texts 417–418), and the mode-50 records
+Fiver pleads his case (texts 417–418), and the topic-50 records
 323/324/325 are his thanks (text 419), his exit (text 420, the
-bit-174 setter), and his plea (text 421). The three records score
-identically in `shop_record_score` (`$0331A4`: identity + topic,
-attitude range skipped via `b7 = $6F`, no state condition), so
-selection among them is the RNG tie-break (`rand_next($400)` at
-`$03362A`) with seen-record exclusion (bitmap `$FFB00A`,
-`$03367C`/`$03372A`); repeating topic 50 to Fiver reaches 324.
-No prerequisite bit gates it (`b5 = 0`), and Fiver stands at
-anchor 249 from new game (ev53 init SET), so bit 174 is
-reachable well before the tower. This is exactly what text 504
+bit-174 setter), and his plea (text 421). How 324 is reached
+(corrected 2026-12-15; an earlier RNG-tie-break reading of
+323/324/325 is withdrawn): no `npc_attitude_positive` call site
+passes topic 50 — `npc_merchant_attitude_tick` (`$021FE6`)
+dispatches menu codes 14–45 as topics, 47/48/58 as the yes/no
+answers, and the remaining callers pass 0/1/2/8/9/10/12/46/49
+or −1/−2. The entry is event **322** (topic 24, identity 218,
+text 418 *"I'll leave town… Do we have a deal?"*), the only
+Fiver record at topic 24, so `shop_record_score` (`$0331A4`)
+selects it on identity + topic. Its `wA = $A145` is key 10: with
+no yes/no pending, the first dispatch (`$029E2A`) stores
+`$FF02A6 = 322`, opens the deal menu (`cmd24_handler` arg
+`$13`) and sets `$FF02A2` bit 2. Answering yes makes the tick
+call `npc_attitude_positive(char, -1)`, which re-resolves event
+322 from `$FF02A6`; key 10 with topic −1 resolves its `w8`
+operand **323** (text 419), and 323's `w8 = $0144` is key 0
+operand **324**, chaining into event 324 in the same dispatch
+loop. Answering no (topic −2) resolves the `wA` operand 325
+(text 421, the plea) and sets nothing. No prerequisite bit
+gates 322 (`b5 = 0`), and Fiver stands at anchor 249 from new
+game (ev53 init SET), so bit 174 is reachable well before the
+tower. **Live-proven 2026-12-15 (§9):** the full
+322 → yes → 323 → 324 chain ran in the main loop at anchor 249,
+texts 418/419/420 with picture byte `$4B`, ev53 cleared, then
+bit 174 set. This is exactly what text 504
 means by *"since you helped me out when I was in need"*, and the
 jail line's *"helped more people out when they were in trouble
 with the law"*: enter Tutu's tower without having helped Fiver
@@ -406,12 +422,37 @@ the op-15 behaviour both ways:
   op-7 runs; op-0 grants **500 XP** (leader XP 0→500, HP
   unchanged) and clears the lock at `$1A4C0`.
 
+**Dialogue event 324 live-proven (2026-12-15,
+`tools/cutscene_probe.py --fiver-leave`).** From the Buc route at
+loc 156 the hook forges entry to anchor 249 nibble 3
+(`$FF0E92 = $30F9`, `$FF0E98 = 69`, `world_enter_location`
+`$03090A`; Fiver spawns as char slot 2, +2 = 218), calls
+`shop_merchant_setup` (`$02A454`) on him, and arms the
+menu-option byte `$FF02A5 = 24` with `$FF02A2` bit 1. The main
+loop's own `npc_merchant_attitude_tick` then runs the shipped
+dialogue: frame 4098 text **418** (picture `$4B` = 75, Fiver's
+portrait, observed live) with `$FF02A6 = 322`; the runner's
+A/B/C presses answer the deal menu (*"Please answer the
+question."* → *"Yes, of course."*, picture `$17`); frame 4171
+ev53 clears with texts **419** and **420** in the ring (both
+picture `$4B`); frame 4174 bit **174** sets. Event bitmap
+`bff7…fcfe62fb…a70100…` → `bff7…fcfe42fb…a70140…`: byte 6
+`$62 → $42` (ev53), byte 21 `$00 → $40` (bit 174), no other
+byte changes. The hook's forced-yes fallback (`$FF02A5 = 47`
+after 1200 unanswered frames) never armed — the menu answer was
+the game's. Forged, labelled: the location entry, the merchant
+setup call, and the topic-24 menu byte. Not proved by this run:
+which menu-option text yields code 24, walking to anchor 249
+in normal play, and Fiver's removal on re-entry after ev53
+clears (static, §5). Regression with the extended tool, same
+day: case-4 segment `--script 0x1A418` plain still aborts at
+op-15 into the jail line (picture `$4A`), and with
+`--set-event-bit 174` still reaches text 504 (picture `$4B`)
+and freezes at `$1A4C0`.
+
 Not live-proven: op-1 teleport, op-3 place, Tutu's op-5 moves and
 op-13 pose (id 389 unresolved at loc 156), the entry greeting 502,
-tile writes at anchor 391, and a live run of dialogue event 324
-setting bit 174 (the setter is static-pinned, §5; the topic-50
-menu-option text is untraced, as with the other scenes' entry
-options).
+and tile writes at anchor 391.
 
 ## 10. Open items
 
@@ -426,14 +467,15 @@ options).
    unknown).
 3. **The op-15 fallback message (74, 37) — ANSWERED 2026-12-14:**
    picture `$4A`, *"You rot forever in the jail cell…"* (§5, §9).
-4. **What sets event-bit 174 — ANSWERED 2026-12-14 (§5):**
-   dialogue event 324, Fiver leaving town (mode/topic 50,
-   identity 218, text 420; `w8 = $C10D` SET operand 269 →
-   bit 269−95 = 174, `wA = $D035` CLEAR ev53, his spawn gate at
-   anchor 249). Reachable before the tower; without it the
-   scene aborts at op-15 into the jail game-over, with it Fiver
-   rescues Buc. Remainder: live-prove event 324 firing and pin
-   the topic-50 menu-option text.
+4. **What sets event-bit 174 — ANSWERED 2026-12-14,
+   live-proven 2026-12-15 (§5, §9):** dialogue event 324, Fiver
+   leaving town (topic-50 record, identity 218, text 420;
+   `w8 = $C10D` SET operand 269 → bit 269−95 = 174,
+   `wA = $D035` CLEAR ev53, his spawn gate at anchor 249),
+   reached by topic 24 → event 322 → yes → 323 → chain to 324.
+   Reachable before the tower; without it the scene aborts at
+   op-15 into the jail game-over, with it Fiver rescues Buc.
+   Remainder: which menu-option text yields topic code 24.
 5. **The menu-option text that yields event 406** — the menu-choice →
    `$02A6` mapping is untraced.
 6. **Move/pose compass mapping** — op-5 b3 values (0–3) and op-13 b3

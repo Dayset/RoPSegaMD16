@@ -184,7 +184,8 @@ The all-zero op-15 at `$1A4E8` runs the op-15 handler verbatim
    bit 174 test → return; else message (74, 37) + song 4. Not expected
    in this scene. Bit 174's setter is pinned (2026-12-14, see
    `docs/cutscene-tutu.md` §5): dialogue event 324, Fiver leaving
-   town (`w8 = $C10D`, SET operand 269 → bit 174) — so this
+   town (`w8 = $C10D`, SET operand 269 → bit 174; live-proven
+   2026-12-15, `docs/cutscene-tutu.md` §9) — so this
    branch also returns silently for a player who helped Fiver,
    even with Fezzik absent. **Live-pinned 2026-12-14 (§9):** that message is
    picture `$4A` with *"You rot forever in the jail cell. You should
