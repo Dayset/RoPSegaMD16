@@ -489,11 +489,16 @@ staying 140/140 through both impacts and going 140 → 0 with status
 Darius) and the op-11 bitmap result (`$FFC326` `0xBFF7` → `0xC0F7`);
 the op-9 staging (`$FF0E9A`/`$FF0E9C` 117/113 → 164/122); Buc's +65 XP
 live; the op-0 clear of `$FF0110`; the post-scene transition to
-location 15 with the leader at (164,122) and Buc at (5,8).
+location 15 with the leader at (164,122) and Buc at (5,8); and
+(2026-12-13, `tools/cutscene_probe.py 0`, stable-retro
+message-buffer logging) the full dialog text 210–220 verbatim in
+`$FFBB86` in script order (210, 211–217, 220, 218, 219), with
+speaker picture bytes `$24` (Thalmus, 210–217), `$25` (Darius, 220)
+and `$0D` = 13 (narration portrait, 218/219) — the +96 dialog
+numbers are live-verified, not just re-read from the corpus.
 
 **Static-only** (verified verbatim against ROM bytes / `rop.s`, not
-run live): the op-6 +96 shift mechanism (`$032D9E` `add.w #$60`);
-the op-1 leader-attitude indirection; the `npc_spawn_at_step` field
+run live): the op-1 leader-attitude indirection; the `npc_spawn_at_step` field
 assignments; the `damage_calc` +0x02==77 guard and its non-firing for
 Darius vs Thalmus; the entry menu-choice mechanism
 (`menu_select_screen` case 0 via `npc_attitude_positive`); SFX 3 from

@@ -52,8 +52,8 @@ other callers (arg1 = 4 → +1101, arg1 = 2 → +58, arg1 = 1 → +0) — the
 +96 is specific to the op-6 / kind-11 path.
 
 This overturned the pre-work readings of **every** scene, including the
-landed Buc doc: its dialog is records 221–226, not 125–130 (see "Known
-corrections" below). Every dialog line in the per-scene docs is quoted at
+landed Buc doc: its dialog is records 221–226, not 125–130 (corrections
+applied; see below). Every dialog line in the per-scene docs is quoted at
 the shifted (displayed) number; the raw w4 is shown alongside it.
 
 ### Opcode table (handlers verified from the `$02DBB8` table bytes)
@@ -96,12 +96,12 @@ Status carries live-verified vs static-only and open items, per scene.
 
 |  | Scene | Script | Entry | What happens | Status | Doc |
 |---|---|---|---|---|---|---|
-| [x] | **Thalmus dies** (case 0) | `$19F90` (83 recs, ends `$1A220`, 65 XP) | TALK to Thalmus, menu option → case 0 | The game's opening: Thalmus lectures on the Rings of Power and the Rod of Creation; Darius fires twice south at him (no damage on contact); Thalmus dies by script (op-8) and disperses the students; the party wakes outside a strange city seeking Hack. | Script flow, walk, firing, kill, op-7/op-11 **live-verified** (probes k–k7); dialog text static (probes logged message counters only, content re-read at shifted numbers); entry menu text, post-scene transition trigger, location 15 open. | `docs/cutscene-thalmus-death.md` |
-| [x] | **Buc, the STUN lesson** (case 1) | `$1A228` (46 recs, ends `$1A390`, 25 XP) | TALK to Thalmus, menu option → case 1 | Thalmus demonstrates STUN, firing four shots west at the wall while his five students stand by; students protected twice (aim + collision). | **Documented on main** (`docs/cutscene-buc.md`); walk/fire/exit live-verified; **dialog correction pending** (125–130 → 221–226) and 7 further deltas — see below. | `docs/cutscene-buc.md` |
+| [x] | **Thalmus dies** (case 0) | `$19F90` (83 recs, ends `$1A220`, 65 XP) | TALK to Thalmus, menu option → case 0 | The game's opening: Thalmus lectures on the Rings of Power and the Rod of Creation; Darius fires twice south at him (no damage on contact); Thalmus dies by script (op-8) and disperses the students; the party wakes outside a strange city seeking Hack. | Script flow, walk, firing, kill, op-7/op-11 **live-verified** (probes k–k7); dialog text 210–220 **live-verified** (2026-12-13 message-buffer probe, speaker pictures `$24`/`$25`/`$0D`); entry menu text, post-scene transition trigger, location 15 open. | `docs/cutscene-thalmus-death.md` |
+| [x] | **Buc, the STUN lesson** (case 1) | `$1A228` (46 recs, ends `$1A390`, 25 XP) | TALK to Thalmus, menu option → case 1 | Thalmus demonstrates STUN, firing four shots west at the wall while his five students stand by; students protected twice (aim + collision). | **Documented on main** (`docs/cutscene-buc.md`); walk/fire/exit live-verified; dialog 221–226 **live-verified** (2026-12-13 message-buffer probe, speaker picture `$24` on all six lines — `b3=36` is Thalmus's portrait); the +96/handler corrections are applied in the Buc doc — see below. | `docs/cutscene-buc.md` |
 | [x] | **Imino, Ring of Advancing** (case 2) | `$1A398` (3 recs, ends `$1A3A8`, 0 XP) | TALK to Imino (identity 2289), menu option 10 → case 2 | Imino found the Ring of Advancing on Old Richi and challenges Buc to take it from him (2 lines + exit grant). | Dialog **live-verified** (probe_case2); speakers, exit transition, location number static-only. | `docs/cutscene-imino-ring-of-advancing.md` |
 | [x] | **Thespian, false mustache** (case 3) | `$1A3B0` (1 rec, op-0, 0 XP) | TALK to the thespian (identity 2432), menu option 25 → case 3 | The thespian hands Buc his false mustache (entry grant: item-flag bit 20 + song 8); the script is a 1-record unlock. | **Static-only** (no theatre save state on hand). | `docs/cutscene-thespian-false-mustache.md` |
 | [x] | **Tutu's tower** (case 4) | `$1A3B8` (33 recs, ends `$1A4B8`, 500 XP) | TALK to Tutu, event 406 → case 4 | Buc walks into the Great Enchanter Tutu's tower, is frozen and imprisoned, and is offered help by Fiver, who works for Tutu. | **Static-only** (`slot_0` resolves neither 389 nor 218). | `docs/cutscene-tutu.md` |
-| [x] | **Yoppa, Ring of Will** (case 5) | `$1A4C0` (5 recs, ends `$1A4E8`, 0 XP) | TALK to Yoppa (identity 107), menu option 10 → case 5 | Buc demands the Ring of Will; Yoppa refuses under the High Priest's orders to deliver it to the Temple and tells Buc he must fight him for it (4 lines + exit grant). | **Static-only** (mechanism live-proven via cases 2/7; a case-5 probe is a cheap follow-up). | `docs/cutscene-yoppa-ring-of-will.md` |
+| [x] | **Yoppa, Ring of Will** (case 5) | `$1A4C0` (5 recs, ends `$1A4E8`, 0 XP) | TALK to Yoppa (identity 107), menu option 10 → case 5 | Buc demands the Ring of Will; Yoppa refuses under the High Priest's orders to deliver it to the Temple and tells Buc he must fight him for it (4 lines + exit grant). | Dialog **live-verified** (2026-12-13 probe, texts 565–568; Buc picture `$17` observed, Yoppa's `w6=193` unresolved in loc 156 so his picture byte is unobserved); entry greeting, exit transition, location static-only. | `docs/cutscene-yoppa-ring-of-will.md` |
 | [x] | **Fezzik, Ring of Perfection** (case 6) | `$1A4E8` (7 recs, ends `$1A518`, 0 XP) | TALK to Fezzik, event 540 → case 6 | Buc brings the Sun and Moon gems; the gems are fitted, the Ring of Perfection materializes — and Fezzik takes it. No ring is granted anywhere in the scene. | **Static-only** (`slot_0` lacks template 342). | `docs/cutscene-fezzik.md` |
 | [x] | **Darius, endgame monologue** (case 7) | `$1A520` (14 recs, ends `$1A588`, 0 XP) | TALK to Darius (identity 2472), menu option 10 → case 7 | Darius reveals he let the others find the Rings while he waited in Kaos, thanks Buc for bringing him all eleven, and reveals VOID (13 lines + exit grant). Greeting 666 arrives by the TALK path; bark 680 ("Die Sssorcerer sscum!") is a hostile TALK, not in the script. | Dialog **live-verified, all 13 lines** (probe_case7); speakers, exit transition, location number static-only. | `docs/cutscene-darius-endgame.md` |
 | [x] | **Case 8 — battle-start stub** | `$1A590` (5 recs, ends `$1A5B0`, 0 XP) | **None reachable** | Op-15 resolution + three no-ops + 0 XP. Its only other caller (`$0368D8` in `combat_battle_start`) is dead code: two gates that cannot both pass. | **Static-only, unreachable.** | `docs/cutscene-case8.md` |
@@ -110,13 +110,12 @@ Status carries live-verified vs static-only and open items, per scene.
 
 ## Status summary
 
-- **Dialog text live-verified (message buffer logged):** cases 2, 7. Case 0's
-  script execution is live-proven (probes k–k7) but its probes logged
-  message counters only, so its dialog text is static (re-read at shifted
-  numbers from the corpus). Case 1's walk/fire/exit are live-proven; its
-  dialog text is static and currently misquoted in the doc (pending
-  correction). 2 of 10 menu scripts have live dialog-text proof.
-- **Static-only:** cases 3, 4, 5, 6, final animation. The only save state on
+- **Dialog text live-verified (message buffer logged):** cases 0, 1, 2, 5, 7.
+  Cases 0 (texts 210–220), 1 (221–226) and 5 (565–568) were logged
+  2026-12-13 with `tools/cutscene_probe.py` (stable-retro, VBlank-hook
+  probe ROMs arming the script at loc 156); cases 2 and 7 by the earlier
+  BlastEm probes. 5 of 10 menu scripts have live dialog-text proof.
+- **Static-only:** cases 3, 4, 6, final animation. The only save state on
   hand is `slot_0` (location 156, Thalmus's room, mid-game); scenes whose
   actors do not resolve in it cannot be probed without a new save or a
   forced char setup.
@@ -128,14 +127,18 @@ Status carries live-verified vs static-only and open items, per scene.
   collision-level protection is live-proven in case 0 by the shipped scene
   with no patch (Thalmus stays 140/140 through both impacts).
 
-## Known corrections to the landed Buc doc (`docs/cutscene-buc.md`)
+## Corrections to the landed Buc doc (`docs/cutscene-buc.md`) — applied
 
 The Buc doc landed as PR #224 before the +96 rule and the handler
-corrections were found. Its conclusions stand, but these deltas are owed
-(listed, not applied — the file is on main):
+corrections were found. All eight deltas below are **applied and
+verified in `docs/cutscene-buc.md`** (dialog 221–226 in §2/§5, op-1
+`$02D802`, op-15 `$02D67C`, op-6 w4+96, op-11 arg order (w4, b3),
+op-7 mechanism, El Gripa name 76); the list is kept as the record of
+what changed, not as owed work:
 
 1. **Dialog 125–130 → 221–226** (the STUN lesson; supports the doc's STUN
-   reading). Text 130's "speaker 36" open item carries over to 226.
+   reading). Text 226's "speaker 36" is resolved: live picture byte
+   `$24` = 36 = Thalmus's portrait (2026-12-13 probe).
 2. **Op-1 handler is `$02D802`, not `$02D67C`** (that is op 15's handler).
    Conclusion "Buc teleports to (6,17)" still holds via the
    leader-attitude indirection.
@@ -151,11 +154,12 @@ corrections were found. Its conclusions stand, but these deltas are owed
 
 ## Live-proven vs static-only — how to read it
 
-"Live-verified" means observed on a running game in BlastEm 0.6.3.4 from
-the `slot_0` state (`~/workspace/user/files/slot_0_1_ou3l.state`), with
-the script pointer injected (`$FFC384` = script, `$FF0110` = `$FFFF`) —
-probe logs in `.scratch-cutscenes/case0-1/` (probes k–k7) and
-`.scratch-cutscenes/case2-3-5-7/` (probe_case2, probe_case7). Injection
+"Live-verified" means observed on a running game with the script
+pointer injected (`$FFC384` = script, `$FF0110` = `$FFFF`): BlastEm
+0.6.3.4 from the `slot_0` state (probes k–k7, probe_case2,
+probe_case7; logs in `.scratch-cutscenes/`), or stable-retro from a
+fresh boot via the Buc route to loc 156 with a VBlank-hook probe ROM
+(`tools/cutscene_probe.py`, cases 0/1/5, 2026-12-13). Injection
 bypasses the TALK menu, so entry menu text and the pre-menu greeting are
 static-only everywhere except where the `$D3102` record pins them.
 "Static-only" means traced to ROM bytes / `disasm/src/rop.s` and quoted
@@ -177,8 +181,8 @@ verbatim, but never run. Nothing here claims live proof it does not have.
   both Tutu templates spawn at 391; record 389 is only an op-11
   tile-event location); tile 274/275/263/264 visuals; op-15
   fallback message; bit-174 setter.
-- **Case 5:** confrontation site (unknown); optional case-5 probe for its
-  own live log.
+- **Case 5:** confrontation site (unknown); Yoppa's speaker/portrait byte
+  (needs his real char setup — `w6=193` does not resolve at loc 156).
 - **Case 6:** whose portrait 13 is (answered 2026-11-24, issue #273:
   the unattributed narration face, `$B86AE` rec 13); where the Ring of
   Perfection goes (no grant of 650 exists anywhere; a reader of bit 100
