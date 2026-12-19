@@ -159,6 +159,35 @@ anchor word, the transition call, and (conditional run) bit
 that sets bit 139 in normal play are still not proved.
 Writes probe_yoppawalk[_bit139].gen/_log.json plus
 entry/greeting/end screenshots.
+
+--keef-walk (no case) is the normal-play method at anchor 308
+nibble 1 (Keef, template 298 at (2,3), spawnlist [190, 73]; the
+shipped setter of Yoppa's spawn-gate bit 139): delayed shipped
+transition(1, 104, -1) with $FF0E92=$1134 (nibble<<12 | anchor),
+party enters (9,5) dir 3, then real pads only -- walk north to
+Keef's row, C (TALK) facing west (scan-ahead selects him, topic-10
+greeting, TALK menu 23 opens), Down taps to index 7 = Show
+(C-code 23; verb_exec arm L020430 pushes topic 9), B (PICK).
+Topic 9 selects dialogue event 464 (identity 190) only while the
+leader holds code 856 (the Fluffi leaf; byte+5=$FE state
+condition); 464 chains (wA key 0, operand 465) into event 465 in
+the same dispatch, which takes code 856 (w8=$7358, key 7) and
+SETs bit 139 (wA=$C08B). Plain run is the no-leaf control: Show
+fires the generic topic-9 response and bit 139 stays clear.
+--grant-leaf additionally calls the shipped
+inv_apply_resource(leader, 856, +1, 1) ($02BBD2) in the hook
+before the transition (labelled forged; the leaf quest itself is
+not run). Code 856 is category 13 (items bitmap $FFC340, bit 24);
+the bitmap value written is the 4th argument, so the take arm's
+(leader, 856, -1, 0) clears the bit and flag 1 sets it. The hook
+logs the shipped item_category_of(leader, 856) count ($02C8F2)
+before/after the grant, after entry, and when bit 139 sets, plus
+event bitmaps pre/post-entry and at bit-139-set. Forged,
+labelled: the anchor word, the transition call, and (leaf run)
+the code-856 grant. Walking to anchor 308 overland and obtaining
+the leaf in normal play are still not proved. Writes
+probe_keefwalk[_leaf].gen/_log.json plus entry/menu/show/end
+screenshots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -1583,6 +1612,360 @@ def run_yoppa_walk(probe_rom, out_dir, stem, max_frames=30000):
     return final
 
 
+# --keef-walk: forged entry to anchor 308 nibble 1 (dest 104;
+# $FF0E92=$1134) through the shipped transition, optional forged
+# code-856 grant before entry, then real pads only (TALK > Show =
+# topic 9). Scratch: $FFD802 template-298 slot, $FFD806 twin
+# (+2=190) slot, $FFD80C leader, $FFD80E twin via +$14, $FFD810
+# selector, $FFD812 timeout flag, $FFD81A twin portrait byte
+# (+$16), $FFD81C selector +$27, $FFD81E twin +$27, $FFD8C0 twin
+# x/y/+$20/+$22 words, $FFD8C8/$FFD8CA code-856 count before/after
+# the grant, $FFD8CC count after entry, $FFD8CE count when bit 139
+# sets; bitmaps $FFD820 pre-entry, $FFD840 post-entry, $FFD860 at
+# bit-139-set. @GRANT@ is the inv_apply_resource grant or empty.
+KEEF_ASM = r"""
+        org $FD400
+probe:
+        tst.b   $FFD800
+        bne.w   .phase
+        cmpi.w  #156,$FF0E98
+        bne.w   .out
+        tst.w   $FF0110
+        bne.w   .out
+        addq.w  #1,$FFD804
+        cmpi.w  #200,$FFD804
+        blt.w   .out
+        clr.w   $FFD804
+        move.b  #1,$FFD800
+        movem.l d0-d7/a0-a6,-(a7)
+        lea     $FFC326,a0
+        lea     $FFD820,a1
+        moveq   #25,d0
+.pre:   move.b  (a0)+,(a1)+
+        dbra    d0,.pre
+        move.w  #856,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8C8
+@GRANT@        move.w  #856,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8CA
+        move.w  #$1134,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #104,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        move.w  #856,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8CC
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.scan:  move.w  (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #1,d0
+        bne.w   .next
+        cmpi.w  #298,2(a0)
+        beq.w   .found
+.next:  lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .scan
+        move.w  #$FFFF,d1
+        lea     $FF02B4,a0
+.found: move.w  d1,$FFD802
+        move.w  $14(a0),$FFD80E
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.scan2: move.w  (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #4,d0
+        bne.w   .next2
+        cmpi.w  #190,2(a0)
+        beq.w   .found2
+.next2: lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .scan2
+        move.w  #$FFFF,d1
+        lea     $FF02B4,a0
+.found2: move.w d1,$FFD806
+        move.w  $C(a0),$FFD8C0
+        move.w  $E(a0),$FFD8C2
+        move.w  $20(a0),$FFD8C4
+        move.w  $22(a0),$FFD8C6
+        move.w  $FF02B2,$FFD80C
+        move.w  $FF02B2,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        move.w  $14(a0),$FFD810
+        move.w  $FFD810,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        moveq   #0,d0
+        move.b  $27(a0),d0
+        move.w  d0,$FFD81C
+        cmpi.w  #$FFFF,$FFD806
+        beq.w   .nobit
+        move.w  $FFD806,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        moveq   #0,d0
+        move.b  $16(a0),d0
+        move.w  d0,$FFD81A
+        moveq   #0,d0
+        move.b  $27(a0),d0
+        move.w  d0,$FFD81E
+.nobit:
+        lea     $FFC326,a0
+        lea     $FFD840,a1
+        moveq   #25,d0
+.post:  move.b  (a0)+,(a1)+
+        dbra    d0,.post
+        movem.l (a7)+,d0-d7/a0-a6
+        bra.w   .out
+.phase:
+        cmpi.b  #1,$FFD800
+        beq.w   .waitbit
+        cmpi.b  #4,$FFD800
+        beq.w   .waitdone
+        bra.w   .out
+.waitbit:
+        btst    #3,$FFC337
+        bne.w   .bitset
+        addq.w  #1,$FFD80A
+        cmpi.w  #14400,$FFD80A
+        bgt.w   .timeout
+        bra.w   .out
+.timeout:
+        move.w  #1,$FFD812
+        move.b  #5,$FFD800
+        bra.w   .out
+.bitset:
+        movem.l d0-d7/a0-a6,-(a7)
+        move.w  #856,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8CE
+        lea     $FFC326,a0
+        lea     $FFD860,a1
+        moveq   #25,d0
+.p2:    move.b  (a0)+,(a1)+
+        dbra    d0,.p2
+        movem.l (a7)+,d0-d7/a0-a6
+        move.w  $FF02A2,$FFD808
+        move.b  #4,$FFD800
+        bra.w   .out
+.waitdone:
+        addq.w  #1,$FFD818
+        cmpi.w  #120,$FFD818
+        blt.w   .out
+        move.b  #5,$FFD800
+        bra.w   .out
+.out:
+        move.w  #0,$FF0016
+        jmp     $127A
+"""
+
+KEEF_GRANT = ("        move.w  #1,-(a7)\n"
+              "        move.w  #1,-(a7)\n"
+              "        move.w  #856,-(a7)\n"
+              "        move.w  $FF02B2,-(a7)\n"
+              "        jsr     $02BBD2\n"
+              "        lea     8(a7),a7\n")
+
+
+def build_keef_walk_rom(rom_path, out_dir, grant_leaf=False):
+    stem = "probe_keefwalk_leaf" if grant_leaf else "probe_keefwalk"
+    asm = KEEF_ASM.replace("@GRANT@", KEEF_GRANT if grant_leaf else "")
+    assert "@" not in asm
+    src = out_dir / f"{stem}.s"
+    src.write_text(asm)
+    subprocess.run([str(REPO / "tools/vasm/vasmm68k_mot"), "-Fbin",
+                    "-o", str(out_dir / f"{stem}.bin"), str(src)],
+                   check=True, capture_output=True)
+    code = (out_dir / f"{stem}.bin").read_bytes()
+    rom = bytearray(Path(rom_path).read_bytes())
+    assert rom[0x1272:0x127A].hex() == "33fc000000ff0016", "hook site mismatch"
+    assert all(b == 0xFF for b in rom[0xFD400:0xFD400 + len(code)]), "scratch not free"
+    rom[0x1272:0x127A] = bytes.fromhex("4ef9000fd4004e71")  # jmp $FD400; nop
+    rom[0xFD400:0xFD400 + len(code)] = code
+    out = out_dir / f"{stem}.gen"
+    out.write_bytes(rom)
+    subprocess.run([sys.executable, str(REPO / "tools/checksum.py"),
+                    "fix-all", str(out), str(out)], check=True, capture_output=True)
+    return out, stem
+
+
+def run_keef_walk(probe_rom, out_dir, stem, max_frames=30000):
+    sys.path.insert(0, str(REPO / "tools"))
+    os.chdir(REPO)
+    from md_run import MD, parse_route
+    md = MD(str(probe_rom))
+    pads = []
+    for n, pad in parse_route("tools/playtest_route_buc_orig.txt"):
+        pads += [pad] * n
+    # Real-pad program relative to the forged transition (phase 1):
+    # settle, walk north (9,5)->(9,3) (Keef's row), step/face west,
+    # settle, C (TALK) -- scan-ahead selects Keef at (2,3), greeting
+    # + TALK menu 23 at index 0 -- Down taps to index 7 = Show
+    # (6-frame taps step once; held Down auto-repeats ~every 6),
+    # B (PICK) -> topic 9, then A (MORE) presses dismiss messages.
+    prog = ([""] * 240 + ["U"] * 60 + ["L"] * 30 + [""] * 60
+            + ["C"] * 30 + [""] * 300
+            + (["D"] * 6 + [""] * 90) * 7
+            + ["B"] * 30 + [""] * 300
+            + (["A"] * 20 + [""] * 40) * 20)
+
+    def w(r, a):
+        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+
+    def s(r, a, maxlen=210):
+        out, prev0 = [], False
+        for i in range(maxlen):
+            c = int(r[a - 0xFF0000 + i])
+            if c == 0:
+                if prev0:
+                    break
+                prev0 = True
+                out.append("|")
+                continue
+            prev0 = False
+            out.append(chr(c) if 32 <= c < 127 else "\\x%02x" % c)
+        return "".join(out).rstrip("|")
+
+    def bit(r, n):
+        return (int(r[0xC326 + (n >> 3)]) >> (n & 7)) & 1
+
+    def shot(name):
+        try:
+            from PIL import Image
+            Image.fromarray(md.screen()).save(out_dir / f"{stem}_{name}.png")
+        except Exception:
+            pass
+
+    log, last, entry_at, bit139_at, shots = [], None, None, None, set()
+    for f in range(max_frames):
+        r = md.ram()
+        phase = int(r[0xD800])
+        if phase >= 1 and entry_at is None:
+            entry_at = f
+            shot("entry")
+        leader = w(r, 0xFF02B2)
+        lbase = 0xFF02B4 + 52 * (leader % 56)
+        ltwin = w(r, lbase + 0x14)
+        ltbase = 0xFF02B4 + 52 * (ltwin % 56) if ltwin < 56 else lbase
+        ktwin = w(r, 0xFFD806)
+        ktbase = 0xFF02B4 + 52 * ktwin if ktwin < 56 else lbase
+        idx = w(r, 0xFFC324)
+        slot = 0xFFBC94 + (idx % 8) * 210
+        state = (phase, w(r, 0xFF0E98), w(r, 0xFF0E92), w(r, 0xFF02A0),
+                 int(r[0x02A5]), w(r, 0xFF02A6), w(r, 0xFF00AC),
+                 int(r[0xA7F8]), int(r[0xBB72]),
+                 (w(r, ltbase + 0xC), w(r, ltbase + 0xE)),
+                 (w(r, ktbase + 0xC), w(r, ktbase + 0xE)) if ktwin < 56 else (-1, -1),
+                 s(r, 0xFFBB86), w(r, slot), bit(r, 139),
+                 bytes(r[0xC326:0xC326 + 26]).hex(),
+                 bytes(r[0xC340:0xC340 + 5]).hex())
+        if state != last:
+            log.append({"frame": f, "phase": phase, "loc": state[1],
+                        "locword": "%04X" % state[2], "FF02A0": state[3],
+                        "FF02A5": state[4], "FF02A6": state[5],
+                        "FF00AC": "%04X" % state[6], "menu": state[7],
+                        "menu_idx": state[8], "leader_twin_xy": state[9],
+                        "keef_twin_xy": state[10], "buf": state[11],
+                        "slot_arg0": "%04X" % state[12],
+                        "bit139": state[13], "event_bitmap": state[14],
+                        "items_bitmap": state[15]})
+            last = state
+        if entry_at is not None:
+            if state[7] == 23 and "menu" not in shots:
+                shots.add("menu"); shot("menu")
+            if state[7] == 23 and state[8] == 7 and "show" not in shots:
+                shots.add("show"); shot("show")
+            if state[13] and bit139_at is None:
+                bit139_at = f
+        if bit139_at is not None and f > bit139_at + 600:
+            break
+        # Plain control: bit 139 never sets; stop after the pad
+        # program and a settle window.
+        if entry_at is not None and bit139_at is None \
+                and f - entry_at > len(prog) + 600:
+            break
+        if phase == 5 and bit139_at is None:
+            break
+        if entry_at is None:
+            pad = pads[f] if f < len(pads) else ""
+        else:
+            rel = f - entry_at
+            pad = prog[rel] if rel < len(prog) else ""
+        md.step(pad)
+    shot("end")
+    r = md.ram()
+    bitmaps = {}
+    for name, off in [("pre_entry", 0xD820), ("post_entry", 0xD840),
+                      ("at_bit139_set", 0xD860)]:
+        bm = bytes(r[off:off + 26])
+        bitmaps[name] = {"event_bitmap": bm.hex(),
+                         "bit139": (bm[17] >> 3) & 1}
+    bm = bytes(r[0xC326:0xC326 + 26])
+    bitmaps["final"] = {"event_bitmap": bm.hex(),
+                        "bit139": (bm[17] >> 3) & 1}
+    ring = []
+    for i in range(8):
+        slot = 0xFFBC94 + i * 210
+        ring.append({"slot": i, "arg0": "%04X" % w(r, slot),
+                     "arg1": "%04X" % w(r, slot + 6),
+                     "arg2": "%04X" % w(r, slot + 8), "text": s(r, slot + 10)})
+    final = {"frames": md.n, "phase": int(r[0xD800]),
+             "timeout_flag": w(r, 0xFFD812), "entry_at": entry_at,
+             "bit139_at": bit139_at,
+             "keef298_slot": w(r, 0xFFD802), "keef_twin_slot": w(r, 0xFFD806),
+             "leader": w(r, 0xFFD80C), "keef_twin_via_plus14": w(r, 0xFFD80E),
+             "selector": w(r, 0xFFD810),
+             "twin_portrait_byte": w(r, 0xFFD81A),
+             "selector_plus27": w(r, 0xFFD81C), "twin_plus27": w(r, 0xFFD81E),
+             "twin_x": w(r, 0xFFD8C0), "twin_y": w(r, 0xFFD8C2),
+             "twin_plus20": w(r, 0xFFD8C4), "twin_plus22": w(r, 0xFFD8C6),
+             "code856_before_grant": w(r, 0xFFD8C8),
+             "code856_after_grant": w(r, 0xFFD8CA),
+             "code856_post_entry": w(r, 0xFFD8CC),
+             "code856_at_bit139_set": w(r, 0xFFD8CE),
+             "FF02A2_at_bit139_set": "%04X" % w(r, 0xFFD808),
+             "loc": w(r, 0xFF0E98), "locword": "%04X" % w(r, 0xFF0E92),
+             "FF02A0": w(r, 0xFF02A0), "FF02A5": int(r[0x02A5]),
+             "FF02A6": w(r, 0xFF02A6), "menu": int(r[0xA7F8]),
+             "menu_idx": int(r[0xBB72]),
+             "items_bitmap": bytes(r[0xC340:0xC340 + 5]).hex()}
+    (out_dir / f"{stem}_log.json").write_text(
+        json.dumps({"final": final, "bitmaps": bitmaps, "ring": ring,
+                    "log": log}, indent=1))
+    print(stem, final)
+    for name, bm in bitmaps.items():
+        print(name, bm)
+    for e in log:
+        if e["phase"] >= 1:
+            print(e["frame"], "phase", e["phase"], "02A0", e["FF02A0"],
+                  "A5", e["FF02A5"], "02A6", e["FF02A6"],
+                  "menu", e["menu"], "idx", e["menu_idx"],
+                  e["leader_twin_xy"], e["keef_twin_xy"],
+                  "bit139", e["bit139"], "arg0", e["slot_arg0"],
+                  "buf=", repr(e["buf"]))
+    for e in ring:
+        if e["text"]:
+            print("ring", e["slot"], "arg0", e["arg0"], repr(e["text"]))
+    return final
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("case", type=int, nargs="?", default=None,
@@ -1619,6 +2002,14 @@ def main():
                          "anchor 195 (no case; plain = absent control, "
                          "--set-event-bit 139 = conditional spawn; "
                          "see module docstring)")
+    ap.add_argument("--keef-walk", action="store_true",
+                    help="normal-play walk + TALK cursor to Show "
+                         "(topic 9) at anchor 308 (no case; plain = "
+                         "no-leaf control, --grant-leaf = forged "
+                         "code-856 grant; see module docstring)")
+    ap.add_argument("--grant-leaf", action="store_true",
+                    help="with --keef-walk: grant code 856 via shipped "
+                         "inv_apply_resource before entry (forged)")
     a = ap.parse_args()
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -1637,6 +2028,11 @@ def main():
         rom, stem = build_yoppa_walk_rom(a.rom, out_dir,
                                          set_event_bit=a.set_event_bit)
         run_yoppa_walk(rom, out_dir, stem)
+        return
+    if a.keef_walk:
+        rom, stem = build_keef_walk_rom(a.rom, out_dir,
+                                        grant_leaf=a.grant_leaf)
+        run_keef_walk(rom, out_dir, stem)
         return
     if a.fiver_leave or a.fiver_city:
         rom = build_fiver_probe_rom(a.rom, out_dir, city=a.fiver_city)
