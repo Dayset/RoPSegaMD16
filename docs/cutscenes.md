@@ -106,7 +106,7 @@ Status carries live-verified vs static-only and open items, per scene.
 | [x] | **Darius, endgame monologue** (case 7) | `$1A520` (14 recs, ends `$1A588`, 0 XP) | TALK to Darius (identity 2472), menu option 10 → case 7 | Darius reveals he let the others find the Rings while he waited in Kaos, thanks Buc for bringing him all eleven, and reveals VOID (13 lines + exit grant). Greeting 666 arrives by the TALK path; bark 680 ("Die Sssorcerer sscum!") is a hostile TALK, not in the script. | Dialog **live-verified, all 13 lines** (probe_case7); speakers, exit transition, location number static-only. | `docs/cutscene-darius-endgame.md` |
 | [x] | **Case 8 — battle-start stub** | `$1A590` (5 recs, ends `$1A5B0`, 0 XP) | **None reachable** | Op-15 resolution + three no-ops + 0 XP. Its only other caller (`$0368D8` in `combat_battle_start`) is dead code: two gates that cannot both pass. | **Static-only, unreachable.** | `docs/cutscene-case8.md` |
 | [x] | **Case 9 — 50-XP grant** | `$1A5B8` (1 rec, op-0, 50 XP) | **None found** | A single op-0 granting 50 XP; no TALK trigger, no caller passes 9. Possibly a vestigial reward for a removed quest step. | **Static-only, unreachable.** | `docs/cutscene-case9.md` |
-| [x] | **Final animation** (11 rings) | Gate `$02DD9A` in `sys_dispatch_action_2dcce` `$02DCCE` (no `sys_event_run` script) | USE the Holy Seal (code 867) at loc 392 with all 11 ring bits (codes 640–650) set on the leader and event bit 143 clear | The only all-11 check in the ROM opens the Fount of Heaven door (white flash + tile 275 painted at (15, 27), event 143) and leads into room 170, whose sole occupant is a "Woman" (spawn 28). No dedicated ending routine, picture sequence, credits, or "The End" text exists. | **Static-only**; open items O1–O7 (entry gate, door guardian, Darius fight trigger, 4 unaccounted ring grants, room-170 contents). | `docs/cutscene-final-animation.md` |
+| [x] | **Final animation** (11 rings) | Gate `$02DD9A` in `sys_dispatch_action_2dcce` `$02DCCE`; Darius monologue is `sys_event_run` case 7 (`$1A520`); ending is `scene_draw` (`$17B88`) via step-event case 6 | USE the Holy Seal at loc 392 with all 11 ring bits set and event bit 143 clear → room 170; TALK Darius (template 424, bit 144) → battle; victory clears bit 144; step at Y≤20 → ending | Door opens (tile 275 at (15, 27)); Darius group in room 170, greeting 666 + monologue 667–679 → battle; post-victory step plays Book of Buc scroll, pictures, credits, text 1121, play resumes at the Academy. | **Live-proven 2026-12-18** (`--darius-walk`/`--darius-victory`, forged arrival/door bit/HP labelled; bit-144/143 controls live); overland arrival + un-forged victory open. | `docs/cutscene-final-animation.md` |
 
 ## Status summary
 
@@ -128,7 +128,7 @@ Status carries live-verified vs static-only and open items, per scene.
   silently, the same flow as both-gems-present). Case 4 additionally
   hangs at its op-3 place of id 389 (unresolved at loc 156), so its
   dialog/effects are proved as segments from `$1A3C8` and `$1A418`.
-- **Static-only:** the final animation, plus per-scene remainders
+- **Static-only:** per-scene remainders below
   (entry greetings, real-location triggers, unresolved speaker
   portraits). The only save state on hand is `slot_0` (location 156,
   Thalmus's room, mid-game); actors who do not resolve there leave
@@ -227,8 +227,10 @@ verbatim, but never run. Nothing here claims live proof it does not have.
   (event 141 type-6 tile grant at (17,17) behind the 8-sensor
   puzzle, count 0→1, bit 141 cleared, repeat grants nothing;
   see Yoppa doc §8/§9).
-  Remainder: overland arrival (anchors 195/308/401); sensor
-  reset on genuine leave-and-return unrun.
+  Remainder: overland arrival (anchors 195/308/401). Sensor
+  reset **live-proven 2026-12-18** (`--leaf-reset`, PR #402):
+  sensors persist on leaving while chunk 251 stays in the
+  4-slot cache, reset only on cache eviction.
 - **Case 6:** whose portrait 13 is (answered 2026-11-24, issue #273:
   the unattributed narration face, `$B86AE` rec 13; live picture byte
   `$0D` on text 640, 2026-12-14); where the Ring of Perfection goes
@@ -237,16 +239,20 @@ verbatim, but never run. Nothing here claims live proof it does not have.
   mode-5 ground item at (2,5) in anchor 405; pickup still open); the
   gem-check contradiction (637's branch clears the lock, so 638 most
   likely never follows — live run of the 637 branch still open).
-- **Case 7:** Darius's char-slot setup in Kaos; the fight trigger after the
-  monologue; who says text 680.
+- **Case 7:** fight trigger **live-proven 2026-12-18** in room 170
+  (TALK → greeting 666 portrait `$25` → monologue → op-0 battle
+  loc 80; Darius slot 2/twin 3, leader +`0x29` = 2); who says
+  text 680 (VOID-cultist bark family, speaker unpinned).
 - **Case 8:** ever reachable in an earlier build? What the `+14` == 251
   templates share; template 424's role at record 60.
 - **Case 9:** what it rewards, if anything; any path outside
   `menu_select_screen` that reaches it.
-- **Final animation:** O1–O7 in `docs/cutscene-final-animation.md`
-  (loc-392 identity, entry gate, door guardian, Darius fight trigger, 4
-  unaccounted ring grants 642/643/647/649, room-170 contents, `$015400`
-  region).
+- **Final animation:** ending chain **live-proven 2026-12-18**
+  (room-170 Darius fight, victory bit-144 clear, `scene_draw`
+  ending, text 1121, Academy return; see
+  `docs/cutscene-final-animation.md`). Remainder: overland
+  arrival at anchor 392, Holy Seal USE in normal play,
+  un-forged victory, spawn-table-28 Woman identity.
 - **Engine:** the grid+`$A` (`$FFB0B6`) writer / cycle driver (gates
   `sys_event_run` calls); the `$0A`-execution gate during the pan; op-0
   w4 meaning (0 vs 1 across scripts).

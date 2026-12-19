@@ -258,6 +258,49 @@ chars 5, as --yoppa-victory; labelled, touches neither cache
 nor sensors) and the runner answers battles with A/B/C pads.
 Writes probe_leafreset_{short,long}.gen,
 probe_leafreset_log.json plus shots.
+
+--darius-walk (no case) is the normal-play method at anchor 392
+nibble 3 (Darius / final animation, room 170 Fount of Heaven
+interior): the hook first exits via shipped transition(0, 0, -1)
+(clears $FF013E/$FF0140, replicating real arrival from the
+overworld; without it the Academy aura $FF0140=$FFFF is
+inherited through the dest-170 branch and op-0 shows aura text
+1122 instead of battle -- observed), then delayed shipped
+transition(1, 170, -1) with $FF0E92=$3188, party enters
+(15,30), then real pads only -- closed-loop waypoints
+(15,26)->(10,26)->(10,10)->(15,10) around the walled column 15,
+C (TALK) facing Darius
+(template 424 at (15,9), spawnlist [110,114,117,127,138,143],
+gated by event bit 144, init SET, so the plain run spawns him
+by the shipped gate), A/B/C rotation to dismiss. Observed:
+greeting 666 (rec570, portrait $25), case-7 monologue
+667-679 ($1A520), op-0 ($1A588) combat_battle_end into battle;
+the runner stops 300 frames after the script pointer passes
+$1A590, logging loc/mode/combat flags, leader +$29 and HPs.
+Bit 143 (Holy Seal door) is set before entry in all runs, as
+the shipped gate leaves it, so tile 275 (road) repaints at
+(15,27); --clear-event-bit 143 skips that set (closed-door
+control: tile 274 blocks the walk north).
+--clear-event-bit 144 is the absent-Darius control (labelled
+forged clear before entry): walk north past Y=20, where
+step-event case 6 fires spell effect 9 and scene_draw
+($17B88) plays the ending (Book of Buc scroll, pictures,
+credits; A taps advance picture stages) before play resumes
+at the Academy. --darius-victory additionally
+forges battle HP continuously in phase 4 (leader twin held
+500, Darius-group chars held 1; one-shot 140/5 and 500/1
+forges still lose, observed; labelled), waits for the
+shipped return to loc 170, where the first step at Y<=20
+with bit 144 now clear fires the ending directly. Darius
+no-respawn on re-entry is the --clear-event-bit 144 control
+(same gate state). Forged, labelled:
+the anchor word, the transition calls, the bit-143 door set,
+and per variant the bit-144/143 clear or the battle HP.
+Walking to anchor 392
+overland, the Holy Seal door opening, and an un-forged
+victory are still not proved. Writes
+probe_dariuswalk[_nobit144].gen / probe_dariusvictory.gen and
+matching _log.json plus entry/greeting/battle/ending/end shots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -3135,6 +3178,691 @@ def run_leaf_reset(probe_roms, out_dir, stem, max_frames=60000):
     return results
 
 
+# --darius-walk: forged entry to anchor 392 nibble 3 (dest 170,
+# room 170 Fount of Heaven interior; $FF0E92=$3188) through the
+# shipped transition, then real pads only. Template 424 (Darius,
+# spawnlist [110,114,117,127,138,143]) is gated by event bit 144
+# (init SET), so the plain run should spawn him at (15,9) and
+# --clear-event-bit 144 is the absent-Darius control (labelled
+# forged clear BEFORE entry; the shipped clearer is
+# npc_attitude_adjust after beating him). Runner: closed-loop
+# walk north from placement (15,30) to (15,10), C (TALK) facing
+# Darius, A/B/C rotation to dismiss. Plain expectation from the
+# static pinning: greeting 666 (rec570), case-7 monologue
+# 667-679 ($1A520), op-0 ($1A588) combat_battle_end into battle.
+# Control: walk north past Y=20 (step-event case 6, $FF013E=6,
+# bit 144 clear) and log whatever fires (spell effect 9 / text
+# 1121 per static pinning). --darius-victory additionally forges
+# battle HP (leader twin 500, Darius-group type-4 chars 1;
+# labelled), waits out the battle for the
+# shipped return to loc 170, hook re-enters anchor 392, and the
+# runner walks north past Y=20 again (post-victory room-170
+# state: Darius respawn? step greeting?).
+# Scratch: $FFD802 template-424 slot, $FFD806 twin (+2=110) slot,
+# $FFD80C leader, $FFD80E twin via +$14, $FFD810 selector,
+# $FFD812 timeout flag, $FFD814 template-424 slot at script
+# end / after re-entry, $FFD81A twin portrait byte (+$16),
+# $FFD81C selector +$27, $FFD81E twin +$27, $FFD8C0 twin
+# x/y/+$20/+$22, $FFD8C8 twin slot after re-entry, $FFD8CA
+# leader HP before forge, $FFD8CC enemies weakened count;
+# bitmaps $FFD820 pre-entry, $FFD840 post-entry, $FFD860 at
+# script start, $FFD880 at script end, $FFD8A0 after re-entry.
+DARIUS_ASM = r"""
+        org $FD400
+probe:
+        tst.b   $FFD800
+        bne.w   .phase
+        cmpi.w  #156,$FF0E98
+        bne.w   .out
+        tst.w   $FF0110
+        bne.w   .out
+        addq.w  #1,$FFD804
+        cmpi.w  #200,$FFD804
+        blt.w   .out
+        clr.w   $FFD804
+        move.b  #1,$FFD800
+        movem.l d0-d7/a0-a6,-(a7)
+        lea     $FFC326,a0
+        lea     $FFD820,a1
+        moveq   #25,d0
+.pre:   move.b  (a0)+,(a1)+
+        dbra    d0,.pre
+        move.w  #$FFFF,-(a7)
+        clr.w   -(a7)
+        clr.w   -(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+@DOORBIT@@CLEARBIT@        move.w  #$3188,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #170,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.scan:  move.w  (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #1,d0
+        bne.w   .next
+        cmpi.w  #424,2(a0)
+        beq.w   .found
+.next:  lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .scan
+        move.w  #$FFFF,d1
+        lea     $FF02B4,a0
+.found: move.w  d1,$FFD802
+        move.w  $14(a0),$FFD80E
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.scan2: move.w  (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #4,d0
+        bne.w   .next2
+        cmpi.w  #110,2(a0)
+        beq.w   .found2
+.next2: lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .scan2
+        move.w  #$FFFF,d1
+        lea     $FF02B4,a0
+.found2: move.w d1,$FFD806
+        move.w  $C(a0),$FFD8C0
+        move.w  $E(a0),$FFD8C2
+        move.w  $20(a0),$FFD8C4
+        move.w  $22(a0),$FFD8C6
+        move.w  $FF02B2,$FFD80C
+        move.w  $FF02B2,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        move.w  $14(a0),$FFD810
+        move.w  $FFD810,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        moveq   #0,d0
+        move.b  $27(a0),d0
+        move.w  d0,$FFD81C
+        cmpi.w  #$FFFF,$FFD806
+        beq.w   .nobit
+        move.w  $FFD806,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        moveq   #0,d0
+        move.b  $16(a0),d0
+        move.w  d0,$FFD81A
+        moveq   #0,d0
+        move.b  $27(a0),d0
+        move.w  d0,$FFD81E
+.nobit:
+        lea     $FFC326,a0
+        lea     $FFD840,a1
+        moveq   #25,d0
+.post:  move.b  (a0)+,(a1)+
+        dbra    d0,.post
+@FORGE@        movem.l (a7)+,d0-d7/a0-a6
+        bra.w   .out
+.phase:
+        cmpi.b  #1,$FFD800
+        beq.w   .waitstart
+        cmpi.b  #6,$FFD800
+        beq.w   .reenter
+        cmpi.b  #3,$FFD800
+        beq.w   .waitend
+        cmpi.b  #4,$FFD800
+        beq.w   .waitdone
+        bra.w   .out
+.waitstart:
+        cmpi.l  #$01A520,$FFC384
+        bhs.w   .started
+        addq.w  #1,$FFD80A
+        cmpi.w  #30000,$FFD80A
+        bgt.w   .timeout
+        bra.w   .out
+.timeout:
+        move.w  #1,$FFD812
+        move.b  #5,$FFD800
+        bra.w   .out
+.started:
+        move.b  #3,$FFD800
+        move.w  $FF02A2,$FFD808
+        lea     $FFC326,a0
+        lea     $FFD860,a1
+        moveq   #25,d0
+.p2:    move.b  (a0)+,(a1)+
+        dbra    d0,.p2
+        bra.w   .out
+.waitend:
+        cmpi.l  #$01A590,$FFC384
+        bhs.w   .ended
+        addq.w  #1,$FFD816
+        cmpi.w  #30000,$FFD816
+        bgt.w   .timeout
+        bra.w   .out
+.ended:
+        movem.l d0-d7/a0-a6,-(a7)
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.escan: move.w  (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #1,d0
+        bne.w   .enext
+        cmpi.w  #424,2(a0)
+        beq.w   .efound
+.enext: lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .escan
+        move.w  #$FFFF,d1
+.efound: move.w d1,$FFD814
+        lea     $FFC326,a0
+        lea     $FFD880,a1
+        moveq   #25,d0
+.p3:    move.b  (a0)+,(a1)+
+        dbra    d0,.p3
+        movem.l (a7)+,d0-d7/a0-a6
+        move.b  #4,$FFD800
+        bra.w   .out
+.waitdone:
+@WAITDONE@        bra.w   .out
+.reenter:
+        movem.l d0-d7/a0-a6,-(a7)
+        move.w  #$3188,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #170,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.rscan: move.w  (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #1,d0
+        bne.w   .rnext
+        cmpi.w  #424,2(a0)
+        beq.w   .rfound
+.rnext: lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .rscan
+        move.w  #$FFFF,d1
+.rfound: move.w d1,$FFD814
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.rscan2: move.w (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #4,d0
+        bne.w   .rnext2
+        cmpi.w  #110,2(a0)
+        beq.w   .rfound2
+.rnext2: lea    52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .rscan2
+        move.w  #$FFFF,d1
+.rfound2: move.w d1,$FFD8C8
+        lea     $FFC326,a0
+        lea     $FFD8A0,a1
+        moveq   #25,d0
+.p4:    move.b  (a0)+,(a1)+
+        dbra    d0,.p4
+        movem.l (a7)+,d0-d7/a0-a6
+        move.b  #7,$FFD800
+        bra.w   .out
+.out:
+        move.w  #0,$FF0016
+        jmp     $127A
+"""
+
+
+# Darius group is 6 chars; HP 140 / enemy 5 (Yoppa values) still
+# loses (observed: killed in battle), so forge harder, labelled.
+DARIUS_FORGE = YOPPA_FORGE.replace("#140", "#500")
+DARIUS_WAITDONE_PLAIN = YOPPA_WAITDONE_PLAIN.replace("#120", "#300")
+# Victory: phase 4 waits out the battle (loc 80) for the shipped
+# return to loc 170, settles 900 frames, then phase 6 re-enters.
+# Battle setup resets HP (leader twin entered battle at 140
+# despite the 500 forge, observed), so the victory forge is
+# continuous in phase 4: Darius-group type-4 chars (+$27 = 2,
+# template slot) held at HP 1, leader twin held at HP 500.
+DARIUS_HOLD = ("        movem.l d0-d1/a0,-(a7)\n"
+               "        lea     $FF02B4,a0\n"
+               "        moveq   #0,d1\n"
+               ".hscan: move.w  (a0),d0\n"
+               "        andi.w  #$F,d0\n"
+               "        cmpi.w  #4,d0\n"
+               "        bne.w   .hnext\n"
+               "        cmp.b   #2,$27(a0)\n"
+               "        bne.w   .hnext\n"
+               "        move.w  #1,$1C(a0)\n"
+               ".hnext: lea     52(a0),a0\n"
+               "        addq.w  #1,d1\n"
+               "        cmpi.w  #56,d1\n"
+               "        blt.w   .hscan\n"
+               "        move.w  $FFD810,d0\n"
+               "        mulu.w  #52,d0\n"
+               "        lea     $FF02B4,a0\n"
+               "        adda.l  d0,a0\n"
+               "        move.w  #500,$1C(a0)\n"
+               "        movem.l (a7)+,d0-d1/a0\n")
+DARIUS_WAITDONE_VICTORY = DARIUS_HOLD + YOPPA_WAITDONE_VICTORY.replace(
+    "cmpi.w  #159,$FF0E98", "cmpi.w  #170,$FF0E98").replace(
+    "#900,$FFD818", "#300,$FFD818").replace(
+    "move.b  #6,$FFD800", "move.b  #5,$FFD800").replace(
+    "#5,$1C(a0)", "#1,$1C(a0)").replace("#5,$20(a0)", "#1,$20(a0)")
+
+
+def build_darius_walk_rom(rom_path, out_dir, clear_event_bit=None,
+                          victory=False):
+    stem = "probe_dariusvictory" if victory else "probe_dariuswalk"
+    if clear_event_bit is not None and not victory:
+        stem += f"_nobit{clear_event_bit}"
+    # Bit 143 (Holy Seal door) is set before entry, as the shipped
+    # gate leaves it, so the entry repaint paints tile 275 (road)
+    # at (15,27) instead of 274 (closed door); labelled forged.
+    # --clear-event-bit 143 skips the set and clears it instead:
+    # the closed-door control.
+    asm = DARIUS_ASM.replace(
+        "@DOORBIT@",
+        "" if clear_event_bit == 143 else
+        "        ori.b   #$80,$FFC337\n")
+    asm = asm.replace(
+        "@CLEARBIT@",
+        "" if clear_event_bit is None else
+        "        andi.b  #$%02X,$%06X\n"
+        % (~(1 << (clear_event_bit & 7)) & 0xFF,
+           0xFFC326 + (clear_event_bit >> 3)))
+    asm = asm.replace("@FORGE@", DARIUS_FORGE if victory else "")
+    asm = asm.replace("@WAITDONE@", DARIUS_WAITDONE_VICTORY if victory
+                      else DARIUS_WAITDONE_PLAIN)
+    assert "@" not in asm
+    src = out_dir / f"{stem}.s"
+    src.write_text(asm)
+    subprocess.run([str(REPO / "tools/vasm/vasmm68k_mot"), "-Fbin",
+                    "-o", str(out_dir / f"{stem}.bin"), str(src)],
+                   check=True, capture_output=True)
+    code = (out_dir / f"{stem}.bin").read_bytes()
+    rom = bytearray(Path(rom_path).read_bytes())
+    assert rom[0x1272:0x127A].hex() == "33fc000000ff0016", "hook site mismatch"
+    assert all(b == 0xFF for b in rom[0xFD400:0xFD400 + len(code)]), "scratch not free"
+    rom[0x1272:0x127A] = bytes.fromhex("4ef9000fd4004e71")  # jmp $FD400; nop
+    rom[0xFD400:0xFD400 + len(code)] = code
+    out = out_dir / f"{stem}.gen"
+    out.write_bytes(rom)
+    subprocess.run([sys.executable, str(REPO / "tools/checksum.py"),
+                    "fix-all", str(out), str(out)], check=True, capture_output=True)
+    return out, stem
+
+
+def run_darius_walk(probe_rom, out_dir, stem, max_frames=60000,
+                    victory=False, clear_event_bit=None):
+    sys.path.insert(0, str(REPO / "tools"))
+    os.chdir(REPO)
+    from md_run import MD, parse_route
+    md = MD(str(probe_rom))
+    pads = []
+    for n, pad in parse_route("tools/playtest_route_buc_orig.txt"):
+        pads += [pad] * n
+
+    def w(r, a):
+        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+
+    def s(r, a, maxlen=210):
+        out, prev0 = [], False
+        for i in range(maxlen):
+            c = int(r[a - 0xFF0000 + i])
+            if c == 0:
+                if prev0:
+                    break
+                prev0 = True
+                out.append("|")
+                continue
+            prev0 = False
+            out.append(chr(c) if 32 <= c < 127 else "\\x%02x" % c)
+        return "".join(out).rstrip("|")
+
+    def bit(r, n):
+        return (int(r[0xC326 + (n >> 3)]) >> (n & 7)) & 1
+
+    def shot(name):
+        try:
+            from PIL import Image
+            Image.fromarray(md.screen()).save(out_dir / f"{stem}_{name}.png")
+        except Exception:
+            pass
+
+    def chars(r):
+        return [{"slot": i, "mode": w(r, 0xFF02B4 + 52 * i) & 0xF,
+                 "id": w(r, 0xFF02B4 + 52 * i + 2),
+                 "xy": (w(r, 0xFF02B4 + 52 * i + 0xC),
+                        w(r, 0xFF02B4 + 52 * i + 0xE)),
+                 "hp": w(r, 0xFF02B4 + 52 * i + 0x1C),
+                 "plus27": int(r[0x02B4 + 52 * i + 0x27]),
+                 "plus16": int(r[0x02B4 + 52 * i + 0x16])}
+                for i in range(56)
+                if (w(r, 0xFF02B4 + 52 * i) & 0xF) != 0]
+
+    control = clear_event_bit == 144
+    # Closed-loop real-pad driver. Stages: settle, walk north to
+    # target_y (10 = adjacent to Darius at (15,9); 5 in the
+    # control / post-victory walk, past the Y<=20 step event),
+    # select (C), dismiss (A/B/C rotation). Victory adds the
+    # battle wait, hook re-entry (phase 7) and a second north
+    # walk. A walk stage ends on target, on the script starting
+    # (proximity selection), or after 600 frames without the
+    # twin's y decreasing (blocked; recorded, not forced).
+    log, last, entry_at, done_at, done_r = [], None, None, None, None
+    entry_chars, reentry_chars = None, None
+    stage, stage_f = "settle", 0
+    last_y, last_y_f, select_tries = None, 0, 0
+    # Column 15 is walled at rows 11-20 (tiles 504/508); the
+    # Darius chamber (rows 5-10) is reached via the west column
+    # x=10 (tile 510 at (10,11) is walkable floor, to verify).
+    waypoints = [(15, 5)] if control else [(15, 26), (10, 26),
+                                           (10, 10), (15, 10)]
+    wp_i, wp_dist, wp_f = 0, None, 0
+    battle_at, victory_at, reentry_at = None, None, None
+    ending_at, ending_loc_at = None, None
+    seen_texts = []
+    for f in range(max_frames):
+        r = md.ram()
+        phase = int(r[0xD800])
+        if phase >= 1 and entry_at is None:
+            entry_at = f
+            shot("entry")
+        idx = w(r, 0xFFC324)
+        slot = 0xFFBC94 + (idx % 8) * 210
+        ptr = (w(r, 0xFFC384) << 16) | w(r, 0xFFC386)
+        buf = s(r, 0xFFBB86)
+        if buf and (not seen_texts or seen_texts[-1] != buf):
+            seen_texts.append(buf)
+        if ptr >= 0x1A520 and stage in ("settle", "walk1", "select"):
+            shot("greeting")
+            stage, stage_f = "dismiss", 0
+        if w(r, 0xFF0E98) == 80 and battle_at is None and entry_at is not None:
+            battle_at = f
+            shot("battle")
+        if victory and battle_at is not None and w(r, 0xFF0E98) == 170 \
+                and victory_at is None:
+            victory_at = f
+            shot("victory")
+        if w(r, 0xFF013C) == 9 and stage in ("walk1", "walk2",
+                                             "dismiss") \
+                and entry_at is not None:
+            # Step-event case 6 fired: spell effect 9, then
+            # scene_draw ($17B88) plays the ending (Book of Buc
+            # scroll, pictures, credits) and play resumes at the
+            # Academy. It waits for button presses at picture
+            # stages; the ending stage taps A.
+            if ending_at is None:
+                ending_at = f
+            ending_loc_at = None
+            shot("ending0")
+            stage, stage_f = "ending", 0
+        if phase >= 7 and reentry_at is None:
+            reentry_at = f
+            reentry_chars = chars(r)
+            shot("reentry")
+            stage, stage_f, last_y, last_y_f = "settle2", 0, None, f
+            waypoints, wp_i, wp_dist = [(15, 5)], 0, None
+        leader = w(r, 0xFF02B2)
+        lbase = 0xFF02B4 + 52 * (leader % 56)
+        ltwin = w(r, lbase + 0x14)
+        ltbase = 0xFF02B4 + 52 * (ltwin % 56) if ltwin < 56 else lbase
+        dtwin = w(r, 0xFFD806)
+        dtbase = 0xFF02B4 + 52 * dtwin if dtwin < 56 else lbase
+        twin_xy = (w(r, ltbase + 0xC), w(r, ltbase + 0xE))
+        state = (phase, stage, buf, idx, w(r, slot), s(r, slot + 10),
+                 bytes(r[0xC326:0xC326 + 26]).hex(), w(r, 0xFF02A6),
+                 w(r, 0xFF02A2), w(r, 0xFF0E98), w(r, 0xFF0E92), ptr,
+                 w(r, 0xFF0110), int(r[0x02A5]), w(r, 0xFF02A0),
+                 w(r, 0xFF00AE), w(r, 0xFF010E), leader,
+                 int(r[lbase - 0xFF0000 + 0x29]), twin_xy,
+                 (w(r, dtbase + 0xC), w(r, dtbase + 0xE)) if dtwin < 56 else (-1, -1),
+                 w(r, ltbase + 0x1C),
+                 w(r, dtbase + 0x1C) if dtwin < 56 else -1,
+                 int(r[0xA7F8]), w(r, 0xFF013E), w(r, 0xFF0140),
+                 w(r, 0xFF013C), w(r, 0xFFC41C),
+                 bytes(r[0xC340:0xC340 + 5]).hex(), w(r, 0xFFC410),
+                 w(r, 0xFFC40C), w(r, 0xFFC40E), w(r, 0xFFC40A),
+                 bit(r, 143), bit(r, 144),
+                 w(r, lbase + 0x2E), w(r, lbase + 0x1A),
+                 w(r, lbase + 0x2A))
+        if state != last:
+            log.append({"frame": f, "phase": phase, "stage": stage,
+                        "loc": state[9], "locword": "%04X" % state[10],
+                        "ptr": "%06X" % ptr,
+                        "FF0110": "%04X" % state[12],
+                        "FF013E": state[24], "FF0140": "%04X" % state[25], "FF013C": state[26],
+                        "FFC41C": state[27],
+                        "FF02A5": state[13], "FF02A0": state[14],
+                        "FF02A6": state[7], "FF02A2": "%04X" % state[8],
+                        "bit143": state[33], "bit144": state[34],
+                        "ring_idx": idx, "slot_arg0": "%04X" % state[4],
+                        "mode": "%04X" % state[15],
+                        "combat_flags": "%04X" % state[16],
+                        "leader": state[17], "leader_plus29": state[18],
+                        "leader_twin_xy": state[19],
+                        "darius_twin_xy": state[20],
+                        "leader_twin_hp": state[21],
+                        "darius_twin_hp": state[22], "menu": state[23],
+                        "items_bitmap": state[28],
+                        "enemy_reward": state[29],
+                        "battle_gold_total": state[30],
+                        "battle_xp_total": state[31],
+                        "battle_won_flag": state[32],
+                        "leader_plus2e": "%04X" % state[35],
+                        "leader_xp": state[36], "leader_gold": state[37],
+                        "slot_text": state[5], "buf": buf,
+                        "event_bitmap": state[6]})
+            last = state
+        if phase == 5 and done_at is None:
+            done_at = f
+            done_r = bytes(r)
+        if done_at is not None and f > done_at + 300 \
+                and (ending_at is None or ending_loc_at is not None):
+            if ending_loc_at is not None:
+                done_r = bytes(r)
+            break
+        if "killed in battle" in buf:
+            done_r = bytes(r)
+            break
+        if entry_at is None:
+            pad = pads[f] if f < len(pads) else ""
+            md.step(pad)
+            continue
+        stage_f += 1
+        pad = ""
+        target_y = 5 if (control or stage in ("settle2", "walk2",
+                                              "dismiss2")) else 10
+        if stage in ("settle", "settle2"):
+            if stage_f > 240:
+                if stage == "settle":
+                    entry_chars = chars(r)
+                stage = "walk1" if stage == "settle" else "walk2"
+                stage_f, last_y, last_y_f = 0, twin_xy[1], f
+        elif stage in ("walk1", "walk2"):
+            if wp_i >= len(waypoints):
+                stage = "dismiss2" if stage == "walk2" else (
+                    "dismiss" if control else "face")
+                stage_f = 0
+                shot("north")
+            else:
+                tx, ty = waypoints[wp_i]
+                dist = abs(twin_xy[0] - tx) + abs(twin_xy[1] - ty)
+                if wp_dist is None or dist < wp_dist:
+                    wp_dist, wp_f = dist, f
+                if twin_xy == (tx, ty):
+                    wp_i += 1
+                    wp_dist = None
+                elif f - wp_f > 600:
+                    # Blocked (wall / group member / step freeze).
+                    log.append({"frame": f, "phase": phase,
+                                "stage": stage,
+                                "blocked_at": twin_xy,
+                                "waypoint": (tx, ty), "buf": buf})
+                    wp_i = len(waypoints)
+                elif w(r, 0xFF0110) != 0:
+                    pad = "ABC"[(f // 40) % 3] if f % 40 < 20 else ""
+                elif twin_xy[0] != tx:
+                    pad = "R" if tx > twin_xy[0] else "L"
+                else:
+                    pad = "D" if ty > twin_xy[1] else "U"
+        elif stage == "face":
+            # Last waypoint move is east; tap north (blocked by
+            # Darius at (15,9)) so the scan-ahead faces him.
+            pad = "U" if stage_f <= 20 else ""
+            if stage_f > 80:
+                stage, stage_f = "select", 0
+        elif stage == "select":
+            pad = "C" if stage_f <= 30 else ""
+            if stage_f > 240:
+                select_tries += 1
+                if select_tries >= 3:
+                    stage, stage_f = "dismiss", 0
+                else:
+                    stage_f = 0
+        elif stage == "dismiss":
+            # A/B/C dismisses messages; after the script ends it
+            # would pick TALK-menu topics instead, so idle then
+            # (except answering the battle in the victory run).
+            if ptr >= 0x1A590 and w(r, 0xFF0E98) != 80:
+                pad = ""
+            else:
+                pad = "ABC"[(f // 40) % 3] if f % 40 < 20 else ""
+            if control and stage_f > 1200:
+                done_r = bytes(r)
+                break
+            if victory and victory_at is not None:
+                pad = ""  # idle through the post-battle settle
+        elif stage == "ending":
+            pad = "A" if stage_f % 300 < 20 else ""
+            if stage_f and stage_f % 900 == 0:
+                shot("ending%d" % stage_f)
+            if w(r, 0xFF0E98) != 170 and ending_loc_at is None \
+                    and stage_f > 600:
+                ending_loc_at = f
+                shot("ending_return")
+            if ending_loc_at is not None and f - ending_loc_at > 600:
+                done_r = bytes(r)
+                break
+            if stage_f > 30000:
+                done_r = bytes(r)
+                break
+        elif stage == "dismiss2":
+            pad = "ABC"[(f // 40) % 3] if f % 40 < 20 else ""
+            if stage_f > 1200:
+                done_r = bytes(r)
+                break
+        md.step(pad)
+    shot("end")
+    r = done_r if done_r is not None else md.ram()
+    bitmaps = {}
+    bm_offs = [("pre_entry", 0xD820), ("post_entry", 0xD840),
+               ("at_script_start", 0xD860), ("at_script_end", 0xD880)]
+    if victory:
+        bm_offs.append(("after_reentry", 0xD8A0))
+    for name, off in bm_offs:
+        bm = bytes(r[off:off + 26])
+        bitmaps[name] = {"event_bitmap": bm.hex(),
+                         "bit143": (bm[17] >> 7) & 1,
+                         "bit144": (bm[18] >> 0) & 1}
+    bm = bytes(r[0xC326:0xC326 + 26])
+    bitmaps["final"] = {"event_bitmap": bm.hex(),
+                        "bit143": (bm[17] >> 7) & 1,
+                        "bit144": bm[18] & 1}
+    ring = []
+    for i in range(8):
+        slot = 0xFFBC94 + i * 210
+        ring.append({"slot": i, "arg0": "%04X" % w(r, slot),
+                     "arg1": "%04X" % w(r, slot + 6),
+                     "arg2": "%04X" % w(r, slot + 8), "text": s(r, slot + 10)})
+    party = []
+    for i in range(6):
+        pidx = w(r, 0xFF0E82 + 2 * i)
+        base = 0xFF02B4 + 52 * pidx
+        party.append({"slot": i, "char": pidx, "id": w(r, base + 2),
+                      "xp": w(r, base + 0x1A), "hp": w(r, base + 0x1C),
+                      "gold": w(r, base + 0x2A)})
+    final = {"frames": md.n, "phase": int(r[0xD800]), "stage": stage,
+             "timeout_flag": w(r, 0xFFD812), "entry_at": entry_at,
+             "battle_at": battle_at, "victory_at": victory_at,
+             "ending_at": ending_at, "ending_loc_at": ending_loc_at,
+             "reentry_at": reentry_at, "select_tries": select_tries,
+             "darius424_slot": w(r, 0xFFD802),
+             "darius_twin_slot": w(r, 0xFFD806),
+             "leader": w(r, 0xFFD80C),
+             "darius_twin_via_plus14": w(r, 0xFFD80E),
+             "selector": w(r, 0xFFD810),
+             "twin_portrait_byte": w(r, 0xFFD81A),
+             "selector_plus27": w(r, 0xFFD81C),
+             "twin_plus27": w(r, 0xFFD81E),
+             "twin_x": w(r, 0xFFD8C0), "twin_y": w(r, 0xFFD8C2),
+             "twin_plus20": w(r, 0xFFD8C4), "twin_plus22": w(r, 0xFFD8C6),
+             "FF02A2_at_script_start": "%04X" % w(r, 0xFFD808),
+             "darius424_slot_at_end_or_reentry": w(r, 0xFFD814),
+             "ptr": "%06X" % ((w(r, 0xFFC384) << 16) | w(r, 0xFFC386)),
+             "FF0110": "%04X" % w(r, 0xFF0110),
+             "FF013E": w(r, 0xFF013E), "FF0140": "%04X" % w(r, 0xFF0140),
+             "loc": w(r, 0xFF0E98),
+             "locword": "%04X" % w(r, 0xFF0E92),
+             "mode": "%04X" % w(r, 0xFF00AE),
+             "combat_flags": "%04X" % w(r, 0xFF010E),
+             "FF02A0": w(r, 0xFF02A0), "FF02A5": int(r[0x02A5]),
+             "FF02A2": "%04X" % w(r, 0xFF02A2), "FF02A6": w(r, 0xFF02A6),
+             "items_bitmap": bytes(r[0xC340:0xC340 + 5]).hex(),
+             "enemy_reward": w(r, 0xFFC410),
+             "battle_gold_total": w(r, 0xFFC40C),
+             "battle_xp_total": w(r, 0xFFC40E),
+             "battle_won_flag": w(r, 0xFFC40A),
+             "bit143": bit(r, 143), "bit144": bit(r, 144),
+             "darius_twin_slot_after_reentry": w(r, 0xFFD8C8),
+             "leader_twin_hp_before_forge": w(r, 0xFFD8CA),
+             "enemies_weakened": w(r, 0xFFD8CC),
+             "leader_plus2e": "%04X" % w(r, 0xFF02B4 + 52 * (w(r, 0xFF02B2) % 56) + 0x2E),
+             "seen_texts": seen_texts,
+             "entry_chars": entry_chars, "reentry_chars": reentry_chars,
+             "final_chars": chars(r)}
+    (out_dir / f"{stem}_log.json").write_text(
+        json.dumps({"final": final, "bitmaps": bitmaps, "ring": ring,
+                    "party": party, "log": log}, indent=1))
+    print(stem, {k: v for k, v in final.items()
+                 if k not in ("seen_texts", "entry_chars",
+                              "reentry_chars", "final_chars")})
+    print("party", party)
+    for name, bm in bitmaps.items():
+        print(name, bm)
+    print("entry_chars", entry_chars)
+    if reentry_chars is not None:
+        print("reentry_chars", reentry_chars)
+    for t in seen_texts:
+        print("text:", repr(t))
+    for e in log:
+        if e.get("phase", 0) >= 1 and (e.get("buf") or "blocked_at" in e
+                                       or e.get("stage") not in
+                                       ("walk1", "walk2")):
+            print(e["frame"], "phase", e["phase"], e.get("stage"),
+                  "ptr", e.get("ptr"), "lock", e.get("FF0110"),
+                  "02A0", e.get("FF02A0"), "A5", e.get("FF02A5"),
+                  "bit144", e.get("bit144"), "arg0", e.get("slot_arg0"),
+                  "loc", e.get("loc"), "mode", e.get("mode"),
+                  "flags", e.get("combat_flags"),
+                  "leader+29", e.get("leader_plus29"),
+                  e.get("leader_twin_xy"), e.get("darius_twin_xy"),
+                  "hp", e.get("leader_twin_hp"), e.get("darius_twin_hp"),
+                  "menu", e.get("menu"), "FF013E", e.get("FF013E"),
+                  "FF0140", e.get("FF0140"),
+                  "blocked", e.get("blocked_at"), "buf=", repr(e.get("buf")))
+    for e in ring:
+        if e["text"]:
+            print("ring", e["slot"], "arg0", e["arg0"], repr(e["text"]))
+    return final
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("case", type=int, nargs="?", default=None,
@@ -3187,6 +3915,19 @@ def main():
                     help="normal-play sensor-puzzle solve + B at the "
                          "leaf cell (17,17) at anchor 401, twice "
                          "(grant + repeat; see module docstring)")
+    ap.add_argument("--darius-walk", action="store_true",
+                    help="normal-play walk north + C (TALK) select "
+                         "Darius at anchor 392 / room 170 (no case; "
+                         "plain = bit 144 init-SET spawn, "
+                         "--clear-event-bit 144 = absent control; "
+                         "see module docstring)")
+    ap.add_argument("--darius-victory", action="store_true",
+                    help="forged-stat (Buc HP 500, enemy HP 1) Darius "
+                         "battle victory + re-entry + north walk "
+                         "probe (see module docstring)")
+    ap.add_argument("--clear-event-bit", type=int, default=None,
+                    help="with --darius-walk: clear this $FFC326 "
+                         "event bit before entry (conditional probe)")
     ap.add_argument("--leaf-reset", action="store_true",
                     help="toggle sensor 0 at anchor 401, exit to the "
                          "overworld via shipped transition(0,0,-1), "
@@ -3223,6 +3964,13 @@ def main():
     if a.leaf_walk:
         rom, stem = build_leaf_walk_rom(a.rom, out_dir)
         run_leaf_walk(rom, out_dir, stem)
+        return
+    if a.darius_walk or a.darius_victory:
+        rom, stem = build_darius_walk_rom(
+            a.rom, out_dir, clear_event_bit=a.clear_event_bit,
+            victory=a.darius_victory)
+        run_darius_walk(rom, out_dir, stem, victory=a.darius_victory,
+                        clear_event_bit=a.clear_event_bit)
         return
     if a.leaf_reset:
         roms = {}
