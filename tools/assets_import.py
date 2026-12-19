@@ -78,8 +78,6 @@ if str(_here) not in sys.path:
     sys.path.insert(0, str(_here))
 from dd5c import dd5c_compress  # noqa: E402  (Okumura encoder, #17)
 
-from PIL import Image  # noqa: E402
-
 ROM_PATH = _here.parent / "rop-original.gen"
 PALETTE_TABLE = 0x0CC9D8
 N_PALETTES = 31
@@ -179,6 +177,10 @@ def png_to_tiles(path, palette_rgb, cols, scale, gap=0, ntiles=None):
     (RGB pixels whose colour maps to >1 index), ambiguous_rgb (the
     colours), ntiles.
     """
+    # Lazy: Pillow is only needed to read a PNG. CI installs capstone
+    # only and has no ROM, so importing this module (for the palette
+    # helpers) must not require Pillow.
+    from PIL import Image
     im = Image.open(path)
     mode = im.mode
     if mode not in ("P", "RGB", "RGBA"):
