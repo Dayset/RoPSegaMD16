@@ -2067,6 +2067,71 @@ td_poll_head:
 	tst.w	$FF00AC
 	rts
 
+; cm_mclose — the game's `clr.w $FF00AC` where a menu closes: in the
+; pre-drawn view its words leave the window rows 1-19 at once.
+; redraw_check's menu_format takes the panel sprites away in one VBlank,
+; but the game's erase of the words goes through the text queue (64
+; words a VBlank), so black words stood on the map after their
+; parchment (#412).
+cm_mclose:
+	bsr.s	cm_mblank
+	clr.w	$FF00AC			; the displaced instruction, its flags
+	rts
+cm_mset:	; $020AE0 `move.w 8(a6),$FF00AC`: the menu flag restored
+	; on leaving a menu (0: back to the map)
+	tst.w	8(a6)
+	bne.s	.s
+	bsr.s	cm_mblank
+.s:	move.w	8(a6),$FF00AC
+	rts
+cm_mblank:
+	movem.l	d0-d2/a0-a1,-(a7)
+	ifd	SIZE8M
+	cmpi.w	#$5A71,TA_ON
+	bne.w	.x
+	tst.w	$FF00AC
+	beq.w	.x
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	moveq	#-1,d0
+	bsr.w	tq_write		; queued words first, then the blank
+	moveq	#1,d1
+.row:	move.w	d1,d0
+	lsl.w	#7,d0
+	add.w	#$1000,d0
+	bsr.w	td_vwrite
+	moveq	#40-1,d2
+.col:	move.w	FONTBLK,VDP_DATA
+	dbra	d2,.col
+	addq.w	#1,d1
+	cmpi.w	#20,d1
+	bcs.s	.row
+	move.w	(a7)+,sr
+	cmpi.w	#7,$FF0E7E		; a dialogue in the bottom scroll: the
+	beq.s	.x			; place picture back, as a step does
+	move.w	$FFC324,d0		; (the last type 7 message in the ring)
+	moveq	#7-1,d2
+.f:	subq.w	#1,d0
+	andi.w	#7,d0
+	move.w	d0,d1
+	mulu.w	#$D2,d1
+	lea	$FFBC94,a0
+	cmpi.w	#7,6(a0,d1.l)
+	beq.s	.q
+	dbra	d2,.f
+	bra.s	.x
+.q:	move.w	(a0,d1.l),d0
+	clr.l	-(a7)			; text_enqueue_message(picture, 7, 0, 0)
+	clr.w	-(a7)
+	move.w	#7,-(a7)
+	move.w	d0,-(a7)
+	jsr	($026B58).l
+	lea	10(a7),a7
+.x:
+	endif
+	movem.l	(a7)+,d0-d2/a0-a1
+	rts
+
 td_poll_turn:
 	bsr.w	td_poll_vb
 	jmp	($0226BC).l		; combat_turn_run (returns to the caller)
