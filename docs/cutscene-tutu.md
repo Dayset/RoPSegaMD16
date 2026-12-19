@@ -28,9 +28,9 @@ the tile-change events it fires.
   Pointer `$FFC384`, engine `sys_event_run` (`$02D56A`, dispatch `$02DBB8`,
   relative jump table, base `$02DBE8`).
 - **Location:** Tutu's tower, anchor 391 (resolved 2026-11-24, issue #273; see §8). The scene's event calls are gated on records 389, 390 and 391 (see §8 for what each one is).
-- **Entry:** TALK to Tutu, pick the menu option that yields event 406 in
-  `npc_attitude_positive` (`$0298D2`) → case 4 in `menu_select_screen`
-  (`$02D3DC`).
+- **Entry:** select/talk to Tutu (template 389) — event 406 is his
+  topic-10 greeting, not a TALK-menu option (pinned 2026-12-15, §1) —
+  → case 4 in `menu_select_screen` (`$02D3DC`).
 - **The scene:** Tutu freezes Buc and locks him in his cell (text 503);
   Fiver, who works for Tutu, offers to help (text 504). No spell record is
   cast and no combat happens — the "FREEZE!" is dialog only.
@@ -55,9 +55,50 @@ reached from TALK-dialog event 406:
 - Event 406's own dialog text is text 502 (406 + 96): *"Stop Invader! I
   didn't invite you into my tower. FREEZE!"* — Tutu's greeting, spoken
   when the player picks the option that leads into the scene.
-- Which menu-option text yields event 406 is open: the menu-choice →
-  `$02A6` event-id mapping (which option text the player picks) is not yet
-  traced.
+- **Which menu-option text yields event 406 — ANSWERED 2026-12-15:
+  none; it is the greeting.** Event 406's record (`$D440A`, bytes
+  `000a 0985 0000 916f 4004 f000`) has word0 = topic **10** and
+  identity `0x985 - 0x800 = 389`; it is the only dialogue record for
+  identity 389 (and identity 390, the post-scene Tutu, has none).
+  Topic 10 is not produced by any TALK-menu entry (the menu topics
+  are 22–25, below): it is queued when a new talk target is selected.
+  `combat_select_unit` (`$02A2CA`), on selecting a different NPC
+  outside combat, calls `shop_merchant_setup` (`$02A3DC`), sets
+  `$FF02A2` bit 1 and `$FF02A5 = 10` (`$02A3F2`); the tick
+  (`npc_merchant_attitude_tick` `$021FE6`, code-10 arm `L0220AA`)
+  then calls `npc_attitude_positive(char, 10)` the first time
+  (`$FF02A2` bit 0 clear, `$0220D6`; bit 0 is cleared by
+  `shop_merchant_setup` at `$02A466` and set by the tick at
+  `$0220D2`), and topic 12 on a repeat selection. So walking up to /
+  selecting Tutu in his tower fires text 502 and case 4 directly;
+  there is no menu text to pick. Static-pinned; the greeting itself
+  has not been run live at anchor 391.
+
+### The TALK menu → topic mapping (pinned 2026-12-15)
+
+The verb/menu table at `$CCDB8` parses as 26 menus ending exactly at
+`$CD430`: a 12-byte header (10-byte name, type byte at +10, entry
+count at +11) followed by 14-byte entries (11-byte name, +11 =
+submenu menu index or 0, +12 = C-code, +13 = kind). Menu 23 is
+**TALK** (`$CD310`, header `54 41 4c 4b 00…00 53 0b`, type `S`,
+11 entries): Job (`$CD31C`, C 50), Class (`$CD32A`, C 51),
+**City (`$CD338`, bytes `43 69 74 79 00 00 00 00 00 00 00 00 34 01`,
+C 52)**, Quest (`$CD346`, C 53), `------`, Buy (submenu 5), Sell
+(submenu 10), Show (C 23), Bribe (`$CD38C`, C 25), `------`, Fight
+(submenu 1). `verb_exec` (`$01F296`) dispatches type `S` to
+`L01F60C`; for a plain entry the generic arm (`L01F814`) copies the
+C-code to `$FFBB6C` when kind +13 = 1 (`$01F868`) and, with no
+submenu, falls into the C-code dispatch at `L02068E`. Its cumulative
+subtractions land C 50/51/52/53 on `L0204DC`/`L020514`/`L02054C`/
+`L020584`, which push topics **22/23/24/25** respectively — so
+**Job → 22, Class → 23, City → 24, Quest → 25**. The City arm
+(`L02054C`: `move.w #$18,-(a7)`, `npc_attitude_raise(leader, 0)`,
+`npc_attitude_positive(char, 24)` at `$020578`) is the normal-play
+route to Fiver's event 322: **talk to Fiver and pick "City"**. The
+same dispatch corroborates the deal menu: ANSWER (menu 19, `$CD1AC`)
+Yes C 13 → topic 47, No C 14 → topic 48. Live-confirmed
+2026-12-15 (§9): selecting City via the shipped `verb_exec` fired
+event 322 and text 418.
 
 After loading the pointer, `menu_select_screen` clears `$FF00AC` and
 `$FFA7FA`, sets `$FFB08A=$FF`, `$FF009C=$FFFF`, `$FF0110=$FFFF` (dialog
@@ -442,13 +483,41 @@ byte changes. The hook's forced-yes fallback (`$FF02A5 = 47`
 after 1200 unanswered frames) never armed — the menu answer was
 the game's. Forged, labelled: the location entry, the merchant
 setup call, and the topic-24 menu byte. Not proved by this run:
-which menu-option text yields code 24, walking to anchor 249
-in normal play, and Fiver's removal on re-entry after ev53
-clears (static, §5). Regression with the extended tool, same
+walking to anchor 249 in normal play. (Which menu-option text
+yields code 24 and Fiver's removal on re-entry were proved by the
+two runs below.) Regression with the extended tool, same
 day: case-4 segment `--script 0x1A418` plain still aborts at
 op-15 into the jail line (picture `$4A`), and with
 `--set-event-bit 174` still reaches text 504 (picture `$4B`)
 and freezes at `$1A4C0`.
+
+**Menu text for topic 24 live-confirmed (2026-12-15,
+`tools/cutscene_probe.py --fiver-city`).** Same forged anchor-249
+entry + merchant setup, but `$FF02A5` is not forged: the hook forges
+the TALK menu state (menu 23 record `$CD310` in `$FFBB82`,
+`$FFA7F8 = 23`, selection index `$FFBB72 = 2` = City, leader talk
+target = Fiver's slot) and calls the shipped `verb_exec`
+(`$01F296`) once. Frame 4091: `$FF02A6 = 322` and text **418**
+(*"I'll leave town… Do we have a deal?"*) in the message buffer —
+City → C 52 → topic 24 → event 322, as traced in §1. Forged,
+labelled: the location entry, merchant setup, menu state and talk
+target; the entry dispatch, topic and event selection are the
+shipped code. Limit, honestly: `verb_exec` was called from the
+VBlank hook and the game did not resume cleanly afterwards (the
+post-call snapshot in the hook never ran), so this run proves the
+City → 322 step only, not the full chain — that remains the
+`--fiver-leave` run above, and cursor navigation/rendering of the
+TALK menu in normal play is still unobserved live.
+
+**Fiver's removal on re-entry live-proven (2026-12-15,
+`--fiver-leave` extended).** After bit 174 set (phase 4), the hook
+waits 240 frames, re-enters anchor 249 (`$FF0E92 = $30F9`,
+`$FF0E98 = 69`, `world_enter_location` `$03090A`) with ev53 clear
+and rescans the char table for template 218: **absent**
+(`fiver_slot_after_reentry = $FFFF`, vs slot 2 on first entry;
+event bitmap unchanged by the re-entry,
+`bff7…fcfe42fb…a70140…`). Forged: the re-entry call itself, as with
+the first entry; the spawn gating is the shipped code.
 
 Not live-proven: op-1 teleport, op-3 place, Tutu's op-5 moves and
 op-13 pose (id 389 unresolved at loc 156), the entry greeting 502,
@@ -475,9 +544,16 @@ and tile writes at anchor 391.
    reached by topic 24 → event 322 → yes → 323 → chain to 324.
    Reachable before the tower; without it the scene aborts at
    op-15 into the jail game-over, with it Fiver rescues Buc.
-   Remainder: which menu-option text yields topic code 24.
-5. **The menu-option text that yields event 406** — the menu-choice →
-   `$02A6` mapping is untraced.
+   Menu text pinned 2026-12-15: TALK → **City** (C 52 → topic 24,
+   §1), live-confirmed via `verb_exec` (§9); Fiver's removal on
+   re-entry after ev53 clears also live-proven (§9). Remainder:
+   walking to anchor 249 in normal play.
+5. **The menu-option text that yields event 406 — ANSWERED
+   2026-12-15 (§1): none.** Event 406 is topic 10, identity 389 —
+   the greeting queued by `combat_select_unit` (`$FF02A5 = 10`) when
+   Tutu is selected as talk target. TALK-menu topics are Job 22 /
+   Class 23 / City 24 / Quest 25. Static-pinned; greeting not yet
+   run live at anchor 391.
 6. **Move/pose compass mapping** — op-5 b3 values (0–3) and op-13 b3
    headings are recorded verbatim; which b3 is which compass direction
    is not pinned here (b3=1 reads as east in the task's note for Tutu's
