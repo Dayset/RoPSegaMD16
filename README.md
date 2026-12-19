@@ -45,8 +45,7 @@ View and movement modes cycle with A+B+C:
    glides, cutscenes still glide as scripted, and terrain occlusion and
    layer order are respected. Step pace is even, 16 frames per cell on
    average.
-4. A+B+C a third time: top-down smooth view.
-5. A+B+C a fourth time: smooth fullscreen view with free movement again.
+4. A+B+C a third time: smooth fullscreen view with free movement again.
 
 Verification on main: `make check` passes 446 of 446 named checks, incbin
 is 0 bytes, and the plain rebuild is byte-identical to the original ROM.

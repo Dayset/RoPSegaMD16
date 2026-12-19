@@ -4,7 +4,7 @@
   md_leader_test.py [ROM] [--route tools/playtest_route_leader.txt]
                     [--from 3700] [--to N]
 
-Runs the route on the big-ROM build (topdown, --size 10m) and checks, on
+Runs the route on the big-ROM build (topdown, --size 8m) and checks, on
 every frame the pre-drawn view and the leader controller are on:
 
   fontblank  the font blank tile (every blank window cell) stays blank
@@ -41,16 +41,21 @@ TA_MISS, TA_LT = 0x7D94, 0x7D96
 HSRC = [(6, 9), (7, 13), (10, 13), (11, 16), (14, 16), (15, 18)]  # rows 20-25
 
 
+SWAP = bytes(int("%x%x" % tuple({2: 4, 4: 2}.get(n, n) for n in (b >> 4, b & 15)), 16)
+             for b in range(256))           # shallow water's second phase (ta_shal)
+
+
 def s16(v):
     return v - 65536 if v > 32767 else v
 
 
 class Atlas:
     def __init__(self):
-        f = sorted(glob.glob(str(REPO / "build" / ("ow-atlas29-*-t%s-h%s-c%s-s%s-a%s-n%s.bin" % (os.environ.get("ROP_TWIN", "3"), os.environ.get("ROP_HALF", "-1"), os.environ.get("ROP_COMPOSE", "0"), os.environ.get("ROP_SOLID", "0"), os.environ.get("ROP_STATIC", "1"), os.environ.get("ROP_NOISE", "0"))))))
+        f = sorted(glob.glob(str(REPO / "build" / ("ow-atlas34-*-t%s-h%s-c%s-s%s-a%s-n%s-*.bin" % (os.environ.get("ROP_TWIN", "3"), os.environ.get("ROP_HALF", "-1"), os.environ.get("ROP_COMPOSE", "0"), os.environ.get("ROP_SOLID", "0"), os.environ.get("ROP_STATIC", "1"), os.environ.get("ROP_NOISE", "0"))))))
         self.d = open(f[-1], "rb").read() if f else None
 
-    def tile(self, area, row, col, ph):
+    def tile(self, area, row, col, ph, sw=0):
+        """sw: as with TA_SW set (water's and fire's second phase)"""
         d, o = self.d, 0x210000
         h = struct.unpack_from(">I", d, 6 + 4 * area)[0] - o
         R, C, BR, BC, dy, dx, TB, PT = struct.unpack_from(">HHHHhhII", d, h)
@@ -63,16 +68,22 @@ class Atlas:
             p = struct.unpack_from(">I", d, h + 20 + 4 * ((r // 16) * BC + c // 16))[0]
         if not p:                       # the filler pattern
             t = struct.unpack_from(">I", d, PT - o + 4 * (PR * PC * ph + PC * (r % PR) + c % PC))[0]
-            return self.data(t)
+            return self.data(t, sw)
         rec = p - o
         i = d[rec + (r % 16) * 16 + c % 16]
-        m = struct.unpack_from(">H", d, rec + 512)[0]
+        m, n = struct.unpack_from(">HH", d, rec + 256)
         k = i if (ph and i < m) else m + i
-        t = int.from_bytes(d[rec + 514 + 3 * k:rec + 517 + 3 * k], "big")
-        return self.data(t)
+        k = rec + 260 + 2 * n + 3 * k
+        t = int.from_bytes(d[k:k + 3], "big")
+        return self.data(t, sw)
 
-    def data(self, t):
+    def data(self, t, sw=0):
         d, o = self.d, 0x210000
+        shal, fire, ftab = struct.unpack_from(">III", d, 746)
+        if sw and t >= fire:
+            return self.data(struct.unpack_from(">I", d, ftab - o + 4 * (t - fire))[0])
+        if sw and t >= shal:
+            return self.data(t).translate(SWAP)
         nf, hb, gb, mt, nfld, cb, otab, omk = struct.unpack_from(">IIIIIIII", d, 714)
         if t >= cb:                     # composite: ground noise + overlay
             o, m = divmod(t - cb, 128)
@@ -110,7 +121,7 @@ class Atlas:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("rom", nargs="?", default=str(REPO / "build" / "rop-topdown-10m.rom"))
+    ap.add_argument("rom", nargs="?", default=str(REPO / "build" / "rop-topdown-8m.rom"))
     ap.add_argument("--route", default=str(REPO / "tools" / "playtest_route_leader.txt"))
     ap.add_argument("--from", dest="lo", type=int, default=3700)
     ap.add_argument("--to", dest="hi", type=int, default=0)
@@ -176,7 +187,9 @@ def main():
                     want = [atlas.tile(area - 1, py // 8, px // 8, ph) for ph in (0, 1)]
                     if want[0] is None and want[1] is None:
                         continue
-                    if bytes(vr[t * 32:t * 32 + 32]) not in want:
+                    got = bytes(vr[t * 32:t * 32 + 32])
+                    want += [atlas.tile(area - 1, py // 8, px // 8, ph, 1) for ph in (0, 1)]
+                    if got not in want:
                         bad += 1
             if bad:
                 hits["plane"].append((i, bad))
