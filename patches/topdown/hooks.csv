@@ -72,3 +72,8 @@ addr,len,kind,target
 0x02D4F6,6,jsr,cb_panel
 0x00D5E0,6,jsr,cb_consume
 0x00D5EE,6,jsr,cb_consume
+0x0209AC,6,jsr,cm_mclose
+0x029CFC,6,jsr,cm_mclose
+0x02CFEA,6,jsr,cm_mclose
+0x02D4A6,6,jsr,cm_mclose
+0x020AE0,8,jsr,cm_mset
