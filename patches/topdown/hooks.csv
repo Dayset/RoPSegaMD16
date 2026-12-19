@@ -43,6 +43,8 @@ addr,len,kind,target
 0x02736A,6,jsr,hp_gauge
 0x02EDC6,6,jsr,hp_gauge
 0x0275B0,8,jmp,cb_msg
+0x011A1A,8,jmp,cb_fill
+0x026B58,10,jmp,cb_enq
 0x01DA7C,6,jsr,td_fadeout
 0x00DC60,6,jmp,tq_addr
 0x00D9F2,6,jmp,tq_data
@@ -60,8 +62,13 @@ addr,len,kind,target
 # and the wrapped cell index into the two byte maps divided out once (2
 # divides, not 4)
 0x01BC8C,152,bytes,207900FFA7FC3010D047D06EFFEA48C081D0484048C0EB8032280002D24BD26EFFEC48C183E80002484148C1D08141F900FFB36C1D700800FFE541F900FFB76C1D700800FFE460504E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E714E71
+0x0207CE,6,jsr,td_menufmt
+0x0209E6,6,jsr,td_menufmt
+0x020BA8,6,jsr,td_menufmt
 0x01B9AA,6,jsr,cb_panel
 0x0207C8,6,jsr,cb_panel
 0x020A10,6,jsr,cb_panel
 0x020BD2,6,jsr,cb_panel
 0x02D4F6,6,jsr,cb_panel
+0x00D5E0,6,jsr,cb_consume
+0x00D5EE,6,jsr,cb_consume
