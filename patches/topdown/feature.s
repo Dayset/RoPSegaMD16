@@ -336,6 +336,7 @@ TA_CEL		equ TA_MSGT+10	; ta_ctl: frames since it last ran (1-3)
 TA_OVPEND	equ TA_MSGT+14	; overlay tiles in OVBUF, not yet in VRAM: 1 new
 				; place set, 3 in the list (ta_ovl), 2 staged in
 				; TP (they go up with those sprites: ta_ovw)
+TA_P30		equ TA_MSGT+16	; PIC30: frame of the last picture update
 TA_SY		equ TA_SX+2	; a new drawn facing, seen once (2 frames turn it)	; how far a step goes before the game takes it
 TA_OVT		equ 1958	; its 16 tiles: TA_N's last 16 slots
 OVBUF		equ DECBUF+21376	; 512 B scratch (past the slot tables)
@@ -2020,9 +2021,21 @@ td_fwrap:
 .bd:	bsr.w	tq_write
 	move.w	(a7)+,d0
 .nb:
+	ifd	PIC30			; picture every second frame (30 a second):
+	move.l	d0,-(a7)		; one picture update at most per two
+	move.w	FRAME,d0		; frames; a missed one is taken on the
+	sub.w	TA_P30,d0		; next frame (the walk and glide count
+	subq.w	#2,d0			; the frames, so the pace is the same)
+	movem.l	(a7)+,d0		; (flags kept)
+	bcc.s	.p3
+	move.w	FRAME,TD_LASTFR		; (this frame done: no second try)
+	bra.s	.p30
+.p3:	move.w	FRAME,TA_P30
+	endif
 	addq.w	#1,TD_BUSY
 	bsr.s	td_frame_go
 	subq.w	#1,TD_BUSY
+.p30:
 	ifd	SIZE8M
 	bsr.w	tb_flush		; the map's writes next (the picture
 	endif				; first: leader images, sprites)
