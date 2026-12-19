@@ -465,21 +465,21 @@ address,name,kind,tier,status,note
 0x0EBAFE,snd_sfx_deliver_7,code,2,named,SFX deliver slot 7 per sound.md:149; sets $000C=7 and copies 23-byte block to Z80 $003A or queues pointer in $FF023A when busy; reached via public entry $EBAFA
 0x0EBB04,snd_sfx_muted,code,2,named,sound.md:67 SFX path when sound is off (EBB04)
 0x0FD07C,runtime_checksum,code,2,named,docs/architecture.md: $FD07C runtime checksum
-0xFF0010,ram_sys_field_0010,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
-0xFF0016,ram_sys_field_0016,ram,0,tier0,5 refs; subsystem from majority of named users; role not read
+0xFF0010,ram_frame_counter,ram,2,named,32 bit frame counter incremented by vblank_handler; main_init preserves it across RAM clear; sys_rng_seed_frame reads it; docs/architecture.md
+0xFF0016,ram_vblank_flag,ram,2,named,VBlank wait flag; vblank_handler clears it; vdp_dma_copy and wait_vblank set $FFFF and poll it; docs/architecture.md
 0xFF0018,ram_sys_field_0018,ram,0,tier0,3 refs; subsystem from majority of named users; role not read
 0xFF0019,ram_sys_field_0019,ram,0,tier0,3 refs; subsystem from majority of named users; role not read
-0xFF001A,ram_sys_field_001a,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
-0xFF001B,ram_sys_field_001b,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
+0xFF001A,ram_pad_queue_head,ram,2,named,joypad queue producer index; vblank_handler advances it; joypad_queue_pop compares it with tail; docs/architecture.md
+0xFF001B,ram_pad_queue_tail,ram,2,named,joypad queue consumer index; joypad_queue_pop reads and advances it; vblank_handler compares it with head; docs/architecture.md
 0xFF002C,ram_sys_field_002c,ram,0,tier0,3 refs; subsystem from majority of named users; role not read
-0xFF0030,ram_sys_field_0030,ram,0,tier0,8 refs; subsystem from majority of named users; role not read
-0xFF0072,ram_sys_field_0072,ram,0,tier0,6 refs; subsystem from majority of named users; role not read
+0xFF0030,ram_frame_pacing_count,ram,2,named,per iteration frame pacing counter; main_loop compares with $32; clears and sets $64; struct52_dispatch compares $32; docs/architecture.md
+0xFF0072,ram_rng_state,ram,2,named,32 bit LCG state; rand_next reads; advances and stores it; sys_rng_seed_frame seeds it; docs/logic.md
 0xFF0076,ram_world_field_0076,ram,0,tier0,15 refs; subsystem from majority of named users; role not read
 0xFF0086,ram_menu_verb_0086,ram,1,named,static: 15 of 15 sites in menu_verb_input
 0xFF0088,ram_sys_field_0088,ram,0,tier0,3 refs; subsystem from majority of named users; role not read
 0xFF0092,ram_gfx_phase_0092,ram,1,named,static: toggled mod 2 in world_tick at $021594; cleared in world_location_transition at $01DA88; read as arg in gfx_paint_stream_burst (6 reads); renamed from spell_scatter after writer check
 0xFF0094,ram_world_field_0094,ram,0,tier0,6 refs; subsystem from majority of named users; role not read
-0xFF0096,ram_sys_field_0096,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
+0xFF0096,ram_active_record_count,ram,2,named,active map record count; map_grid_create increments; map_record_remove decrements; shop_merchant_clear_all clears; docs/maps.md
 0xFF0098,ram_sys_field_0098,ram,0,tier0,6 refs; subsystem from majority of named users; role not read
 0xFF009A,ram_sys_field_009a,ram,0,tier0,34 refs; subsystem from majority of named users; role not read
 0xFF009C,ram_sys_field_009c,ram,0,tier0,32 refs; subsystem from majority of named users; role not read
@@ -499,14 +499,14 @@ address,name,kind,tier,status,note
 0xFF011A,ram_sys_field_011a,ram,0,tier0,6 refs; subsystem from majority of named users; role not read
 0xFF011C,ram_sys_field_011c,ram,0,tier0,8 refs; subsystem from majority of named users; role not read
 0xFF011E,ram_sys_field_011e,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
-0xFF0120,ram_sys_field_0120,ram,0,tier0,7 refs; subsystem from majority of named users; role not read
-0xFF0122,ram_sys_field_0122,ram,0,tier0,5 refs; subsystem from majority of named users; role not read
+0xFF0120,ram_entity_index,ram,2,named,selected entity index; $FFFF when none; writer npc_place_char and combat_select_unit clears to $FFFF; readers main_loop and struct52_dispatch; docs/architecture.md
+0xFF0122,ram_seen_ring_index,ram,0,tier0,seen ring write index modulo 32; world_seen_reset clears it; world_seen_record stores template and location words then advances it; below tier 1 site count so tier 0
 0xFF0124,ram_world_field_0124,ram,0,tier0,17 refs; subsystem from majority of named users; role not read
 0xFF0126,ram_world_field_0126,ram,0,tier0,6 refs; subsystem from majority of named users; role not read
 0xFF0128,ram_world_field_0128,ram,0,tier0,7 refs; subsystem from majority of named users; role not read
 0xFF012A,ram_sys_field_012a,ram,0,tier0,word compared to 1 and 41 in spell_apply_actor_39df4 used by 5 routines
 0xFF012C,ram_event_code,ram,2,named,event/state code; docs/logic-audit.md
-0xFF012E,ram_world_field_012e,ram,0,tier0,6 refs; subsystem from majority of named users; role not read
+0xFF012E,ram_song_index,ram,2,named,current song index; $FFFF when none; writer song_request and location transition paths; readers song_request and world_tick; docs/sound.md
 0xFF0130,ram_combat_char_0130,ram,1,named,static: 13 of 16 sites in combat_char_action
 0xFF0132,ram_menu_field_0132,ram,0,tier0,8 refs; subsystem from majority of named users; role not read
 0xFF0134,ram_save_field_0134,ram,0,tier0,8 refs; subsystem from majority of named users; role not read
@@ -520,15 +520,15 @@ address,name,kind,tier,status,note
 0xFF0144,ram_world_field_0144,ram,0,tier0,5 refs; subsystem from majority of named users; role not read
 0xFF0146,ram_sys_field_0146,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
 0xFF0148,ram_sys_field_0148,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
-0xFF014C,ram_sys_field_014c,ram,0,tier0,5 refs; subsystem from majority of named users; role not read
+0xFF014C,ram_eeprom_retry_limit,ram,2,named,EEPROM retry limit set to 10 by eeprom_init; readers eeprom_read_block and eeprom_write_byte compare error count; docs/save.md
 0xFF014E,ram_sys_field_014e,ram,0,tier0,22 refs; subsystem from majority of named users; role not read
-0xFF0160,ram_sys_field_0160,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
-0xFF0164,ram_sys_field_0164,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
-0xFF016A,ram_save_field_016a,ram,0,tier0,5 refs; subsystem from majority of named users; role not read
+0xFF0160,ram_eeprom_saved_buffer,ram,2,named,saved EEPROM write buffer pointer; eeprom_write_byte stores a0 at entry and restores it on retry and verify paths; docs/save.md
+0xFF0164,ram_eeprom_saved_addr,ram,2,named,saved EEPROM write address; eeprom_write_byte stores d0 at entry and reloads it on retry and verify paths; docs/save.md
+0xFF016A,ram_eeprom_buffer,ram,2,named,128 byte EEPROM image buffer base; save_validate reads it and clear path zeroes it; docs/save.md
 0xFF01EA,ram_sys_field_01ea,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
-0xFF021E,ram_sys_field_021e,ram,0,tier0,7 refs; subsystem from majority of named users; role not read
-0xFF0224,ram_sys_field_0224,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
-0xFF0228,ram_sys_field_0228,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
+0xFF021E,ram_sound_on,ram,2,named,sound on flag; sound_stop and sound_upload clear it; sound_start_song sets it; readers snd_is_song_playing snd_music_streamer and snd_sfx_muted; docs/sound.md
+0xFF0224,ram_song_stream_src,ram,2,named,68k song stream source pointer; advances by refill; snd_music_streamer and z80_song_chunk_set write it; docs/sound.md
+0xFF0228,ram_song_stream_dst,ram,2,named,Z80 song stream destination pointer in $A01600 ring; snd_music_streamer and z80_song_chunk_set write it; docs/sound.md
 0xFF0240,ram_menu_field_0240,ram,0,tier0,6 refs; subsystem from majority of named users; role not read
 0xFF0244,ram_menu_verb_0244,ram,1,named,static: 13 of 13 sites in menu_verb_input
 0xFF0245,ram_menu_verb_0245,ram,1,named,static: 16 of 16 sites in menu_verb_input
@@ -550,7 +550,7 @@ address,name,kind,tier,status,note
 0xFF02A4,ram_sys_field_02a4,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
 0xFF02A6,ram_sys_field_02a6,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
 0xFF02A8,ram_shop_merchant_02a8,ram,1,named,static: writes sentinel 7530 and a value in shop_merchant_setup; reads in verb_exec; renamed from sys_verb
-0xFF02AA,ram_sys_field_02aa,ram,0,tier0,5 refs; subsystem from majority of named users; role not read
+0xFF02AA,ram_shop_stock_offset,ram,0,tier0,shop stock index offset copied from merchant char field +$24 by shop_merchant_setup; buy and shop display add selected stock byte; menu_record_reload reads it; below tier 1 site count so tier 0
 0xFF02AC,ram_menu_record_02ac,ram,1,named,static: writer shop_merchant_setup at $02A498 and $02A52C; reads in menu code; name kept; object is the value menu reads
 0xFF02B2,ram_party_leader,ram,2,named,party leader index; docs/architecture.md
 0xFF02B4,ram_merchant_base,ram,2,named,merchant struct base; docs/architecture.md
@@ -583,15 +583,15 @@ address,name,kind,tier,status,note
 0xFF0E14,ram_sys_field_0e14,ram,0,tier0,36 refs; subsystem from majority of named users; role not read
 0xFF0E16,ram_world_field_0e16,ram,0,tier0,20 refs; subsystem from majority of named users; role not read
 0xFF0E18,ram_menu_field_0e18,ram,0,tier0,14 refs; subsystem from majority of named users; role not read
-0xFF0E30,ram_sys_field_0e30,ram,0,tier0,5 refs; subsystem from majority of named users; role not read
-0xFF0E78,ram_world_field_0e78,ram,0,tier0,5 refs; subsystem from majority of named users; role not read
+0xFF0E30,ram_leader_step_queue,ram,2,named,leader step direction queue struct; world terrain direction pushes steps; combat_turn_run pops and combat_move_unit steps; docs/logic.md
+0xFF0E78,ram_text_record_index,ram,2,named,currently loaded record index for ram_text_record_tile_base slot; msg_queue_consume compares and stores portrait record; world_map_draw and new_game_init clear; docs/graphics.md
 0xFF0E7E,ram_menu_field_0e7e,ram,0,tier0,12 refs; subsystem from majority of named users; role not read
 0xFF0E80,ram_text_event_0e80,ram,1,named,static: writer msg_queue_consume at $026DAC; reads in text_event_message; name kept; object is the queued event value
 0xFF0E82,ram_party_index_array,ram,2,named,6 party member index words; docs/architecture.md
 0xFF0E8E,ram_sys_field_0e8e,ram,0,tier0,22 refs; subsystem from majority of named users; role not read
 0xFF0E90,ram_world_field_0e90,ram,0,tier0,13 refs; subsystem from majority of named users; role not read
 0xFF0E92,ram_menu_field_0e92,ram,0,tier0,33 refs; subsystem from majority of named users; role not read
-0xFF0E98,ram_sys_field_0e98,ram,0,tier0,8 refs; subsystem from majority of named users; role not read
+0xFF0E98,ram_location_index,ram,2,named,current location or anchor index; $FFFF for overworld base; writer world_location_transition; readers location_divide world_step_tile and world_enter_location; docs/logic.md and docs/maps.md
 0xFF0E9A,ram_sys_field_0e9a,ram,0,tier0,3 refs; subsystem from majority of named users; role not read
 0xFF0E9C,ram_sys_field_0e9c,ram,0,tier0,3 refs; subsystem from majority of named users; role not read
 0xFF0EA2,ram_sys_field_0ea2,ram,0,tier0,3 refs; subsystem from majority of named users; role not read
@@ -601,13 +601,13 @@ address,name,kind,tier,status,note
 0xFF8640,ram_text_field_8640,ram,0,tier0,73 refs; subsystem from majority of named users; role not read
 0xFF8642,ram_gfx_scene_8642,ram,1,named,static: static: 17 of 25 sites in scene_draw; subsystem inferred from owner scene_draw; write check: 3 of 7 writes from outside owner
 0xFF8644,ram_sys_field_8644,ram,0,tier0,10 refs; subsystem from majority of named users; role not read
-0xFF8646,ram_sys_field_8646,ram,0,tier0,8 refs; subsystem from majority of named users; role not read
-0xFF8648,ram_world_field_8648,ram,0,tier0,11 refs; subsystem from majority of named users; role not read
+0xFF8646,ram_pad2_byte,ram,2,named,per frame pad 2 button byte; writers pad_latch_11bb8 window_down pad_poll_queued_12f48 and map_view; reader pad_any_held_12f80; docs/architecture.md and docs/logic-audit.md
+0xFF8648,ram_text_record_tile_base,ram,2,named,shared 36 tile VRAM slot base for loaded sprite or portrait record; writer world_map_draw at $012D6C; readers text_blit msg_queue_consume text_event_message; docs/graphics.md
 0xFF866A,ram_sys_field_866a,ram,0,tier0,5 refs; subsystem from majority of named users; role not read
 0xFF8672,ram_sys_field_8672,ram,0,tier0,6 refs; subsystem from majority of named users; role not read
 0xFF8674,ram_world_field_8674,ram,0,tier0,8 refs; subsystem from majority of named users; role not read
 0xFF8676,ram_world_field_8676,ram,0,tier0,20 refs; subsystem from majority of named users; role not read
-0xFF8678,ram_world_field_8678,ram,0,tier0,8 refs; subsystem from majority of named users; role not read
+0xFF8678,ram_map_plane_tile_base,ram,2,named,Plane A scrolling map tile index base copied from ram_world_field_867c in world_map_draw; readers row_write column_write and map_view; docs/graphics.md and docs/maps.md
 0xFF867A,ram_world_sprite_867a,ram,1,named,static: writer world_map_draw read by world_sprites_setup; name kept; object is sprite value
 0xFF867C,ram_world_field_867c,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
 0xFF867E,ram_world_field_867e,ram,0,tier0,60 refs; subsystem from majority of named users; role not read
@@ -622,9 +622,9 @@ address,name,kind,tier,status,note
 0xFFA7FC,ram_map_grid_base,ram,1,named,static: longword movea in move_cost_calc map_chunk_pos map_grid_set_cell all in map code
 0xFFA800,ram_save_buffer_a800,ram,1,named,static: save_serialise and save_deserialise 51 of 55 sites
 0xFFA880,ram_sys_field_a880,ram,0,tier0,3 refs; subsystem from majority of named users; role not read
-0xFFA884,ram_sys_field_a884,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
-0xFFA894,ram_sys_field_a894,ram,0,tier0,8 refs; subsystem from majority of named users; role not read
-0xFFA896,ram_sys_field_a896,ram,0,tier0,7 refs; subsystem from majority of named users; role not read
+0xFFA884,ram_chunk_slot_index_table,ram,2,named,map chunk cache slot to chunk index table base; all 4 sites in map_chunk_load; docs/maps.md
+0xFFA894,ram_chunk_cache_slot,ram,2,named,map chunk cache round robin slot counter; low two bits select slot; all 8 sites in map_chunk_load; docs/maps.md
+0xFFA896,ram_chunk_ptr_table,ram,2,named,map chunk cache pointer table base; readers map_chunk_load and map_chunk_load_buf; docs/maps.md
 0xFFB08A,ram_sys_field_b08a,ram,0,tier0,27 refs; subsystem from majority of named users; role not read
 0xFFB08C,ram_sys_field_b08c,ram,0,tier0,3 refs; subsystem from majority of named users; role not read
 0xFFB0CC,ram_sys_field_b0cc,ram,0,tier0,15 refs; subsystem from majority of named users; role not read
@@ -635,11 +635,11 @@ address,name,kind,tier,status,note
 0xFFB0D6,ram_sys_field_b0d6,ram,0,tier0,5 refs; subsystem from majority of named users; role not read
 0xFFB36C,ram_sys_field_b36c,ram,0,tier0,22 refs; subsystem from majority of named users; role not read
 0xFFB76C,ram_sys_field_b76c,ram,0,tier0,19 refs; subsystem from majority of named users; role not read
-0xFFBB6C,ram_sys_field_bb6c,ram,0,tier0,9 refs; subsystem from majority of named users; role not read
+0xFFBB6C,ram_menu_record_c_byte,ram,2,named,current menu record C byte copied by verb_exec from record +$C; C dispatch switch reads it; cleared by cmd24_handler and menu_set_mode; docs/save.md and docs/logic-audit.md
 0xFFBB6D,ram_sys_field_bb6d,ram,0,tier0,7 refs; subsystem from majority of named users; role not read
 0xFFBB6E,ram_sys_field_bb6e,ram,0,tier0,3 refs; subsystem from majority of named users; role not read
 0xFFBB6F,ram_sys_verb_bb6f,ram,1,named,static: static: 22 of 36 sites in verb_exec; write check: 3 of 8 writes from outside owner
-0xFFBB70,ram_sys_field_bb70,ram,0,tier0,9 refs; subsystem from majority of named users; role not read
+0xFFBB70,ram_menu_verb_index,ram,2,named,menu verb selection index paired with ram_sys_verb_bb6f; writers cmd10_handler and verb_exec; readers verb dispatch paths; docs/cutscene-final-animation.md and docs/logic-audit.md
 0xFFBB72,ram_shop_stock_byte,ram,2,named,stock byte decremented on sell; docs/logic.md
 0xFFBB74,ram_sys_field_bb74,ram,0,tier0,8 refs; subsystem from majority of named users; role not read
 0xFFBB7A,ram_sys_field_bb7a,ram,0,tier0,8 refs; subsystem from majority of named users; role not read
@@ -648,10 +648,10 @@ address,name,kind,tier,status,note
 0xFFBB86,ram_sys_field_bb86,ram,0,tier0,25 refs; subsystem from majority of named users; role not read
 0xFFBC86,ram_sys_field_bc86,ram,0,tier0,7 refs; subsystem from majority of named users; role not read
 0xFFC000,ram_boot_field_c000,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
-0xFFC002,ram_sys_field_c002,ram,0,tier0,5 refs; subsystem from majority of named users; role not read
+0xFFC002,ram_attract_phase_count,ram,2,named,attract scroll phase countdown; starts $96 and decrements in attract_scroll; writer vram_cram_clear; docs/graphics.md
 0xFFC004,ram_sys_field_c004,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
 0xFFC006,ram_sys_field_c006,ram,0,tier0,3 refs; subsystem from majority of named users; role not read
-0xFFC008,ram_sys_field_c008,ram,0,tier0,10 refs; subsystem from majority of named users; role not read
+0xFFC008,ram_gfx_bitmap_pattern,ram,0,tier0,bitmap dither pattern long; writers gfx_bitmap_dither_fill and vram_cram_clear store repeated nibble patterns; readers sys_bitmap_pixel_addr and sys_bitmap_fill_range; mixed owner so tier 0
 0xFFC00C,ram_sys_c00c,ram,1,named,static: 12 of 12 sites in attract_scroll subsystem sys default
 0xFFC00E,ram_boot_field_c00e,ram,0,tier0,3 refs; subsystem from majority of named users; role not read
 0xFFC036,ram_sys_field_c036,ram,0,tier0,3 refs; subsystem from majority of named users; role not read
@@ -659,9 +659,9 @@ address,name,kind,tier,status,note
 0xFFC0C6,ram_sys_field_c0c6,ram,0,tier0,3 refs; subsystem from majority of named users; role not read
 0xFFC324,ram_text_message_c324,ram,1,named,static: reset to ffff in new_game_init; written by msg_queue_consume; read by text_enqueue_message; name kept
 0xFFC326,ram_sys_field_c326,ram,0,tier0,35 refs; subsystem from majority of named users; role not read
-0xFFC340,ram_sys_field_c340,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
-0xFFC345,ram_sys_field_c345,ram,0,tier0,4 refs; subsystem from majority of named users; role not read
-0xFFC34A,ram_save_field_c34a,ram,0,tier0,7 refs; subsystem from majority of named users; role not read
+0xFFC340,ram_items_bitmap,ram,2,named,category 13 items ownership bitmap base; sys_set_item_flag and item_category_of use it; world_reset_supplies sets bit 0; docs/logic.md
+0xFFC345,ram_papers_bitmap,ram,2,named,category 17 papers ownership bitmap base; sys_set_paper_flag and item_category_of use it; world_reset_supplies sets bit 0; docs/logic.md
+0xFFC34A,ram_goods_qty_table,ram,2,named,goods quantity byte table; minor index 2 and up; writers sys_adjust_goods_qty and world_reset_supplies; reader item_category_of; docs/logic.md
 0xFFC364,ram_world_field_c364,ram,0,tier0,21 refs; subsystem from majority of named users; role not read
 0xFFC366,ram_world_field_c366,ram,0,tier0,20 refs; subsystem from majority of named users; role not read
 0xFFC376,ram_sys_field_c376,ram,0,tier0,5 refs; subsystem from majority of named users; role not read
