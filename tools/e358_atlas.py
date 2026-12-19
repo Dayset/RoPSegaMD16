@@ -64,7 +64,6 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import numpy as np  # noqa: E402
 
 from decode_chunks import decode_record, parse_table  # noqa: E402
 from e358 import BUF_BASE, BUF_LEN, E358, RAM_LEN  # noqa: E402
@@ -174,6 +173,7 @@ class AtlasBuilder:
         return net
 
     def render_canvas(self, cells, phase=0):
+        import numpy as np  # lazy: CI has no numpy; tests skip without ROM
         """cells: iterable of (wx, wy, tile_word). Returns (canvas, origin,
         width_px, height_px) where canvas is a bytearray of 4bpp pixels
         (2 pixels/byte, width_px/2 bytes per row)."""
@@ -224,6 +224,7 @@ class AtlasBuilder:
         return canvas, (ox0, oy0), w_px, h_px
 
     def cut_tiles(self, canvas, w_px, h_px):
+        import numpy as np  # lazy: CI has no numpy; tests skip without ROM
         """Cut a canvas into 8x8 tiles; returns (tiles, tilemap, width).
         tiles: (n_distinct, 32) uint8 array; tilemap: flat index array
         (row-major over tile positions); width: tilemap entry bytes
@@ -256,6 +257,7 @@ def room_cells(ab, chunk_id, edge):
 
 
 def build_area(ab, name, canvases, phase=0):
+    import numpy as np  # lazy: CI has no numpy; tests skip without ROM
     """canvases: list of (label, cells). Returns area report dict.
 
     Tilemaps index the AREA tile set (union over the area's canvases),
