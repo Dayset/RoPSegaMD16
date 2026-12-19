@@ -1143,7 +1143,7 @@ cb_msg:
 	clr.w	TD_MSG
 	clr.w	TD_MSGF
 	move.w	#2,TD_DLG		; suppress type 7 parchment fill only
-	move.w	#22,TD_GHEAD		; right picture segment
+	bsr.w	cb_picture_head		; retire stale menu link before switching
 	bra.s	.go
 .armq:	move.w	#1,TD_DLG		; owned dialogue up
 	cmpi.w	#$7D7D,TD_MAGIC
@@ -1233,6 +1233,31 @@ cb_msg:
 					; stale head 22 excluded scroll sides
 	move.w	(a7)+,sr
 .out:	move.l	(a7)+,d0
+	rts
+
+cb_picture_head:
+	; Returning from TALK, menu_format has unlinked the tall menu
+	; from scroll tail 21, but inactive picture tail 25 can still
+	; point at menu sprite 30. Do not expose it again for a tick.
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	move.l	d0,-(a7)
+	tst.w	$FF00AC
+	bne.s	.select
+	move.l	#$24CA0000,VDP_CTRL	; SAT $2400 + 25*8 + 2
+	move.w	VDP_DATA,d0
+	cmpi.w	#$0F1E,d0		; 4x4, next 30
+	bne.s	.select
+	move.l	#$24AA0000,VDP_CTRL	; SAT $2400 + 21*8 + 2
+	move.w	VDP_DATA,d0
+	cmpi.w	#$0F37,d0		; closed scroll now links to 55
+	bne.s	.select
+	move.l	#$64CA0000,VDP_CTRL
+	move.w	#$0F37,VDP_DATA
+.select:
+	move.l	(a7)+,d0
+	move.w	#22,TD_GHEAD
+	move.w	(a7)+,sr
 	rts
 
 cb_tblank:	; dialogue text to parchment, masked, queue drained
