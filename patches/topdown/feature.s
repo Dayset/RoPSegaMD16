@@ -1345,11 +1345,18 @@ cb_consume:	; msg_queue_consume call sites: advance with empty
 	sub.b	$FF0E19,d0
 	andi.b	#7,d0
 	bne.s	.go			; next message replaces dialogue
+	bsr.w	cb_close
+.go:	jmp	($026CCA).l		; msg_queue_consume
+
+cb_close:	; retire ownership before VBlank can scan the cleared rows
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
 	bsr.w	cb_dblank
 	clr.w	TD_DLG
 	clr.w	TD_MSG
 	clr.w	TD_MSGF
-.go:	jmp	($026CCA).l		; msg_queue_consume
+	move.w	(a7)+,sr
+	rts
 
 cb_enq:	; text_enqueue_message ($026B58): chest found messages
 	; are all portrait 86, type 6, event 0, null string, so the
@@ -1394,18 +1401,21 @@ cb_pfill:	; parchment word to dialogue cells rows 20-25,
 	move.w	#$1000+20*128+9*2,d4
 	moveq	#0,d3			; cell index
 	moveq	#6-1,d5
-.row:	move.w	d4,d1			; cell address
+.row:	move.w	d4,d1
+	moveq	#0,d6			; restart after row padding
 	moveq	#31-1,d2
 .col:	move.w	d3,d0
 	lsr.w	#3,d0
-	move.b	(a0,d0.w),d0
-	move.w	d3,d6
-	andi.w	#7,d6
-	btst	d6,d0
-	bne.s	.cov
+	btst	d3,(a0,d0.w)		; memory bit number is modulo 8
+	beq.s	.fill
+	moveq	#0,d6			; skip glyph and break the run
+	bra.s	.cov
+.fill:	tst.w	d6
+	bne.s	.put
 	move.w	d1,d0
 	bsr.w	td_vwrite
-	move.w	$FF8640,VDP_DATA	; the game's parchment word
+	moveq	#1,d6
+.put:	move.w	FONTBLK,VDP_DATA	; auto-increment by two, caller masked
 .cov:	addq.w	#2,d1
 	addq.w	#1,d3
 	dbra	d2,.col
@@ -2012,42 +2022,43 @@ td_poll:
 ; (which unhooks our blobs). Update right behind it, in that VBlank.
 ;=======================================================================
 td_menufmt:
-	movem.l	d0-d3/a0,-(a7)
+	move.l	d0,-(a7)
 	cmpi.w	#1,TD_DLG		; owned dialogue ending only, entry
-	bne.s	.go			; redraw same frame must not blank
+	bne.w	.go			; redraw same frame must not blank
 	move.w	FRAME,d0
 	cmp.w	TD_DLGF,d0
-	beq.s	.go
+	beq.w	.go
+	tst.w	$FF0098			; #415: map redraw keeps door text
+	bne.w	.go
+	tst.w	$FF009A			; message entry can cross VBlank
+	bne.w	.go
+	tst.w	TD_MSGF
+	bne.w	.go
+	tst.w	$FF00AC
+	bne.s	.partial
+	tst.b	$FFB08A			; closed + menu redraw: plain panel next
+	beq.s	.partial
+	cmpi.l	#$FFB0BC,GRIDPTR
+	beq.w	.go
+	cmpi.w	#$7D7D,TD_MAGIC
+	bne.w	.go
+	tst.w	TD_VALID
+	beq.w	.go
+	cmpi.w	#$2400,SPRBASE
+	bne.w	.go
+	bsr.w	cb_close		; portrait may outlive TD_MSG's text scan
+	bra.w	.go
+.partial:
 	tst.w	TD_MSG
-	beq.s	.go
-	tst.w	$FF0098			; map-chunk redraw (leaving a place):
-	bne.s	.go			; the message stays, not an ending
+	beq.w	.go
 	tst.w	$FF00AC			; menu closed: nested quick C close
 	beq.s	.blank			; bypassed redraw_check, blank anyway
 	cmpi.w	#7,$FF0E7E		; greeting type 7 leaves rows 20-21
 	beq.s	.blank
 	tst.b	$FFB08A			; redraw menu pending
-	beq.s	.go
-	tst.w	$FF009A			; redraw message: dialogue entry,
-	bne.s	.go			; not exit, keep new text
-.blank:
-	move.w	sr,-(a7)
-	move.w	#$2700,sr
-	moveq	#-1,d0
-	bsr.w	tq_write		; queued glyphs land first
-	moveq	#20,d1			; parchment over text cells
-.row:	move.w	d1,d0
-	lsl.w	#7,d0
-	add.w	#$1000+9*2,d0
-	bsr.w	td_vwrite
-	moveq	#31-1,d2
-.col:	move.w	$FF8640,VDP_DATA
-	dbra	d2,.col
-	addq.w	#1,d1
-	cmpi.w	#26,d1
-	bcs.s	.row
-	move.w	(a7)+,sr
-.go:	movem.l	(a7)+,d0-d3/a0
+	beq.w	.go
+.blank:	bsr.w	cb_tblank
+.go:	move.l	(a7)+,d0
 	jsr	($0138A8).l		; menu_format
 	movem.l	d0-d7/a0-a6,-(a7)
 	tst.w	$FF0114			; chain head menu_format just set:
