@@ -45,7 +45,9 @@ assistant glass-blower NPCs, not this scene's dialog.
 - **Exit:** op-0 grants 0 XP and clears the dialog lock (`$FF0110`),
   then calls `combat_battle_end` (`$03599C`) because `w4=1`, which
   transitions into a real battle against Yoppa's group (loc
-  159 → 80, live-proven §6/§9).
+  159 → 80, live-proven §6/§9). Winning it grants **ring code 640
+  (Will)** to the leader, clears bits 139+140, and Yoppa does not
+  respawn on re-entry (forged-stat live proof §9, mechanism §6).
 
 ## 1. Entry
 
@@ -228,10 +230,58 @@ damage (HP 20 → 4 by frame 5419; in the exploratory run the party
 was killed outright, *"You have been killed in battle."*). The
 closing line ("you must fight me for it...") is literal: winning
 that fight is how the Ring of Will changes hands — no grant record
-exists in the script itself. What the battle's victory path grants
-(the ring item bit, any post-battle dialog) was not observed: the
-probe party is too weak to win it, and the runner stops 300 frames
-after op-0. That remainder is static/open (§10).
+exists in the script itself. The victory path is now pinned
+statically and live-proven with a labelled forged-stat probe (§9):
+
+**Mechanism (static, `rop.s`).** The names are swapped:
+`combat_battle_end` (`$03599C`) *enters* a battle (both groups
+alive per `combat_group_alive` `$036A00`, which returns 0 = someone
+alive, 1 = all dead; then `world_location_transition(2, 80,
+enemy)` and group flag setup), and `combat_battle_start`
+(`$0362D6`) *leaves* it. On victory (combat-flags bits 6–8 == 0) it calls `npc_attitude_adjust(enemy group slot)`
+(`$035656`, call at `$03663C`) before returning via
+`world_location_transition(3, $FF0E96, -1)` to loc 159. That
+routine, in order:
+
+1. `sys_copy_stride6_2d284(5, char_template_idx[enemy])`
+   (`$02D284`) scans the `$D601E` event table (161 × 6 bytes) for a
+   type-5 record whose `w1` is the defeated template **193** and
+   whose event bit is set: **event 140** (`aa 80 00 c1 01 00`,
+   code `w0 & $7FF` = **640**, type 5, `w1` = 193). Bit 140 is
+   init-set (event 140's `w0` top bit is 1; the init scan sets bit
+   *i* from event *i*'s `w0` top bit, §8) — it is the unclaimed-
+   ring flag, not set by any dialogue. If found and set:
+   `inv_apply_resource(leader, 640, 1, 1)` (`$02BBD2`; value byte
+   from record+4), **clear bit 140**, `ram_enemy_reward`
+   (`$FFC410`) = 640. (No type-5 match / bit clear → reward =
+   `$7530` = 30000, no item.)
+2. `sys_copy_stride6_2d284(0, 193)` finds **event 139**
+   (`00 00 00 c1 00 00`, type 0, `w1` = 193 — the spawn gate
+   itself) and **clears bit 139**. So the earlier "no clearer in
+   the `$D3102` scan, presumably respawns" reading is replaced:
+   the clearer is the battle-reward path, and Yoppa does not
+   respawn after victory (live §9). If no kind-0 record matched,
+   `world_seen_record(template)` would run instead.
+3. Loot: gold total `$FFC40C` = 20 + Σ over the 6 enemy members
+   `(rand(19)+11) × level` (level = order high nibble), granted to
+   the leader as code `$400`; XP total `$FFC40E` = 6 + Σ
+   `(rand(7)+5) × level`, divided by party size and clamped to
+   [1, 50] per member, granted as code `$401` to each party-array
+   member. Then `text_enqueue_message($56, 6, 0, 0)`: the
+   "Battle successful." box (`$027C64` string build) — *"You
+   earned <xp> experience per person. You also captured <gold>
+   gold pieces and a Will (rings)."* (item/category names via
+   `$D66A8`/`$D6768` → name table `$CD431`: code 640 = "Will",
+   category 10 = "rings"; the " and a …" clause is omitted when
+   reward = `$7530`). No post-battle dialogue with Yoppa exists.
+
+**Where the ring lands.** Code 640 = category 10, minor 0.
+`inv_apply_resource`'s category-10 arm (`$02BD70`) writes the bit
+via `sys_bitmap_write(char[leader]+$2E, 0, 1)` (`$02B68C`) — the
+leader char's own ring bitmap at +$2E, byte 0 bit 0 (word
+`$0100` big-endian), *not* the `$FFC340` items bitmap (category
+13, unchanged live) — and grants **500 XP** to each party-array
+member (minor 0 → `$1F4`; minors 4/10 give 350/3000).
 
 ## 7. Camera
 
@@ -417,20 +467,63 @@ portrait `$36`, battle loc 80, combat flags `$0801`) all still
 run as before — the tool extension did not break the earlier
 modes.
 
+**Battle victory + ring grant live-proven, forged-stat
+(2026-12-17):** probe `tools/cutscene_probe.py --yoppa-victory`
+(stable-retro; implies `--set-event-bit 139`). Forged, labelled,
+in addition to the anchor word / transition / bit 139 above:
+Buc's mode-4 twin current/max HP 20 → 140 after entry, and —
+once the shipped battle spawn had placed Yoppa's group at loc 80,
+before any combat round — the six battle enemy chars' current/max
+HP 80/95 → 5 (battle chars are freshly spawned from spawn
+records; forging the entry twins does not carry over, observed).
+Nothing else: no item/XP/gold/event-bit writes. Weaker forges
+were tried first and Buc still died: HP 140 alone (frame 9122,
+5–10 damage a hit against healing enemies) and a
+level-8-equivalent Power/order/stat forge (frame 9104, overwritten
+or ineffective in battle setup). Plain control re-run unforged
+2026-12-17: *"You have been killed in battle. Your quest is
+over."* at frame 5920, Buc HP 20 vs Yoppa 80 + five Nobodies 95.
+Everything else is shipped code driven by real pads (walk, C
+select, A/B/C rotation for messages/battle orders). Observed:
+
+- Enemy HPs all 0 by frame **9039** (Buc twin HP 41); frame
+  **9145** leader +$2E `$0000` → **`$0100`** and party-array XP
+  0 → 500 (ring grant, §6); frame **9146** `ram_enemy_reward`
+  0 → **640** and **bit 140 set → clear**; frame **9147** gold
+  total **602** (leader gold 1000 → 1602), XP total **50**
+  (party XP 500 → **550** = 500 ring + 50 battle), message-ring
+  arg0 **`$56`** enqueued, and **bit 139 set → clear**; frame
+  **9149** return to loc 159, leader twin back at (15,15) by
+  9191. Items bitmap `$FFC340` unchanged (`01 00 00 00 00`)
+  throughout, exactly as the category-10 mechanism predicts.
+  Level-up message screenshot: *"Congratulations, Buc has earned
+  550 experience points therefore reaching the Order of
+  Intellect. Maximum Health is now 65 points and Maximum Power
+  is 4000 points."* No Yoppa post-battle dialogue; the only
+  post-return speech is bystander Ak Thul auto-selecting.
+- **Re-entry:** hook re-entered anchor 195 through the shipped
+  transition at frame ~10093 (900 frames after the return):
+  template-193 slot **`$FFFF`**, twin-107 slot **`$FFFF`** — no
+  respawn. Event bitmap post-entry → after-re-entry diff is
+  exactly byte 17 `$3F` → `$27` (bits 139 and 140 cleared, no
+  other byte changed), matching the §6 mechanism byte for byte.
+
+**Regression (2026-12-17):** `cutscene_probe.py 5` plain (armed
+3937, ptr `$1A4E8`), `--yoppa-walk` plain (Yoppa absent, bit 139
+clear, Ak Thul selected), `--yoppa-walk --set-event-bit 139`
+(template 193 slot 22, portrait `$36`, battle loc 80),
+`--keef-walk --grant-leaf` (bit 139 set at 5577, leaf taken) and
+`--keef-walk` plain (no bit 139) all still run as before.
+
 **Static-only** (verified verbatim against ROM bytes / `rop.s`,
 not run live): the Cathedral name identification (§8, scoped
-there); the battle victory path / ring grant after op-0;
-walking to anchors 195/308 overland; obtaining the Fluffi leaf
-(the Gomez/Asylum quest) in normal play.
+there); walking to anchors 195/308 overland; obtaining the
+Fluffi leaf (the Gomez/Asylum quest) in normal play; winning the
+Yoppa battle with an un-forged party (the victory/grant path
+itself is live-proven above under the labelled stat forge).
 
 ## 10. Open items
 
-- The battle after op-0: victory path — ring grant (which item
-  bit/code), any post-battle dialog, and whether bit 139 clears
-  (no clearer exists in the `$D3102` scan, so Yoppa presumably
-  respawns on re-entry until beaten — unobserved either way).
-  Needs a party strong enough to win, or a forged-stat probe
-  (labelled as such).
 - Obtaining the Fluffi leaf (code 856) in normal play — the
   Gomez/Asylum quest behind texts 558–559. The Keef conversation
   itself is live-proven (§9): TALK → Show = topic 9, events

@@ -1345,11 +1345,13 @@ probe:
         moveq   #25,d0
 .post:  move.b  (a0)+,(a1)+
         dbra    d0,.post
-        movem.l (a7)+,d0-d7/a0-a6
+@FORGE@        movem.l (a7)+,d0-d7/a0-a6
         bra.w   .out
 .phase:
         cmpi.b  #1,$FFD800
         beq.w   .waitstart
+        cmpi.b  #6,$FFD800
+        beq.w   .reenter
         cmpi.b  #3,$FFD800
         beq.w   .waitend
         cmpi.b  #4,$FFD800
@@ -1407,9 +1409,49 @@ probe:
         move.b  #4,$FFD800
         bra.w   .out
 .waitdone:
-        addq.w  #1,$FFD818
-        cmpi.w  #120,$FFD818
-        blt.w   .out
+@WAITDONE@        bra.w   .out
+.reenter:
+        movem.l d0-d7/a0-a6,-(a7)
+        move.w  #$30C3,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #159,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.rscan: move.w  (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #1,d0
+        bne.w   .rnext
+        cmpi.w  #193,2(a0)
+        beq.w   .rfound
+.rnext: lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .rscan
+        move.w  #$FFFF,d1
+.rfound: move.w d1,$FFD814
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.rscan2: move.w (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #4,d0
+        bne.w   .rnext2
+        cmpi.w  #107,2(a0)
+        beq.w   .rfound2
+.rnext2: lea    52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .rscan2
+        move.w  #$FFFF,d1
+.rfound2: move.w d1,$FFD8C8
+        lea     $FFC326,a0
+        lea     $FFD8A0,a1
+        moveq   #25,d0
+.p4:    move.b  (a0)+,(a1)+
+        dbra    d0,.p4
+        movem.l (a7)+,d0-d7/a0-a6
         move.b  #5,$FFD800
         bra.w   .out
 .out:
@@ -1418,15 +1460,75 @@ probe:
 """
 
 
-def build_yoppa_walk_rom(rom_path, out_dir, set_event_bit=None):
-    stem = "probe_yoppawalk"
-    if set_event_bit is not None:
+YOPPA_FORGE = ("        move.w  $FFD810,d0\n"      # leader twin slot
+               "        mulu.w  #52,d0\n"
+               "        lea     $FF02B4,a0\n"
+               "        adda.l  d0,a0\n"
+               "        move.w  $1C(a0),$FFD8CA\n"  # shipped HP, logged
+               "        move.w  #140,$1C(a0)\n"     # forged current HP
+               "        move.w  #140,$20(a0)\n"     # forged max HP
+               )
+YOPPA_WAITDONE_PLAIN = ("        addq.w  #1,$FFD818\n"
+                        "        cmpi.w  #120,$FFD818\n"
+                        "        blt.w   .out\n"
+                        "        move.b  #5,$FFD800\n")
+# Victory: phase 4 waits out the battle (loc 80) for the shipped
+# return to loc 159, settles 900 frames, then phase 6 re-enters.
+YOPPA_WAITDONE_VICTORY = ("        cmpi.w  #80,$FF0E98\n"
+                          "        bne.w   .notbattle\n"
+                          "        tst.w   $FFD8CE\n"
+                          "        bne.w   .notbattle\n"
+                          "        move.w  #1,$FFD8CE\n"
+                          "        movem.l d0-d1/a0,-(a7)\n"
+                          "        lea     $FF02B4,a0\n"
+                          "        moveq   #0,d1\n"
+                          ".fscan: move.w  (a0),d0\n"
+                          "        andi.w  #$F,d0\n"
+                          "        cmpi.w  #4,d0\n"
+                          "        bne.w   .fnext\n"
+                          "        move.b  $27(a0),d0\n"
+                          "        cmp.b   $FFD803,d0\n"
+                          "        bne.w   .fnext\n"
+                          "        move.w  #5,$1C(a0)\n"
+                          "        move.w  #5,$20(a0)\n"
+                          "        addq.w  #1,$FFD8CC\n"
+                          ".fnext: lea     52(a0),a0\n"
+                          "        addq.w  #1,d1\n"
+                          "        cmpi.w  #56,d1\n"
+                          "        blt.w   .fscan\n"
+                          "        movem.l (a7)+,d0-d1/a0\n"
+                          ".notbattle:\n"
+                          "        cmpi.w  #159,$FF0E98\n"
+                          "        bne.w   .battling\n"
+                          "        addq.w  #1,$FFD818\n"
+                          "        cmpi.w  #900,$FFD818\n"
+                          "        blt.w   .out\n"
+                          "        move.b  #6,$FFD800\n"
+                          "        bra.w   .out\n"
+                          ".battling:\n"
+                          "        clr.w   $FFD818\n"
+                          "        addq.w  #1,$FFD816\n"
+                          "        cmpi.w  #30000,$FFD816\n"
+                          "        blt.w   .out\n"
+                          "        move.w  #1,$FFD812\n"
+                          "        move.b  #5,$FFD800\n")
+
+
+def build_yoppa_walk_rom(rom_path, out_dir, set_event_bit=None,
+                         victory=False):
+    stem = "probe_yoppavictory" if victory else "probe_yoppawalk"
+    if set_event_bit is not None and not victory:
         stem += f"_bit{set_event_bit}"
+    if victory:
+        set_event_bit = 139
     asm = YOPPA_ASM.replace(
         "@SETBIT@",
         "" if set_event_bit is None else
         "        ori.b   #$%02X,$%06X\n"
         % (1 << (set_event_bit & 7), 0xFFC326 + (set_event_bit >> 3)))
+    asm = asm.replace("@FORGE@", YOPPA_FORGE if victory else "")
+    asm = asm.replace("@WAITDONE@", YOPPA_WAITDONE_VICTORY if victory
+                      else YOPPA_WAITDONE_PLAIN)
     assert "@" not in asm
     src = out_dir / f"{stem}.s"
     src.write_text(asm)
@@ -1446,7 +1548,8 @@ def build_yoppa_walk_rom(rom_path, out_dir, set_event_bit=None):
     return out, stem
 
 
-def run_yoppa_walk(probe_rom, out_dir, stem, max_frames=30000):
+def run_yoppa_walk(probe_rom, out_dir, stem, max_frames=30000,
+                   victory=False):
     sys.path.insert(0, str(REPO / "tools"))
     os.chdir(REPO)
     from md_run import MD, parse_route
@@ -1487,6 +1590,7 @@ def run_yoppa_walk(probe_rom, out_dir, stem, max_frames=30000):
     # Yoppa's twin at (15,17).
     prog = [""] * 240 + ["D"] * 375 + [""] * 60 + ["C"] * 30 + [""] * 300
     log, last, entry_at, done_at, done_r, shots = [], None, None, None, None, set()
+    victory_at = None
     for f in range(max_frames):
         r = md.ram()
         phase = int(r[0xD800])
@@ -1498,6 +1602,15 @@ def run_yoppa_walk(probe_rom, out_dir, stem, max_frames=30000):
         ptr = (w(r, 0xFFC384) << 16) | w(r, 0xFFC386)
         if ptr >= 0x1A4C0 and "greeting" not in shots:
             shots.add("greeting"); shot("greeting")
+        if victory and w(r, 0xFF0E98) == 80 and "battle" not in shots:
+            shots.add("battle"); shot("battle")
+        if victory and "battle" in shots and w(r, 0xFF0E98) == 159 \
+                and "victory" not in shots:
+            shots.add("victory"); shot("victory")
+            victory_at = f
+        if victory and victory_at is not None \
+                and f - victory_at in (60, 150, 300, 600):
+            shot("postbattle%d" % (f - victory_at))
         leader = w(r, 0xFF02B2)
         lbase = 0xFF02B4 + 52 * (leader % 56)
         ltwin = w(r, lbase + 0x14)
@@ -1514,7 +1627,17 @@ def run_yoppa_walk(probe_rom, out_dir, stem, max_frames=30000):
                  (w(r, ytbase + 0xC), w(r, ytbase + 0xE)) if ytwin < 56 else (-1, -1),
                  w(r, ltbase + 0x1C),
                  w(r, ytbase + 0x1C) if ytwin < 56 else -1,
-                 int(r[0xA7F8]))
+                 int(r[0xA7F8]),
+                 bytes(r[0xC340:0xC340 + 5]).hex(), w(r, 0xFFC410),
+                 w(r, 0xFFC40C), w(r, 0xFFC40E), w(r, 0xFFC40A),
+                 bit(r, 140),
+                 tuple(w(r, 0xFF02B4 + 52 * i + 0x1C)
+                       for i in range(56)
+                       if (w(r, 0xFF02B4 + 52 * i) & 0xF) == 4
+                       and int(r[0x02B4 + 52 * i + 0x27]) == w(r, 0xFFD802))
+                 if victory else (),
+                 s(r, slot + 10), w(r, lbase + 0x2E), w(r, lbase + 0x1A),
+                 w(r, lbase + 0x2A), w(r, ltbase + 0x1A))
         if state != last:
             log.append({"frame": f, "phase": phase, "loc": state[8],
                         "locword": "%04X" % state[9], "ptr": "%06X" % ptr,
@@ -1530,12 +1653,26 @@ def run_yoppa_walk(probe_rom, out_dir, stem, max_frames=30000):
                         "yoppa_twin_xy": state[19],
                         "leader_twin_hp": state[20],
                         "yoppa_twin_hp": state[21], "menu": state[22],
+                        "items_bitmap": state[23],
+                        "enemy_reward": state[24],
+                        "battle_gold_total": state[25],
+                        "battle_xp_total": state[26],
+                        "battle_won_flag": state[27], "bit140": state[28],
+                        "enemy_hps": state[29],
+                        "slot_text": state[4],
+                        "leader_plus2e": "%04X" % w(r, lbase + 0x2E),
+                        "leader_xp": w(r, lbase + 0x1A),
+                        "leader_gold": w(r, lbase + 0x2A),
+                        "twin_xp": w(r, ltbase + 0x1A),
                         "buf": state[1], "event_bitmap": state[5]})
             last = state
         if phase == 5 and done_at is None:
             done_at = f
             done_r = bytes(r)
-        if done_at is not None and f > done_at + 300:
+        if done_at is not None and f > done_at + (600 if victory else 300):
+            break
+        if victory and "killed in battle" in state[1]:
+            done_r = bytes(r)
             break
         # Plain control: Yoppa absent, script never starts; stop
         # after the walk + select program and a settle window.
@@ -1548,17 +1685,25 @@ def run_yoppa_walk(probe_rom, out_dir, stem, max_frames=30000):
         elif ptr < 0x1A4C0:
             rel = f - entry_at
             pad = prog[rel] if rel < len(prog) else ""
+        elif victory and "victory" in shots:
+            # Idle: A/B/C after the return selects/chats with the
+            # bystander Ak Thul and overwrites the message ring.
+            pad = ""
         else:  # dismiss messages so dialogue/script advance
             pad = "ABC"[(f // 40) % 3] if f % 40 < 20 else ""
         md.step(pad)
     shot("end")
     r = done_r if done_r is not None else md.ram()
     bitmaps = {}
-    for name, off in [("pre_entry", 0xD820), ("post_entry", 0xD840),
-                      ("at_script_start", 0xD860), ("at_script_end", 0xD880)]:
+    bm_offs = [("pre_entry", 0xD820), ("post_entry", 0xD840),
+               ("at_script_start", 0xD860), ("at_script_end", 0xD880)]
+    if victory:
+        bm_offs.append(("after_reentry", 0xD8A0))
+    for name, off in bm_offs:
         bm = bytes(r[off:off + 26])
         bitmaps[name] = {"event_bitmap": bm.hex(),
-                         "bit139": (bm[17] >> 3) & 1}
+                         "bit139": (bm[17] >> 3) & 1,
+                         "bit140": (bm[17] >> 4) & 1}
     ring = []
     for i in range(8):
         slot = 0xFFBC94 + i * 210
@@ -1570,7 +1715,8 @@ def run_yoppa_walk(probe_rom, out_dir, stem, max_frames=30000):
         pidx = w(r, 0xFF0E82 + 2 * i)
         base = 0xFF02B4 + 52 * pidx
         party.append({"slot": i, "char": pidx, "id": w(r, base + 2),
-                      "xp": w(r, base + 0x1A), "hp": w(r, base + 0x1C)})
+                      "xp": w(r, base + 0x1A), "hp": w(r, base + 0x1C),
+                      "gold": w(r, base + 0x2A)})
     final = {"frames": md.n, "phase": int(r[0xD800]),
              "timeout_flag": w(r, 0xFFD812), "entry_at": entry_at,
              "yoppa193_slot": w(r, 0xFFD802), "yoppa_twin_slot": w(r, 0xFFD806),
@@ -1588,11 +1734,22 @@ def run_yoppa_walk(probe_rom, out_dir, stem, max_frames=30000):
              "mode": "%04X" % w(r, 0xFF00AE),
              "combat_flags": "%04X" % w(r, 0xFF010E),
              "FF02A0": w(r, 0xFF02A0), "FF02A5": int(r[0x02A5]),
-             "FF02A2": "%04X" % w(r, 0xFF02A2), "FF02A6": w(r, 0xFF02A6)}
+             "FF02A2": "%04X" % w(r, 0xFF02A2), "FF02A6": w(r, 0xFF02A6),
+             "items_bitmap": bytes(r[0xC340:0xC340 + 5]).hex(),
+             "enemy_reward": w(r, 0xFFC410),
+             "battle_gold_total": w(r, 0xFFC40C),
+             "battle_xp_total": w(r, 0xFFC40E),
+             "battle_won_flag": w(r, 0xFFC40A),
+             "bit139": bit(r, 139), "bit140": bit(r, 140),
+             "yoppa_twin_slot_after_reentry": w(r, 0xFFD8C8),
+             "leader_twin_hp_before_forge": w(r, 0xFFD8CA),
+             "enemies_weakened": w(r, 0xFFD8CC),
+             "leader_plus2e": "%04X" % w(r, 0xFF02B4 + 52 * (w(r, 0xFF02B2) % 56) + 0x2E)}
     (out_dir / f"{stem}_log.json").write_text(
         json.dumps({"final": final, "bitmaps": bitmaps, "ring": ring,
                     "party": party, "log": log}, indent=1))
     print(stem, final)
+    print("party", party)
     for name, bm in bitmaps.items():
         print(name, bm)
     for e in log:
@@ -1605,6 +1762,9 @@ def run_yoppa_walk(probe_rom, out_dir, stem, max_frames=30000):
                   "leader+29", e["leader_plus29"],
                   e["leader_twin_xy"], e["yoppa_twin_xy"],
                   "hp", e["leader_twin_hp"], e["yoppa_twin_hp"],
+                  "items", e["items_bitmap"], "reward", e["enemy_reward"],
+                  "gold/xp", e["battle_gold_total"], e["battle_xp_total"],
+                  "bit140", e["bit140"], "enemy_hps", e["enemy_hps"],
                   "buf=", repr(e["buf"]))
     for e in ring:
         if e["text"]:
@@ -2002,6 +2162,10 @@ def main():
                          "anchor 195 (no case; plain = absent control, "
                          "--set-event-bit 139 = conditional spawn; "
                          "see module docstring)")
+    ap.add_argument("--yoppa-victory", action="store_true",
+                    help="forged-stat (Buc HP 140, enemy HP 5) Yoppa battle "
+                         "victory + ring grant + re-entry probe; "
+                         "implies bit 139 (see module docstring)")
     ap.add_argument("--keef-walk", action="store_true",
                     help="normal-play walk + TALK cursor to Show "
                          "(topic 9) at anchor 308 (no case; plain = "
@@ -2024,10 +2188,13 @@ def main():
         rom, stem = build_fiver_walk_rom(a.rom, out_dir)
         run_fiver_walk(rom, out_dir, stem)
         return
-    if a.yoppa_walk:
+    if a.yoppa_walk or a.yoppa_victory:
         rom, stem = build_yoppa_walk_rom(a.rom, out_dir,
-                                         set_event_bit=a.set_event_bit)
-        run_yoppa_walk(rom, out_dir, stem)
+                                         set_event_bit=a.set_event_bit,
+                                         victory=a.yoppa_victory)
+        run_yoppa_walk(rom, out_dir, stem,
+                       max_frames=60000 if a.yoppa_victory else 30000,
+                       victory=a.yoppa_victory)
         return
     if a.keef_walk:
         rom, stem = build_keef_walk_rom(a.rom, out_dir,
