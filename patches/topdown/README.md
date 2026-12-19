@@ -4,8 +4,9 @@ A test build that keeps the whole game (logic, input, menus, messages,
 map data, RAM) and replaces only the world picture with a cheap
 top-down one: the world as 16×16 blocks, characters as the game's own
 animated figures, scrolled and moved every frame. **A+B+C** cycles
-original → top-down → **smooth iso** (#252, below) → original at any
-time (same 1 MB ROM, same save, same game state).
+smooth fullscreen → original → quantized steps (fullscreen) at any time
+(same ROM, same save, same game state); the top-down view is no longer
+assembled (ISOONLY).
 
 ```
 make rom FEATURES=topdown          # -> build/rop-topdown.rom (+ .ips)

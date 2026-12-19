@@ -46,6 +46,8 @@ REPO = Path(__file__).resolve().parent.parent
 X0, FW, FH = 98, 96, 128            # old call frame: x 98..193, rows 0..127
 NW = 120                            # grid frame width
 OWN0 = 4096                         # owner depth offset (cells at negative depth)
+TOP = np.array([88 + abs(2 * c - 111) // 4 if 40 <= c < 72 else 88 for c in range(NW)])
+#   first row of a top's diamond, per column (one level up with props bit 7)
 SRC = np.array([min(max(97 + (c * 7) // 8 - X0, 0), FW - 1) for c in range(NW)])
 
 
@@ -104,7 +106,10 @@ class Grid:
         """-> (index image, (ox, oy)); cell (wx,wy) frame origin at
         (16(wx-wy) - ox, 8(wx+wy) - oy + dy0), diamond centre +(56, 96).
         own: self.own = per pixel the depth wx + wy of the cell that
-        painted it last (the game's paint order) + OWN0, -1 where none did"""
+        painted it last (the game's paint order) + OWN0, -1 where none did;
+        self.lvl = the level it rises to: its cell's height (+ 1 with props
+        bit 7), 15 for what stands above the cell's top (a figure on a
+        cell as high is never behind a floor, #405)"""
         cl = self.cells(cells, phase)
         xs = [16 * (wx - wy) for wx, wy, *_ in cl]
         ys = [8 * (wx + wy) for wx, wy, *_ in cl]
@@ -113,16 +118,23 @@ class Grid:
         H = (max(ys) - oy + FH + 15) // 8 * 8
         C = np.zeros((H, W), np.uint8)
         O = np.full((H, W), -1, np.int16) if own else None
+        L = np.zeros((H, W), np.uint8) if own else None
         for wx, wy, h, parts in cl:
             X, Y = 16 * (wx - wy) - ox, 8 * (wx + wy) - oy + dy0
+            side = (self.ab.props(parts[-1][0]) >> 7) & 1
             for i, (s, d3, lev) in enumerate(parts):
                 img, m = self.call(s, d3)
-                for dy in self.lifts(s, lev, i == len(parts) - 1, h):
+                top = i == len(parts) - 1
+                lv = np.full((FH, NW), h + side, np.uint8)
+                if own and top:
+                    lv[np.arange(FH)[:, None] < TOP - 8 * side - 1] = 15
+                for dy in self.lifts(s, lev, top, h):
                     sl = (slice(Y - dy, Y - dy + FH), slice(X, X + NW))
                     C[sl][m] = img[m]
                     if own:
                         O[sl][m] = wx + wy + OWN0
-        self.own = O
+                        L[sl][m] = lv[m]
+        self.own, self.lvl = O, L
         return C, (ox, oy)
 
 
@@ -148,7 +160,7 @@ class GridAB(Grid, AtlasBuilder):
             y0, y1 = r[0] // 8 * 8, (r[-1] + 8) // 8 * 8    # the painted tiles
             x0, x1 = c[0] // 8 * 8, (c[-1] + 8) // 8 * 8
             self._crop[key] = (y0, y1, x0, x1)
-        C, self.own = C[y0:y1, x0:x1], self.own[y0:y1, x0:x1]
+        C, self.own, self.lvl = (a[y0:y1, x0:x1] for a in (C, self.own, self.lvl))
         return (bytearray((C[:, 0::2] << 4 | C[:, 1::2]).tobytes()),
                 (ox + x0, oy + y0), x1 - x0, y1 - y0)
 
