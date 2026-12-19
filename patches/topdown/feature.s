@@ -376,8 +376,14 @@ TD_END2		equ TD_VDIF+8
 TD_ARN		equ TD_END2	; combat arena shown by the game itself
 TD_QUANT	equ TD_ARN+2	; quantized cell steps, smooth fullscreen view
 TD_RLAST	equ TD_QUANT	; (former free word, now TD_QUANT)
-TD_RPER		equ TD_RLAST+2	; (free)
-TD_FDK		equ TD_RPER+2	; $FDA5: td_fdstep's faded palette (TD_FDP) waits for
+TD_RPER		equ TD_RLAST+2	; hold-to-buy state: flags/stage, countdown
+TD_MSGF		equ TD_RPER+2	; cb_msg dialogue fill deferred, bitmap live
+TD_MSGB		equ TD_MSGF+2	; 24 B: dialogue covered-cell bitmap
+TD_HOLDL	equ TD_MSGB+24	; hold-to-buy last FRAME seen
+TD_DLG		equ TD_HOLDL+2	; dialogue owned: 1 up, 2 exit fill skip
+TD_PREV		equ TD_DLG+2	; vendor preview drawn this frame key
+TD_DLGF		equ TD_PREV+2	; dialogue draw frame
+TD_FDK		equ TD_DLGF+2	; td_fdstep's faded palette (TD_FDP) waits for
 TD_FDP		equ TD_FDK+2	; td_vint to write it first thing in VBlank (long)
 TD_HB1		equ TD_FDP+4	; 32 B: a half-width tile doubled (ta_up)
 TD_HB2		equ TD_HB1+32	; 32 B: the same for ta_occ
@@ -405,8 +411,7 @@ TA_CHS		equ TD_DKC+28	; 80 B: per chest 1 = the other way round
 TA_RES		equ TD_DKC+108	; cb_rset: resisted target + 1, 0 none
 TA_MSGH		equ TD_DKC+110	; cb_msg: -1 while a message is drawn, then
 				; the frame it was (the HUD blanks wait: #401)
-TA_PREV		equ TD_DKC+112	; cb_msg: key of the vendor preview drawn this frame
-TD_END		equ TD_DKC+114
+TD_END		equ TD_DKC+112
 	endif
 
 TI_NSLOT	equ 639		; iso tile pool slots (hash table, 24-slot probe)
@@ -511,7 +516,7 @@ td_tick:
 	cmpi.w	#$7D7D,TD_MAGIC
 	bne.w	.on
 	tst.w	TD_REQ			; A+B+C: free fullscreen -> original ->
-	beq.w	.noreq			; quantized fullscreen (-> top-down) -> free
+	beq.w	.noreq			; quantized -> straight top-down -> free
 	clr.w	TD_REQ
 	tst.w	TD_ARN			; (not in the arena)
 	bne.w	.noreq
@@ -531,19 +536,27 @@ td_tick:
 	ifnd	ISOONLY
 	tst.w	TD_ISOU
 	bne.s	.toorg
-	move.w	#1,TD_ISOU		; top-down -> free iso (switched below)
+	move.w	#1,TD_ISOU		; straight -> free iso (switched below)
 	clr.w	TD_QUANT
 	bra.s	.noreq
 	else
 	bra.s	.toorg
 	endif
-.totop:	clr.w	TD_QUANT			; quantized -> top-down; ISOONLY (every
-	ifnd	ISOONLY			; build: that view is not in the ROM, its
-	clr.w	TD_ISOU			; turn was a black screen) -> free iso
-	endif
+.totop:
+	ifd	ISOONLY
+	clr.w	TD_QUANT		; quantized -> free fullscreen,
+	move.w	#1,TD_ISOU		; top-down renderer not assembled
 	clr.w	TD_ISO
 	clr.w	TD_VALID
 	clr.w	TD_TILES
+	bra.s	.noreq
+	endif
+	clr.w	TD_QUANT			; quantized -> straight top-down
+	clr.w	TD_ISOU
+	clr.w	TD_ISO
+	clr.w	TD_VALID
+	clr.w	TD_TILES
+	bsr.w	td_hidehud		; no HUD box, no compass cluster
 	bra.s	.noreq
 .toorg:	clr.w	TD_QUANT			; free iso -> original
 	clr.w	TD_ISOU
@@ -645,7 +658,7 @@ td_tick:
 	moveq	#TD_TF,d0
 .sea:	subq.w	#2,d1			; boat (2) or ship (3): sea pace
 	cmpi.w	#1,d1
-	bhi.s	.per
+	bhi.w	.per
 	moveq	#TD_TS,d0
 .per:
 	move.w	d0,TD_PERIOD
@@ -654,38 +667,38 @@ ti_tw0:
 .wait:
 	move.w	FRAME,d0		; once per frame (seen here, not by
 	cmp.w	TD_MSEEN,d0		; TD_LASTFR: td_vint updates the picture
-	beq.s	.wait			; itself while this loop waits, and the
+	beq.w	.wait			; itself while this loop waits, and the
 	move.w	d0,TD_MSEEN		; loop then saw a new frame only when
 	cmp.w	TD_LASTFR,d0		; the VBlank fell between two of its
-	beq.s	.upd			; instructions: ticks ran 0-8 late, #289)
+	beq.w	.upd			; instructions: ticks ran 0-8 late, #289)
 	move.w	VDP_CTRL,d1
 	btst	#3,d1
-	beq.s	.late
+	beq.w	.late
 	move.w	sr,-(a7)		; in VBlank: update the picture (no
 	move.w	#$2700,sr		; VBlank handler between its VDP
 	bsr.w	td_frame		; address and data words)
 	move.w	(a7)+,sr
-	bra.s	.upd
+	bra.w	.upd
 .late:	move.w	d0,TD_LASTFR		; past VBlank: skip (no tearing)
 .upd:
 	ifd	SIZE8M
 	bsr.w	ta_stream		; pre-drawn overworld: every frame
-	bsr.w	ta_pfetch		; (and tiles ahead, while it waits)
+	jsr	ta_pfetch		; far call, bsr range exceeded
 	endif
 	tst.w	d7
-	bne.s	.chk
+	bne.w	.chk
 	addq.w	#1,TD_BUSY
 	bsr.w	td_sync			; right after an update, so the
 	subq.w	#1,TD_BUSY
 	moveq	#1,d7			; sync work never straddles a VBlank
 	tst.w	TD_ISO			; iso: render / commit what this tick
-	beq.s	.chk			; has time for (VBlank keeps the glide
+	beq.w	.chk			; has time for (VBlank keeps the glide
 	bsr.w	td_iso_render		; going meanwhile)
 .chk:	move.w	FRAME,d0
 	move.w	d0,d1
 	sub.w	TD_TICKFR,d1		; frames since the last tick ended
 	cmp.w	TD_PERIOD,d1
-	bcc.s	.tk
+	bcc.w	.tk
 	ifd	SIZE8M
 	cmpi.w	#$5A71,TA_ON		; pre-drawn view: a step handed over
 	bne.w	.wait			; is taken once half the period is
@@ -701,17 +714,21 @@ ti_tw0:
 .tk:
 	ifd	SIZE8M			; (TD_WALK)
 	tst.w	TD_QUANT	; quantized: ticks on a fixed grid, so
-	beq.s	.tk0		; a late tick (bridge streaming, water
+	beq.w	.tk0		; a late tick (bridge streaming, water
 	tst.w	$FF0110		; phase) does not push every later step:
-	bne.s	.tk0		; the next wait is shorter by the lateness
+	bne.w	.tk0		; the next wait is shorter by the lateness
+	ifd	SIZE8M
 	cmpi.w	#TD_WALK,TD_PERIOD	; and the average pace stays even.
-	bne.s	.tk0		; Behind a whole period or more: drop
+	bne.w	.tk0		; Behind a whole period or more: drop
+	else
+	bra.w	.tk0
+	endif
 	cmp.w	TD_PERIOD,d1
-	bcs.s	.tk0
+	bcs.w	.tk0
 	move.w	TD_PERIOD,d2	; the backlog instead of bursting.
 	add.w	d2,d2
 	cmp.w	d2,d1
-	bcc.s	.tk0
+	bcc.w	.tk0
 	move.w	TD_TICKFR,d2
 	add.w	TD_PERIOD,d2
 	move.w	d2,TD_TICKFR
@@ -811,21 +828,40 @@ mg_fend:
 ;=======================================================================
 TA_GLY		equ 1942
 TA_GW		equ $A000+TA_GLY	; priority, palette 1
+TD_GLY		equ 1712		; straight glyph home: HUD box tiles,
+					; box off in straight, scroll base 1738 safe
+TD_GW		equ $A000+TD_GLY
 TA_GBG		equ 13			; the bars' colour (palette 1)
 
-ta_barrow:	; d6 = window row -> Z set if it is a bar (pre-drawn view)
+ta_barrow:	; d6 = window row -> Z set if it is a bar row
 	cmpi.w	#$5A71,TA_ON
-	bne.s	.o
-	tst.w	d6
+	beq.s	.pre
+	cmpi.w	#$7D7D,TD_MAGIC		; straight: bottom bar row 27 only
+	bne.s	.no
+	tst.w	TD_OFF
+	bne.s	.no
+	tst.w	TD_ISO
+	bne.s	.no
+	tst.w	TD_ISOU
+	bne.s	.no
+	tst.w	TD_QUANT
+	bne.s	.no
+	tst.w	TD_ARN
+	bne.s	.no
+	cmpi.w	#27,d6
+	rts
+.pre:	tst.w	d6
 	beq.s	.o
 	cmpi.w	#27,d6
 .o:	rts
+.no:	cmpi.w	#28,d6			; not a bar row (Z clear), d6 kept
+	rts
 
 ta_glc:	dc.b	"0123456789:$FW  "
 	even
 
-ta_glyphs:
-	movem.l	d0-d5/a0-a2,-(a7)
+ta_glyphs:	; d6 = destination glyph tile (TA_GLY or TD_GLY)
+	movem.l	d0-d6/a0-a2,-(a7)
 	move.w	sr,-(a7)
 	move.w	#$2700,sr
 	lea	ta_glc(pc),a2
@@ -855,7 +891,7 @@ ta_glyphs:
 .p2:	move.b	d2,(a0)+
 	dbra	d1,.p
 	move.w	d5,d0
-	add.w	#TA_GLY,d0
+	add.w	d6,d0
 	lsl.w	#5,d0
 	bsr.w	td_vwrite
 	lea	TD_ROWB,a0
@@ -866,25 +902,62 @@ ta_glyphs:
 	cmpi.w	#16,d5
 	bcs.s	.g
 	move.w	(a7)+,sr
-	movem.l	(a7)+,d0-d5/a0-a2
+	movem.l	(a7)+,d0-d6/a0-a2
 	rts
 
 ta_bar:
 	cmpi.w	#$5A71,TA_ON
+	beq.s	.go
+	cmpi.w	#$7D7D,TD_MAGIC		; straight: bottom bar only
 	bne.w	.o
-	move.w	FRAME,d0
+	tst.w	TD_OFF
+	bne.w	.o
+	tst.w	TD_ISO
+	bne.w	.o
+	tst.w	TD_ISOU
+	bne.w	.o
+	tst.w	TD_QUANT
+	bne.w	.o
+	tst.w	TD_ARN
+	bne.w	.o
+.go:	move.w	FRAME,d0
 	andi.w	#7,d0
 	bne.w	.o
 	movem.l	d2-d4/a2,-(a7)
 	move.w	sr,-(a7)
 	move.w	#$2700,sr
+	cmpi.w	#$5A71,TA_ON
+	bne.s	.bot			; straight: no top bar
 	move.w	#$1000,d0		; top bar
 	bsr.w	td_vwrite
 	moveq	#40-1,d1
 .t:	move.w	#TA_GW+15,VDP_DATA
 	dbra	d1,.t
-	tst.w	TD_MSG			; a message: the bottom rows are its
-	bne.w	.x
+.bot:	tst.w	TD_MSG			; a message: the bottom rows are its,
+	bne.w	.x			; cb_msg refreshes the values there
+	bsr.s	ta_barbot
+.x:	move.w	(a7)+,sr
+	movem.l	(a7)+,d2-d4/a2
+.o:	rts
+
+ta_barbot:	; bottom bar row 27 values (caller masked): time, gold,
+	; food, water, read live so a merchant transaction shows at once
+	cmpi.w	#$5A71,TA_ON
+	beq.s	.go
+	cmpi.w	#$7D7D,TD_MAGIC
+	bne.w	.o
+	tst.w	TD_OFF
+	bne.w	.o
+	tst.w	TD_ISO
+	bne.w	.o
+	tst.w	TD_ISOU
+	bne.w	.o
+	tst.w	TD_QUANT
+	bne.w	.o
+	tst.w	TD_ARN
+	bne.w	.o
+.go:
+	movem.l	d2-d3/a2,-(a7)
 	lea	TD_ROWB,a2
 	moveq	#40-1,d1
 .c:	move.w	#15,(a2)+
@@ -899,37 +972,40 @@ ta_bar:
 	ext.l	d0
 	divu.w	#24,d0
 	swap	d0
-	bsr.s	.two
+	bsr.w	.two
 	move.w	#10,(a2)+		; :
 	move.w	d2,d0
 	mulu.w	#3,d0
 	divu.w	#5,d0
-	bsr.s	.two
+	bsr.w	.two
 	lea	TD_ROWB+11*2,a2		; $ gold
 	move.w	#11,(a2)+
 	move.w	LEADER,d0
 	mulu.w	#$34,d0
 	lea	$FF02DE,a0
 	move.w	(a0,d0.l),d0
-	bsr.s	.num
+	bsr.w	.num
 	lea	TD_ROWB+21*2,a2		; F food
 	move.w	#12,(a2)+
 	move.w	$FFC364,d0
-	bsr.s	.num
+	bsr.w	.num
 	lea	TD_ROWB+30*2,a2		; W water
 	move.w	#13,(a2)+
 	move.w	$FFC366,d0
-	bsr.s	.num
+	bsr.w	.num
 	move.w	#$1000+27*128,d0
 	bsr.w	td_vwrite
-	lea	TD_ROWB,a2
+	move.w	#TA_GW,d3
+	cmpi.w	#$5A71,TA_ON
+	beq.s	.gw
+	move.w	#TD_GW,d3		; straight glyph home
+.gw:	lea	TD_ROWB,a2
 	moveq	#40-1,d1
 .wr:	move.w	(a2)+,d0
-	add.w	#TA_GW,d0
+	add.w	d3,d0
 	move.w	d0,VDP_DATA
 	dbra	d1,.wr
-.x:	move.w	(a7)+,sr
-	movem.l	(a7)+,d2-d4/a2
+	movem.l	(a7)+,d2-d3/a2
 .o:	rts
 .two:	andi.l	#$FFFF,d0		; d0 < 100 -> two digits at (a2)+
 	divu.w	#10,d0
@@ -955,6 +1031,13 @@ ta_bar:
 ; hp_gauge — the combat roster's HP / Power bars ($02736A jsr
 ; text_draw_gauge): the HP as a number in the bars' 4 cells instead (#308)
 hp_gauge:
+	movem.l	d0-d1,-(a7)
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	moveq	#-1,d0
+	bsr.w	tq_write		; queued panel parchment lands
+	move.w	(a7)+,sr		; before direct gauge digits
+	movem.l	(a7)+,d0-d1
 	tst.w	$16(a7)			; down: the game's own word
 	beq.s	.up
 	jmp	($011416).l
@@ -997,10 +1080,203 @@ hp_gauge:
 	movem.l	(a7)+,d2-d4
 	rts
 
-; cb_msg — text_event_message ($0275B0) in a combat arena: the last
+; cb_msg: text_event_message ($0275B0) in a combat arena: the last
 ; message stays a second at least (the next cast's came at once and
-; replaced it: a cast with no damage told, #308)
+; replaced it: a cast with no damage told, #308). It also guarantees
+; the dialogue portrait and scroll are fully loaded: the game draws
+; the left portrait plane words only when $FF0114 is set, assuming
+; they still sit in the window, but a busy scene's redraws can blank
+; the top portrait cells first, so the portrait stayed incomplete
+; (#401). Check the 36 portrait words before the message and force
+; the game's own redraw when any are missing; after the message,
+; drain the text queue whole and repair the portrait words direct
+; if they still do not match. The dialogue parchment fill is
+; deferred by cb_fill: it overflowed the text queue and blanked the
+; old text before the new string was built, so every purchase
+; blinked. Queued dialogue cells are marked in a bitmap while the
+; message draws, then parchment goes only to unmarked cells and
+; the queue drains whole, old text staying up until new replaces
+; it. Merchant messages also refresh the bottom bar values and
+; menu counts at once, instead of leaving them stale behind the
+; dialogue until the store is left.
 CB_HOLD		equ 60
+
+cb_msg:
+	cmpi.w	#9,$FF0E7E		; vendor preview drawn twice per
+	beq.s	.prev			; scroll step: second draw same frame
+	cmpi.w	#15,$FF0E7E		; and item is pure blink, skip it
+	bne.s	.nprev
+.prev:	move.w	FRAME,d0
+	add.w	$FFBB72,d0
+	add.w	$FF02A8,d0
+	add.w	$FF0E7E,d0
+	cmp.w	TD_PREV,d0
+	beq.s	.skip
+	move.w	d0,TD_PREV
+	bra.s	.nprev
+.skip:	rts
+.nprev:	cmpi.l	#$FFB0BC,GRIDPTR
+	bne.s	.chk
+.w:	move.w	FRAME,d0
+	sub.w	TA_MSGT,d0
+	cmpi.w	#CB_HOLD,d0
+	bcc.s	.ok
+	jsr	($01386A).l		; wait_vblank
+	bra.s	.w
+.ok:	move.w	FRAME,TA_MSGT
+.chk:	bsr.w	cb_pok
+	beq.s	.arm
+	move.w	#$FFFF,$FF0114		; portrait cells stale: redraw them
+.arm:	cmpi.w	#7,$FF0E7E
+	bne.s	.armq
+	cmpi.w	#1,TD_DLG		; greeting after owned dialogue only:
+	bne.w	.go			; initial greeting text stays intact
+	cmpi.w	#$7D7D,TD_MAGIC	; queue on only
+	bne.s	.go
+	tst.w	TD_VALID
+	beq.s	.go
+	tst.w	TD_BUSY
+	bne.s	.go
+	cmpi.w	#$2400,SPRBASE
+	bne.s	.go
+	bsr.w	cb_dblank		; text, portrait, parchment all off
+	clr.w	TD_MSG
+	clr.w	TD_MSGF
+	move.w	#2,TD_DLG		; suppress type 7 parchment fill only
+	move.w	#22,TD_GHEAD		; right picture segment
+	bra.s	.go
+.armq:	move.w	#1,TD_DLG		; owned dialogue up
+	cmpi.w	#$7D7D,TD_MAGIC
+	bne.s	.go			; original view): glyphs write
+	tst.w	TD_VALID		; direct, bitmap would stay empty
+	beq.s	.go			; and parchment would erase text.
+	tst.w	TD_BUSY			; Original fill order there.
+	bne.s	.go
+	cmpi.w	#$2400,SPRBASE
+	bne.s	.go
+	move.w	#1,TD_MSG		; message is up now, not at next
+	ifd	SIZE8M			; scan: HUD blanking must not
+	clr.w	TA_HUDK			; queue blanks over the dialogue
+	endif
+	lea	TD_MSGB,a0		; dialogue covered-cell bitmap, 24 bytes
+	moveq	#6-1,d0
+.cl:	clr.l	(a0)+
+	dbra	d0,.cl
+	move.w	#1,TD_MSGF
+	ifd	SIZE8M
+	cmpi.w	#$5A71,TA_ON		; Claude #407: HUD blanks wait
+	bne.s	.go
+	move.w	#-1,TA_MSGH
+	endif
+.go:	pea	.done(pc)
+	link.w	a6,#-$F0
+	movem.l	d4-d7/a3-a4,-(a7)
+	jmp	($0275B8).l
+.done:	move.l	d0,-(a7)		; the message's return value
+	cmpi.w	#7,$FF0E7E		; type 7: greeting picture and HUD
+	bne.s	.drain
+	clr.w	TD_MSGF
+	clr.w	TD_DLG
+	cmpi.w	#$7D7D,TD_MAGIC
+	bne.w	.out
+	tst.w	TD_VALID
+	beq.w	.out
+	tst.w	TD_BUSY
+	bne.w	.out
+	cmpi.w	#$2400,SPRBASE
+	bne.w	.out
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	moveq	#-1,d0
+	bsr.w	tq_write		; greeting words land whole
+	move.w	(a7)+,sr
+	bra.w	.out
+.drain:	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	tst.w	TD_MSGF			; queue was off: text already
+	beq.s	.pok			; direct in VRAM, no parchment
+	moveq	#-1,d0			; glyphs land first, parchment
+	bsr.w	tq_write		; unmarked cells after, no tear
+	bsr.w	cb_pfill
+	clr.w	TD_MSGF
+.pok:	bsr.w	cb_pok
+	beq.s	.bar
+	bsr.w	cb_pfix			; still missing: write them direct
+.bar:	cmpi.w	#6,$FF0E7E		; chest found: gold bar live too
+	bne.s	.mchk
+	bsr.w	ta_barbot
+	bra.s	.un
+.mchk:	tst.w	$FF00AC			; merchant menu: values and counts
+	beq.s	.un			; update with the transaction
+	move.l	$FFBB82,d0
+	beq.s	.un
+	movea.l	d0,a0
+	cmpi.b	#$42,10(a0)		; buy list
+	beq.s	.mer
+	cmpi.b	#$4C,10(a0)		; sell list
+	bne.s	.un
+.mer:	bsr.w	ta_barbot		; gold, food, water live
+	move.b	#$FF,$FFB08A		; menu list reload: counts, prices
+.un:
+	ifd	SIZE8M
+	clr.w	TA_HUDK			; dialogue writes are not HUD words
+	endif
+	ifd	SIZE8M
+	cmpi.w	#$5A71,TA_ON
+	bne.s	.nhold
+	move.w	FRAME,TA_MSGH		; HUD blanks wait 12 frames after
+.nhold:
+	endif
+	move.w	FRAME,TD_DLGF		; dialogue just drawn this frame
+	move.w	#2,TD_GHEAD		; scroll segment head: dialogue entry
+					; menu_format bypasses td_menufmt and
+					; stale head 22 excluded scroll sides
+	move.w	(a7)+,sr
+.out:	move.l	(a7)+,d0
+	rts
+
+cb_tblank:	; dialogue text to parchment, masked, queue drained
+	movem.l	d0-d3,-(a7)
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	moveq	#-1,d0
+	bsr.w	tq_write
+	moveq	#20,d1
+.row:	move.w	d1,d0
+	lsl.w	#7,d0
+	add.w	#$1000+9*2,d0
+	bsr.w	td_vwrite
+	moveq	#31-1,d2
+.col:	move.w	$FF8640,VDP_DATA
+	dbra	d2,.col
+	addq.w	#1,d1
+	cmpi.w	#26,d1
+	bcs.s	.row
+	move.w	(a7)+,sr
+	movem.l	(a7)+,d0-d3
+	rts
+
+cb_dblank:	; dialogue rows 20-26 cols 0-39 to font blank
+	movem.l	d0-d2,-(a7)
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	moveq	#-1,d0
+	bsr.w	tq_write
+	moveq	#20,d1
+.row:	move.w	d1,d0
+	lsl.w	#7,d0
+	add.w	#$1000,d0
+	bsr.w	td_vwrite
+	moveq	#40-1,d2
+.col:	move.w	FONTBLK,VDP_DATA
+	dbra	d2,.col
+	addq.w	#1,d1
+	cmpi.w	#27,d1
+	bcs.s	.row
+	move.w	(a7)+,sr
+	movem.l	(a7)+,d0-d2
+	rts
+
 cb_panel:	; gfx_fill_panel_flagged call sites: panel erase and
 	; party glyphs one synchronous batch, So row no blink
 	movem.l	d0/a0,-(a7)
@@ -1040,53 +1316,246 @@ cb_panel:	; gfx_fill_panel_flagged call sites: panel erase and
 .go:	movem.l	(a7)+,d0/a0
 	jmp	($026E44).l
 
-cb_msg:
-	ifd	SIZE8M
-	cmpi.w	#9,$FF0E7E		; vendor preview drawn twice per scroll
-	beq.s	.prev			; step: the second draw, same frame
-	cmpi.w	#15,$FF0E7E		; and item, is pure blink: skip it
-	bne.s	.nprev
-.prev:	move.w	FRAME,d0
-	add.w	$FFBB72,d0
-	add.w	$FF02A8,d0
-	add.w	$FF0E7E,d0
-	cmp.w	TA_PREV,d0
-	beq.s	.skip
-	move.w	d0,TA_PREV
-	bra.s	.nprev
-.skip:	rts
-.nprev:
-	endif
-	cmpi.l	#$FFB0BC,GRIDPTR
+cb_consume:	; msg_queue_consume call sites: advance with empty
+	; queue ends owned dialogue, blank before scroll leaves
+	cmpi.w	#1,TD_DLG
 	bne.s	.go
-.w:	move.w	FRAME,d0
-	sub.w	TA_MSGT,d0
-	cmpi.w	#CB_HOLD,d0
-	bcc.s	.ok
-	jsr	($01386A).l		; wait_vblank
-	bra.s	.w
-.ok:	move.w	FRAME,TA_MSGT
-.go:
-	ifd	SIZE8M
-	cmpi.l	#$FFB0BC,GRIDPTR
-	beq.s	cb_body
-	cmpi.w	#$5A71,TA_ON		; (the pre-drawn view: the window is
-	bne.s	cb_body			; ours to repair)
-	moveq	#0,d0
-	bsr.w	cm_port			; the portrait's words in place first
-	move.w	#-1,TA_MSGH
-	jsr	cb_body(pc)
-	moveq	#-1,d0
-	bsr.w	tq_write		; the message's words all up at once (a
-	moveq	#1,d0			; busy scene wrote them over frames: the
-	bsr.w	cm_port			; scroll showed half a line), a missing
-	move.w	FRAME,TA_MSGH		; portrait word written direct
+	tst.w	$FF00AC			; menu open: merchant dialogue stays
+	bne.s	.go
+	cmpi.l	#$FFB0BC,GRIDPTR	; arena excluded
+	beq.s	.go
+	move.b	$FF0E18,d0		; queue head minus tail
+	sub.b	$FF0E19,d0
+	andi.b	#7,d0
+	bne.s	.go			; next message replaces dialogue
+	bsr.w	cb_dblank
+	clr.w	TD_DLG
+	clr.w	TD_MSG
+	clr.w	TD_MSGF
+.go:	jmp	($026CCA).l		; msg_queue_consume
+
+cb_enq:	; text_enqueue_message ($026B58): chest found messages
+	; are all portrait 86, type 6, event 0, null string, so the
+	; game's dedupe against the last slot drops chest two and
+	; three while the first dialogue is up. Reset dedupe slot to
+	; its initial $FFFF for this tuple only, queue normally.
+	cmpi.w	#86,4(a7)		; portrait
+	bne.s	.go
+	cmpi.w	#6,6(a7)		; type
+	bne.s	.go
+	tst.w	8(a7)			; event
+	bne.s	.go
+	move.w	#$FFFF,$FFC324
+.go:	link.w	a6,#-4			; the displaced entry
+	cmpi.w	#4,10(a6)
+	jmp	($026B62).l
+
+cb_fill:	; gfx_tilemap_fill ($011A1A): skip only the dialogue
+	; parchment fill (caller $027644), cb_msg writes it deferred
+	cmpi.l	#$02767A,(a7)		; type 7 parchment fill
+	beq.s	.t7
+	cmpi.l	#$0276D4,(a7)		; type 7 second parchment fill
+	bne.s	.dlg
+.t7:
+	cmpi.w	#2,TD_DLG		; dialogue exit transition only
+	bne.s	.go
+	clr.w	TD_DLG
 	rts
-cb_body:
-	endif
-	link.w	a6,#-$F0
-	movem.l	d4-d7/a3-a4,-(a7)
-	jmp	($0275B8).l
+.dlg:	cmpi.l	#$027644,(a7)
+	bne.s	.go
+	tst.w	TD_MSGF
+	beq.s	.go
+	rts				; caller cleans its stack args
+.go:	link.w	a6,#0			; the displaced entry
+	movem.l	d4-d5,-(a7)
+	jmp	($011A22).l
+
+cb_pfill:	; parchment word to dialogue cells rows 20-25,
+	; cols 9-39, that no queued word covered (caller masked)
+	movem.l	d1-d6/a0,-(a7)
+	lea	TD_MSGB,a0
+	move.w	#$1000+20*128+9*2,d4
+	moveq	#0,d3			; cell index
+	moveq	#6-1,d5
+.row:	move.w	d4,d1			; cell address
+	moveq	#31-1,d2
+.col:	move.w	d3,d0
+	lsr.w	#3,d0
+	move.b	(a0,d0.w),d0
+	move.w	d3,d6
+	andi.w	#7,d6
+	btst	d6,d0
+	bne.s	.cov
+	move.w	d1,d0
+	bsr.w	td_vwrite
+	move.w	$FF8640,VDP_DATA	; the game's parchment word
+.cov:	addq.w	#2,d1
+	addq.w	#1,d3
+	dbra	d2,.col
+	add.w	#128,d4
+	dbra	d5,.row
+	movem.l	(a7)+,d1-d6/a0
+	rts
+
+cb_pok:	; -> Z set: no left portrait to check, or all 36 of its
+	; window words (rows 20-25, cols 3-8) hold the expected tiles
+	cmpi.w	#7,$FF0E7E
+	beq.s	.ok
+	cmpi.w	#$FFFF,$FF0E78		; no portrait loaded
+	beq.s	.ok
+	movem.l	d1-d4,-(a7)
+	move.w	$FF8648,d3		; portrait tile base, palette 3,
+	add.w	#$E000,d3		; priority: the game's word
+	move.w	#$1000+20*128+3*2,d1
+	moveq	#6-1,d2
+.row:	moveq	#6-1,d4
+.col:	move.w	d1,d0
+	bsr.w	td_vread
+	cmp.w	d3,d0
+	bne.s	.bad
+	addq.w	#2,d1
+	addq.w	#1,d3
+	dbra	d4,.col
+	add.w	#128-12,d1
+	dbra	d2,.row
+	movem.l	(a7)+,d1-d4
+.ok:	moveq	#0,d0
+	rts
+.bad:	movem.l	(a7)+,d1-d4
+	moveq	#1,d0
+	rts
+
+cb_pfix:	; write the 36 left portrait window words direct
+	movem.l	d1-d3,-(a7)
+	move.w	$FF8648,d3
+	add.w	#$E000,d3
+	move.w	#$1000+20*128+3*2,d1
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	moveq	#6-1,d2
+.row:	move.w	d1,d0
+	bsr.w	td_vwrite
+	rept	6
+	move.w	d3,VDP_DATA
+	addq.w	#1,d3
+	endr
+	add.w	#128,d1
+	dbra	d2,.row
+	move.w	(a7)+,sr
+	movem.l	(a7)+,d1-d3
+	rts
+
+cb_hold:	; td_pad: d0 = pad byte. Holding B in the buy list
+	; repeats the buy with a light ramp: synthetic B edges by
+	; clearing the previous byte bit menu_verb_input edge checks,
+	; so the game runs its normal buy path each time. First buy
+	; is the natural edge, then 24 frames, then 12, 12, 8, 8,
+	; 5, 5, 3 frame intervals. Stops on release, navigation,
+	; cancel, menu exit, or when gold or category space runs out.
+	cmpi.l	#$012FF8,4(a7)		; menu_verb_input's pop only
+	bne.w	.out
+	movem.l	d1-d3/a0,-(a7)
+	tst.w	$FF00AC			; menu open
+	beq.w	.rst
+	move.l	$FFBB82,d1		; current record
+	beq.w	.rst
+	movea.l	d1,a0
+	cmpi.b	#$42,10(a0)		; buy list only, not sell
+	bne.w	.rst
+	cmpi.b	#$10,d0			; B only, no direction or other
+	bne.w	.rst
+	btst	#4,$FF0018		; still physically held
+	beq.w	.rst
+	tst.w	$FF0112
+	bne.w	.done
+	btst	#4,TD_RPER		; active
+	bne.w	.run
+	move.b	#$10,TD_RPER		; arm: active, stage 0
+	move.b	#24,TD_RPER+1		; initial delay
+	move.w	FRAME,TD_HOLDL
+	bra.w	.done
+.run:	btst	#5,TD_RPER		; blocked: gold or space out
+	bne.w	.done
+	move.w	FRAME,d1		; elapsed frames since last poll:
+	sub.w	TD_HOLDL,d1		; parity countdown starved on even
+	move.w	FRAME,TD_HOLDL		; poll spacing (16-frame tick)
+	moveq	#0,d2
+	move.b	TD_RPER+1,d2
+	cmp.w	d2,d1
+	bcs.w	.wait
+	tst.w	TD_MSG			; purchase dialogue up: synthetic A
+	bne.w	.adv			; advance, buy next interval
+	tst.w	$FF0110
+	bne.w	.adv
+	bsr.s	cb_canbuy
+	bne.w	.block
+	bclr	#4,$FF0244		; synthetic B edge: buy again
+	move.b	TD_RPER,d1
+	andi.b	#7,d1
+	lea	cb_htab(pc),a0
+	move.b	(a0,d1.w),TD_RPER+1
+	cmpi.b	#7,d1
+	bcc.w	.done
+	addq.b	#1,TD_RPER		; next ramp stage
+	bra.w	.done
+.wait:	sub.b	d1,TD_RPER+1
+	bra.w	.done
+.adv:	bclr	#6,$FF0244		; synthetic A edge: dismiss purchase
+	move.b	#$40,d0			; dialogue, held B keeps buying
+	move.b	TD_RPER,d1
+	andi.b	#7,d1
+	lea	cb_htab(pc),a0
+	move.b	(a0,d1.w),TD_RPER+1
+	bra.w	.done
+.block:	ori.b	#$20,TD_RPER
+	bra.w	.done
+.rst:	clr.w	TD_RPER
+.done:	movem.l	(a7)+,d1-d3/a0
+.out:	rts
+cb_htab:	dc.b	12,12,8,8,5,5,3,3
+
+cb_canbuy:	; Z set: selected buy item affordable and not full
+	; (preserves d0, the pad byte)
+	move.w	d0,-(a7)
+	moveq	#0,d3
+	move.b	$FFBB72,d3		; selected stock byte
+	add.w	$FF02AA,d3		; plus buy list offset = item
+	move.w	d3,-(a7)
+	move.w	$FF02A8,-(a7)		; merchant
+	jsr	($02EA92).l		; shop_price_calc
+	addq.w	#4,a7
+	move.w	d0,d1			; price
+	move.w	LEADER,d0
+	mulu.w	#$34,d0
+	lea	$FF02DE,a0
+	move.w	(a0,d0.l),d2		; leader gold
+	cmp.w	d1,d2
+	bcs.s	.no			; gold below price
+	move.w	$FF02A8,d0
+	asl.w	#6,d0
+	add.w	d3,d0
+	move.w	d0,-(a7)
+	move.w	LEADER,-(a7)
+	jsr	($02C8F2).l		; item_category_of: owned count
+	addq.w	#4,a7
+	move.w	d0,d1			; count
+	moveq	#0,d3
+	move.b	$FFBB72,d3
+	add.w	$FF02AA,d3
+	move.w	$FF02A8,d0
+	asl.w	#6,d0
+	add.w	d3,d0
+	move.w	d0,-(a7)
+	jsr	($02D38C).l		; shop_category_max
+	addq.w	#2,a7
+	cmp.w	d0,d1
+	blt.s	.yes			; count below max
+.no:	move.w	(a7)+,d0
+	andi	#$FB,ccr		; Z clear: cannot buy
+	rts
+.yes:	move.w	(a7)+,d0
+	ori	#4,ccr			; Z set: can buy
+	rts
 
 	ifd	SIZE8M
 ; cm_hold -> Z clear while cb_msg draws a message and 12 frames after
@@ -1526,8 +1995,48 @@ td_poll:
 ; (which unhooks our blobs). Update right behind it, in that VBlank.
 ;=======================================================================
 td_menufmt:
+	movem.l	d0-d3/a0,-(a7)
+	cmpi.w	#1,TD_DLG		; owned dialogue ending only, entry
+	bne.s	.go			; redraw same frame must not blank
+	move.w	FRAME,d0
+	cmp.w	TD_DLGF,d0
+	beq.s	.go
+	tst.w	TD_MSG
+	beq.s	.go
+	tst.w	$FF00AC			; menu closed: nested quick C close
+	beq.s	.blank			; bypassed redraw_check, blank anyway
+	cmpi.w	#7,$FF0E7E		; greeting type 7 leaves rows 20-21
+	beq.s	.blank
+	tst.b	$FFB08A			; redraw menu pending
+	beq.s	.go
+	tst.w	$FF009A			; redraw message: dialogue entry,
+	bne.s	.go			; not exit, keep new text
+.blank:
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	moveq	#-1,d0
+	bsr.w	tq_write		; queued glyphs land first
+	moveq	#20,d1			; parchment over text cells
+.row:	move.w	d1,d0
+	lsl.w	#7,d0
+	add.w	#$1000+9*2,d0
+	bsr.w	td_vwrite
+	moveq	#31-1,d2
+.col:	move.w	$FF8640,VDP_DATA
+	dbra	d2,.col
+	addq.w	#1,d1
+	cmpi.w	#26,d1
+	bcs.s	.row
+	move.w	(a7)+,sr
+.go:	movem.l	(a7)+,d0-d3/a0
 	jsr	($0138A8).l		; menu_format
 	movem.l	d0-d7/a0-a6,-(a7)
+	tst.w	$FF0114			; chain head menu_format just set:
+	bne.s	.h22			; set: right picture segment
+	move.w	#2,TD_GHEAD		; clear: scroll segment
+	bra.s	.hdone
+.h22:	move.w	#22,TD_GHEAD
+.hdone:
 	cmpi.w	#$7D7D,TD_MAGIC
 	bne.s	.skip
 	tst.w	TD_VALID
@@ -1934,6 +2443,7 @@ td_pad:
 	ifd	SIZE8M
 	bsr.w	ta_padf			; the controller hands out the steps
 	endif
+	bsr.w	cb_hold			; hold B in the buy list: repeat
 	move.b	d0,d1
 	andi.b	#$70,d1
 	cmpi.b	#$70,d1
@@ -1976,6 +2486,11 @@ td_unview:				; the same, for a screen that draws its own
 	bcs.s	.hb
 	clr.w	TD_HASBOX
 	clr.w	TD_BOX
+	move.w	#$1000+27*128,d0	; stale bottom bar row off
+	bsr.w	td_vwrite
+	moveq	#40-1,d0
+.br:	move.w	FONTBLK,VDP_DATA
+	dbra	d0,.br
 	cmpi.w	#$2400,SPRBASE
 	bne.s	.scr
 	move.w	SPRBASE,d0		; sprite 0 -> the game's first sprite
@@ -2101,6 +2616,7 @@ td_sync:
 .tok:
 	bsr.w	td_winfix		; window only; the plane is checked next
 	bsr.w	td_hud
+	bsr.w	td_hidehud		; compass markers off, every install
 	tst.w	TD_VALID
 	beq.s	.redraw
 	bsr.w	td_plane_check
@@ -2222,6 +2738,7 @@ td_frame_go:
 	tst.w	TD_ISO			; (iso: its own scroll)
 	bne.w	td_iso_scroll
 	bsr.w	td_scroll
+	bsr.w	ta_bar			; straight bottom bar (gate inside)
 	rts
 .bad:
 	ifd	SIZE8M
@@ -2270,6 +2787,7 @@ td_frame_go:
 	bsr.w	td_sprites
 	bsr.w	td_band
 	bsr.w	td_anim
+	bsr.w	ta_bar			; straight bottom bar (gate inside)
 	tst.w	d2
 	beq.s	.out
 	subq.w	#1,TD_BUSY		; streaming may load a chunk (~1 frame):
@@ -2285,10 +2803,9 @@ td_frame_go:
 td_scroll:
 	tst.w	TD_ISO
 	bne.w	td_iso_scroll
-	; per-line H-scroll: world row wy is shifted by floor(wy/2)
-	; - floor((camY+TD_VC)/2) px (shear, rigid under scrolling);
-	; Plane B static in band mode. V-scroll first: it must land before
-	; the first visible line.
+	; straight top-down: constant H-scroll, no shear. Plane B static
+	; in band mode. V-scroll first: it must land before the first
+	; visible line.
 	movem.l	d2-d3,-(a7)
 	lea	VDP_DATA,a0
 	move.w	TD_CAMY,d0
@@ -2300,18 +2817,15 @@ td_scroll:
 .v:	move.l	#$40000010,VDP_CTRL	; VSRAM write 0
 	move.l	d0,(a0)
 	move.w	TD_CAMX,d0		; d0 = A.hi : B.lo, d1 = step per pair
-	sub.w	#TD_VC/2,d0
 	neg.w	d0
 	andi.w	#$3FF,d0
-	move.l	#$10000,d1
+	moveq	#0,d1			; straight: same scroll every line
 	tst.w	TD_BAND
 	bne.s	.b
 	move.w	d0,d2			; full window: Plane B is the map too
-	add.w	#$400,d2		; (no borrow into A over 112 steps)
+	add.w	#$400,d2
 	swap	d0
 	move.w	d2,d0
-	moveq	#1,d2
-	add.l	d2,d1
 	bra.s	.go
 .b:	swap	d0
 	clr.w	d0
@@ -2339,35 +2853,15 @@ td_layers:
 	bne.w	td_ilayers
 	move.w	#1,TD_LAY
 	move.w	#$8B03,VDP_CTRL		; H-scroll per line
-	move.w	#$8C89,VDP_CTRL		; H40 + shadow/highlight (height tint)
-	moveq	#0,d0			; game sprites get priority only
-	tst.w	$FF00AC			; with no menu and no upper text
-	bne.s	.g
-	tst.w	TD_UPTXT
-	bne.s	.g
-	moveq	#1,d0
-.g:	move.w	d0,TD_GSPON
-	tst.w	$FF00AC
-	bne.s	.full
-	tst.w	TD_UPTXT
-	bne.s	.full
-	tst.w	TD_MSG			; a message: parchment strip
-	beq.s	.full
-	cmpi.w	#$38E,TD_BASE		; table position assumes this bank
-	bne.s	.full
-	clr.w	TD_BOX
-	move.w	#$8400+TD_BTAB/$2000,VDP_CTRL
-	move.w	#$9100,VDP_CTRL
-	move.w	#$9280+TD_BROW,VDP_CTRL
-	move.w	#1,TD_BAND
-	move.w	#TD_BROW*8-16,TD_YMAX
-	rts
+	move.w	#$8C81,VDP_CTRL		; H40, shadow/highlight off (flat)
+	clr.w	TD_GSPON		; straight: no game sprite priority boost
+	bra.s	.full			; full window always, like improved ROM
 .full:	move.w	#$8400,VDP_CTRL		; compact HUD: the game's window over
 	move.w	#$9180,VDP_CTRL		; the whole screen, map on Plane B
 	move.w	#$9200,VDP_CTRL
 	clr.w	TD_BAND
 	move.w	#224,TD_YMAX
-	move.w	TD_HASBOX,TD_BOX
+	clr.w	TD_BOX			; straight: no HUD box backdrop
 	rts
 
 ; td_bdrop — the view's backdrop colour: parchment (pal 1 colour 12)
@@ -2693,6 +3187,27 @@ tq_put:	; d0 = word -> the open run (keeps all registers). 2/8 MB: a
 	beq.w	tq_s0
 	endif
 	movem.l	d1-d3/a0,-(a7)
+	tst.w	TD_MSGF			; dialogue drawing: mark covered
+	beq.s	.nomk			; cells for cb_pfill's parchment
+	move.w	TQ_ADR,d1
+	sub.w	#$1000+20*128+9*2,d1
+	bcs.s	.nomk
+	cmpi.w	#6*128,d1
+	bcc.s	.nomk
+	move.w	d1,d2
+	andi.w	#$7F,d2
+	cmpi.w	#31*2,d2
+	bcc.s	.nomk
+	lsr.w	#7,d1			; index = row * 31 + col
+	mulu.w	#31,d1
+	lsr.w	#1,d2
+	add.w	d2,d1
+	move.w	d1,d2
+	lsr.w	#3,d2
+	lea	TD_MSGB,a0
+	andi.w	#7,d1
+	bset	d1,(a0,d2.w)
+.nomk:
 	ifd	VBCNT
 	addq.l	#1,TQ_NQ
 	endif
@@ -3273,11 +3788,7 @@ td_far:
 	blt.s	.far
 	cmpi.w	#224+16+16,d1		; (figure top = y - 16)
 	bgt.s	.far
-	move.w	d1,d2			; x less its row's shear
-	add.w	#8-TD_VC,d2
-	asr.w	#1,d2
-	sub.w	TD_CAMX,d0
-	sub.w	d2,d0
+	sub.w	TD_CAMX,d0		; straight: screen x
 	cmpi.w	#-48+8,d0		; (figure left = x - 8)
 	blt.s	.far
 	cmpi.w	#320+16+8,d0
@@ -4061,30 +4572,17 @@ td_sprites:
 .nobox:	lea	TD_LIST,a2
 	tst.w	TD_ISO
 	bne.w	.icond
-	move.w	TD_CAMY,d0		; shear reference: the leader's line
-	add.w	#TD_VC,d0
-	asr.w	#1,d0
-	movea.w	d0,a1
-	lea	TD_LIST,a2
+	lea	TD_LIST,a2		; straight flat: no shear, no lift
 	bra.w	.cond
 .spr:	move.w	(a2)+,d2		; px
 	move.w	(a2)+,d3		; py
 	move.w	(a2)+,d4		; tile word
 	move.w	(a2)+,d1		; kind
-	move.w	d1,d0			; lifted with its cell (#297)
-	lsr.w	#8,d0
-	sub.w	d0,d3
-	andi.w	#$FF,d1
+	andi.w	#$FF,d1		; flat: figure feet on its cell
 	sub.w	TD_CAMX,d2
 	sub.w	TD_CAMY,d3
 	cmp.w	TD_YMAX,d3		; below the HUD band
 	bge.w	.cond
-	move.w	d3,d0			; shear of the cell's centre row
-	add.w	TD_CAMY,d0
-	addq.w	#8,d0
-	asr.w	#1,d0
-	sub.w	a1,d0
-	sub.w	d0,d2
 	move.w	#$0500,a3		; 16x16
 	tst.w	d1
 	beq.s	.k0
@@ -4610,46 +5108,19 @@ td_ccadr:				; (d6, d7) -> a0 = its cache word (uses d1)
 td_tput:				; plane tiles of cell column d6, tile row d4
 	movem.l	d2-d3/d7,-(a7)
 	move.w	d4,d7
-	addq.w	#7,d7
-	asr.w	#1,d7			; southmost cell that can reach row t
-	move.w	d4,d3
-	asr.w	#1,d3			; the row's own cell (always covers it)
-.c:	cmp.w	d3,d7
-	beq.s	.hit
-	bsr.s	td_ccadr
-	move.w	(a0),d2
-	rol.w	#3,d2
-	andi.w	#7,d2			; h
-	move.w	d7,d0
-	add.w	d0,d0
-	sub.w	d4,d0			; 2y - t
-	cmp.w	d2,d0
-	ble.s	.hit			; h >= 2y - t: its top or face is here
-	subq.w	#1,d7
-	bra.s	.c
-.hit:	bsr.s	td_inmap
+	asr.w	#1,d7			; flat: the row's own cell only,
+	bsr.s	td_inmap		; no raised top, no south face
 	bne.s	.void
 	bsr.s	td_ccadr
 	move.w	(a0),d2			; cell word
-	move.w	d2,d3
-	rol.w	#3,d3
-	andi.w	#7,d3
-	add.w	d4,d3
-	sub.w	d7,d3
-	sub.w	d7,d3			; p = t - 2y + h: 0, 1 top, then face
+	move.w	d4,d3
+	andi.w	#1,d3			; even tile row top, odd bottom
 	move.w	d3,-(a7)
 	bsr.w	td_cellq		; d0 = TL:TR, d1 = BL:BR
 	move.w	(a7)+,d3
 	subq.w	#1,d3
 	bmi.s	.top
 	beq.s	.bot
-	subq.w	#1,d3			; face row f = p - 2: even BL:BR,
-	btst	#0,d3			; odd TL:TR, upside down
-	bne.s	.f1
-	move.l	d1,d0
-.f1:	eori.l	#$10001000,d0
-	moveq	#0,d2			; face: shadowed
-	bra.s	.put
 .void:	move.w	TD_BASE,d0		; off the map: parchment void
 	add.w	#256+$2000,d0		; (palette 1, never shadowed)
 	move.w	d0,d1
@@ -4659,19 +5130,11 @@ td_tput:				; plane tiles of cell column d6, tile row d4
 	bra.s	.put
 .bot:	move.l	d1,d0
 .top:	moveq	#1,d2			; top: not shadowed
-.put:	; plane row r = t & 31. A top gets the priority bit (not
-	; shadowed) except in rows inside the HUD band (td_band redraws a
-	; row that enters or leaves it).
+.put:	; flat straight: plane words low priority always, like the
+	; improved picture. Priority terrain covered low priority menu
+	; cursor bars and scroll background sprites.
 	move.w	d4,d3
 	andi.w	#31,d3			; r
-	tst.w	d2
-	beq.s	.ad
-	move.w	d3,d1
-	sub.w	TD_BTOP,d1
-	andi.w	#31,d1
-	cmpi.w	#TD_NBAND,d1
-	bcs.s	.ad
-	ori.l	#$80008000,d0
 .ad:	lsl.w	#7,d3			; VRAM (r * 64 + (2x & 63)) * 2
 	move.w	d6,d2
 	add.w	d2,d2
@@ -4903,6 +5366,56 @@ td_winfix:
 td_hsrc:	; columns of the game's HUD words, rows 20-25 (lo, hi)
 	dc.b	6,9, 7,13, 10,13, 11,16, 14,16, 15,18
 
+; td_hidehud — entering straight top-down: blank the compact HUD box
+; cells (only with no message up, dialogue may own those cells) and
+; sweep compass pad cluster sprites 59-62 off screen. Game redraw
+; restores them in other modes, chain order stays intact.
+td_hidehud:
+	movem.l	d0-d2,-(a7)
+	clr.w	TD_HASBOX
+	clr.w	TD_BOX
+	tst.w	TD_MSG
+	bne.s	.spr
+	tst.w	$FF00AC			; menu may own box cells
+	bne.s	.spr
+	moveq	#23,d1
+.hb:	move.w	d1,d0
+	lsl.w	#7,d0
+	add.w	#$1000+22*2,d0
+	bsr.w	td_vwrite
+	moveq	#8-1,d0
+.hc:	move.w	FONTBLK,VDP_DATA
+	dbra	d0,.hc
+	addq.w	#1,d1
+	cmpi.w	#26,d1
+	bcs.s	.hb
+.spr:	cmpi.w	#$2400,SPRBASE
+	bne.s	.out
+	moveq	#55,d1
+.sl:	move.w	d1,d0
+	lsl.w	#3,d0
+	add.w	SPRBASE,d0
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	bsr.w	td_vwrite
+	move.w	#0,VDP_DATA		; clr would read the port and freeze
+	move.w	(a7)+,sr
+	addq.w	#1,d1
+	cmpi.w	#63,d1
+	bcs.s	.sl
+	moveq	#67,d1			; direction compass piece
+	bra.s	.sl2
+.sl2:	move.w	d1,d0
+	lsl.w	#3,d0
+	add.w	SPRBASE,d0
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	bsr.w	td_vwrite
+	move.w	#0,VDP_DATA
+	move.w	(a7)+,sr
+.out:	movem.l	(a7)+,d0-d2
+	rts
+
 ;=======================================================================
 ; td_hud — once per tick: move the HUD words the game (re)drew into the
 ; box left of the portrait and blank them where the game put them.
@@ -4910,8 +5423,12 @@ td_hsrc:	; columns of the game's HUD words, rows 20-25 (lo, hi)
 ; message is in the HUD rows (its words would be mistaken for HUD).
 ;=======================================================================
 td_hud:
+	tst.w	TD_MSGF			; dialogue drawing: its cells are
+	bne.w	.out			; not HUD words to blank
 	tst.w	TD_MSG
 	bne.w	.out
+	clr.w	TD_HASBOX		; straight: no time/gold/food/water box
+	clr.w	TD_BOX
 	ifd	SIZE8M
 	bsr.w	cm_hold
 	bne.w	.out
@@ -4954,7 +5471,8 @@ td_hud:
 	bne.s	.mv
 	dbra	d0,.ck
 	bra.s	.seg
-.mv:	tst.w	d5
+.mv:	bra.s	.blank			; straight: blank source, never copy to box
+	tst.w	d5
 	beq.s	.blank
 	move.w	d5,d2			; copy into the box
 	move.w	d6,d3
@@ -5016,6 +5534,10 @@ td_tiles_check:				; clears TD_TILES if overwritten
 	addq.w	#6,d0
 	bsr.w	td_vread
 	cmp.w	TD_MAPSENT,d0
+	bne.s	.bad
+	move.w	#(TD_GLY+15)*32,d0	; space glyph solid ground
+	bsr.w	td_vread
+	cmpi.w	#$DDDD,d0
 	bne.s	.bad
 	cmpi.w	#$38E,TD_BASE
 	bne.s	.out
@@ -5124,7 +5646,13 @@ td_tiles_load:
 	moveq	#12*8-1,d0
 .bx:	move.l	#$CCCCCCCC,VDP_DATA
 	dbra	d0,.bx
+	move.w	#TD_GLY,d6
+	bsr.w	ta_glyphs		; bottom bar glyphs, straight home
 	move.w	#1,TD_TILES
+	move.w	sr,-(a7)
+	move.w	#$2700,sr
+	bsr.w	ta_barbot		; bottom bar at once, no stale glyphs
+	move.w	(a7)+,sr
 	move.w	#TD_NFC,TD_NFCV
 	lea	TD_FC,a0		; figure cache empty (key $FFFF)
 	moveq	#TD_NFC-1,d0
@@ -8410,17 +8938,33 @@ ta_gread:
 
 ta_sprw:
 	move.w	$C(a6),d0
-	ifd	SIZE8M
 	cmpi.w	#$5A71,TA_ON
+	beq.s	.tile
+	cmpi.w	#$7D7D,TD_MAGIC		; straight: hide compass markers
+	bne.s	.w			; and help icons, slots 55-62
+	tst.w	TD_OFF
 	bne.s	.w
-	move.w	$14(a6),d1
+	tst.w	TD_ISO
+	bne.s	.w
+	tst.w	TD_ISOU
+	bne.s	.w
+	tst.w	TD_QUANT
+	bne.s	.w
+	tst.w	TD_ARN
+	bne.s	.w
+	cmpi.w	#67,$8(a6)		; direction compass piece
+	beq.s	.tile
+	cmpi.w	#55,$8(a6)
+	bcs.s	.w
+	cmpi.w	#63,$8(a6)
+	bcc.s	.w
+.tile:	move.w	$14(a6),d1
 	andi.w	#$7FF,d1
 	cmpi.w	#1834,d1
 	bcs.s	.w
 	cmpi.w	#2038,d1
 	bcc.s	.w
 	moveq	#0,d0
-	endif
 .w:	move.w	d0,VDP_DATA
 	rts
 
@@ -9758,7 +10302,20 @@ td_hud_map:
 	; it. LITERAL DISABLE: any call matching a HUD segment is
 	; dropped outright — no remap to the box, no draw at all.
 	cmpi.w	#$5A71,TD_HUDON
+	beq.s	.drop
+	cmpi.w	#$7D7D,TD_MAGIC		; straight top-down: same literal
+	bne.s	.asis			; disable, no HUD words on screen
+	tst.w	TD_OFF
 	bne.s	.asis
+	tst.w	TD_ISO
+	bne.s	.asis
+	tst.w	TD_ISOU
+	bne.s	.asis
+	tst.w	TD_QUANT
+	bne.s	.asis
+	tst.w	TD_ARN
+	bne.s	.asis
+.drop:
 	movem.l	d4-d6,-(a7)
 	lea	td_hseg(pc),a0
 .seg:
@@ -9998,6 +10555,8 @@ ta_out:	; the pre-drawn view off: records 16-17 and 6 back, the game's
 	rts
 
 ta_hud:	; no gold, time, food / water words: td_hsrc's cells blank
+	tst.w	TD_MSGF			; dialogue drawing: its cells are
+	bne.w	.o			; not HUD words to blank
 	tst.w	TD_MSG			; (unless a message is in those rows)
 	bne.w	.o
 	ifd	SIZE8M
@@ -10087,12 +10646,12 @@ ta_spr:	; the game's sprites showing records 16-17 (pad, gauges): off
 	; screen, 256 lines down (their tiles are ours here)
 	movem.l	d1-d5,-(a7)
 	move.w	#$100,d5
-ta_spr0:
-	move.w	TD_GHEAD,d2
-	moveq	#80-1,d3
-.l:	tst.w	d2
-	beq.s	.o
-	move.w	d2,d4
+ta_spr0:	; all game slots 1-67, not chain walk: menu_format segments
+	; the chain, hide and restore saw different segments and scroll
+	; pieces stayed 256 lines below screen
+	moveq	#1,d2
+	moveq	#67-1,d3
+.l:	move.w	d2,d4
 	lsl.w	#3,d4
 	add.w	SPRBASE,d4
 	move.w	sr,-(a7)
@@ -10101,8 +10660,8 @@ ta_spr0:
 	bsr.w	td_vcmd
 	move.l	d0,VDP_CTRL
 	move.w	VDP_DATA,d1
-	move.w	VDP_DATA,d2
-	move.w	VDP_DATA,d0
+	move.w	VDP_DATA,d0		; link word, ignored
+	move.w	VDP_DATA,d0		; tile word
 	tst.w	d1
 	beq.s	.k
 	add.w	d5,d1			; off (back on) screen already
@@ -10120,9 +10679,9 @@ ta_spr0:
 	move.w	d1,VDP_DATA
 	move.w	#1,TD_SCVK		; (off screen now: td_gcov again)
 .k:	move.w	(a7)+,sr
-	andi.w	#$7F,d2
+	addq.w	#1,d2
 	dbra	d3,.l
-.o:	movem.l	(a7)+,d1-d5
+	movem.l	(a7)+,d1-d5
 	rts
 
 ta_rub:	; Track the controller's figure, else the game camera cell.
@@ -10258,6 +10817,7 @@ ta_rehash:	; TA_HEAD / TA_NX again from TA_ID
 
 ta_reset:
 	bsr.w	tb_drop			; (all drawn again from scratch)
+	move.w	#TA_GLY,d6
 	bsr.w	ta_glyphs		; (records 16-17 came back meanwhile)
 	lea	TA_HEAD,a0
 	move.w	#512/2-1,d0
