@@ -219,6 +219,45 @@ word and the transition calls (arriving/re-entering); the
 puzzle, the grant and the repeat behaviour are shipped code on
 real pads. Walking to anchor 401 overland is still not proved.
 Writes probe_leafwalk.gen/_log.json plus entry/leaf/end shots.
+
+--leaf-reset (no case) live-proves whether leaving the anchor-401
+cave to the overworld resets chunk 251's 8 sensors. Static
+prediction: no explicit invalidation -- map_chunk_load ($019692)
+is a 4-slot round-robin cache (counter $FFA894 & 3, slot->index
+$FFA884, pointer table $FFA896, buffers $FF868C + slot*2048),
+map_chunk_load_buf ($01C802) loads only on a null cached
+pointer, and eviction clears the evicted chunk's pointer, so
+mutated sensor bits persist while chunk 251 stays cached and
+reset only once other chunk loads evict its slot. Two runs
+(short/long hook variants): forged entry as --leaf-walk
+(transition(1, 174, -1), $FF0E92=$3191), real-pad walk
+(1,1)->(4,1) stepping sensor 0 once (door 0 opens) and back to
+(1,1), hook exit through the shipped transition(0, 0, -1)
+(call site $026ADA) once the leader twin has stood at (1,1)
+for 180 frames, then either a short overworld excursion
+(2 cells south and back to the exit cell, hook re-enters
+after a 60-frame stand there) or a long one (adaptive
+south-preferring real-pad walk until chunk 251's cached
+pointer goes null, hook re-enters 600 frames later; a
+non-battle interior/contact location stepped into en route
+is exited by the hook after 900 frames through the same
+shipped transition(0, 0, -1)), hook re-entry
+transition(1, 174, -1). The runner reads
+all 8 sensor/door cell words (buffer + 2*(y*32+x) via the
+$FFA896 pointer) and the cache tables ($FFA884/$FFA896/
+$FFA894/$FFA880) post-entry, post-toggle, pre/post-exit,
+pre-re-entry and post-re-entry. Forged, labelled: the anchor
+word and the transition calls (arriving, leaving, re-entering;
+the exit/re-entry triggers are hook timers/position, not the
+shipped exit tile/menu path). The sensor toggle, door rewrite,
+overworld chunk loading/eviction and any reset are shipped
+code. Random overworld battles have no flee option and kill
+the solo party (observed), so during the overworld phase the
+hook also forges battle HP (leader twin 140, other mode-4
+chars 5, as --yoppa-victory; labelled, touches neither cache
+nor sensors) and the runner answers battles with A/B/C pads.
+Writes probe_leafreset_{short,long}.gen,
+probe_leafreset_log.json plus shots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -2589,6 +2628,512 @@ def run_leaf_walk(probe_rom, out_dir, stem, max_frames=120000):
             print("ring", e["slot"], "arg0", e["arg0"], repr(e["text"]))
     return final
 
+# --leaf-reset: does leaving anchor 401 to the overworld reset
+# chunk 251's sensors? Hook phases: 1 entered (runner toggles
+# sensor 0 by real pads, returns to (1,1)); hook exits via the
+# shipped transition(0,0,-1) after the leader twin stands at
+# (1,1) for 180 frames having visited (4,1); 2 overworld
+# (runner short/long excursion); hook re-enters via
+# transition(1,174,-1) 600 frames after chunk 251's cached
+# pointer ($FFA896+251*4) goes null, or after 16000 frames;
+# 6 re-entered. Scratch: $FFD800 phase, $FFD804 entry delay,
+# $FFD814 visited-(4,1) flag, $FFD816 evicted counter,
+# $FFD818 overworld counter, $FFD81A stand counter.
+LEAF_RESET_ASM = r"""
+        org $FD400
+probe:
+        tst.b   $FFD800
+        bne.w   .phase
+        cmpi.w  #156,$FF0E98
+        bne.w   .out
+        tst.w   $FF0110
+        bne.w   .out
+        addq.w  #1,$FFD804
+        cmpi.w  #200,$FFD804
+        blt.w   .out
+        clr.w   $FFD804
+        move.b  #1,$FFD800
+        movem.l d0-d7/a0-a6,-(a7)
+        move.w  #$3191,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #174,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        movem.l (a7)+,d0-d7/a0-a6
+        bra.w   .out
+.phase:
+        cmpi.b  #1,$FFD800
+        beq.w   .incave
+        cmpi.b  #2,$FFD800
+        beq.w   .overworld
+        bra.w   .out
+.incave:
+        movem.l d0-d7/a0-a6,-(a7)
+        move.w  $FF02B2,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        move.w  $14(a0),d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        cmpi.w  #4,$C(a0)
+        bne.b   .notsensor
+        cmpi.w  #1,$E(a0)
+        bne.b   .notsensor
+        move.w  #1,$FFD814
+.notsensor:
+        tst.w   $FFD814
+        beq.b   .cavedone
+        cmpi.w  #1,$C(a0)
+        bne.b   .nostand
+        cmpi.w  #1,$E(a0)
+        bne.b   .nostand
+        addq.w  #1,$FFD81A
+        cmpi.w  #180,$FFD81A
+        blt.b   .cavedone
+        move.w  #$FFFF,-(a7)
+        clr.w   -(a7)
+        clr.w   -(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        move.b  #2,$FFD800
+        bra.b   .cavedone
+.nostand:
+        clr.w   $FFD81A
+.cavedone:
+        movem.l (a7)+,d0-d7/a0-a6
+        bra.w   .out
+.overworld:
+        movem.l d0-d7/a0-a6,-(a7)
+        move.w  $FF02B2,d2
+        mulu.w  #52,d2
+        lea     $FF02B4,a0
+        adda.l  d2,a0
+        move.w  $14(a0),d2
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.fscan: move.w  (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #4,d0
+        bne.b   .fnext
+        cmp.w   d2,d1
+        beq.b   .fparty
+        cmpi.w  #5,$1C(a0)
+        ble.b   .fnext
+        move.w  #5,$1C(a0)
+        move.w  #5,$20(a0)
+        bra.b   .fnext
+.fparty:
+        cmpi.w  #140,$1C(a0)
+        bge.b   .fnext
+        move.w  #140,$1C(a0)
+        move.w  #140,$20(a0)
+.fnext: lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.b   .fscan
+        movem.l (a7)+,d0-d7/a0-a6
+        cmpi.w  #$FFFF,$FF0E98
+        beq.b   .noexit
+        btst    #0,$FF010F
+        bne.b   .noexit
+        addq.w  #1,$FFD820
+        cmpi.w  #900,$FFD820
+        blt.b   .owcount
+        clr.w   $FFD820
+        movem.l d0-d7/a0-a6,-(a7)
+        move.w  #$FFFF,-(a7)
+        clr.w   -(a7)
+        clr.w   -(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        movem.l (a7)+,d0-d7/a0-a6
+        bra.b   .owcount
+.noexit:
+        clr.w   $FFD820
+.owcount:
+@SHORT@
+        addq.w  #1,$FFD818
+        tst.l   $FFA896+1004
+        bne.b   .notgone
+        addq.w  #1,$FFD816
+        cmpi.w  #600,$FFD816
+        bge.b   .reenter
+.notgone:
+        cmpi.w  #@TIMEOUT@,$FFD818
+        blt.w   .out
+.reenter:
+        movem.l d0-d7/a0-a6,-(a7)
+        move.w  #$3191,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #174,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        movem.l (a7)+,d0-d7/a0-a6
+        move.b  #6,$FFD800
+.out:
+        move.w  #0,$FF0016
+        jmp     $127A
+"""
+
+LEAF_DOORS = [(7, 3), (28, 6), (19, 29), (15, 22),
+              (6, 18), (1, 23), (11, 12), (14, 17)]
+
+
+LEAF_RESET_SHORT = """        movem.l d0-d7/a0-a6,-(a7)
+        move.w  $FF02B2,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        cmpi.w  #117,$C(a0)
+        bne.b   .snotback
+        cmpi.w  #115,$E(a0)
+        bne.b   .snotback
+        move.w  #1,$FFD81C
+.snotback:
+        tst.w   $FFD81C
+        beq.b   .sdone
+        cmpi.w  #117,$C(a0)
+        bne.b   .snostand
+        cmpi.w  #113,$E(a0)
+        bne.b   .snostand
+        addq.w  #1,$FFD81E
+        cmpi.w  #60,$FFD81E
+        blt.b   .sdone
+        movem.l (a7)+,d0-d7/a0-a6
+        bra.w   .reenter
+.snostand:
+        clr.w   $FFD81E
+.sdone:
+        movem.l (a7)+,d0-d7/a0-a6
+"""
+
+
+def build_leaf_reset_rom(rom_path, out_dir, short=False):
+    stem = "probe_leafreset_short" if short else "probe_leafreset_long"
+    src = out_dir / f"{stem}.s"
+    src.write_text(LEAF_RESET_ASM.replace(
+        "@SHORT@", LEAF_RESET_SHORT if short else "").replace(
+        "@TIMEOUT@", "3000" if short else "16000"))
+    subprocess.run([str(REPO / "tools/vasm/vasmm68k_mot"), "-Fbin",
+                    "-o", str(out_dir / f"{stem}.bin"), str(src)],
+                   check=True, capture_output=True)
+    code = (out_dir / f"{stem}.bin").read_bytes()
+    rom = bytearray(Path(rom_path).read_bytes())
+    assert rom[0x1272:0x127A].hex() == "33fc000000ff0016", "hook site mismatch"
+    assert all(b == 0xFF for b in rom[0xFD400:0xFD400 + len(code)]), "scratch not free"
+    rom[0x1272:0x127A] = bytes.fromhex("4ef9000fd4004e71")  # jmp $FD400; nop
+    rom[0xFD400:0xFD400 + len(code)] = code
+    out = out_dir / f"{stem}.gen"
+    out.write_bytes(rom)
+    subprocess.run([sys.executable, str(REPO / "tools/checksum.py"),
+                    "fix-all", str(out), str(out)], check=True, capture_output=True)
+    return out, stem
+
+
+def run_leaf_reset(probe_roms, out_dir, stem, max_frames=60000):
+    sys.path.insert(0, str(REPO / "tools"))
+    os.chdir(REPO)
+    from md_run import MD, parse_route
+    pads = []
+    for n, pad in parse_route("tools/playtest_route_buc_orig.txt"):
+        pads += [pad] * n
+
+    def w(r, a):
+        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+
+    def l(r, a):
+        return (w(r, a) << 16) | w(r, a + 2)
+
+    def cache(r):
+        return {"slots": [w(r, 0xFFA884 + 2 * i) for i in range(4)],
+                "counter": int(r[0xA894]), "count": w(r, 0xFFA880),
+                "limit": w(r, 0xFFA882),
+                "ptr251": "%06X" % l(r, 0xFFA896 + 251 * 4)}
+
+    def cells(r):
+        ptr = l(r, 0xFFA896 + 251 * 4)
+        if not ptr:
+            return {"ptr251": None, "sensors": None, "doors": None}
+        def cell(xy):
+            return w(r, ptr + 2 * (xy[1] * 32 + xy[0]))
+        return {"ptr251": "%06X" % ptr,
+                "sensors": ["%04X" % cell(xy) for xy in LEAF_SENSORS],
+                "sensor_bit11": [(cell(xy) >> 11) & 1
+                                 for xy in LEAF_SENSORS],
+                "doors": ["%04X" % cell(xy) for xy in LEAF_DOORS],
+                "door_tiles": [cell(xy) & 0x7FF for xy in LEAF_DOORS]}
+
+    def one_run(mode):
+        md = MD(str(probe_roms[mode]))
+
+        def shot(name):
+            try:
+                from PIL import Image
+                Image.fromarray(md.screen()).save(
+                    out_dir / f"{stem}_{mode}_{name}.png")
+            except Exception:
+                pass
+
+        delta = {"U": (0, -1), "R": (1, 0), "D": (0, 1), "L": (-1, 0)}
+        snaps, cache_log, events = {}, [], []
+        stage, stage_f, step_f = "route", 0, 0
+        xy = (1, 1)
+        targets = []
+        exit_at = reentry_at = evict_at = None
+        ow_start = None
+        ow_dir, ow_stuck, ow_steps = "D", 0, []
+        # (122,117) is a town anchor tile (loc 23) east of the
+        # exit cell; stepping on it enters the town.
+        blacklist = {(122, 117)}
+        last_cache = None
+        stuck = None
+        for f in range(max_frames):
+            r = md.ram()
+            phase = int(r[0xD800])
+            leader = w(r, 0xFF02B2)
+            lbase = 0xFF02B4 + 52 * (leader % 56)
+            ltwin = w(r, lbase + 0x14)
+            ltbase = 0xFF02B4 + 52 * (ltwin % 56) if ltwin < 56 else lbase
+            twin_xy = (w(r, ltbase + 0xC), w(r, ltbase + 0xE))
+            leader_xy = (w(r, lbase + 0xC), w(r, lbase + 0xE))
+            c = cache(r)
+            if c != last_cache:
+                cache_log.append({"frame": f, "stage": stage,
+                                  "phase": phase, "loc": w(r, 0xFF0E98),
+                                  "twin_xy": twin_xy,
+                                  "leader_xy": leader_xy, **c})
+                last_cache = c
+            if phase >= 2 and exit_at is None:
+                exit_at = f
+                snaps["post_exit"] = {"frame": f, "cells": cells(r),
+                                      "cache": c, "loc": w(r, 0xFF0E98),
+                                      "locword": "%04X" % w(r, 0xFF0E92),
+                                      "twin_xy": twin_xy,
+                                      "leader_xy": leader_xy,
+                                      "cam": (w(r, 0xFF0E8E),
+                                              w(r, 0xFF0E90)),
+                                      "saved_xy": (w(r, 0xFF0E9A),
+                                                   w(r, 0xFF0E9C))}
+                shot("overworld")
+                print(mode, "exit", snaps["post_exit"], flush=True)
+            if phase == 2 and evict_at is None and not l(r, 0xFFA896 + 251 * 4):
+                evict_at = f
+                events.append({"frame": f, "event": "chunk251 evicted",
+                               "twin_xy": twin_xy, "leader_xy": leader_xy,
+                                       "combat_flags": "%04X" % w(r, 0xFF010E),
+                                       "menu": int(r[0xA7F8])})
+                print(mode, "evicted at", f, twin_xy, leader_xy, flush=True)
+            if phase >= 6 and reentry_at is None:
+                reentry_at = f
+                snaps["pre_reentry_cells"] = None  # filled from prev frame below
+                shot("reentry")
+            if stage == "route":
+                if phase >= 1:
+                    stage, stage_f = "settle", 0
+                    snaps["post_entry"] = {"frame": f, "cells": cells(r),
+                                           "cache": c,
+                                           "loc": w(r, 0xFF0E98),
+                                           "twin_xy": twin_xy}
+                    print(mode, "entry", snaps["post_entry"], flush=True)
+                    shot("entry")
+                else:
+                    md.step(pads[f] if f < len(pads) else "")
+                    continue
+            stage_f += 1
+            pad = ""
+            if stage == "settle":
+                if stage_f == 240:
+                    snaps["pre_toggle"] = {"frame": f, "cells": cells(r),
+                                           "cache": c}
+                    print(mode, "pre_toggle", snaps["pre_toggle"],
+                          flush=True)
+                    # (3,1) is blocked; sensor 0 via leaf-path prefix
+                    targets = [(2, 1), (2, 2), (3, 2), (4, 2), (4, 1)]
+                    stage, stage_f, step_f = "to_sensor", 0, 0
+            elif stage in ("to_sensor", "back"):
+                if not targets:
+                    if stage == "to_sensor":
+                        snaps["post_toggle"] = {
+                            "frame": f, "cells": cells(r), "cache": c,
+                            "twin_xy": twin_xy}
+                        print(mode, "post_toggle", snaps["post_toggle"],
+                              flush=True)
+                        shot("toggled")
+                        targets = [(4, 2), (3, 2), (2, 2), (2, 1), (1, 1)]
+                        stage, stage_f, step_f = "back", 0, 0
+                    else:
+                        snaps["pre_exit"] = {"frame": f, "cells": cells(r),
+                                             "cache": c,
+                                             "twin_xy": twin_xy}
+                        print(mode, "pre_exit", snaps["pre_exit"],
+                              flush=True)
+                        stage, stage_f = "wait_exit", 0
+                else:
+                    target = targets[0]
+                    if twin_xy == target:
+                        targets.pop(0)
+                        xy = target
+                        step_f = 0
+                        stage, stage_f = stage + "_idle", 0
+                    elif twin_xy != xy:
+                        stuck = "twin %s expected %s/%s" % (twin_xy, xy,
+                                                            target)
+                        break
+                    else:
+                        pad = [k for k, v in delta.items()
+                               if (xy[0] + v[0], xy[1] + v[1]) == target][0]
+                        step_f += 1
+                        if step_f > 900:
+                            stuck = "step to %s not taken" % (target,)
+                            break
+            elif stage in ("to_sensor_idle", "back_idle"):
+                if stage_f > 30:
+                    stage, stage_f, step_f = stage[:-5], 0, 0
+            elif stage == "wait_exit":
+                if exit_at is not None and stage_f > 240:
+                    ow_start = leader_xy
+                    xy = leader_xy
+                    stage, stage_f, step_f = "overworld", 0, 0
+                    print(mode, "overworld start twin", twin_xy,
+                          "leader", leader_xy, "loc", w(r, 0xFF0E98),
+                          flush=True)
+                elif stage_f > 3000:
+                    stuck = "no exit"
+                    break
+            elif stage == "overworld":
+                if phase == 2 and w(r, 0xFF0E98) not in (0xFFFF, 174):
+                    if not events or events[-1].get("battle_loc") != w(r, 0xFF0E98):
+                        events.append({"frame": f, "event": "battle",
+                                       "battle_loc": w(r, 0xFF0E98),
+                                       "leader_xy": leader_xy,
+                                       "combat_flags": "%04X" % w(r, 0xFF010E),
+                                       "menu": int(r[0xA7F8])})
+                        print(mode, "battle loc", w(r, 0xFF0E98),
+                              "frame", f, flush=True)
+                        blacklist.add(leader_xy)
+                        shot("contact%d" % w(r, 0xFF0E98))
+                    if w(r, 0xFF010E) & 1:
+                        pad = "ABC"[(f // 40) % 3] if f % 40 < 20 else ""
+                    else:
+                        pad = "A" if f % 40 < 20 else ""
+                elif reentry_at is not None:
+                    snaps["post_reentry"] = {"frame": f,
+                                             "cells": cells(r),
+                                             "cache": c,
+                                             "loc": w(r, 0xFF0E98),
+                                             "twin_xy": twin_xy}
+                    stage, stage_f = "settle2", 0
+                elif mode == "short" and len(ow_steps) >= 4:
+                    pad = ""  # idle to hook timeout re-entry
+                else:
+                    # Closed-loop cell walk. Short: D,D,U,U from the
+                    # exit cell. Long: keep heading ow_dir, rotating
+                    # R->D->L->U whenever a step is not taken in
+                    # 150 frames; stop once chunk 251 is evicted.
+                    if mode == "short":
+                        want = "DDUU"[len(ow_steps)]
+                    elif evict_at is not None:
+                        want = None
+                    else:
+                        want = ow_dir
+                        for _ in range(4):
+                            dx, dy = delta[want]
+                            if (xy[0] + dx, xy[1] + dy) not in blacklist:
+                                break
+                            want = "DLUR"[("DLUR".index(want) + 1) % 4]
+                        ow_dir = want
+                    if want is None:
+                        pad = ""
+                    else:
+                        dx, dy = delta[want]
+                        target = (xy[0] + dx, xy[1] + dy)
+                        if leader_xy == target:
+                            ow_steps.append({"dir": want, "xy": target,
+                                             "frame": f})
+                            xy = target
+                            ow_dir = "D"  # south preference
+                            step_f = 0
+                            stage, stage_f = "overworld_idle", 0
+                        elif leader_xy != xy:
+                            # Overworld step landed elsewhere:
+                            # adopt and log.
+                            events.append({"frame": f,
+                                           "event": "ow leader jump",
+                                           "from": xy, "to": leader_xy,
+                                           "want": want})
+                            xy = leader_xy
+                            ow_steps.append({"dir": want, "xy": xy,
+                                             "frame": f})
+                            step_f = 0
+                            stage, stage_f = "overworld_idle", 0
+                        else:
+                            pad = want
+                            step_f += 1
+                            if step_f > 70:
+                                if mode == "long":
+                                    ow_dir = "DLUR"[("DLUR".index(ow_dir)
+                                                     + 1) % 4]
+                                    events.append(
+                                        {"frame": f,
+                                         "event": "ow rotate to " + ow_dir,
+                                         "xy": xy})
+                                else:
+                                    stuck = "short ow step %s stuck" % want
+                                    break
+                                step_f = 0
+            elif stage == "overworld_idle":
+                if reentry_at is not None:
+                    stage, stage_f = "overworld", 0
+                elif stage_f > 8:
+                    stage, stage_f, step_f = "overworld", 0, 0
+            elif stage == "settle2":
+                if stage_f == 600:
+                    snaps["post_reentry_settled"] = {
+                        "frame": f, "cells": cells(r), "cache": c,
+                        "loc": w(r, 0xFF0E98), "twin_xy": twin_xy}
+                    print(mode, "post_reentry",
+                          snaps["post_reentry_settled"], flush=True)
+                    shot("end")
+                    break
+            # Snapshot cells on the last overworld frame we see.
+            if phase == 2:
+                snaps["last_overworld"] = {"frame": f, "cells": cells(r),
+                                           "cache": c, "twin_xy": twin_xy,
+                                           "leader_xy": leader_xy,
+                                           "loc": w(r, 0xFF0E98)}
+            md.step(pad)
+        r = md.ram()
+        result = {"mode": mode, "frames": md.n, "phase": int(r[0xD800]),
+                  "stuck": stuck, "stage": stage,
+                  "exit_at": exit_at, "evict_at": evict_at,
+                  "reentry_at": reentry_at, "ow_start": ow_start,
+                  "ow_steps": ow_steps, "events": events,
+                  "snaps": snaps, "cache_log": cache_log}
+        print(mode, "done frames", md.n, "exit", exit_at, "evict",
+              evict_at, "reentry", reentry_at, "ow_steps",
+              len(ow_steps), "stuck", stuck, flush=True)
+        return result
+
+    results = [one_run("short"), one_run("long")]
+    (out_dir / f"{stem}_log.json").write_text(
+        json.dumps({"results": results}, indent=1, default=str))
+    for res in results:
+        print(res["mode"], "exit", res["exit_at"], "evict",
+              res["evict_at"], "reentry", res["reentry_at"],
+              "ow_steps", len(res["ow_steps"]), "stuck", res["stuck"])
+        for name in ("pre_toggle", "post_toggle", "pre_exit",
+                     "post_exit", "last_overworld",
+                     "post_reentry_settled"):
+            snap = res["snaps"].get(name)
+            if snap:
+                print(" ", name, snap["frame"], snap["cells"],
+                      snap["cache"])
+    return results
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -2642,6 +3187,12 @@ def main():
                     help="normal-play sensor-puzzle solve + B at the "
                          "leaf cell (17,17) at anchor 401, twice "
                          "(grant + repeat; see module docstring)")
+    ap.add_argument("--leaf-reset", action="store_true",
+                    help="toggle sensor 0 at anchor 401, exit to the "
+                         "overworld via shipped transition(0,0,-1), "
+                         "short vs long excursion, re-enter and read "
+                         "sensor/door cells + chunk cache (see "
+                         "module docstring)")
     a = ap.parse_args()
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -2672,6 +3223,13 @@ def main():
     if a.leaf_walk:
         rom, stem = build_leaf_walk_rom(a.rom, out_dir)
         run_leaf_walk(rom, out_dir, stem)
+        return
+    if a.leaf_reset:
+        roms = {}
+        for mode in ("short", "long"):
+            roms[mode], stem = build_leaf_reset_rom(
+                a.rom, out_dir, short=(mode == "short"))
+        run_leaf_reset(roms, out_dir, "probe_leafreset")
         return
     if a.fiver_leave or a.fiver_city:
         rom = build_fiver_probe_rom(a.rom, out_dir, city=a.fiver_city)
