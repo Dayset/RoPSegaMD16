@@ -74,7 +74,7 @@ boot:
 	sh tools/test_harness.sh
 
 unit:
-	@for t in tools/tests/test_*.py; do python3 "$$t" || exit 1; done
+	@PATH="$(CURDIR)/tools/vasm:$$PATH"; for t in tools/tests/test_*.py; do python3 "$$t" || exit 1; done
 
 # Deterministic playtest harness (issue #240). The table uses the
 # three frozen ROMs with the input-replay overlay applied as a
