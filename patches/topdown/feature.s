@@ -1144,8 +1144,8 @@ td_fadeout:	; hook at $01DA7C, the displaced clr.w $FF0142
 	clr.w	($FF0142).l
 	cmpi.w	#$7D7D,TD_MAGIC
 	bne.s	.x
-	cmpi.w	#1,8(a6)		; a location entry (not combat, victory)
-	bne.s	.x
+	cmpi.w	#1,8(a6)		; a location entry or a walk back out
+	bhi.s	.x			; to the map (not combat, victory)
 	tst.w	TD_DK
 	bne.s	.x
 	movem.l	d0-d7/a0-a2,-(a7)
@@ -9985,9 +9985,13 @@ ta_rub:	; Track the controller's figure, else the game camera cell.
 .figure:
 	tst.w	TD_LEADOK
 	beq.s	.cell
-	move.w	TD_LEADX,d0
-	move.w	TD_LEADY,d1
-	mulu.w	#TI_CU/16,d0
+	move.w	TD_LEADX,d0		; (past the area's left or top edge,
+	bpl.s	.lx			; walking out: the edge. Negative, the
+	moveq	#0,d0			; unsigned view math put the camera
+.lx:	move.w	TD_LEADY,d1		; 8000 px away: a black redraw of
+	bpl.s	.ly			; nowhere before the exit)
+	moveq	#0,d1
+.ly:	mulu.w	#TI_CU/16,d0
 	mulu.w	#TI_CU/16,d1
 	bra.s	.set
 .cell:	move.w	TD_CGX,d0
@@ -10449,8 +10453,10 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	clr.w	TB_DIR
 	move.w	TA_L,TB_FL
 	move.w	TA_T,TB_FT
-	move.w	#$8174,VDP_CTRL		; showed old and new mixed, #308)
-	subq.w	#1,TD_BUSY
+	cmpi.w	#1,TD_DK		; showed old and new mixed, #308);
+	beq.s	.dk			; loading in the dark: td_fadein lights
+	move.w	#$8174,VDP_CTRL		; it (on here, the new place flashed
+.dk:	subq.w	#1,TD_BUSY		; at full colour, then went black)
 	ifd	HELDPC
 	move.w	FRAME,($FF7E32).l
 	endif
