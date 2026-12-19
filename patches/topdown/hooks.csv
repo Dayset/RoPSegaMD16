@@ -77,3 +77,4 @@ addr,len,kind,target
 0x02CFEA,6,jsr,cm_mclose
 0x02D4A6,6,jsr,cm_mclose
 0x020AE0,8,jsr,cm_mset
+0x01632A,6,jsr,cb_wmr
