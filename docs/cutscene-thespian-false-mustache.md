@@ -187,19 +187,24 @@ exact location number (`$D1D00` record) is open — the `$D1D00` table
 
 ## 9. Live-proven vs static-only
 
-**Live-proven:** nothing for this scene. It is static-only.
+**Live-proven (2026-12-14, `tools/cutscene_probe.py 3`, script armed
+by pointer at loc 156):** the one-record script itself. The pointer
+ran `$1A3B0` → `$1A3B8`, the dialog lock `$FF0110` cleared, no dialog
+text was enqueued (message buffer unchanged), party XP stayed 0, and
+both bitmaps were byte-identical before/after — in particular
+item-flag bit 20 stayed **clear**. That is the expected negative:
+the script grants nothing; the mustache grant lives in the entry
+dispatch, which a script-pointer probe cannot observe.
 
 **Static-only** (verified verbatim against ROM bytes / `rop.s`, not
 run live): the entry record (kind 25, identity 2432, `w8=0x4003`,
 `w10=0x6354`); the type-6 dispatch path (`$029B0C` → `inv_apply_resource`
 → `sys_set_item_flag`, bit 20 in `$FFC340`); the empty-message
 enqueue (picture 86, mode 12, word 852, text pointer 0); song 8;
-the one-record script. The reason it is static-only: live proof
+the one-record script. The entry half stays static-only: live proof
 would need a save in the theatre with the thespian present, and the
 only save state on hand is `slot_0` (location 156, Thalmus's room),
-where the thespian is not present. Injecting the script pointer alone
-would prove nothing — the grant lives in the entry dispatch, not in
-the script, so a script-pointer probe cannot observe it.
+where the thespian is not present.
 
 ## 10. Open items
 
@@ -215,5 +220,6 @@ the script, so a script-pointer probe cannot observe it.
 - Which TALK-verb call site yields kind 25 in play (menu option 25
   is pinned as the kind source; the option *text* for the thespian
   needs the `$32D4C` menu-table trace).
-- A live probe for the grant needs a theatre save state; none is on
-  hand.
+- A live probe for the entry grant (greeting 497, bit 20, song 8,
+  empty message) needs a theatre save state; none is on hand. The
+  script record itself is live-proven (§9).
