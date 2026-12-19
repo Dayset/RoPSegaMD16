@@ -106,7 +106,7 @@ Status carries live-verified vs static-only and open items, per scene.
 | [x] | **Darius, endgame monologue** (case 7) | `$1A520` (14 recs, ends `$1A588`, 0 XP) | TALK to Darius (identity 2472), menu option 10 → case 7 | Darius reveals he let the others find the Rings while he waited in Kaos, thanks Buc for bringing him all eleven, and reveals VOID (13 lines + exit grant). Greeting 666 arrives by the TALK path; bark 680 ("Die Sssorcerer sscum!") is a hostile TALK, not in the script. | Dialog **live-verified, all 13 lines** (probe_case7); speakers, exit transition, location number static-only. | `docs/cutscene-darius-endgame.md` |
 | [x] | **Case 8 — battle-start stub** | `$1A590` (5 recs, ends `$1A5B0`, 0 XP) | **None reachable** | Op-15 resolution + three no-ops + 0 XP. Its only other caller (`$0368D8` in `combat_battle_start`) is dead code: two gates that cannot both pass. | **Static-only, unreachable.** | `docs/cutscene-case8.md` |
 | [x] | **Case 9 — 50-XP grant** | `$1A5B8` (1 rec, op-0, 50 XP) | **None found** | A single op-0 granting 50 XP; no TALK trigger, no caller passes 9. Possibly a vestigial reward for a removed quest step. | **Static-only, unreachable.** | `docs/cutscene-case9.md` |
-| [x] | **Final animation** (11 rings) | Gate `$02DD9A` in `sys_dispatch_action_2dcce` `$02DCCE`; Darius monologue is `sys_event_run` case 7 (`$1A520`); ending is `scene_draw` (`$17B88`) via step-event case 6 | USE the Holy Seal at loc 392 with all 11 ring bits set and event bit 143 clear → room 170; TALK Darius (template 424, bit 144) → battle; victory clears bit 144; step at Y≤20 → ending | Door opens (tile 275 at (15, 27)); Darius group in room 170, greeting 666 + monologue 667–679 → battle; post-victory step plays Book of Buc scroll, pictures, credits, text 1121, play resumes at the Academy. | **Live-proven 2026-12-18** (`--darius-walk`/`--darius-victory`, forged arrival/door bit/HP labelled; bit-144/143 controls live); overland arrival + un-forged victory open. | `docs/cutscene-final-animation.md` |
+| [x] | **Final animation** (11 rings) | Gate `$02DD9A` in `sys_dispatch_action_2dcce` `$02DCCE`; Darius monologue is `sys_event_run` case 7 (`$1A520`); ending is `scene_draw` (`$17B88`) via step-event case 6 | USE the Holy Seal at loc 392 with all 11 ring bits set and event bit 143 clear → room 170; TALK Darius (template 424, bit 144) → battle; victory clears bit 144; step at Y≤20 → ending | Door opens (tile 275 at (15, 27)); Darius group in room 170, greeting 666 + monologue 667–679 → battle; post-victory step plays Book of Buc scroll, pictures, credits, text 1121, play resumes at the Academy. | **Live-proven 2026-12-18** (`--darius-walk`/`--darius-victory`, forged arrival/door bit/HP labelled; bit-144/143 controls live); Holy Seal USE in normal play **live-proven 2026-12-18** (`--seal-use`: real-pad START → Inven → Items → H Seal inside room 170; plain/10-ring text 1120 + door blocks, 11-ring text 1119 + bit 143 set + tile 275 + walk through, repeat 1120; forged arrival/seal grant/ring bits labelled); overland arrival + seal obtainability + un-forged victory open. | `docs/cutscene-final-animation.md` |
 
 ## Status summary
 
@@ -250,9 +250,12 @@ verbatim, but never run. Nothing here claims live proof it does not have.
 - **Final animation:** ending chain **live-proven 2026-12-18**
   (room-170 Darius fight, victory bit-144 clear, `scene_draw`
   ending, text 1121, Academy return; see
-  `docs/cutscene-final-animation.md`). Remainder: overland
-  arrival at anchor 392, Holy Seal USE in normal play,
-  un-forged victory, spawn-table-28 Woman identity.
+  `docs/cutscene-final-animation.md`). Holy Seal USE in
+  normal play **live-proven 2026-12-18** (`--seal-use`,
+  real pads inside room 170; forged arrival/seal grant/ring
+  bits labelled). Remainder: overland arrival at anchor
+  392, seal-item 861 obtainability, un-forged victory,
+  spawn-table-28 Woman identity.
 - **Engine:** the grid+`$A` (`$FFB0B6`) writer / cycle driver (gates
   `sys_event_run` calls); the `$0A`-execution gate during the pan; op-0
   w4 meaning (0 vs 1 across scripts).

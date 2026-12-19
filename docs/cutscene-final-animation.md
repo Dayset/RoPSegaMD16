@@ -1,5 +1,16 @@
 # Cutscene: The Final Animation (game completed, 11 rings found)
 
+> **Status (2026-12-18, issue #274 Holy Seal batch): the Holy
+> Seal USE in normal play is now live-proven** (`--seal-use`,
+> real pads inside room 170: START → Inven → Items → H Seal;
+> plain and 10-ring controls give text 1120 with the door
+> still closed, the 11-ring run gives text 1119, sets bit
+> 143, paints tile 275 and walks through; forged arrival,
+> seal grant and ring bits labelled — see Live-proven).
+> Still open: overland arrival at anchor 392, seal-item 861
+> obtainability, an un-forged Darius victory, and the
+> spawn-table-28 Woman identity.
+>
 > **Status (2026-12-18, issue #274 room-170 batch): the whole
 > ending chain is now live-proven end to end** (`tools/cutscene_probe.py`
 > `--darius-walk` / `--darius-victory`; forged arrival + door bit
@@ -52,13 +63,13 @@
 | | |
 |---|---|
 | Scene | The ending: 11 rings collected → Holy Seal used at the Fount door → the door opens → Fount of Heaven interior (room 170) |
-| Trigger | `USE` the Holy Seal (item code 861) while standing on location 392, with all 11 ring bits set on the leader and event bit 143 clear |
+| Trigger | `USE` the Holy Seal (item code 861) from the Items menu while the anchor word is 392 — in practice inside room 170, south of the closed door at (15,27), where entry itself is not gated — with all 11 ring bits set on the leader and event bit 143 clear (live-proven 2026-12-18, `--seal-use`) |
 | Gate routine | `$02DD9A` inside `sys_dispatch_action_2dcce` (`$02DCCE`) — the **only** "all 11" check in the ROM |
 | Driver | Mixed: the Darius monologue IS a `sys_event_run` script (case 7, `$1A520`); the Holy Seal gate is a branch of the item-USE dispatcher, followed by the normal location-transition system; not `intro_helper`/`snd_music_start` |
 | Final battle | vs Darius group (template 424, spawnlist [110, 114, 117, 127, 138, 143]) in room 170 — greeting 666 (TALK path) + monologue 667–679 (case-7 script) + op-0 battle; bark 680 is a separate VOID-cultist TALK bark. Text 668's Kaos is where Darius had been living, not the fight site (live-proven 2026-12-18) |
 | Door location | Loc 392, key (12, 184), destination room 170, `$FF013E` = 6 (scripted encounter) |
 | Room 170 | Fount of Heaven interior, placement (15, 30), song 7; sole placed occupant is Darius (placement template 424, key 392, at (15, 9), gated on event bit 144 — see Room 170) |
-| Live-proven | **O5 (2026-11-24):** all four "missing" ring grants (probe_o5/o5b), Holy Seal gate (probe_o5c), monologue dialog (probe_case7). **Room 170 (2026-12-18):** spawn, TALK → greeting/monologue → battle, forged-stat victory → bit 144 clear → ending sequence → Academy return, plus bit-144/143 controls (`--darius-walk`/`--darius-victory`). Forged, labelled: arrival, bit-143 door set, victory HP. |
+| Live-proven | **O5 (2026-11-24):** all four "missing" ring grants (probe_o5/o5b), Holy Seal gate (probe_o5c), monologue dialog (probe_case7). **Room 170 (2026-12-18):** spawn, TALK → greeting/monologue → battle, forged-stat victory → bit 144 clear → ending sequence → Academy return, plus bit-144/143 controls (`--darius-walk`/`--darius-victory`). **Holy Seal USE (2026-12-18):** real-pad menu USE inside room 170, plain/10-ring/11-ring/repeat/no-seal runs (`--seal-use`). Forged, labelled: arrival, bit-143 door set (darius runs), victory HP, seal grant + ring bits (seal runs). |
 
 ## Entry / trigger
 
@@ -313,6 +324,39 @@ opens."; 1120 "You hold up the Holy Seal. Nothing happens. Something
 tells you that you need all eleven Rings and a closed door." Log in
 `/tmp/rop275/probe/cut_log_o5cb.txt` (scratch, not committed — the
 run-script filename carries a sed-mangling artifact, `o5cb` for `o5c`).
+
+**Live-proven in normal play (2026-12-18, `--seal-use`):** the
+shipped menu path reaches the same gate with real pads only.
+START opens MAIN (`$FFA7F8`=0, `$FFBB82`=`$CCDB8`), B picks
+Inven (menu state 6, `$CCF88`), Down + B picks Items
+(`$FFBB6F`=13, menu state 7, USE list at `$CCFDA` showing
+owned category-13 items only), Down to "H Seal" (minor 29,
+list index 1 behind the shipped "So Sym" minor 0), B picks it:
+the C=21 arm at `$0203E8` calls
+`sys_dispatch_action_2dcce(13, $FFBB70=29, 1)` and the menu
+closes (`$FF00AC`=0). Forged, labelled: arrival at anchor
+392 / room 170 (as `--darius-walk`, but bit 143 clear — its
+shipped initial state, confirmed in the pre-entry bitmap),
+the code-861 grant via shipped
+`inv_apply_resource(leader, 861, +1, 1)` (seal count 0→1,
+items bitmap `$FFC340` byte 3 `$00`→`$20` = bit 29), and in
+the ring runs the leader ring bitmap `+$2E` (10 rings =
+word `$FF03`, 11 = `$FF07` — bitmap byte 0 is the word's
+high byte; ring count by `item_category_of` 640–650 logged
+pre/post forge). Plain run (0 rings) and `--seal-rings 10`:
+text **1120**, bit 143 stays clear, door cell (15,27) stays
+tile **274** (word `$0112`), walk north blocks at (15,28)
+with "It is locked and will not budge." `--seal-rings 11`:
+text **1119**, event bitmap byte 17 `$37`→`$B7` (exactly
+bit 143 set, bit 144 untouched), door cell tile **275**
+(word `$0113`), a repeat USE gives text 1120 again with the
+seal still owned (not consumed), and the walk continues
+through the door to (15,26) and on to (10,10). `--no-seal`
+control: the USE list shows only "So Sym" — H Seal cannot be
+selected without owning code 861, so seal obtainability
+(below) is a real gate on the shipped ending, not a menu
+formality. Entry frame 4146 in all runs; USE text at frame
+~5458; door reached frame 7566 (11-ring run).
 
 **The seal ITEM (861, "H Seal") has no consumer in the two `$D601E`
 dispatchers and no dialog grant** — residual unknown. Exactly one
@@ -931,12 +975,24 @@ bit-143 door set, and victory HP labelled; real pads inside):**
   text 1122, no battle. Reproducible only by removing the exit
   transition; recorded here as the reason the probe exits first.
 
+**Live-proven (2026-12-18, issue #274, `tools/cutscene_probe.py`
+`--seal-use` / `--seal-rings 10` / `--seal-rings 11` /
+`--no-seal`; forged arrival, seal grant and ring bits
+labelled; real pads inside):** the Holy Seal USE through the
+shipped menus inside room 170 (START → Inven → Items →
+H Seal, `$FFBB6F`=13, `$FFBB70`=29, C=21 arm `$0203E8`).
+Plain (0 rings) and 10-ring (`+$2E`=`$FF03`): text 1120,
+bit 143 clear, door tile 274, blocked at (15,28) with the
+locked text. 11-ring (`+$2E`=`$FF07`): text 1119, bitmap
+byte 17 `$37`→`$B7` (bit 143 only), door tile 275, repeat
+USE text 1120 (seal not consumed), walk through to (10,10).
+No-seal: USE list lacks H Seal (owned items only).
+
 **Static-only (verified verbatim against ROM bytes / `rop.s`, not run
 live):** the seal-item 861 obtainability; the rec442 fight-arm
 live effect; the event-15 SET live delta (bit already set in
-slot_0); walking to anchor 392 overland and the Holy Seal USE
-at the door in normal play (gate logic itself live-proven
-probe_o5c); an un-forged Darius victory.
+slot_0); walking to anchor 392 overland; an un-forged Darius
+victory.
 
 ### What a live probe would need (remaining designs — Probe A is done)
 
@@ -952,7 +1008,12 @@ legitimately. It does **not** prove the rings can actually be
 collected that way, that the Darius battle leads here, or that the door
 is impassable before the paint — the pre-paint tile and any bit-143
 transition check are still open (O2 residual). Every forced value is
-logged as forced.
+logged as forced. **Update (2026-12-18):** the warp-and-USE
+variant is now done as `--seal-use` (real-pad menu USE inside
+room 170; plain/10-ring/11-ring/repeat/no-seal — see
+Live-proven). What remains unproven is obtaining the seal
+and the rings legitimately and arriving at anchor 392
+overland, not the USE itself.
 
 Probe B/C — the Darius talk in room 170: **DONE (2026-12-18,
 `--darius-walk`)** — see Live-proven. Greeting 666 → monologue
@@ -1034,8 +1095,9 @@ filenames — check generated names after sed.
   section). Remaining: nothing for the fight trigger — probe C done live
   (2026-12-18, `--darius-walk`: real TALK → greeting/monologue →
   battle loc 80; bit-144 clear → spell effect 9 → ending → text
-  1121). Overland arrival at anchor 392 and an un-forged victory
-  remain unrun.
+  1121). The Holy Seal USE is likewise live (`--seal-use`,
+  2026-12-18). Overland arrival at anchor 392, seal
+  obtainability and an un-forged victory remain unrun.
 - **O5 — Ring grants for codes 642/643/647/649: CLOSED statically +
   live (2026-11-24).** All four granted by dialog via first-dispatch
   arm 6 (`$029B0C`): 643 Division rec313, 642 Intuitin rec442, 649

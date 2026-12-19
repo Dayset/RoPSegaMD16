@@ -301,6 +301,38 @@ overland, the Holy Seal door opening, and an un-forged
 victory are still not proved. Writes
 probe_dariuswalk[_nobit144].gen / probe_dariusvictory.gen and
 matching _log.json plus entry/greeting/battle/ending/end shots.
+
+--seal-use (no case) live-proves the Holy Seal USE in normal
+play at anchor 392 / room 170: forged entry as --darius-walk
+(exit transition, then transition(1, 170, -1) with
+$FF0E92=$3188) but with event bit 143 CLEAR (the shipped
+initial state; the hook clears it after snapshotting the
+pre-entry bitmap, so the closed door tile 274 repaints at
+(15,27)), then real pads only -- START (MAIN), B (Inven),
+Down, B (Items: $FFBB6F=13, menu state 7 = USE list at
+$CCFDA, owned category-13 items only), Down taps to the
+H Seal entry (minor 29; index = owned minors below 29 in
+the $FFC340 items bitmap), B (PICK: C=21 arm $0203E8 calls
+sys_dispatch_action_2dcce($FFBB6F=13, $FFBB70=29, 1), gate
+$02DD9A), A dismiss, C quit, then a closed-loop walk north
+through the door cell (15,27) to (15,26) and on to (10,10)
+(blocked at (15,28) while the door is closed). Forged,
+labelled: the anchor word, the transition calls, the
+code-861 grant via shipped inv_apply_resource(leader, 861,
++1, 1) (seal obtainability in normal play is still open --
+no dialog grant or $D601E consumer found; --no-seal skips
+the grant and shows the USE list without it), and with
+--seal-rings N the leader ring bitmap +$2E first N bits (the
+11-ring state the gate counts via item_category_of
+640..650). Plain run (seal granted, rings as shipped) is
+the control: text 1120, bit 143 stays clear, door blocks.
+--seal-rings 10 is the boundary control; --seal-rings 11
+is the conditional success run, which additionally repeats
+the USE (text 1120 again, bit stays set) before walking
+through the opened door (tile 275). Walking to anchor 392
+overland and obtaining the seal/rings in normal play are
+still not proved. Writes probe_sealuse[_rings<N>][_noseal]
+.gen/_log.json plus entry/main/uselist/after_use/end shots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -3863,6 +3895,455 @@ def run_darius_walk(probe_rom, out_dir, stem, max_frames=60000,
     return final
 
 
+
+# --seal-use: forged entry to anchor 392 nibble 3 (dest 170)
+# with bit 143 clear (closed door), forged code-861 grant
+# and optional leader ring-bit forge, then real pads only:
+# START > Inven > Items > H Seal (minor 29) > B (USE).
+# Scratch: $FFD802 template-424 slot, $FFD806 twin slot,
+# $FFD80C leader, $FFD810 selector, $FFD812 timeout flag,
+# $FFD8C8/$FFD8CA seal count pre/post grant,
+# $FFD8CC/$FFD8CE ring count pre/post forge,
+# $FFD8D0/$FFD8D2 leader +$2E pre/post forge,
+# bitmaps $FFD820 pre-entry, $FFD840 post-entry,
+# items bitmap $FFD8E0 pre, $FFD8E8 post (8 bytes each).
+SEAL_ASM = r"""
+        org $FD400
+probe:
+        tst.b   $FFD800
+        bne.w   .phase
+        cmpi.w  #156,$FF0E98
+        bne.w   .out
+        tst.w   $FF0110
+        bne.w   .out
+        addq.w  #1,$FFD804
+        cmpi.w  #200,$FFD804
+        blt.w   .out
+        clr.w   $FFD804
+        clr.w   $FFD80A
+        clr.w   $FFD812
+        move.b  #1,$FFD800
+        movem.l d0-d7/a0-a6,-(a7)
+        lea     $FFC326,a0
+        lea     $FFD820,a1
+        moveq   #25,d0
+.pre:   move.b  (a0)+,(a1)+
+        dbra    d0,.pre
+        lea     $FFC340,a0
+        lea     $FFD8E0,a1
+        moveq   #7,d0
+.prei:  move.b  (a0)+,(a1)+
+        dbra    d0,.prei
+        move.w  #861,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8C8
+        clr.w   $FFD8D4
+        clr.w   $FFD8D6
+.ring1: move.w  $FFD8D4,d0
+        add.w   #640,d0
+        move.w  d0,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        add.w   d0,$FFD8D6
+        addq.w  #1,$FFD8D4
+        cmpi.w  #11,$FFD8D4
+        blt.w   .ring1
+        move.w  $FFD8D6,$FFD8CC
+        move.w  $FF02B2,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        move.w  $2E(a0),$FFD8D0
+        move.w  #$FFFF,-(a7)
+        clr.w   -(a7)
+        clr.w   -(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        andi.b  #$7F,$FFC337
+@GRANT@@RINGS@        move.w  #861,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8CA
+        clr.w   $FFD8D4
+        clr.w   $FFD8D6
+.ring2: move.w  $FFD8D4,d0
+        add.w   #640,d0
+        move.w  d0,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        add.w   d0,$FFD8D6
+        addq.w  #1,$FFD8D4
+        cmpi.w  #11,$FFD8D4
+        blt.w   .ring2
+        move.w  $FFD8D6,$FFD8CE
+        move.w  $FF02B2,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        move.w  $2E(a0),$FFD8D2
+        lea     $FFC340,a0
+        lea     $FFD8E8,a1
+        moveq   #7,d0
+.posti: move.b  (a0)+,(a1)+
+        dbra    d0,.posti
+        move.w  #$3188,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #170,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.scan:  move.w  (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #1,d0
+        bne.w   .next
+        cmpi.w  #424,2(a0)
+        beq.w   .found
+.next:  lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .scan
+        move.w  #$FFFF,d1
+        lea     $FF02B4,a0
+.found: move.w  d1,$FFD802
+        move.w  $FF02B2,$FFD80C
+        move.w  $FF02B2,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        move.w  $14(a0),$FFD810
+        lea     $FFC326,a0
+        lea     $FFD840,a1
+        moveq   #25,d0
+.post:  move.b  (a0)+,(a1)+
+        dbra    d0,.post
+        movem.l (a7)+,d0-d7/a0-a6
+        bra.w   .out
+.phase:
+        cmpi.b  #1,$FFD800
+        bne.w   .out
+        addq.w  #1,$FFD80A
+        cmpi.w  #30000,$FFD80A
+        blt.w   .out
+        move.w  #1,$FFD812
+        move.b  #5,$FFD800
+.out:
+        move.w  #0,$FF0016
+        jmp     $127A
+"""
+
+SEAL_GRANT = ("        move.w  #1,-(a7)\n"
+              "        move.w  #1,-(a7)\n"
+              "        move.w  #861,-(a7)\n"
+              "        move.w  $FF02B2,-(a7)\n"
+              "        jsr     $02BBD2\n"
+              "        lea     8(a7),a7\n")
+
+
+def build_seal_use_rom(rom_path, out_dir, rings=None, no_seal=False):
+    stem = "probe_sealuse"
+    if rings is not None:
+        stem += f"_rings{rings}"
+    if no_seal:
+        stem += "_noseal"
+    asm = SEAL_ASM.replace("@GRANT@", "" if no_seal else SEAL_GRANT)
+    if rings is None:
+        ring_asm = ""
+    else:
+        # Bitmap byte 0 is the +$2E word's HIGH byte (big-endian
+        # RAM), byte 1 its low byte: N ring bits are word
+        # ((mask & $FF) << 8) | (mask >> 8), e.g. 11 -> $FF07.
+        bits = (1 << rings) - 1
+        mask = ((bits & 0xFF) << 8) | (bits >> 8)
+        ring_asm = ("        move.w  $FF02B2,d0\n"
+                    "        mulu.w  #52,d0\n"
+                    "        lea     $FF02B4,a0\n"
+                    "        adda.l  d0,a0\n"
+                    f"        ori.w   #${mask:04X},$2E(a0)\n")
+    asm = asm.replace("@RINGS@", ring_asm)
+    assert "@" not in asm
+    src = out_dir / f"{stem}.s"
+    src.write_text(asm)
+    subprocess.run([str(REPO / "tools/vasm/vasmm68k_mot"), "-Fbin",
+                    "-o", str(out_dir / f"{stem}.bin"), str(src)],
+                   check=True, capture_output=True)
+    code = (out_dir / f"{stem}.bin").read_bytes()
+    rom = bytearray(Path(rom_path).read_bytes())
+    assert rom[0x1272:0x127A].hex() == "33fc000000ff0016", "hook site mismatch"
+    assert all(b == 0xFF for b in rom[0xFD400:0xFD400 + len(code)]), "scratch not free"
+    rom[0x1272:0x127A] = bytes.fromhex("4ef9000fd4004e71")  # jmp $FD400; nop
+    rom[0xFD400:0xFD400 + len(code)] = code
+    out = out_dir / f"{stem}.gen"
+    out.write_bytes(rom)
+    subprocess.run([sys.executable, str(REPO / "tools/checksum.py"),
+                    "fix-all", str(out), str(out)], check=True, capture_output=True)
+    return out, stem
+
+
+def run_seal_use(probe_rom, out_dir, stem, max_frames=60000,
+                 rings=None, no_seal=False):
+    sys.path.insert(0, str(REPO / "tools"))
+    os.chdir(REPO)
+    from md_run import MD, parse_route
+    md = MD(str(probe_rom))
+    pads = []
+    for n, pad in parse_route("tools/playtest_route_buc_orig.txt"):
+        pads += [pad] * n
+
+    def w(r, a):
+        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+
+    def s(r, a, maxlen=210):
+        out, prev0 = [], False
+        for i in range(maxlen):
+            c = int(r[a - 0xFF0000 + i])
+            if c == 0:
+                if prev0:
+                    break
+                prev0 = True
+                out.append("|")
+                continue
+            prev0 = False
+            out.append(chr(c) if 32 <= c < 127 else "\\x%02x" % c)
+        return "".join(out).rstrip("|")
+
+    def bit(r, n):
+        return (int(r[0xC326 + (n >> 3)]) >> (n & 7)) & 1
+
+    def shot(name):
+        try:
+            from PIL import Image
+            Image.fromarray(md.screen()).save(out_dir / f"{stem}_{name}.png")
+        except Exception:
+            pass
+
+    def door_cell(r):
+        buf = (w(r, 0xFFA896 + 4 * 247) << 16) | w(r, 0xFFA896 + 4 * 247 + 2)
+        if 0xFF0000 <= buf < 0x1000000 - 2 * (27 * 32 + 15):
+            return w(r, buf + 2 * (27 * 32 + 15))
+        return -1
+
+    def twin_xy(r):
+        leader = w(r, 0xFF02B2)
+        lbase = 0xFF02B4 + 52 * (leader % 56)
+        ltwin = w(r, lbase + 0x14)
+        if ltwin >= 56:
+            return (-1, -1)
+        ltbase = 0xFF02B4 + 52 * ltwin
+        return (w(r, ltbase + 0xC), w(r, ltbase + 0xE))
+
+    def menu_state(r):
+        return {"A7F8": int(r[0xA7F8]), "BB6C": int(r[0xBB6C]),
+                "BB6F": int(r[0xBB6F]), "BB70": int(r[0xBB70]),
+                "BB72": "%04X" % w(r, 0xFFBB72),
+                "BB82": "%06X" % ((w(r, 0xFFBB82) << 16) | w(r, 0xFFBB84)),
+                "00AC": w(r, 0xFF00AC), "bit143": bit(r, 143),
+                "door_tile": door_cell(r) & 0x1FF,
+                "door_word": "%04X" % (door_cell(r) & 0xFFFF),
+                "twin_xy": twin_xy(r), "buf": s(r, 0xFFBB86)}
+
+    events = []
+
+    def tap(btn, n=20, idle=120):
+        for _ in range(n):
+            yield btn
+        for _ in range(idle):
+            yield ""
+
+    def menu_cycle(tag, pick=True):
+        yield from tap("S", 20, 150)
+        shot(tag + "_main")
+        events.append({"event": tag + "_main", "frame": md.n,
+                       **menu_state(md.ram())})
+        yield from tap("B", 20, 150)          # Inven -> INVEN
+        shot(tag + "_inven")
+        events.append({"event": tag + "_inven", "frame": md.n,
+                       **menu_state(md.ram())})
+        yield from tap("D", 6, 90)            # highlight Items
+        yield from tap("B", 20, 200)          # Items -> USE list
+        shot(tag + "_uselist")
+        r = md.ram()
+        items = bytes(r[0xC340:0xC340 + 8])
+        owned = [m for m in range(33)
+                 if (items[m >> 3] >> (m & 7)) & 1]
+        events.append({"event": tag + "_uselist", "frame": md.n,
+                       "owned_minors": owned,
+                       "items_bitmap": items.hex(), **menu_state(r)})
+        if not pick:
+            for i in range(5):                # try to reach past end
+                yield from tap("D", 6, 60)
+            shot(tag + "_uselist_down5")
+            events.append({"event": tag + "_uselist_down5",
+                           "frame": md.n, **menu_state(md.ram())})
+        else:
+            idx = len([m for m in owned if m < 29])
+            for i in range(idx):
+                yield from tap("D", 6, 90)
+            shot(tag + "_uselist_seal")
+            events.append({"event": tag + "_uselist_seal",
+                           "frame": md.n, "seal_index": idx,
+                           **menu_state(md.ram())})
+            yield from tap("B", 20, 300)      # PICK H Seal = USE
+            shot(tag + "_after_use")
+            events.append({"event": tag + "_after_use", "frame": md.n,
+                           **menu_state(md.ram())})
+            for i in range(6):                # dismiss message
+                yield from tap("A", 20, 60)
+            events.append({"event": tag + "_dismissed", "frame": md.n,
+                           **menu_state(md.ram())})
+        for i in range(8):                    # C = QUIT, close menu
+            if w(md.ram(), 0xFF00AC) == 0:
+                break
+            yield from tap("C", 20, 90)
+        events.append({"event": tag + "_closed", "frame": md.n,
+                       **menu_state(md.ram())})
+
+    def walk(waypoints, tag):
+        for tx, ty in waypoints:
+            best, best_f = None, md.n
+            while True:
+                xy = twin_xy(md.ram())
+                if xy == (tx, ty):
+                    events.append({"event": tag + "_reached",
+                                   "frame": md.n, "waypoint": (tx, ty),
+                                   **menu_state(md.ram())})
+                    break
+                dist = abs(xy[0] - tx) + abs(xy[1] - ty)
+                if best is None or dist < best:
+                    best, best_f = dist, md.n
+                if md.n - best_f > 600:
+                    events.append({"event": tag + "_blocked",
+                                   "frame": md.n, "waypoint": (tx, ty),
+                                   **menu_state(md.ram())})
+                    return False
+                if w(md.ram(), 0xFF0110) != 0:
+                    yield "A" if md.n % 60 < 20 else ""
+                elif xy[0] != tx:
+                    yield "R" if tx > xy[0] else "L"
+                else:
+                    yield "D" if ty > xy[1] else "U"
+        return True
+
+    def program():
+        for _ in range(240):
+            yield ""
+        shot("entry")
+        events.append({"event": "entry", "frame": md.n,
+                       **menu_state(md.ram())})
+        yield from menu_cycle("use1", pick=not no_seal)
+        if rings == 11 and not no_seal:
+            yield from menu_cycle("use2_repeat", pick=True)
+        ok = yield from walk([(15, 26)], "door")
+        if ok:
+            yield from walk([(10, 26), (10, 10)], "north")
+        shot("end")
+        events.append({"event": "end", "frame": md.n,
+                       **menu_state(md.ram())})
+
+    log, last, entry_at, done_r = [], None, None, None
+    seen_texts = []
+    gen = None
+    for f in range(max_frames):
+        r = md.ram()
+        phase = int(r[0xD800])
+        if phase >= 1 and entry_at is None:
+            entry_at = f
+            gen = program()
+        buf = s(r, 0xFFBB86)
+        if buf and (not seen_texts or seen_texts[-1] != buf):
+            seen_texts.append(buf)
+        idx = w(r, 0xFFC324)
+        slot = 0xFFBC94 + (idx % 8) * 210
+        state = (phase, buf, idx, w(r, slot), s(r, slot + 10),
+                 bytes(r[0xC326:0xC326 + 26]).hex(), w(r, 0xFF0E98),
+                 w(r, 0xFF0E92), int(r[0xA7F8]), int(r[0xBB6C]),
+                 int(r[0xBB6F]), int(r[0xBB70]), w(r, 0xFFBB72),
+                 w(r, 0xFF00AC), bit(r, 143), bit(r, 144),
+                 door_cell(r), twin_xy(r),
+                 bytes(r[0xC340:0xC340 + 8]).hex())
+        if state != last:
+            log.append({"frame": f, "phase": phase, "loc": state[6],
+                        "locword": "%04X" % state[7],
+                        "A7F8": state[8], "BB6C": state[9],
+                        "BB6F": state[10], "BB70": state[11],
+                        "BB72": "%04X" % state[12], "00AC": state[13],
+                        "bit143": state[14], "bit144": state[15],
+                        "door_tile": state[16] & 0x1FF,
+                        "twin_xy": state[17],
+                        "items_bitmap": state[18],
+                        "ring_idx": idx,
+                        "slot_arg0": "%04X" % state[3],
+                        "slot_text": state[4], "buf": buf,
+                        "event_bitmap": state[5]})
+            last = state
+        if entry_at is None:
+            md.step(pads[f] if f < len(pads) else "")
+            continue
+        try:
+            pad = next(gen)
+        except StopIteration:
+            done_r = bytes(r)
+            break
+        if phase == 5:
+            done_r = bytes(r)
+            break
+        md.step(pad)
+    r = done_r if done_r is not None else md.ram()
+    bitmaps = {}
+    for name, off in (("pre_entry", 0xD820), ("post_entry", 0xD840)):
+        bm = bytes(r[off:off + 26])
+        bitmaps[name] = {"event_bitmap": bm.hex(),
+                         "bit143": (bm[17] >> 7) & 1,
+                         "bit144": bm[18] & 1}
+    bm = bytes(r[0xC326:0xC326 + 26])
+    bitmaps["final"] = {"event_bitmap": bm.hex(),
+                        "bit143": (bm[17] >> 7) & 1, "bit144": bm[18] & 1}
+    ring = []
+    for i in range(8):
+        slot = 0xFFBC94 + i * 210
+        ring.append({"slot": i, "arg0": "%04X" % w(r, slot),
+                     "arg1": "%04X" % w(r, slot + 6),
+                     "arg2": "%04X" % w(r, slot + 8),
+                     "text": s(r, slot + 10)})
+    final = {"frames": md.n, "phase": int(r[0xD800]),
+             "timeout_flag": w(r, 0xFFD812), "entry_at": entry_at,
+             "rings_forged": rings, "no_seal": no_seal,
+             "darius424_slot": w(r, 0xFFD802),
+             "leader": w(r, 0xFFD80C), "selector": w(r, 0xFFD810),
+             "seal_count_pre": w(r, 0xFFD8C8),
+             "seal_count_post": w(r, 0xFFD8CA),
+             "ring_count_pre": w(r, 0xFFD8CC),
+             "ring_count_post": w(r, 0xFFD8CE),
+             "leader_plus2e_pre": "%04X" % w(r, 0xFFD8D0),
+             "leader_plus2e_post": "%04X" % w(r, 0xFFD8D2),
+             "items_bitmap_pre": bytes(r[0xD8E0:0xD8E8]).hex(),
+             "items_bitmap_post": bytes(r[0xD8E8:0xD8F0]).hex(),
+             "loc": w(r, 0xFF0E98), "locword": "%04X" % w(r, 0xFF0E92),
+             "bit143": bit(r, 143), "bit144": bit(r, 144),
+             "door_tile": door_cell(r) & 0x1FF,
+             "twin_xy": twin_xy(r), "seen_texts": seen_texts}
+    (out_dir / f"{stem}_log.json").write_text(
+        json.dumps({"final": final, "bitmaps": bitmaps, "ring": ring,
+                    "events": events, "log": log}, indent=1))
+    print(stem, {k: v for k, v in final.items() if k != "seen_texts"})
+    for name, b in bitmaps.items():
+        print(name, b)
+    for e in events:
+        print("event", e)
+    for t in seen_texts:
+        print("text:", repr(t))
+    for e in ring:
+        if e["text"]:
+            print("ring", e["slot"], "arg0", e["arg0"], repr(e["text"]))
+    return final
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("case", type=int, nargs="?", default=None,
@@ -3934,6 +4415,17 @@ def main():
                          "short vs long excursion, re-enter and read "
                          "sensor/door cells + chunk cache (see "
                          "module docstring)")
+    ap.add_argument("--seal-use", action="store_true",
+                    help="normal-play Holy Seal USE at anchor 392 / "
+                         "room 170 via START>Inven>Items>H Seal "
+                         "(no case; plain = control, --seal-rings "
+                         "11 = conditional success; see docstring)")
+    ap.add_argument("--seal-rings", type=int, default=None,
+                    help="with --seal-use: forge leader ring bits "
+                         "+$2E low N bits before entry (labelled)")
+    ap.add_argument("--no-seal", action="store_true",
+                    help="with --seal-use: skip the forged code-861 "
+                         "grant (USE-list control)")
     a = ap.parse_args()
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -3971,6 +4463,13 @@ def main():
             victory=a.darius_victory)
         run_darius_walk(rom, out_dir, stem, victory=a.darius_victory,
                         clear_event_bit=a.clear_event_bit)
+        return
+    if a.seal_use:
+        rom, stem = build_seal_use_rom(a.rom, out_dir,
+                                       rings=a.seal_rings,
+                                       no_seal=a.no_seal)
+        run_seal_use(rom, out_dir, stem, rings=a.seal_rings,
+                     no_seal=a.no_seal)
         return
     if a.leaf_reset:
         roms = {}
