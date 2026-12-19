@@ -1256,6 +1256,23 @@ cb_tblank:	; dialogue text to parchment, masked, queue drained
 	movem.l	(a7)+,d0-d3
 	rts
 
+cb_wmr:	; gfx_tilemap_draw in world_map_redraw ($01632A): the window
+	; identity map, rows 0-22. With a message up (not the greeting)
+	; it paints over the text rows 19-22 and the words come back
+	; only when the game redraws them: stop at row 18.
+	cmpi.w	#$7D7D,TD_MAGIC
+	bne.s	.go
+	tst.w	$FF00AC
+	bne.s	.go
+	cmpi.w	#7,$FF0E7E
+	beq.s	.go
+	tst.w	$FF0E7E
+	beq.s	.go
+	cmpi.w	#$17,16(a7)
+	bne.s	.go
+	move.w	#19,16(a7)
+.go:	jmp	($011820).l
+
 cb_dblank:	; dialogue rows 20-26 cols 0-39 to font blank
 	movem.l	d0-d2,-(a7)
 	move.w	sr,-(a7)
@@ -10708,8 +10725,17 @@ ta_sprb:	; ... and back where the game had them (ta_out)
 	move.w	#-$100,d5
 	bra.s	ta_spr0
 ta_spr:	; the game's sprites showing records 16-17 (pad, gauges): off
-	; screen, 256 lines down (their tiles are ours here)
-	movem.l	d1-d5,-(a7)
+	; screen, 256 lines down (their tiles are ours here). They stay
+	; there until the game rewrites a sprite (td_gcov's TD_SCVK):
+	; 67 slots read with interrupts masked cost 12% of a busy
+	; frame, so only then, and every 8th frame to be safe.
+	tst.w	TD_SCVK
+	bne.s	.run
+	move.w	FRAME,d0
+	andi.w	#7,d0
+	beq.s	.run
+	rts
+.run:	movem.l	d1-d5,-(a7)
 	move.w	#$100,d5
 ta_spr0:	; all game slots 1-67, not chain walk: menu_format segments
 	; the chain, hide and restore saw different segments and scroll
