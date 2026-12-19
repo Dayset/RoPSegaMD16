@@ -352,6 +352,7 @@ TV_K		equ TV+14	; box being built: column, row, depth, level
 TV_CH		equ TV+22	; ... its char
 TV_L		equ TV+24	; TD_NFIG x (x, y (1/16 cell), lift, char)
 TV_E		equ TV_L+8*TD_NFIG	; TV_NOV x (char or -1, column, row, depth)
+TV_BUSY		equ 6		; figures listed: a busy room (ta_shim sheds work)
 TV_NOV		equ 3		; overlays at most besides the leader's, each in
 				; a figure cache slot (key $4001-$4003)
 TV_DREL		equ 64		; tools/ow_atlas.py DREL
@@ -1019,9 +1020,11 @@ cb_msg:
 	bsr.w	cm_port			; the portrait's words in place first
 	move.w	#-1,TA_MSGH
 	jsr	cb_body(pc)
-	moveq	#1,d0
-	bsr.w	cm_port			; and after: the queue is written out
-	move.w	FRAME,TA_MSGH		; whole, a missing one written direct
+	moveq	#-1,d0
+	bsr.w	tq_write		; the message's words all up at once (a
+	moveq	#1,d0			; busy scene wrote them over frames: the
+	bsr.w	cm_port			; scroll showed half a line), a missing
+	move.w	FRAME,TA_MSGH		; portrait word written direct
 	rts
 cb_body:
 	endif
@@ -10720,8 +10723,15 @@ ta_shim:	; main loop: every 20 frames the shallow water (tile ids from
 	; ATL+746: colours 2 / 4 of the blue tiles, and from ATL+750 the
 	; fire, flag and fountain tiles) turns to its other phase, TA_SW;
 	; the slots in use follow, a sweep of up to 240 slots and 20
-	; uploads a frame (the swap is a wave, not a jump; #330)
-	movem.l	d0-d7/a0-a2,-(a7)
+	; uploads a frame (the swap is a wave, not a jump; #330). A busy room
+	; (TV_BUSY figures listed or more) holds the water while he walks and
+	; sweeps half as many slots a frame: the walk's work comes first
+	cmpi.w	#TV_BUSY,TV_N
+	bcs.s	.nb
+	tst.w	TA_MOV
+	beq.s	.nb
+	rts
+.nb:	movem.l	d0-d7/a0-a2,-(a7)
 	move.w	FRAME,d0
 	sub.w	TA_SWT,d0
 	cmpi.w	#20,d0
@@ -10733,7 +10743,10 @@ ta_shim:	; main loop: every 20 frames the shallow water (tile ids from
 	cmpi.w	#TA_N,d3
 	bcc.s	.s			; (the sweep is done: most frames)
 	moveq	#20-1,d5
-	move.w	#240-1,d6
+	cmpi.w	#TV_BUSY,TV_N
+	bcs.s	.f
+	moveq	#10-1,d5
+.f:	move.w	#240-1,d6
 	bsr.s	.ptr
 .n:	cmpi.w	#TA_N,d3
 	bcc.s	.s
