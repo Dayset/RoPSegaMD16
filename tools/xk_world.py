@@ -2,7 +2,8 @@
 """The overworld drawn 2x or 3x bigger per side around same-size figures (test, no ROM change).
 
   python3 tools/xk_world.py                 # tiles per screen and per step, now vs 2x
-  python3 tools/xk_world.py --scene out.png  # Buc, a sign, 3 bushes: now | 4x | 9x
+  python3 tools/xk_world.py --scene out.png  # Buc, a sign, 3 bushes: now | 4x | 9x spread
+  python3 tools/xk_world.py --place X Y out  # an overworld place: now | 4x | 9x spread
 
 Every cell becomes a 32x16 diamond (2x the 16-px grid). Plain fields (flat
 cells whose kind usually sits among its own kind: grass, sand, road, water)
@@ -83,6 +84,48 @@ class World:
         C, o = self.ab.render([(x, y, int(R[y, x])) for y in range(h) for x in range(w)])
         return C[:C.shape[0] // 8 * 8, :C.shape[1] // 8 * 8], o
 
+    def spread(self, R, k=3, group=16):
+        """Dayset's 9x: the map k times bigger per side, nothing enlarged. Fields,
+        shores, slopes and rocks fill their k x k block (rivers and coasts stay
+        whole); a tree, sign or house stands once, at its place scaled k times,
+        on the field most common around it; a group of up to `group` touching
+        such cells (a house of several cells, a castle) keeps its shape
+        -> cell map to draw at the normal size"""
+        h, w = R.shape
+        out = np.repeat(np.repeat(R, k, 0), k, 1)
+        obj = np.vectorize(lambda t: self.rows(int(t)) > 16 + 8 * self.side(int(t)))(R)
+        seen = np.zeros_like(obj)
+        put = []
+        for y in range(h):
+            for x in range(w):
+                if not obj[y, x] or seen[y, x]:
+                    continue
+                comp, st = [], [(y, x)]
+                seen[y, x] = True
+                while st:
+                    j, i = st.pop()
+                    comp.append((j, i))
+                    for dj in (-1, 0, 1):
+                        for di in (-1, 0, 1):
+                            jj, ii = j + dj, i + di
+                            if 0 <= jj < h and 0 <= ii < w and obj[jj, ii] and not seen[jj, ii]:
+                                seen[jj, ii] = True
+                                st.append((jj, ii))
+                parts = [comp] if len(comp) <= group else [[c] for c in comp]
+                for part in parts:
+                    cy = sum(c[0] for c in part) // len(part)
+                    cx = sum(c[1] for c in part) // len(part)
+                    for j, i in part:
+                        nb = [int(R[b, a]) & 0x1FFF for b in range(max(0, j - 1), min(h, j + 2))
+                              for a in range(max(0, i - 1), min(w, i + 2)) if self.repeat(int(R[b, a]))]
+                        g = collections.Counter(nb).most_common(1)
+                        out[j * k:(j + 1) * k, i * k:(i + 1) * k] = (g[0][0] if g else 0) | (int(R[j, i]) & 0xE000)
+                        put.append((k * cy + k // 2 + j - cy, k * cx + k // 2 + i - cx, int(R[j, i])))
+        for j, i, t in put:
+            if 0 <= j < h * k and 0 <= i < w * k:
+                out[j, i] = t
+        return out
+
     def render2(self, R, k=2, extra=()):
         """k: the world k times bigger per side (k x k repeats, k-fold objects);
         extra: (img, mask, x, y) sprites painted last at canvas-space x, y"""
@@ -146,7 +189,7 @@ def figure(w, stream, pal_rom):
     return out
 
 
-def scene(w, k):
+def scene(w, k, spread=False):
     """Dayset's test scene: a grass field, a sign, three grass tufts, Buc beside
     the sign at his own size; -> 320 x 224 index image, distinct tiles in it"""
     n = 14
@@ -156,12 +199,16 @@ def scene(w, k):
         R[y, x] = 0x5A                          # grass tufts
     buc = figure(w, 384, w.rom)
     by, bx = np.nonzero(buc)
-    o_guess = w.render2(R, k)[1] if k > 1 else w.render1(R)[1]
-    cx, cy = centre(o_guess, 6, 8, k)           # Buc's cell: next to the sign
+    if spread:
+        R, sk, kk = w.spread(R, k), k, 1
+    else:
+        sk, kk = 1, k
+    pos = lambda c: sk * c + sk // 2          # noqa: E731
+    o_guess = w.render2(R, kk)[1]
+    cx, cy = centre(o_guess, pos(6), pos(8), kk)        # Buc's cell: next to the sign
     fx, fy = cx + o_guess[0] - (bx.min() + bx.max()) // 2, cy + o_guess[1] - by.max()
-    C, o = (w.render2(R, k, [(buc, buc > 0, fx, fy)]) if k > 1 else
-            w.render2(R, 1, [(buc, buc > 0, fx, fy)]))
-    px, py = centre(o, 7, 7, k)
+    C, o = w.render2(R, kk, [(buc, buc > 0, fx, fy)])
+    px, py = centre(o, pos(7), pos(7), kk)
     win = C[py - 112:py + 112, px - 160:px + 160]
     return win, len(np.unique(win.reshape(28, 8, 40, 8).transpose(0, 2, 1, 3).reshape(-1, 64), axis=0))
 
@@ -169,23 +216,37 @@ def scene(w, k):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scene", help="write now | 4x | 9x of the test scene to this PNG")
+    ap.add_argument("--place", nargs=3, help="X Y out.png: that overworld place, now | 4x | 9x")
     a = ap.parse_args()
     w = World((ROOT / "rop-original.gen").read_bytes())
+    if a.place:
+        from PIL import Image
+        import render_tiles
+        pal = np.array(render_tiles.get_palette(w.rom, 10), np.uint8)[:, :3]
+        cx, cy = int(a.place[0]), int(a.place[1])
+        R = w.M[cy - 20:cy + 20, cx - 20:cx + 20]
+        ims = []
+        for C, o, c in ((*w.render1(R), (20, 20, 1)), (*w.render2(R, 2), (20, 20, 2)),
+                        (*w.render1(w.spread(R, 3)), (61, 61, 1))):
+            px, py = centre(o, *c)
+            ims += [pal[C[py - 112:py + 112, px - 160:px + 160]], np.zeros((224, 6, 3), np.uint8)]
+        Image.fromarray(np.concatenate(ims[:-1], 1)).save(a.place[2])
+        return
     if a.scene:
         from PIL import Image
         import render_tiles
         pal = np.array(render_tiles.get_palette(w.rom, 10), np.uint8)[:, :3]
         ims = []
-        for k in (1, 2, 3):
-            win, nt = scene(w, k)
-            print("scene world x%d: %d distinct tiles on screen" % (k * k, nt))
+        for k, sp in ((1, False), (2, False), (3, True)):
+            win, nt = scene(w, k, sp)
+            print("scene world x%d%s: %d distinct tiles on screen" % (k * k, " spread" if sp else "", nt))
             ims += [pal[win], np.zeros((224, 6, 3), np.uint8)]
         Image.fromarray(np.concatenate(ims[:-1], 1)).save(a.scene)
         return
     print("plain fields repeated: %.0f%% of cells" % (100 * np.mean([w.repeat(int(t)) for t in w.M.ravel()])))
     out = {}
-    for k in (1, 2, 3):
-        C, o = w.render1(w.M) if k == 1 else w.render2(w.M, k)
+    for k in (1, 2, 3):                 # 1: now, 2: 4x enlarged, 3: 9x spread
+        C, o = w.render1(w.M) if k == 1 else w.render2(w.M, 2) if k == 2 else w.render1(w.spread(w.M, 3))
         out[k] = (o,) + cut(C)
         del C
     rng = np.random.default_rng(7)
@@ -194,7 +255,8 @@ def main():
         cx, cy = rng.integers(20, 332), rng.integers(20, 204)
         win = {}
         for k, (o, n, T) in out.items():
-            px, py = centre(o, cx, cy, k)
+            px, py = centre(o, cx, cy, 2) if k == 2 else centre(o, 3 * cx + 1, 3 * cy + 1, 1) if k == 3 \
+                else centre(o, cx, cy, 1)
             win[k] = T[py // 8 - 14:py // 8 + 14, px // 8 - 21:px // 8 + 21]
         if all(v.shape == (28, 42) for v in win.values()):
             for k in out:
@@ -203,8 +265,8 @@ def main():
     for k, (o, n, T) in out.items():
         v = np.array(s[k])
         c, u = X.walk(T, 1, steps=5000)
-        print("world x%d: tiles stored %d | per land screen %d (max %d) | per 16-px step cells %.0f, uploads %.1f"
-              % (k * k, n, v[land].mean(), v.max(), c, u))
+        print(("now", "4x enlarged", "9x spread")[k - 1] + ": tiles stored %d | per land screen %d (max %d) | per 16-px step cells %.0f, uploads %.1f"
+              % (n, v[land].mean(), v.max(), c, u))
 
 
 if __name__ == "__main__":
