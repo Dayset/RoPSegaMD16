@@ -373,7 +373,7 @@ ATL		equ $210000	; tools/ow_atlas.py
 FIGIMG		equ $700000	; tools/ow_atlas.py FIG
 	endif
 TD_END2		equ TD_VDIF+8
-TD_ARN		equ TD_END2	; combat arena shown by the game itself
+TD_ARN		equ TD_END2	; 1 native view, 2 first arena input pending
 TD_QUANT	equ TD_ARN+2	; quantized cell steps, smooth fullscreen view
 TD_RLAST	equ TD_QUANT	; (former free word, now TD_QUANT)
 TD_RPER		equ TD_RLAST+2	; hold-to-buy state: flags/stage, countdown
@@ -592,7 +592,11 @@ td_tick:
 	bsr.w	td_iso_off
 .a2:	bsr.w	td_restore
 	move.w	#1,TD_OFF
+	ifd	SIZE8M
+	move.w	#2,TD_ARN		; first eligible arena pad read only
+	else
 	move.w	#1,TD_ARN
+	endif
 	move.w	#1,TD_CINV		; (the arena's picture: all rows first)
 	subq.w	#1,TD_BUSY
 	bra.s	.arn1
@@ -1880,15 +1884,9 @@ td_nospell:	; $013AF8: the fight's SPELL label (sprite $3B) takes the
 	endif
 .x:	rts
 
-td_nomenu:	; $013C06: the fight's MENU label (sprite $3E), likewise
+td_nomenu:	; $013C06: preserve the native combat MENU prompt
 	tst.w	$FF00AC
-	ifd	SIZE8M
-	bne.s	.x
-	tst.w	TD_ARN
-	beq.s	.x
-	andi.b	#$FB,ccr		; Z clear: hidden
-	endif
-.x:	rts
+	rts
 
 td_fdcap:	; palette -> (a0), 64 words, inside a VBlank
 	movem.l	d0/d6,-(a7)
@@ -2050,11 +2048,7 @@ td_menufmt:
 	tst.w	$FF00AC			; menu closed: nested quick C close
 	beq.s	.blank			; bypassed redraw_check, blank anyway
 	cmpi.w	#7,$FF0E7E		; greeting type 7 leaves rows 20-21
-	beq.s	.blank
-	tst.b	$FFB08A			; redraw menu pending
-	beq.s	.go
-	tst.w	$FF009A			; redraw message: dialogue entry,
-	bne.s	.go			; not exit, keep new text
+	bne.s	.go			; scrolling redraws the list only
 .blank:
 	move.w	sr,-(a7)
 	move.w	#$2700,sr
@@ -2533,6 +2527,35 @@ td_cdma:
 ; whole pop, then A+B+C pressed together requests a view switch and is
 ; hidden from the game. Returns to the pop's caller.
 ;=======================================================================
+	ifd	SIZE8M
+td_arena_start:
+	cmpi.w	#2,TD_ARN
+	bne.s	.out
+	cmpi.l	#$012FF8,4(a7)		; menu_verb_input's pad read
+	bne.s	.out
+	tst.w	$FF00AC
+	bne.s	.out
+	tst.w	$FF0110			; message advance owns Start
+	bne.s	.out
+	tst.w	$FF0112			; input temporarily disabled
+	bne.s	.out
+	move.w	#1,TD_ARN
+	btst	#7,d0			; already queued
+	bne.s	.start
+	move.w	FRAME,d1
+.wait:	btst	#7,$FF0018		; VBlank samples pad while logic waits
+	bne.s	.start
+	move.w	FRAME,d0
+	sub.w	d1,d0
+	cmpi.w	#90,d0
+	bcs.s	.wait
+	move.b	$FF002C,d0		; resume with original popped byte
+	bra.s	.out
+.start:	move.b	#$80,d0			; Start alone, no modifier shortcuts
+	andi.b	#$7F,$FF0244		; fresh edge for menu_verb_input
+.out:	rts
+	endif
+
 td_pad:
 	addq.w	#4,a7			; we return to the pop's caller
 	moveq	#0,d1
@@ -2550,6 +2573,7 @@ td_pad:
 .empty:	move.b	$FF002C,d0
 .got:	move.w	#$2000,sr
 	ifd	SIZE8M
+	bsr.w	td_arena_start
 	bsr.w	ta_padf			; the controller hands out the steps
 	endif
 	bsr.w	cb_hold			; hold B in the buy list: repeat
