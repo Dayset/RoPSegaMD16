@@ -32,6 +32,7 @@ SIGN = {0xAD}                   # 9x: a sign stands once, in the middle
 ACADEMY = {0x1E0, 0x1E4}        # 9x (Dayset): the Academy's walls 3 times taller
 EDGE = {0x5C: (0x5D, "x+1"),    # 9x (Dayset): an edge piece: its plain ground on 2x3,
         0x5E: (0x5D, "x-1")}    # a line of it on its edge's side
+SLOPES = {0x000: {"LT": 0x005, "TR": 0x004, "LTR": 0x00D, "T": 0x009}}   # (Dayset) grass
 MIRROR = 9 << 20                # synthetic cell: the cell mirrored (x and y swapped)
 SHORE = {"x-1": 0x13, "x+1": 0x15, "y-1": MIRROR | 0x13, "y+1": MIRROR | 0x15,   # thin
          "x-1y-1": 0x18, "x-1y+1": 0x16, "x+1y+1": 0x1A, "x+1y-1": MIRROR | 0x16}   # shore lines
@@ -162,6 +163,10 @@ class World:
         if not hasattr(self, "_sl"):
             self._sl = {}
         if (t, sig) not in self._sl:
+            base = self.like(t & 0x1FF, [f for f in sorted(self.field) if not self.raised(f)])
+            if base in SLOPES and sig in SLOPES[base]:
+                self._sl[(t, sig)] = SLOPES[base][sig]
+                return self._sl[(t, sig)]
             f = self.like(t, sorted(self.field))
             vs = [v for v in sorted(self.M_ids) if v < 512 and self.slope(v) and self.raised(v) == sig]
             same = [v for v in vs if self.like(v, sorted(self.field)) == f]
