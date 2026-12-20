@@ -30,6 +30,8 @@ GRAVEL = 0x7D                   # plain gravel
 FENCE = {0x97, 0x9A}            # 9x: a fence stays one line along its run
 SIGN = {0xAD}                   # 9x: a sign stands once, in the middle
 ACADEMY = {0x1E0, 0x1E4}        # 9x (Dayset): the Academy's walls 3 times taller
+EDGE = {0x5C: (0x5D, "x+1"),    # 9x (Dayset): an edge piece: its plain ground on 2x3,
+        0x5E: (0x5D, "x-1")}    # a line of it on its edge's side
 MIRROR = 9 << 20                # synthetic cell: the cell mirrored (x and y swapped)
 SHORE = {"x-1": 0x13, "x+1": 0x15, "y-1": MIRROR | 0x13, "y+1": MIRROR | 0x15,   # thin
          "x-1y-1": 0x18, "x-1y+1": 0x16, "x+1y+1": 0x1A, "x+1y-1": MIRROR | 0x16}   # shore lines
@@ -430,6 +432,22 @@ class World:
                     hh = min(7, g + 3 * max(0, (int(R[y, x]) >> 13) - g))
                     blk = out[y * k:(y + 1) * k, x * k:(x + 1) * k]
                     blk[:] = (blk & ~0xE000) | (hh << 13)
+            for y in range(h):
+                for x in range(w):
+                    t = int(R[y, x])
+                    if (t & 0x1FF) not in EDGE or obj[y, x]:
+                        continue
+                    base, side = EDGE[t & 0x1FF]
+                    blk = out[y * k:(y + 1) * k, x * k:(x + 1) * k]
+                    blk[:] = base | (t & 0xE000)
+                    if side == "x-1":
+                        blk[:, 0] = t
+                    elif side == "x+1":
+                        blk[:, k - 1] = t
+                    elif side == "y-1":
+                        blk[0, :] = t
+                    else:
+                        blk[k - 1, :] = t
         if big:
             return out, put
         for j, i, t in put:
