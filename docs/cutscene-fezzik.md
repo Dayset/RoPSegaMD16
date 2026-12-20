@@ -38,9 +38,15 @@ and the event call that does *not* grant the Ring.
   two gems, Fezzik says so (text 637); otherwise the gems are fitted,
   the Ring materializes (text 640) — and Fezzik claims it (text 641).
 - **Effects:** event-bit 100 set in the `$FFC326` bitmap; **no ring is
-  granted** — there is no `inv_apply_resource` call anywhere in the
-  script, and no dialog event grants item 650 (Ring of Perfctin). The
-  scene grants **0 XP**.
+  granted by the scene** — there is no `inv_apply_resource` call
+  anywhere in the script, and no dialog event grants item 650 (Ring of
+  Perfctin). The scene grants **0 XP**. But bit 100 is the spawn gate
+  for ev100, a mode-5 ground item (code 650) at (2,5) in anchor 405,
+  and picking it up **does** grant the Ring — **live-proven
+  2026-12-20** (`--fezzik-ring [--set-bit100]`, §9): "PERFCTIN TAKEN.
+  (RINGS)", leader ring word +`$2E` `0x0000`→`0x0004`, bit 100
+  cleared, no respawn. In fiction Fezzik takes the Ring; mechanically
+  it is left on the ground for Buc on (re-)entry to 405.
 - **Exit:** op-0 grants 0 XP and clears the dialog lock (`$FF0110`).
 
 ## 1. Entry
@@ -235,9 +241,11 @@ jump table `$02BBB4`).
   with bit 100 set spawns ev100 as a mode-5 char (code 650, +0x06 =
   $202) at (2,5) — a gold-key ground item, visible in the room-view
   screenshot. So the op-11's effect is: set bit 100; the Ring then
-  appears as a ground item in anchor 405 on entry. Whether the item
-  is pickable / granted on pickup is still open (no `inv_apply_resource`
-  for 650 exists) — see open item 2.**
+  appears as a ground item in anchor 405 on entry. **Update
+  2026-12-20: it is pickable and the pickup grants code 650**
+  (live-proven, §9) via `world_step_tile`'s mode-5 arm (`$02A68C`),
+  the same mechanism as the Flip Stone ev23 — no `inv_apply_resource`
+  for 650 is needed. See open item 2 (answered).**
 - **Net effect of the op-11 call itself: event-bit 100 is set. Nothing
   else happens at call time.** No NPC spawns, no item is granted, no
   tile changes. (The bit's effect lands later, on entry to anchor 405
@@ -263,9 +271,14 @@ jump table `$02BBB4`).
   Fezzik takes it (text 641). A reader of event-bit 100 **has** been
   found (2026-11-24, issue #273): `world_enter_location`'s kind-3 loop
   (`L030CCC`) spawns ev100 as a mode-5 ground item at (2,5) in anchor
-  405 on entry with bit 100 set. Whether bit 100 is also read as
-  "Perfection obtained / attempted" elsewhere, and whether the ground
-  item is pickable, is still open.
+  405 on entry with bit 100 set. **The ground item is pickable and
+  grants the Ring (live-proven 2026-12-20, §9)** — so Buc does get
+  the Ring of Perfection, by picking it up in the trap room after the
+  scene (spawn is on entry, so in practice after leaving and
+  re-entering 405; that last step is inference from the spawn gate,
+  the scene itself has not been run at 405). Whether bit 100 is also
+  read as "Perfection obtained / attempted" anywhere else is still
+  open; the pickup clears it, so it reads as a one-shot spawn gate.
 
 ## 6. Exit
 
@@ -313,7 +326,9 @@ rec 131: (4,1) dir 2 song 15.
   item, code 650 (Ring of Perfctin), at (2,5) when bit 100 is set
   (live-proven, renders as a gold key). The bit is set by the scene's
   op-11 `$1A508`; the Ring appears on entry after the scene, it is not
-  granted by the script.
+  granted by the script. **B facing it picks it up and grants code
+  650 (live-proven 2026-12-20, §9), clearing bit 100 — once only, no
+  respawn on re-entry.**
 - ev99's kind-0 tile gate is anchor 342, not the trap room, so the op-11
   call has no tile effect at 405; ev99 matters here only as Fezzik's
   spawn gate.
@@ -351,9 +366,48 @@ branch — and the rest of the script runs to completion:
 - Op-0: XP 0→0, items bitmap unchanged (no ring grant), lock
   cleared, pointer ends at `$1A520`.
 
+**Pickup live-proven (2026-12-20, `tools/cutscene_probe.py
+--fezzik-ring` plain control and `--fezzik-ring --set-bit100`
+conditional run; forged arrival at anchor 405 nibble 2 labelled in
+both, bit 100 forged set before entry in the conditional run — as
+case 6's op-11 leaves it — real pads inside).** Entry (4,1) dest 131
+chunk 208, Fezzik template 342 (slot 2, twin slot 3 at (3,8)) plus
+the five Nobody twins in both runs. Control (bit 100 clear, its
+initial state): no code-650 entity (only the unrelated leftover
+Academy mode-5s 768 at (4,3) / 66 at (11,4)), B at entry and B facing
+(2,5) from (1,5) both "There is nothing of interest there.", event
+bitmap and leader ring word unchanged, code-650 count 0. Conditional
+run: mode-5 entity slot 9, id 650 at (2,5), char +0x14 = 100; walk
+to (1,5), face east, B — grant frame 4849, message ring slot 0 arg0
+`$0043` (picture 67, the category-10 byte) / arg1 `$000C` (type 12) /
+arg2 `$028A` (code 650). Screenshots: first the queued XP box
+"Congratulations, Buc has earned 3000 experience points therefore
+reaching the order of Influence. Maximum Health is now 95 points and
+Maximum Power is 6000 points." (the Q10 minor-10 XP side-effect, see
+`docs/cutscene-final-animation.md`), then behind it "PERFCTIN TAKEN.
+(RINGS)" with the ring picture. Bit 100 cleared (event bitmap diff
+post-entry→final exactly byte 12 `$DD`→`$CD`), leader ring word
++`$2E` `0x0000`→`0x0004` (bit 650%64 = 10), code-650 count
+(`item_category_of` `$02C8F2`) 0 pre/post-forge → 1 after re-entry;
+the `$FFC33E` inventory bitmaps are unchanged (rings live in the
+per-char +`$2E` bitfield, not there). Repeat B on the empty cell:
+"There is nothing of interest there.", ring word unchanged. Hook
+re-entry via anchor 90: entry (4,1), **no code-650 respawn** (bit-100
+gate), walk back to (1,5) and B grants nothing — the ground Ring is
+once-only. Static backing: ev100 record bytes `1A 8A 21 95 02 05`
+(kind 3, code 650, w1 `$2195` = anchor 405 nibble 2, offset (2,5));
+`world_step_tile`'s mode-5 arm (`$02A68C`) takes the grant path
+because 650/64 = 10 > 6, grants via `sys_struct52_set_field`, clears
+the bit named by char +0x14, enqueues the type-12 message and plays
+song 8 — identical to ev23 (Flip Stone), whose probe this reuses.
+Regressions re-run green: `--flip-stone` (bit 23 cleared, count 1,
+no respawn) and `--flip-stone --clear-bit23` (no spawn, count 0).
+
 Not live-proven: the entry greeting 636, the lacks-a-gem text 637
-branch (needs template 342 present), Fezzik's portrait byte, and
-the scene at anchor 405 itself.
+branch (needs template 342 present; not run in the 2026-12-20 batch
+— arming case 6 inside anchor 405 needs a new hook variant, so it
+stays open rather than forced), Fezzik's portrait byte, the scene
+at anchor 405 itself, and walking to anchor 405 overland.
 
 ## 10. Open items
 
@@ -366,15 +420,18 @@ the scene at anchor 405 itself.
    spawn record has portrait byte 13. Rendered at
    `scratch-273/portraits/rec13_6x6.png` (also
    `~/workspace/rop-work/blind-spots/cutscenes/portrait13.png`).
-2. **Where does the Ring of Perfection go? — PARTLY ANSWERED
-   2026-11-24 (issue #273).** A reader of event-bit 100 **has** been
-   found: `world_enter_location`'s kind-3 loop (`L030CCC`) spawns ev100
-   as a mode-5 ground item at (2,5) in anchor 405 on entry with bit 100
-   set (live probe `scratch-273/probe_273_t405.log.txt`; the item renders
-   as a gold key). No grant of item 650 exists in any dialog event or
-   cutscene script, so how the Ring is picked up / whether it ever
-   enters the inventory is still open. Is bit 100 the "Perfection" flag
-   — it is the spawn gate for the Ring's ground item, at least.
+2. **Where does the Ring of Perfection go? — ANSWERED 2026-12-20.**
+   A reader of event-bit 100 **has** been found: `world_enter_location`'s
+   kind-3 loop (`L030CCC`) spawns ev100 as a mode-5 ground item at (2,5)
+   in anchor 405 on entry with bit 100 set (live probe
+   `scratch-273/probe_273_t405.log.txt`; the item renders as a gold
+   key). No grant of item 650 exists in any dialog event or cutscene
+   script, but none is needed: **B facing the ground item picks it up
+   and grants code 650** (live-proven 2026-12-20, §9 — "PERFCTIN
+   TAKEN. (RINGS)", leader +`$2E` bit 10 set, 3000-XP side-effect,
+   bit 100 cleared, once-only, no respawn). Bit 100 is the one-shot
+   spawn gate for the Ring's ground item; whether anything else reads
+   it is still open.
 3. **The gem-check contradiction — mostly answered 2026-12-14.**
    The lacks-a-gem branch clears `$FF0110`, and the identical lock
    clear in op-15's jail fallback live-aborts the script (§9), so
