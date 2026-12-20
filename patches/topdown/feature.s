@@ -58,7 +58,11 @@
 ; ---- tuning ----------------------------------------------------------
 	ifd	SIZE8M			; pre-drawn view: one steady walk
 TD_WALK		equ 16		; frames per cell walked, overworld and rooms
+	ifd	X4			; 4x world: a game cell is twice as wide on
+TD_T1		equ 2*TD_WALK	; screen; the same 1 px a frame walk takes 32
+	else
 TD_T1		equ TD_WALK	; frames per world tick, overworld (orig avg 26.5)
+	endif
 TD_T2		equ TD_WALK	; frames per world tick, rooms (orig 17.0)
 	else
 TD_T1		equ 26		; frames per world tick, overworld (orig avg 26.5)
@@ -4126,6 +4130,18 @@ td_chars:
 .np:
 	endif
 	bsr.w	td_ilift		; lift of its target cell
+	ifd	X4
+	bsr.w	ta_x2			; 4x world: shown at 2P + 8, lifts 16 px
+	bne.s	.n4			; a level
+	add.w	d5,d5
+	addq.w	#8,d5
+	add.w	d6,d6
+	addq.w	#8,d6
+	move.w	TD_TLIFT,d0
+	add.w	d0,d0
+	move.w	d0,TD_TLIFT
+.n4:
+	endif
 	bsr.w	td_far			; well off the screen: no slot taken,
 	bne.w	.lchk			; and no cache slot either
 .fig:	bsr.w	td_figure		; d0 = figure tile word, or -1
@@ -9849,6 +9865,12 @@ ta_occ:
 	; the figure, d4 = the depth of his nearest cell, d5 = its level
 	move.w	d2,d5
 	lsr.w	#3,d5
+	ifd	X4
+	bsr.w	ta_x2			; (4x world: 16 px a level)
+	bne.s	.kx
+	lsr.w	#1,d5
+.kx:
+	endif
 	subq.w	#1,d5
 	bpl.s	.k0
 	moveq	#0,d5
@@ -10895,6 +10917,15 @@ ta_spr0:	; all game slots 1-67, not chain walk: menu_format segments
 	movem.l	(a7)+,d1-d5
 	rts
 
+	ifd	X4
+ta_x2:	; Z set: the 4x overworld is shown (figures and camera on the
+	; display grid: a game position P, 1/16 cell, is shown at 2P + 8)
+	cmpi.w	#$5A71,TA_ON
+	bne.s	.o
+	cmpi.w	#1,TA_AR
+.o:	rts
+	endif
+
 ta_rub:	; Track the controller's figure, else the game camera cell.
 	; The projected target is eased once in ta_clamp.
 	cmpi.w	#TD_TF,TD_PERIOD	; follow the sliding dragon even with TA_CTL off
@@ -10915,6 +10946,18 @@ ta_rub:	; Track the controller's figure, else the game camera cell.
 	bra.s	.set
 .cell:	move.w	TD_CGX,d0
 	move.w	TD_CGY,d1
+	ifd	X4
+	bsr.s	ta_x2
+	bne.s	.c1
+	add.w	d0,d0			; the middle of its 2x2 display cells
+	add.w	d1,d1
+	mulu.w	#TI_CU,d0
+	mulu.w	#TI_CU,d1
+	add.w	#TI_CU/2,d0
+	add.w	#TI_CU/2,d1
+	bra.s	.set
+.c1:
+	endif
 	mulu.w	#TI_CU,d0
 	mulu.w	#TI_CU,d1
 .set:	move.w	d0,TD_CMX
@@ -12032,6 +12075,13 @@ ta_look:	; d5 = row, d4 = column -> d0.l = tile id, -1 blank
 	beq.s	.r
 .n:	movem.l	(a7)+,d3/d6/a2
 .o:	rts
+	ifd	X4			; 4x world (#4x test): the display grid
+TA_WX		equ 704			; is twice as fine each way
+TA_WY		equ 448
+	else
+TA_WX		equ 352
+TA_WY		equ 224
+	endif
 ta_look1:
 	cmpi.w	#1,TA_AR		; the world (area 0) wraps both ways,
 	bne.s	ta_look0		; 352 x 224 cells: cell (x, y) is at
@@ -12041,11 +12091,11 @@ ta_look1:
 	lsr.w	#1,d0
 	move.w	d5,d1
 	add.w	d0,d1
-	cmpi.w	#2*352,d1
+	cmpi.w	#2*TA_WX,d1
 	bcc.s	.sl
 	move.w	d5,d2
 	sub.w	d0,d2
-	cmpi.w	#2*224,d2
+	cmpi.w	#2*TA_WY,d2
 	bcs.s	ta_look0
 .sl:
 	movem.l	d4-d5,-(a7)		; row x + y, column 14 (x - y) / 8, so
@@ -12057,7 +12107,7 @@ ta_look1:
 	move.w	d5,d1
 	add.w	d0,d1			; 2x
 	ext.l	d1
-	divs.w	#2*352,d1
+	divs.w	#2*TA_WX,d1
 	swap	d1
 	tst.w	d1
 	swap	d1
@@ -12066,23 +12116,23 @@ ta_look1:
 .w1:	move.w	d5,d2
 	sub.w	d0,d2			; 2y
 	ext.l	d2
-	divs.w	#2*224,d2
+	divs.w	#2*TA_WY,d2
 	swap	d2
 	tst.w	d2
 	swap	d2
 	bpl.s	.w2
 	subq.w	#1,d2			; laps south (floor)
 .w2:	move.w	d1,d0
-	muls.w	#352,d0
+	muls.w	#TA_WX,d0
 	sub.w	d0,d5
 	move.w	d2,d0
-	muls.w	#224,d0
+	muls.w	#TA_WY,d0
 	sub.w	d0,d5
 	move.w	d1,d0
-	muls.w	#44*TI_CU/8,d0
+	muls.w	#TA_WX/8*TI_CU/8,d0
 	sub.w	d0,d4
 	move.w	d2,d0
-	muls.w	#28*TI_CU/8,d0
+	muls.w	#TA_WY/8*TI_CU/8,d0
 	add.w	d0,d4
 	bsr.s	ta_look0
 	movem.l	(a7)+,d4-d5

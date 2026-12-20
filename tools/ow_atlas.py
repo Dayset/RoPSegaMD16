@@ -52,6 +52,7 @@ from e358_atlas import (AtlasBuilder, overworld_cells, room_cells,  # noqa: E402
                         EAST, SOUTH)
 from grid_atlas import GridAB, OWN0  # noqa: E402
 
+X2 = os.environ.get("ROP_X2", "0") == "1"     # 4x overworld test (tools/grid_atlas2.py)
 FIRE = os.environ.get("ROP_FIRE", "1") == "1"   # fire, flags, fountains: the game's 2nd phase on the grid (#330)
 GRID = os.environ.get("ROP_GRID", "1") == "1"   # the 16-px lattice (#320):
 CW = 16 if GRID else 14     # cells 16 px across, 8 down, 8 px a level
@@ -99,11 +100,12 @@ def lowest(ab, cells, ox, oy, R, C):
     """-> (R, C, 2 DREL) u8: the lowest level a figure can stand at that
     reaches the tile from a cell of depth - atlas row + DREL < k (255:
     none); a step's half cell and the overlay's 8-px grid allowed for"""
-    c = np.array(cells, np.int64)
+    lift = getattr(ab, "LIFT", 8)
+    c = np.array(getattr(ab, "lowest_cells", lambda c: c)(cells), np.int64)
     S, X = c[:, 0] + c[:, 1], c[:, 0] - c[:, 1]
     pr = np.array([ab.props(t) for t in range(512)])
     L = (c[:, 2] >> 13 & 7) + (pr[c[:, 2] & 511] >> 7 & 1)
-    r0 = (8 * S + 73 - 8 * L - oy) // 8 - 1     # box top - 8
+    r0 = (8 * S + 73 - lift * L - oy) // 8 - 1  # box top - 8
     c0 = (16 * X + 40 - ox) // 8 - 1
     low = np.full((R, C, 2 * DREL), 255, np.uint8)
     for dr in range(8):
@@ -540,7 +542,14 @@ def areas(rom):
     repeated zones and floor lattices are gone); the overworld keeps
     its filler lattice"""
     ab = (GridAB if GRID else AtlasBuilder)(rom)
-    ow = render(ab, wrapped(overworld_cells(ab)))
+    if X2:
+        from grid_atlas2 import GridAB2
+        x0, y0, x1, y1 = (int(v) for v in os.environ.get("ROP_X2BOX", "37,61,197,165").split(","))
+        ow = render(GridAB2(rom), [c if x0 <= c[0] < x1 and y0 <= c[1] < y1 else (c[0], c[1], 0x1C)
+                                   for c in wrapped(overworld_cells(ab))])  # (the whole world
+                                   # at 2x: > 8 MB; deep sea past the box, the filler: not stored)
+    else:
+        ow = render(ab, wrapped(overworld_cells(ab)))
     sky = stars(rom)
     rooms = {}
     for n in range(NLOC):
@@ -918,11 +927,13 @@ def layout(ow, rooms):
             struct.pack_into(">I", out, hdr + 20 + 4 * i, pos)
             seen[rec] = pos
             out += rec
+    print("records end: $%X (%d unique)" % (OFFSET + len(out), len(seen)))
     bases = []
     for allu, fset, (nf, nh), cinfo in stores:
         out += bytes(-len(out) % 32)
         bases.append(OFFSET + len(out))
         out += allu[:nf].astype(np.uint8).tobytes()
+        print("tiles: %d (%d KB), end $%X" % (nf, nf * 32 >> 10, OFFSET + len(out)))
         struct.pack_into(">III", out, MBASE + 4, nf, OFFSET + len(out),
                          nf + nh)
         h = allu[nf:nf + nh].reshape(-1, 8, 4)   # 2 bytes a row: pixels
@@ -931,6 +942,9 @@ def layout(ow, rooms):
         out += bytes(-len(out) % 4)
         struct.pack_into(">I", out, MBASE, OFFSET + len(out))
         print("fronts: %d KB" % (len(fset) >> 10))
+        if (OFFSET + len(out)) // BANK != (OFFSET + len(out) + len(fset) - 1) // BANK:
+            out += bytes(BANK - (OFFSET + len(out)) % BANK)     # (one bank, read via one slot)
+            struct.pack_into(">I", out, MBASE, OFFSET + len(out))
         assert (OFFSET + len(out)) // BANK == (OFFSET + len(out) + len(fset) - 1) // BANK
         out += fset
         struct.pack_into(">I", out, MBASE + 36, SHAL[0] if SHIMMER else nf)
@@ -969,10 +983,10 @@ def hud_copy(rom):
 
 def build(rom: bytes) -> bytes:
     cache = (Path(__file__).resolve().parent.parent / "build" /
-             ("ow-atlas34-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X-w%d-f%d-x%d.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16, SHIMMER, FIRE, CHESTS)))
+             ("ow-atlas34-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X-w%d-f%d-x%d%s.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16, SHIMMER, FIRE, CHESTS, "-x2" if X2 else "")))
     if cache.is_file():
         return cache.read_bytes()
-    acache = cache.with_name("ow-areas18-%s-k%d-g%d-f%d-x%d.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID, FIRE, CHESTS))
+    acache = cache.with_name("ow-areas18-%s-k%d-g%d-f%d-x%d%s.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID, FIRE, CHESTS, "-x2" if X2 else ""))
     import pickle
     if acache.is_file():
         ar = pickle.loads(acache.read_bytes())
