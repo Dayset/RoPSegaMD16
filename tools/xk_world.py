@@ -70,6 +70,34 @@ class World:
     def flat(self, t):
         return not self.side(t) and self.rows(t) <= 15
 
+    def slope(self, t):         # a tilted field (one level up toward a side)
+        k = t & 0x1FFF
+        if not hasattr(self, "_slope"):
+            self._slope = {}
+        if k not in self._slope:
+            C, _ = self.ab.render([(0, 0, k)])
+            m = C > 0
+            cols = np.flatnonzero(m.any(0))
+            top = np.array([np.flatnonzero(m[:, c])[0] for c in cols])
+            holes = sum((np.diff(np.flatnonzero(m[:, c])) > 1).sum() for c in cols)
+            hh = self.hist(k)
+            self._slope[k] = (not self.side(k) and self.rows(k) == 22 and holes == 0
+                              and (np.abs(np.diff(top, 2)) > 1).mean() < 0.05
+                              and hh[9] + hh[10] + hh[13] < 0.3)
+        return self._slope[k]
+
+    def rock(self, t):          # mountains and rocks: grey, own side
+        hh = self.hist(t)
+        return bool(self.side(t)) and hh[7] + hh[9] + hh[11] + hh[13] > 0.6
+
+    def like(self, t, fields):  # the field whose colours are nearest
+        k = t & 0x1FF
+        if not hasattr(self, "_like"):
+            self._like = {}
+        if k not in self._like:
+            self._like[k] = min(fields, key=lambda f: np.abs(self.hist(f) - self.hist(k)).sum())
+        return self._like[k]
+
     def repeat(self, t):
         return self.flat(t) and (t & 0x1FF) in self.field
 
@@ -84,7 +112,9 @@ class World:
         C, o = self.ab.render([(x, y, int(R[y, x])) for y in range(h) for x in range(w)])
         return C[:C.shape[0] // 8 * 8, :C.shape[1] // 8 * 8], o
 
-    def spread(self, R, k=3, group=16, big=False):
+    def spread(self, R, k=3, group=16, big=False, edges=False):
+        green = lambda t: self.hist(int(t))[[3, 5, 8]].sum() > 0.4      # noqa: E731
+
         """Dayset's 9x: the map k times bigger per side, nothing enlarged. Fields,
         shores, slopes and rocks fill their k x k block (rivers and coasts stay
         whole); a tree, sign or house stands once, at its place scaled k times,
@@ -93,7 +123,12 @@ class World:
         -> cell map to draw at the normal size"""
         h, w = R.shape
         out = np.repeat(np.repeat(R, k, 0), k, 1)
-        obj = np.vectorize(lambda t: self.rows(int(t)) > 16 + 8 * self.side(int(t)))(R)
+        F = sorted(self.field)
+        raised = lambda t: (self.side(t) and not self.rock(t) and          # noqa: E731
+                            1 - 0.5 * np.abs(self.hist(t) - self.hist(self.like(t, F))).sum() >= 0.8)
+        obj = np.vectorize(lambda t: (self.rows(int(t)) > 16 + 8 * self.side(int(t))
+                                      and not (edges and self.slope(int(t))))
+                           or (edges and self.side(int(t)) and not self.rock(int(t)) and not raised(int(t))))(R)
         seen = np.zeros_like(obj)
         put = []
         for y in range(h):
@@ -111,7 +146,12 @@ class World:
                             if 0 <= jj < h and 0 <= ii < w and obj[jj, ii] and not seen[jj, ii]:
                                 seen[jj, ii] = True
                                 st.append((jj, ii))
-                parts = [comp] if len(comp) <= group else [[c] for c in comp]
+                if edges:               # trees and single houses stand alone with ground
+                    keep = [c for c in comp if not green(R[c])]     # around; a building
+                    parts = ([keep] if 1 < len(keep) <= group else [[c] for c in keep]) + \
+                        [[c] for c in comp if green(R[c])]         # of several cells keeps its shape
+                else:
+                    parts = [comp] if len(comp) <= group else [[c] for c in comp]
                 for part in parts:
                     cy = sum(c[0] for c in part) // len(part)
                     cx = sum(c[1] for c in part) // len(part)
@@ -122,6 +162,45 @@ class World:
                         out[j * k:(j + 1) * k, i * k:(i + 1) * k] = (g[0][0] if g else 0) | (int(R[j, i]) & 0xE000)
                         f = 2 if big else 1
                         put.append((k * cy + k // 2 + f * (j - cy), k * cx + k // 2 + f * (i - cx), int(R[j, i])))
+        if edges:                       # every flat cell repeats: a shore, bank or road
+            fields = sorted(self.field)     # edge as the field it is most like; a raised
+            for y in range(h):              # block as that field one level up; rocks as
+                for x in range(w):          # they are. The edge tile itself stays only
+                    t = int(R[y, x])        # where two kinds of ground meet.
+                    if self.repeat(t) or obj[y, x] or self.rock(t) or self.slope(t):
+                        continue
+                    mm = self.like(t, fields) | (t & 0xE000)
+                    if self.side(t):
+                        mm = (mm & 0x1FFF) | (min(7, (t >> 13) + 1) << 13)
+                    out[y * k:(y + 1) * k, x * k:(x + 1) * k] = mm
+            for y in range(h):          # a slope: its tile only on the block's side(s)
+                for x in range(w):      # toward the higher ground, the rest flat
+                    t = int(R[y, x])
+                    if not self.slope(t):
+                        continue
+                    hgt = t >> 13
+                    up = [(b, a) for b, a in ((-1, 0), (1, 0), (0, -1), (0, 1))
+                          if 0 <= y + b < h and 0 <= x + a < w and
+                          ((int(R[y + b, x + a]) >> 13) > hgt or self.side(int(R[y + b, x + a])))]
+                    out[y * k:(y + 1) * k, x * k:(x + 1) * k] = self.like(t, fields) | (t & 0xE000)
+                    if not up:
+                        out[y * k + k // 2, x * k + k // 2] = t
+                    for b, a in up:
+                        for q in range(k):
+                            j = (0 if b < 0 else k - 1) if b else q
+                            i = (0 if a < 0 else k - 1) if a else q
+                            out[y * k + j, x * k + i] = t
+            kind = np.vectorize(lambda v: int(v) & 0x1FF)(out)
+            for y in range(h):
+                for x in range(w):
+                    t = int(R[y, x])
+                    if self.repeat(t) or obj[y, x] or self.rock(t) or self.side(t) or self.slope(t):
+                        continue
+                    for j in range(y * k, (y + 1) * k):
+                        for i in range(x * k, (x + 1) * k):
+                            if any(0 <= j + b < h * k and 0 <= i + a < w * k and kind[j + b, i + a] != kind[j, i]
+                                   for b, a in ((-1, 0), (1, 0), (0, -1), (0, 1))):
+                                out[j, i] = t
         if big:
             return out, put
         for j, i, t in put:
@@ -132,7 +211,7 @@ class World:
     def render_mix(self, R, k=3):
         """9x spread fields, objects pixel-doubled (the 4x size) in the middle of
         their blocks, painted over the fields in depth order"""
-        out, objs = self.spread(R, k, big=True)
+        out, objs = self.spread(R, k, big=True, edges=True)
         C, o = self.render1(out)
         for j, i, t in sorted(objs, key=lambda a: (a[0] + a[1], a[1])):
             C2, ox2, oy2 = self.doubled(t, 2)
@@ -245,7 +324,7 @@ def main():
         R = w.M[cy - 20:cy + 20, cx - 20:cx + 20]
         ims = []
         for C, o, c in ((*w.render1(R), (20, 20, 1)), (*w.render2(R, 2), (20, 20, 2)),
-                        (*w.render1(w.spread(R, 3)), (61, 61, 1)), (*w.render_mix(R, 3), (61, 61, 1))):
+                        (*w.render1(w.spread(R, 3, edges=True)), (61, 61, 1)), (*w.render_mix(R, 3), (61, 61, 1))):
             px, py = centre(o, *c)
             ims += [pal[C[py - 112:py + 112, px - 160:px + 160]], np.zeros((224, 6, 3), np.uint8)]
         Image.fromarray(np.concatenate(ims[:-1], 1)).save(a.place[2])
@@ -263,9 +342,9 @@ def main():
         return
     print("plain fields repeated: %.0f%% of cells" % (100 * np.mean([w.repeat(int(t)) for t in w.M.ravel()])))
     out = {}
-    for k in (1, 2, 3, 4):              # 1: now, 2: 4x enlarged, 3: 9x spread, 4: 9x + 4x objects
+    for k in (1, 2, 3, 4):              # 1: now, 2: 4x enlarged, 3: 9x with edge rules, 4: + 4x objects
         C, o = (w.render1(w.M) if k == 1 else w.render2(w.M, 2) if k == 2 else
-                w.render1(w.spread(w.M, 3)) if k == 3 else w.render_mix(w.M, 3))
+                w.render1(w.spread(w.M, 3, edges=True)) if k == 3 else w.render_mix(w.M, 3))
         out[k] = (o,) + cut(C)
         del C
     rng = np.random.default_rng(7)
@@ -284,7 +363,7 @@ def main():
     for k, (o, n, T) in out.items():
         v = np.array(s[k])
         c, u = X.walk(T, 1, steps=5000)
-        print(("now", "4x enlarged", "9x spread", "9x + 4x objects")[k - 1] + ": tiles stored %d | per land screen %d (max %d) | per 16-px step cells %.0f, uploads %.1f"
+        print(("now", "4x enlarged", "9x edge rules", "9x rules + 4x objects")[k - 1] + ": tiles stored %d | per land screen %d (max %d) | per 16-px step cells %.0f, uploads %.1f"
               % (n, v[land].mean(), v.max(), c, u))
 
 
