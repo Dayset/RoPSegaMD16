@@ -27,6 +27,11 @@ import x4_tiles as X  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 SIDES = ("x-1", "x+1", "y-1", "y+1")
 GRAVEL = 0x7D                   # plain gravel
+FENCE = {0x97, 0x9A}            # 9x: a fence stays one line along its run
+SIGN = {0xAD}                   # 9x: a sign stands once, in the middle
+MIRROR = 9 << 20                # synthetic cell: the cell mirrored (x and y swapped)
+SHORE = {"x-1": 0x13, "x+1": 0x15, "y-1": MIRROR | 0x13, "y+1": MIRROR | 0x15,   # thin
+         "x-1y-1": 0x18, "x-1y+1": 0x16, "x+1y+1": 0x1A, "x+1y-1": MIRROR | 0x16}   # shore lines
 
 
 class SynthAB(GridAB):
@@ -52,6 +57,11 @@ class SynthAB(GridAB):
     def call(self, s, d3):
         if s < 0x10000:
             return GridAB.call(self, s, d3)
+        if (s, d3) not in self._p and s >> 16 == 9:     # mirrored: x and y swapped
+            img, m = GridAB.call(self, s & 0xFFFF, d3)
+            mi, mm = np.zeros_like(img), np.zeros_like(m)
+            mi[:, :112], mm[:, :112] = img[:, 111::-1], m[:, 111::-1]
+            self._p[(s, d3)] = (mi, mm)
         if (s, d3) not in self._p:
             from grid_atlas import FH, NW
             img, m = GridAB.call(self, s & 0xFFFF, d3)
@@ -146,12 +156,15 @@ class World:
                 and self.hist(t)[[3, 5, 8]].sum() <= 0.4 and self.raised(t) in ("LT", "TR"))
 
     def slope_like(self, t, sig):   # the straight slope of t's ground toward sig
-        f = self.like(t, sorted(self.field))
-        for v in range(512):
-            if v in self.M_ids and self.slope(v) and self.raised(v) == sig and \
-                    self.like(v, sorted(self.field)) == f:
-                return v
-        return t
+        if not hasattr(self, "_sl"):
+            self._sl = {}
+        if (t, sig) not in self._sl:
+            f = self.like(t, sorted(self.field))
+            vs = [v for v in sorted(self.M_ids) if v < 512 and self.slope(v) and self.raised(v) == sig]
+            same = [v for v in vs if self.like(v, sorted(self.field)) == f]
+            near = sorted(vs, key=lambda v: np.abs(self.hist(v) - self.hist(t)).sum())
+            self._sl[(t, sig)] = same[0] if same else near[0] if near else t   # nearest look
+        return self._sl[(t, sig)]
 
     def road(self, t):          # gravel with grass along some sides -> those sides
         k = t & 0x1FF
@@ -189,6 +202,10 @@ class World:
         if k not in self._like:
             self._like[k] = min(fields, key=lambda f: np.abs(self.hist(f) - self.hist(k[0])).sum())
         return self._like[k]
+
+    def water(self, t):         # share of water colours
+        hh = self.hist(t)
+        return hh[1] + hh[2] + hh[4]
 
     def repeat(self, t):
         return self.flat(t) and (t & 0x1FF) in self.field
@@ -242,14 +259,31 @@ class World:
                             if 0 <= jj < h and 0 <= ii < w and obj[jj, ii] and not seen[jj, ii]:
                                 seen[jj, ii] = True
                                 st.append((jj, ii))
-                if edges:               # trees and single houses stand alone with ground
-                    keep = [c for c in comp if not green(R[c])]     # around; a building
+                if edges:               # (Dayset) trees and palms fill their blocks; a
+                    tree = lambda c: not self.side(int(R[c]))   # noqa: E731   building of
+                    keep = [c for c in comp if not tree(c)]     # several cells keeps its shape
                     parts = ([keep] if 1 < len(keep) <= group else [[c] for c in keep]) + \
-                        [[c] for c in comp if green(R[c])]         # of several cells keeps its shape
+                        [[c] for c in comp if tree(c)]
                 else:
                     parts = [comp] if len(comp) <= group else [[c] for c in comp]
                 for part in parts:
-                    if edges and not green(R[part[0]]) and (len(part) <= 3 or collections.Counter(
+                    t0 = int(R[part[0]]) & 0x1FF
+                    if edges and len(part) == 1 and t0 in FENCE:
+                        j, i = part[0]
+                        fx = any(0 <= i + d < w and int(R[j, i + d]) & 0x1FF in FENCE for d in (-1, 1))
+                        fy = any(0 <= j + d < h and int(R[j + d, i]) & 0x1FF in FENCE for d in (-1, 1))
+                        nb = [self.like(int(R[b, a]), F) | (int(R[b, a]) & 0xE000)
+                              for b in range(max(0, j - 1), min(h, j + 2))
+                              for a in range(max(0, i - 1), min(w, i + 2)) if self.repeat(int(R[b, a]))]
+                        g = collections.Counter(nb).most_common(1)
+                        out[j * k:(j + 1) * k, i * k:(i + 1) * k] = (g[0][0] & 0x1FFF if g else 0) | (int(R[j, i]) & 0xE000)
+                        for m in range(k):      # the fence along its run, ground beside it
+                            if fx or not fy:
+                                out[j * k + k // 2, i * k + m] = R[j, i]
+                            if fy:
+                                out[j * k + m, i * k + k // 2] = R[j, i]
+                        continue
+                    if edges and t0 not in SIGN and (not self.side(int(R[part[0]])) or len(part) <= 3 or collections.Counter(
                             int(R[c]) & 0x1FF for c in part).most_common(1)[0][1] * 2 >= len(part)):
                         for j, i in part:   # (Dayset) a fountain, a small house: the cell
                             out[j * k:(j + 1) * k, i * k:(i + 1) * k] = R[j, i]   # fills its block
@@ -275,40 +309,10 @@ class World:
                     if self.repeat(t) or obj[y, x] or self.rock(t) or self.slope(t) or self.stair(t):
                         continue
                     mm = self.like(t, fields) | (t & 0xE000)
+                    if 0.15 < self.water(t) < 0.6:  # a shore: water, its tile only along land
+                        mm = self.like(t, [f for f in fields if self.water(f) > 0.6]) | (t & 0xE000)
                     # (Dayset) a raised grass block is flat ground at its own height
                     out[y * k:(y + 1) * k, x * k:(x + 1) * k] = mm
-            top = np.full((h, w), -9)   # ground top level: a field at its height, a
-            for y in range(h):          # raised block one more
-                for x in range(w):
-                    t = int(R[y, x])
-                    if obj[y, x] or self.rock(t) or self.slope(t) or self.stair(t) or self.road(t):
-                        continue
-                    if self.repeat(t) or self.side(t):
-                        top[y, x] = t >> 13
-            for y in range(h):          # one level up toward a back neighbour (Dayset):
-                for x in range(w):      # the block stays flat, the slope tile only on
-                    if top[y, x] < 0:   # the side that goes up
-                        continue
-                    L = top[y, x]
-                    up = lambda b, a: 0 <= b < h and 0 <= a < w and top[b, a] == L + 1   # noqa: E731
-                    ux, uy, ud = up(y, x - 1), up(y - 1, x), up(y - 1, x - 1)
-                    f = int(out[y * k + k // 2, x * k + k // 2])
-                    hb = f & 0xE000
-                    tl = lambda sig: self.slope_like(f & 0x1FF, sig)    # noqa: E731
-                    for j in range(k):
-                        for i in range(k):
-                            v = None
-                            if ux and uy:
-                                v = tl("LTR") if i == 0 and j == 0 else tl("LT") if i == 0 else \
-                                    tl("TR") if j == 0 else None
-                            elif ux:
-                                v = tl("LT") if i == 0 else None
-                            elif uy:
-                                v = tl("TR") if j == 0 else None
-                            elif ud:
-                                v = tl("T") if i == 0 and j == 0 else None
-                            if v is not None and v != (f & 0x1FF):
-                                out[y * k + j, x * k + i] = v | hb
             for y in range(h):          # a slope (Dayset): flat ground at its low
                 for x in range(w):      # level, its tile only on the block's side
                     t = int(R[y, x])    # that faces the higher ground
@@ -349,17 +353,73 @@ class World:
                             out[y * k + j, x * k + i] = (
                                 GRAVEL | (t & 0xE000) if not g else t if len(g) == len(S)
                                 else (SIDES.index(g[0]) + 1) << 20 | t)
+            top = np.full((h, w), -9)   # ground top level: a field at its height, a
+            for y in range(h):          # raised block one more
+                for x in range(w):
+                    t = int(R[y, x])
+                    if obj[y, x] or self.rock(t):
+                        continue
+                    if self.repeat(t) or self.side(t) or self.road(t) or self.slope(t) or self.stair(t):
+                        top[y, x] = t >> 13
+            for y in range(h):          # one level up toward a back neighbour (Dayset):
+                for x in range(w):      # the block stays flat, the slope tile only on
+                    if top[y, x] < 0 or self.slope(int(R[y, x])) or self.stair(int(R[y, x])):
+                        continue        # (the side that goes up)
+                    L = top[y, x]
+                    up = lambda b, a: 0 <= b < h and 0 <= a < w and top[b, a] == L + 1   # noqa: E731
+                    ux, uy, ud = up(y, x - 1), up(y - 1, x), up(y - 1, x - 1)
+                    f = int(out[y * k + k // 2, x * k + k // 2])
+                    hb = f & 0xE000
+                    tl = lambda sig: self.slope_like(f & 0x1FF, sig)    # noqa: E731
+                    for j in range(k):
+                        for i in range(k):
+                            v = None
+                            if ux and uy:
+                                v = tl("LTR") if i == 0 and j == 0 else tl("LT") if i == 0 else \
+                                    tl("TR") if j == 0 else None
+                            elif ux:
+                                v = tl("LT") if i == 0 else None
+                            elif uy:
+                                v = tl("TR") if j == 0 else None
+                            elif ud:
+                                v = tl("T") if i == 0 and j == 0 else None
+                            if v is not None and v != (f & 0x1FF):
+                                out[y * k + j, x * k + i] = v | hb
             kind = np.vectorize(lambda v: int(v) & 0x1FF)(out)
             for y in range(h):
                 for x in range(w):
                     t = int(R[y, x])
                     if self.repeat(t) or obj[y, x] or self.rock(t) or self.side(t) or self.slope(t) or self.stair(t):
                         continue
+                    shore = 0.15 < self.water(t) < 0.6
                     for j in range(y * k, (y + 1) * k):
                         for i in range(x * k, (x + 1) * k):
                             if any(0 <= j + b < h * k and 0 <= i + a < w * k and kind[j + b, i + a] != kind[j, i]
+                                   and not (shore and self.water(int(kind[j + b, i + a])) > 0.15)
                                    for b, a in ((-1, 0), (1, 0), (0, -1), (0, 1))):
-                                out[j, i] = t
+                                out[j, i] = t       # (Dayset) a shore tile only where it meets land
+            green_shore = lambda t: (not self.side(t) and self.rows(t) <= 15 and      # noqa: E731
+                                     self.water(t) > 0.3 and self.hist(t)[[3, 5, 8]].sum() > 0.03)
+            sea = self.like(0x10, [f for f in F if self.water(f) > 0.6])
+            for y in range(h):          # (Dayset) a grass shore: shallow sea, a thin straight
+                for x in range(w):      # line only where it meets the land, one corner piece
+                    t = int(R[y, x])    # where land is on two sides; open sea has no lines
+                    if green_shore(t) and not obj[y, x]:
+                        out[y * k:(y + 1) * k, x * k:(x + 1) * k] = sea | (t & 0xE000)
+            kind = np.vectorize(lambda v: int(v) & 0x1FF)(out)
+            land = lambda j, i: (0 <= j < h * k and 0 <= i < w * k and         # noqa: E731
+                                 self.water(int(kind[j, i])) < 0.15)
+            for y in range(h):
+                for x in range(w):
+                    t = int(R[y, x])
+                    if not green_shore(t) or obj[y, x]:
+                        continue
+                    for j in range(y * k, (y + 1) * k):
+                        for i in range(x * k, (x + 1) * k):
+                            sx = "x-1" if land(j, i - 1) else "x+1" if land(j, i + 1) else ""
+                            sy = "y-1" if land(j - 1, i) else "y+1" if land(j + 1, i) else ""
+                            if sx or sy:
+                                out[j, i] = SHORE[sx + sy] | (t & 0xE000)
         if big:
             return out, put
         for j, i, t in put:
