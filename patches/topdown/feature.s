@@ -2148,6 +2148,13 @@ cm_mblank:
 	cmpi.w	#20,d1
 	bcs.s	.row
 	move.w	(a7)+,sr
+	; TALK -> FIGHT closes the menu after GRIDPTR changes but before
+	; ta_out. A queued location picture would replace the arena HUD
+	; as soon as the player confirms a combat option.
+	cmpi.l	#$FFB0BC,GRIDPTR
+	beq.s	.x
+	btst	#0,$FF010F		; combat flags, low byte
+	bne.s	.x
 	cmpi.w	#7,$FF0E7E		; a dialogue in the bottom scroll: the
 	beq.s	.x			; place picture back, as a step does
 	move.w	$FFC324,d0		; (the last type 7 message in the ring)
