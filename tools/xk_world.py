@@ -29,6 +29,7 @@ SIDES = ("x-1", "x+1", "y-1", "y+1")
 GRAVEL = 0x7D                   # plain gravel
 FENCE = {0x97, 0x9A}            # 9x: a fence stays one line along its run
 SIGN = {0xAD}                   # 9x: a sign stands once, in the middle
+ACADEMY = {0x1E0, 0x1E4}        # 9x (Dayset): the Academy's walls 3 times taller
 MIRROR = 9 << 20                # synthetic cell: the cell mirrored (x and y swapped)
 SHORE = {"x-1": 0x13, "x+1": 0x15, "y-1": MIRROR | 0x13, "y+1": MIRROR | 0x15,   # thin
          "x-1y-1": 0x18, "x-1y+1": 0x16, "x+1y+1": 0x1A, "x+1y-1": MIRROR | 0x16}   # shore lines
@@ -420,6 +421,15 @@ class World:
                             sy = "y-1" if land(j - 1, i) else "y+1" if land(j + 1, i) else ""
                             if sx or sy:
                                 out[j, i] = SHORE[sx + sy] | (t & 0xE000)
+            ac = np.isin(R & 0x1FF, list(ACADEMY))
+            if ac.any():                # its height above the ground it stands on, x3
+                g = min(int(R[b, a]) >> 13 for y, x in zip(*np.nonzero(ac))
+                        for b, a in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1))
+                        if 0 <= b < h and 0 <= a < w and not ac[b, a] and not obj[b, a])
+                for y, x in zip(*np.nonzero(ac)):
+                    hh = min(7, g + 3 * max(0, (int(R[y, x]) >> 13) - g))
+                    blk = out[y * k:(y + 1) * k, x * k:(x + 1) * k]
+                    blk[:] = (blk & ~0xE000) | (hh << 13)
         if big:
             return out, put
         for j, i, t in put:

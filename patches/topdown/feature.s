@@ -4151,6 +4151,27 @@ td_chars:
 	add.w	#XOFF,d5
 	muls.w	#XK,d6
 	add.w	#XOFF,d6
+	bsr.w	ta_isldr		; the leader: his offset at full
+	bne.s	.n6			; precision (XK TA_OX / 16, not
+	movem.l	d0-d1,-(a7)		; XK (TA_OX / 16): 3 px jumps, a tremor)
+	move.w	TA_OX,d0
+	move.w	d0,d1
+	asr.w	#4,d1
+	muls.w	#XK,d1
+	muls.w	#XK,d0
+	asr.l	#4,d0
+	sub.w	d1,d0
+	add.w	d0,d5
+	move.w	TA_OY,d0
+	move.w	d0,d1
+	asr.w	#4,d1
+	muls.w	#XK,d1
+	muls.w	#XK,d0
+	asr.l	#4,d0
+	sub.w	d1,d0
+	add.w	d0,d6
+	movem.l	(a7)+,d0-d1
+.n6:
 	if	XLIFT=2			; (4x: lifts 16 px a level)
 	move.w	TD_TLIFT,d0
 	add.w	d0,d0
@@ -9396,9 +9417,20 @@ ta_ctl:
 	move.w	TA_OY,d3
 .t:	move.w	TA_OX,TA_POX		; (where he was: the way he moves)
 	move.w	TA_OY,TA_POY
+	ifd	X4			; bigger world: 256 / period is not whole
+	move.w	TA_CEL,d6		; (48 frames: 5.33), so the remainder is
+	mulu.w	#256,d6			; carried (TA_LX) and a step ends on its
+	add.w	TA_LX,d6		; frame, no snap at the cell's end
+	divu.w	TD_PERIOD,d6
+	swap	d6
+	move.w	d6,TA_LX
+	clr.w	d6
+	swap	d6
+	else
 	move.l	#256,d6			; speed: a cell per tick period, steady
 	divu.w	TD_PERIOD,d6		; (a late tick waits at TA_CAP)
 	mulu.w	TA_CEL,d6		; (the frames it missed too)
+	endif
 	clr.w	TA_MOV
 	tst.w	d2			; moving along x: y back to 0 first
 	beq.s	.ny
