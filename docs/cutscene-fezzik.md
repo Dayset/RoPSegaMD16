@@ -30,9 +30,11 @@ and the event call that does *not* grant the Ring.
   relative jump table, base `$02DBE8`).
 - **Location:** the trap room — event 100's location gate is `$D1D00`
   record 405 (key (329,184)); Fezzik's home is record 60 (see §8).
-- **Entry:** TALK to Fezzik, pick the menu option that yields event 540
-  in `npc_attitude_positive` (`$0298D2`) → case 6 in `menu_select_screen`
-  (`$02D3DC`).
+- **Entry:** select Fezzik (C/TALK facing him at anchor 405): dialogue
+  record 540 is the topic-10 greeting (identity 108), so the greeting
+  text 636 and case 6 in `menu_select_screen` (`$02D3DC`) dispatch in
+  the shipped path — no menu option is involved (**live-proven
+  2026-12-20**, §9).
 - **The scene:** Fezzik has been waiting for someone to help him open
   the trap and get the Ring of Perfection (text 636). If Buc lacks the
   two gems, Fezzik says so (text 637); otherwise the gems are fitted,
@@ -47,7 +49,11 @@ and the event call that does *not* grant the Ring.
   (RINGS)", leader ring word +`$2E` `0x0000`→`0x0004`, bit 100
   cleared, no respawn. In fiction Fezzik takes the Ring; mechanically
   it is left on the ground for Buc on (re-)entry to 405.
-- **Exit:** op-0 grants 0 XP and clears the dialog lock (`$FF0110`).
+- **Exit:** op-0 (w4=1, as case 5) grants 0 XP, clears the dialog
+  lock (`$FF0110`) and ends into battle with Fezzik's group (loc 80;
+  **live-proven 2026-12-20**, §9). The lacks-a-gem branch instead
+  aborts at op-15, and dismissing text 637 then resets the game in
+  the probe rig (§9).
 
 ## 1. Entry
 
@@ -63,11 +69,16 @@ reached from TALK-dialog event 540:
   `menu_select_screen(rec+8 & 0xFFF)` = case 6 (`$02A188`).
 - Event 540's own dialog text is text 636 (540 + 96): *"So we meet
   again, Buc. I have been waiting here for someone to show up and help
-  me open the trap and get the Ring of Perfection."* — Fezzik's greeting,
-  spoken when the player picks the option that leads into the scene.
-- Which menu-option text yields event 540 is open: the menu-choice →
-  `$02A6` event-id mapping (which option text the player picks) is not yet
-  traced.
+  me open the trap and get the Ring of Perfection."* — Fezzik's greeting.
+- **No menu option yields event 540 (answered 2026-12-20):** record
+  540's bytes are `00 0A 00 6C 00 00 91 6F 40 06 F0 00` — byte+1 =
+  10 (topic 10, the first-selection greeting), word+2 = 108
+  (Fezzik's twin identity), word+8 = `$4006` (action 4, case 6).
+  Selecting Fezzik dispatches topic 10 into record 540, exactly as
+  Tutu (406) and Yoppa (468); the TALK menu (23) opens behind the
+  greeting but no option is picked. Live-proven at anchor 405 (§9):
+  `$FF02A0` = 2 (template-342 slot), `$FF02A5` = 10, text 636
+  picture `$32`, script pointer `$1A4E8`, lock `$FFFF`.
 
 After loading the pointer, `menu_select_screen` clears `$FF00AC` and
 `$FFA7FA`, sets `$FFB08A=$FF`, `$FF009C=$FFFF`, `$FF0110=$FFFF` (dialog
@@ -200,14 +211,17 @@ The all-zero op-15 at `$1A4E8` runs the op-15 handler verbatim
    a jail game-over, not a benign fallback.
 
 Note the order: the op-15 gem check runs **before** the cutscene's
-own lines. If Buc lacks a gem, text 637 is shown; the script record
-sequence then continues into text 638 (*"I have both of the gems
-Fezzik."*), which contradicts it. But the lacks-a-gem branch also
+own lines. If Buc lacks a gem, text 637 is shown and the branch
 clears `$FF0110`, which gates `sys_event_run` off — the same lock
 clear that live-aborts the script in the jail fallback (§9) — so
-text 638 most likely never displays and the contradiction never
-plays out. That last step is static inference: the lacks-a-gem
-branch itself needs template 342 present to run live.
+text 638 (*"I have both of the gems Fezzik."*) never displays and
+the contradiction never plays out. **Live-proven 2026-12-20 at
+anchor 405 (§9):** text 637 picture `$32`, pointer stops at
+`$1A4F0`, lock clear, target deselected (`$FF02A0` = 255), bit 100
+clear, no text 638. Dismissing text 637 with A then resets the
+game in the probe rig (idle/B/C leave the message up); whether a
+normal overland arrival behaves identically is unobserved, as
+arrival in the probe is forged.
 
 ### The op-11 event call — `npc_attitude_event_apply` (`$02B6E0`)
 
@@ -283,9 +297,16 @@ jump table `$02BBB4`).
 ## 6. Exit
 
 Op-0 at `$1A518` (bytes `00 00 00 00 00 01 00 00`): w4=1, w6=0 — **0 XP**
-to each party member, `$FF0110` cleared. (What w4=1 means in the grant
-handler is open; the XP amount is w6 = 0.) The scene ends; control
-returns to normal play.
+to each party member, `$FF0110` cleared, and w4=1 ends into battle
+with Fezzik's group (loc 80), as case 5's op-0 does
+(**live-proven 2026-12-20**, §9: pointer `$1A520`, leader twin
+repositioned to (5,7), Fezzik twin (5,3) with the five Nobody
+twins). Fezzik takes the Ring in fiction and fights Buc for it;
+the ground-item Ring (ev100) is what Buc can pick up afterwards
+(§9, pickup live-proven 2026-12-20 in the `--fezzik-ring` rig).
+Battle victory and the scene→victory→pickup chain are not yet
+run: with A/B/C pads and forged HP the battle outlasted the Void
+timer in exploratory runs, so it stays an honest remainder.
 
 ## 7. Camera
 
@@ -403,11 +424,51 @@ song 8 — identical to ev23 (Flip Stone), whose probe this reuses.
 Regressions re-run green: `--flip-stone` (bit 23 cleared, count 1,
 no respawn) and `--flip-stone --clear-bit23` (no spawn, count 0).
 
-Not live-proven: the entry greeting 636, the lacks-a-gem text 637
-branch (needs template 342 present; not run in the 2026-12-20 batch
-— arming case 6 inside anchor 405 needs a new hook variant, so it
-stays open rather than forced), Fezzik's portrait byte, the scene
-at anchor 405 itself, and walking to anchor 405 overland.
+**Greeting, lacks-a-gem branch and both-gems scene at anchor 405
+live-proven (2026-12-20, `tools/cutscene_probe.py --fezzik-walk`
+plain control and `--fezzik-walk --grant-gems` conditional run;
+forged arrival at anchor 405 nibble 2 labelled in both, gem grants
+forged in the conditional run, real pads inside).** Entry (4,1)
+dest 131 chunk 208; Fezzik template 342 slot 2, twin slot 3
+identity 108 at (3,8), twin portrait byte +`$16` = **50** (hook
+scan), plus the five Nobody twins. B control at entry: "There is
+nothing of interest there." Walk to (2,8), face east, C (TALK):
+`$FF02A0` = 2, `$FF02A5` = 10, menu 23, greeting text **636**
+verbatim picture `$32` (50, Fezzik — portrait byte observed live;
+screenshot shows his face), pointer `$1A4E8`, lock `$FFFF`.
+Plain run (gem counts 859/860 = 0/0): A advances the greeting,
+op-15 finds template 342 present and neither gem held, text
+**637** verbatim picture `$32`, pointer stops at `$1A4F0`, lock
+cleared, `$FF02A0` = 255 (deselected), bit 100 clear, XP 0, no
+text 638 — the contradiction never plays out. Dismissing text
+637 with A then resets the game (loc 0 at frame 5335, RAM cleared
+at 5337; idle/B/C leave the message up, checked in exploratory
+runs), so no repeat select or ring-cell B after the lacks-a-gem
+branch is observed; arrival is forged, so whether normal
+overland arrival resets identically is unobserved. Conditional
+run (codes 859+860 granted via shipped `inv_apply_resource`
+before entry, counts 0→1 each, items bitmap
+`000001000000000100000000`→`000001000018000100000000`): the full
+scene at anchor 405 itself — 636 picture `$32`, 638 picture
+`$17` (leader), 639 picture `$32` (Fezzik, resolved live at last),
+640 picture `$0D`, op-11 sets bit 100 (event bitmap byte 12
+`$CD`→`$DD`, final bitmap diff exactly that byte), 641 picture
+`$32`, op-0 pointer `$1A520`, lock cleared, XP 0, leader ring
+word unchanged, gems not consumed (items bitmap unchanged
+entry→battle), and the scene ends into **battle** (loc 80,
+leader twin (5,7), Fezzik twin (5,3) HP 140 plus Nobody twins).
+The runner stops at the battle transition. Regressions re-run
+green: `--fezzik-ring` plain (no spawn, ring word `0000`) and
+`--set-bit100` (pickup, ring word `0004`, bit 100 cleared, count
+1), `--flip-stone` plain/`--clear-bit23`, and case 6 with
+`--set-event-bit 174` at loc 156 (texts 638–641, pictures
+`$17`/`$00`/`$0D`/`$00` as before).
+
+Not live-proven: battle victory (forged-HP exploratory runs
+outlasted the Void timer) and with it the scene→victory→pickup
+chain in one rig, repeat talk after the scene, obtaining the
+Sun/Moon gems in normal play, and walking to anchor 405
+overland.
 
 ## 10. Open items
 
@@ -432,12 +493,13 @@ at anchor 405 itself, and walking to anchor 405 overland.
    bit 100 cleared, once-only, no respawn). Bit 100 is the one-shot
    spawn gate for the Ring's ground item; whether anything else reads
    it is still open.
-3. **The gem-check contradiction — mostly answered 2026-12-14.**
-   The lacks-a-gem branch clears `$FF0110`, and the identical lock
-   clear in op-15's jail fallback live-aborts the script (§9), so
-   text 638 most likely never follows 637. Still open: a live run
-   of the 637 branch itself (needs template 342 present), and
-   whether entry is gated on the gems before the scene starts.
+3. **The gem-check contradiction — answered 2026-12-20.** The
+   lacks-a-gem branch clears `$FF0110` and live-aborts the script
+   at `$1A4F0` (§9): text 637 shows, text 638 never follows, bit
+   100 stays clear. Entry is not gated on the gems — the greeting
+   and scene start without them — but dismissing text 637 with A
+   resets the game in the probe rig (forged arrival; normal
+   overland arrival unobserved).
 4. **The crystal-ball thread.** The Ahab / Bandit Hole / "Here, take
    the Ring" lines (raw text records 540–546) are the raw records for
    events 540–546, whose displayed texts are 636–642. Text 541 (the
@@ -450,7 +512,9 @@ at anchor 405 itself, and walking to anchor 405 overland.
    #273): 405.** Live probe entering anchor 405 spawns Fezzik and the
    Ring (see §8). Record 60 was never a candidate: template 342's
    `+16` = 60 is the home attitude, not a location.
-6. **The menu-option text that yields event 540** — the menu-choice →
-   `$02A6` mapping is untraced.
-7. **Op-0's w4=1** — the grant handler's use of w4 (if any) is open;
-   the XP amount is w6 = 0 either way.
+6. **The menu-option text that yields event 540 — answered
+   2026-12-20:** none. Record 540 is topic 10 / identity 108, the
+   first-selection greeting itself (§1, §9).
+7. **Op-0's w4=1 — answered for this scene 2026-12-20:** it ends
+   into battle with Fezzik's group (loc 80), as case 5 (§6, §9);
+   the XP amount is w6 = 0.
