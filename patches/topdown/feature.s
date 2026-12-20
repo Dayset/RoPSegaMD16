@@ -1363,10 +1363,11 @@ cb_panel:	; gfx_fill_panel_flagged call sites: panel erase and
 .go:	movem.l	(a7)+,d0/a0
 	jmp	($026E44).l
 
-cb_consume:	; msg_queue_consume call sites: advance with empty
-	; queue ends owned dialogue, blank before scroll leaves
+cb_consume:	; advancing an empty queue normally closes the scroll
 	cmpi.w	#1,TD_DLG
 	bne.s	.go
+	tst.w	$FF0110			; A can advance scripted movement with
+	bne.s	.go			; no new line queued. Keep the current page.
 	tst.w	$FF00AC			; menu open: merchant dialogue stays
 	bne.s	.go
 	cmpi.l	#$FFB0BC,GRIDPTR	; arena excluded
