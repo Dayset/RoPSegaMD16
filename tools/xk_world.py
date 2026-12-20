@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""The overworld drawn 2x bigger around same-size figures (test, no ROM change).
+"""The overworld drawn 2x or 3x bigger per side around same-size figures (test, no ROM change).
 
-  python3 tools/x2_world.py                 # tiles per screen and per step, now vs 2x
-  python3 tools/x2_world.py --png X Y out   # one screen at cell (X, Y), now | 2x
+  python3 tools/xk_world.py                 # tiles per screen and per step, now vs 2x
+  python3 tools/xk_world.py --scene out.png  # Buc, a sign, 3 bushes: now | 4x | 9x
 
 Every cell becomes a 32x16 diamond (2x the 16-px grid). Plain fields (flat
 cells whose kind usually sits among its own kind: grass, sand, road, water)
@@ -72,18 +72,20 @@ class World:
     def repeat(self, t):
         return self.flat(t) and (t & 0x1FF) in self.field
 
-    def doubled(self, t):
-        if t not in self._d:
+    def doubled(self, t, k=2):
+        if (t, k) not in self._d:
             C, (ox, oy) = self.ab.render([(0, 0, t)])
-            self._d[t] = (C.repeat(2, 0).repeat(2, 1), 2 * ox, 2 * oy)
-        return self._d[t]
+            self._d[(t, k)] = (C.repeat(k, 0).repeat(k, 1), k * ox, k * oy)
+        return self._d[(t, k)]
 
     def render1(self, R):
         h, w = R.shape
         C, o = self.ab.render([(x, y, int(R[y, x])) for y in range(h) for x in range(w)])
         return C[:C.shape[0] // 8 * 8, :C.shape[1] // 8 * 8], o
 
-    def render2(self, R):
+    def render2(self, R, k=2, extra=()):
+        """k: the world k times bigger per side (k x k repeats, k-fold objects);
+        extra: (img, mask, x, y) sprites painted last at canvas-space x, y"""
         h, w = R.shape
         items = []
         for y in range(h):
@@ -91,17 +93,19 @@ class World:
                 t = int(R[y, x])
                 if self.repeat(t):
                     parts = self.ab.cells([(0, 0, t & 0x1FFF)])[0][3]
-                    lift = 16 * ((t >> 13) & 7)
-                    for j in range(2):
-                        for i in range(2):
+                    lift = 8 * k * ((t >> 13) & 7)
+                    for j in range(k):
+                        for i in range(k):
                             for s, d3, _ in parts:
                                 img, m = self.ab.call(s, d3)
-                                items.append((2 * (x + y) + i + j, x, 16 * (2 * x - 2 * y + i - j),
-                                              8 * (2 * x + 2 * y + i + j) - lift, img, m))
+                                items.append((k * (x + y) + i + j, x, 16 * (k * x - k * y + i - j),
+                                              8 * (k * x + k * y + i + j) - lift, img, m))
                 else:
-                    C2, ox2, oy2 = self.doubled(t)
-                    items.append((2 * (x + y) + 1, x, 32 * (x - y) - 56 + ox2,
-                                  16 * (x + y) - 88 + oy2, C2, C2 > 0))
+                    C2, ox2, oy2 = self.doubled(t, k)
+                    items.append((k * (x + y) + k - 1, x, 16 * k * (x - y) + 56 - 56 * k + ox2,
+                                  8 * k * (x + y) + 8 * (k - 1) + 96 - 96 * k + oy2, C2, C2 > 0))
+        for img, m, x, y in extra:
+            items.append((10 ** 9, 0, x, y, img, m))
         ox = min(it[2] for it in items)
         oy = min(it[3] for it in items)
         Wd = max(it[2] + it[4].shape[1] for it in items) - ox
@@ -120,51 +124,87 @@ def cut(C):
     return int(inv.max()) + 1, inv.reshape(H // 8, W // 8)
 
 
-def centre(o, cx, cy, k):       # pixel of cell (cx, cy)'s middle in a canvas
-    return ((56 + 16 * (cx - cy)) - o[0], 96 + 8 * (cx + cy) - o[1]) if k == 1 else \
-           (32 * (cx - cy) - o[0], 16 * (cx + cy) + 8 - o[1])
+def centre(o, cx, cy, k):       # pixel of cell (cx, cy)'s middle in a canvas (world k x)
+    return (16 * k * (cx - cy) + 56 - o[0], 8 * k * (cx + cy) + 8 * (k - 1) + 96 - o[1])
+
+
+FIG = ROOT / "build"            # tools/ow_atlas.py figs(): ow-figs1-<md5>.bin
+
+
+def figure(w, stream, pal_rom):
+    """32x32 index image of a pre-drawn figure stream (384: Buc standing)"""
+    import hashlib
+    sys.path.insert(0, str(ROOT / "tools"))
+    import ow_atlas
+    b = ow_atlas.figs(pal_rom)
+    t = np.frombuffer(b[stream * 2 * 512:stream * 2 * 512 + 512], np.uint8).reshape(16, 8, 4)
+    px = np.stack([t >> 4, t & 15], -1).reshape(16, 8, 8)
+    out = np.zeros((32, 32), np.uint8)
+    for c in range(4):
+        for r in range(4):
+            out[8 * r:8 * r + 8, 8 * c:8 * c + 8] = px[4 * c + r]
+    return out
+
+
+def scene(w, k):
+    """Dayset's test scene: a grass field, a sign, three grass tufts, Buc beside
+    the sign at his own size; -> 320 x 224 index image, distinct tiles in it"""
+    n = 14
+    R = np.zeros((n, n), np.int64)              # plain grass ($000)
+    R[7, 7] = 0xAD                              # the sign
+    for y, x in ((5, 9), (9, 5), (9, 9)):
+        R[y, x] = 0x5A                          # grass tufts
+    buc = figure(w, 384, w.rom)
+    by, bx = np.nonzero(buc)
+    o_guess = w.render2(R, k)[1] if k > 1 else w.render1(R)[1]
+    cx, cy = centre(o_guess, 6, 8, k)           # Buc's cell: next to the sign
+    fx, fy = cx + o_guess[0] - (bx.min() + bx.max()) // 2, cy + o_guess[1] - by.max()
+    C, o = (w.render2(R, k, [(buc, buc > 0, fx, fy)]) if k > 1 else
+            w.render2(R, 1, [(buc, buc > 0, fx, fy)]))
+    px, py = centre(o, 7, 7, k)
+    win = C[py - 112:py + 112, px - 160:px + 160]
+    return win, len(np.unique(win.reshape(28, 8, 40, 8).transpose(0, 2, 1, 3).reshape(-1, 64), axis=0))
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--png", nargs=3)
+    ap.add_argument("--scene", help="write now | 4x | 9x of the test scene to this PNG")
     a = ap.parse_args()
     w = World((ROOT / "rop-original.gen").read_bytes())
-    C1, o1 = w.render1(w.M)
-    C2, o2 = w.render2(w.M)
-    if a.png:
+    if a.scene:
         from PIL import Image
         import render_tiles
         pal = np.array(render_tiles.get_palette(w.rom, 10), np.uint8)[:, :3]
-        cx, cy = int(a.png[0]), int(a.png[1])
         ims = []
-        for C, o, k in ((C1, o1, 1), (C2, o2, 2)):
-            px, py = centre(o, cx, cy, k)
-            ims.append(pal[C[py - 112:py + 112, px - 160:px + 160]])
-        Image.fromarray(np.concatenate([ims[0], np.zeros((224, 6, 3), np.uint8), ims[1]], 1)).save(a.png[2])
+        for k in (1, 2, 3):
+            win, nt = scene(w, k)
+            print("scene world x%d: %d distinct tiles on screen" % (k * k, nt))
+            ims += [pal[win], np.zeros((224, 6, 3), np.uint8)]
+        Image.fromarray(np.concatenate(ims[:-1], 1)).save(a.scene)
         return
     print("plain fields repeated: %.0f%% of cells" % (100 * np.mean([w.repeat(int(t)) for t in w.M.ravel()])))
-    n1, T1 = cut(C1)
-    n2, T2 = cut(C2)
+    out = {}
+    for k in (1, 2, 3):
+        C, o = w.render1(w.M) if k == 1 else w.render2(w.M, k)
+        out[k] = (o,) + cut(C)
+        del C
     rng = np.random.default_rng(7)
-    s1, s2 = [], []
+    s = {k: [] for k in out}
     for _ in range(4000):
         cx, cy = rng.integers(20, 332), rng.integers(20, 204)
-        win = []
-        for T, o, k in ((T1, o1, 1), (T2, o2, 2)):
+        win = {}
+        for k, (o, n, T) in out.items():
             px, py = centre(o, cx, cy, k)
-            win.append(T[py // 8 - 14:py // 8 + 14, px // 8 - 21:px // 8 + 21])
-        if all(x.shape == (28, 42) for x in win):
-            s1.append(len(np.unique(win[0])))
-            s2.append(len(np.unique(win[1])))
-    s1, s2 = np.array(s1), np.array(s2)
-    land = s1 >= 300
-    print("tiles stored: now %d, 2x %d" % (n1, n2))
-    print("per screen: all %d -> %d, land %d -> %d, max %d -> %d" % (
-        s1.mean(), s2.mean(), s1[land].mean(), s2[land].mean(), s1.max(), s2.max()))
-    for lab, T in (("now", T1), ("2x", T2)):
+            win[k] = T[py // 8 - 14:py // 8 + 14, px // 8 - 21:px // 8 + 21]
+        if all(v.shape == (28, 42) for v in win.values()):
+            for k in out:
+                s[k].append(len(np.unique(win[k])))
+    land = np.array(s[1]) >= 300
+    for k, (o, n, T) in out.items():
+        v = np.array(s[k])
         c, u = X.walk(T, 1, steps=5000)
-        print("%-3s per 16-px step: cells %.0f, uploads %.1f" % (lab, c, u))
+        print("world x%d: tiles stored %d | per land screen %d (max %d) | per 16-px step cells %.0f, uploads %.1f"
+              % (k * k, n, v[land].mean(), v.max(), c, u))
 
 
 if __name__ == "__main__":
