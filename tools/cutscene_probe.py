@@ -410,6 +410,22 @@ trade goods (price rec 190, base 50; guide buy 27), so the
 ground item is not the only source -- it is the free one.
 Writes probe_flipstone[_clear23].gen/_log.json plus
 entry/pickup/reentry/end shots.
+
+--fezzik-ring (no case) live-proves the Ring of Perfection
+ground-item pickup, the ev100 twin of --flip-stone: anchor
+405 nibble 2 (dest 131, chunk 208, entry (4,1)), ev100 kind 3
+(w0 $1A8A, code 650 cat 10 rings, offset (2,5), w1 $2195).
+Unlike bit 23, bit 100 is NOT init SET -- it is set by case
+6's op-11 ($1A508) -- so the plain run is the control (bit
+100 clear, forged arrival only: no ev100 spawn, B at (2,5)
+grants nothing) and --set-bit100 is the labelled conditional
+run (bit 100 forged set before entry, as the scene leaves
+it): mode-5 entity at (2,5), B facing it must grant code 650
+via the same world_step_tile mode-5 arm ($02A68C), clear bit
+100, repeat B grants nothing, hook re-entry via anchor 90
+must show no respawn. Fezzik (template 342) also spawns at
+(3,8) in both runs. Writes probe_fezzikring[_bit100]
+.gen/_log.json plus entry/pickup/repeat/reentry/end shots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -5078,6 +5094,12 @@ def run_seal_chest(probe_rom, out_dir, stem, max_frames=90000,
 # arm $02A68C clears bit 23 via char +0x14), hook re-entry
 # via anchor 90 shows no respawn. --clear-bit23 control:
 # bit 23 cleared before entry (labelled), no spawn.
+# --fezzik-ring: anchor 405 nibble 2 (dest 131, chunk 208,
+# 11x11, entry (4,1)); ev100 kind 3 mode-5 spawn code 650
+# (Ring of Perfctin) at (2,5), gated by bit 100, which case
+# 6's op-11 sets (not init SET). Plain = control (no spawn);
+# --set-bit100 forges the bit before entry (labelled) for
+# the pickup + repeat + hook re-entry via anchor 90.
 PREREQ_ASM = r"""
         org $FD400
 probe:
@@ -5121,6 +5143,11 @@ probe:
         jsr     $02C8F2
         addq.w  #4,a7
         move.w  d0,$FFD8D8
+        move.w  #650,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8DC
 @GRANT@        move.w  #1113,-(a7)
         move.w  $FF02B2,-(a7)
         jsr     $02C8F2
@@ -5136,6 +5163,11 @@ probe:
         jsr     $02C8F2
         addq.w  #4,a7
         move.w  d0,$FFD8DA
+        move.w  #650,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8DE
         lea     $FFC33E,a0
         lea     $FFD8EC,a1
         moveq   #11,d0
@@ -5208,6 +5240,11 @@ probe:
         jsr     $02C8F2
         addq.w  #4,a7
         move.w  d0,$FFD8D4
+        move.w  #650,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8D6
         movem.l (a7)+,d0-d7/a0-a6
         move.b  #6,$FFD800
 .out:
@@ -5216,6 +5253,8 @@ probe:
 """
 
 PREREQ_CLEAR23 = "        bclr    #7,$FFC328\n"
+# bit 100 = byte 12 of $FFC326 ($FFC332), mask bit 4.
+PREREQ_SET100 = "        ori.b   #$10,$FFC332\n"
 
 PREREQ_FLIP_GRANT = ("        move.w  #1,-(a7)\n"
                      "        move.w  #1,-(a7)\n"
@@ -5240,21 +5279,33 @@ PREREQ_KINDS = {
     "flipstone": (0x3063, 57, 134, 0x305A, 68,
                   "        btst    #7,$FFC328\n"
                   "        beq.w   .reenter\n"),
+    # bit 100 = byte 12 of $FFC326 ($FFC332), mask bit 4; the
+    # mode-5 pickup clears it -> re-enter via anchor 90.
+    "fezzikring": (0x2195, 131, 208, 0x305A, 68,
+                   "        btst    #4,$FFC332\n"
+                   "        beq.w   .reenter\n"),
 }
 
 
 def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
-                     clear_bit23=False):
+                     clear_bit23=False, set_bit100=False):
     stem = ("probe_" + kind + ("_flip" if grant_flip else "")
-            + ("_clear23" if clear_bit23 else ""))
+            + ("_clear23" if clear_bit23 else "")
+            + ("_bit100" if set_bit100 else ""))
     locword, dest, _chunk, viaword, viadest, wait = PREREQ_KINDS[kind]
     asm = PREREQ_ASM.replace("@GRANT@",
                              PREREQ_FLIP_GRANT if grant_flip else
-                             PREREQ_CLEAR23 if clear_bit23 else "")
+                             PREREQ_CLEAR23 if clear_bit23 else
+                             PREREQ_SET100 if set_bit100 else "")
     if clear_bit23:
         # No pickup can clear bit 23 (already clear, no spawn):
         # never trigger the hook re-entry.
         wait = ("        btst    #7,$FFC328\n"
+                "        bne.w   .reenter\n")
+    if kind == "fezzikring" and not set_bit100:
+        # Control: bit 100 starts clear and nothing sets it:
+        # never trigger the hook re-entry.
+        wait = ("        btst    #4,$FFC332\n"
                 "        bne.w   .reenter\n")
     asm = asm.replace("@LOCWORD@", "$%04X" % locword)
     asm = asm.replace("@VIAWORD@", "$%04X" % viaword)
@@ -5281,7 +5332,7 @@ def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
 
 
 def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
-               clear_bit23=False,
+               clear_bit23=False, set_bit100=False,
                max_frames=90000):
     sys.path.insert(0, str(REPO / "tools"))
     os.chdir(REPO)
@@ -5359,9 +5410,12 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
               "locword": "%04X" % w(r, 0xFF0E92),
               "twin_xy": twin_xy(r),
               "bits": {n: bit(r, n)
-                       for n in (22, 23, 132, 133, 134, 135, 136)},
+                       for n in (22, 23, 100, 132, 133, 134, 135, 136)},
               "cell33_tile": cell_tile(r, 3, 3),
               "cell65_tile": cell_tile(r, 6, 5),
+              "cell25_tile": cell_tile(r, 2, 5),
+              "leader_ring_word": "%04X" % w(
+                  r, 0xFF02B4 + 52 * (w(r, 0xFF02B2) % 56) + 0x2E),
               "inv_bitmaps": bytes(r[0xC33E:0xC33E + 12]).hex(),
               "menu": int(r[0xA7F8]), "menu_idx": int(r[0xBB72]),
               "menu_open": w(r, 0xFF00AC),
@@ -5624,18 +5678,23 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         shot("end")
         event("end")
 
-    def pickup_b(tag):
-        # B facing the mode-5 entity cell (6,5) from a
-        # reachable side (south (6,6) first).
-        for goal, facing in (((6, 6), "U"), ((5, 5), "R"),
-                             ((7, 5), "L"), ((6, 4), "D")):
+    def pickup_b(tag, cell=(6, 5)):
+        # B facing the mode-5 entity cell from a reachable
+        # side (south first). With no entity spawned the walk
+        # steps onto the cell itself and B still fires there.
+        cx, cy = cell
+        for goal, facing in (((cx, cy + 1), "U"), ((cx - 1, cy), "R"),
+                             ((cx + 1, cy), "L"), ((cx, cy - 1), "D")):
             r = md.ram()
             if bfs(r, twin_xy(r), {goal}) is None:
                 continue
             if not (yield from walk_to(goal, tag + "_walk")):
                 continue
             yield from face(facing)
-            yield from tap("B", 20, 240)
+            yield from tap("B", 20, 50)
+            shot(tag + "_msg")
+            for _ in range(190):
+                yield ""
             shot(tag)
             event(tag + "_b")
             yield from dismiss(tag + "_dismissed")
@@ -5670,6 +5729,43 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         shot("end")
         event("end")
 
+    def program_fezzikring():
+        for _ in range(240):
+            yield ""
+        shot("entry")
+        event("entry", tiles=True)
+        yield from tap("B", 20, 180)
+        event("control_b")
+        yield from dismiss("control_b_dismissed")
+        yield from pickup_b("pickup", cell=(2, 5))
+        if not set_bit100:
+            shot("end")
+            event("end")
+            return
+        # The ring grant's 3000-XP side-effect queues a
+        # congratulations box (MORE) that blocks movement;
+        # advance it with real A taps, revealing the queued
+        # "PERFCTIN TAKEN. (RINGS)" box behind it.
+        for _ in range(3):
+            yield from tap("A", 20, 90)
+        shot("xp_dismissed")
+        event("xp_dismissed")
+        # Repeat attempt on the now-empty cell: no second grant.
+        yield from pickup_b("pickup_repeat", cell=(2, 5))
+        for _ in range(6000):
+            if int(md.ram()[0xD800]) >= 6:
+                break
+            yield ""
+        for _ in range(240):
+            yield ""
+        shot("reentry")
+        event("reentry", tiles=True)
+        # No respawn expected (bit 100 clear): B at (2,5) again
+        # must grant nothing.
+        yield from pickup_b("pickup_after_reentry", cell=(2, 5))
+        shot("end")
+        event("end")
+
     log, last, entry_at, done_r = [], None, None, None
     seen_texts = []
     gen = None
@@ -5680,6 +5776,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
             entry_at = f
             gen = (program_idchest() if kind == "idchest" else
                    program_lenny() if kind == "lenny" else
+                   program_fezzikring() if kind == "fezzikring" else
                    program_flipstone())
         buf = s(r, 0xFFBB86)
         if buf and (not seen_texts or seen_texts[-1] != buf):
@@ -5689,14 +5786,14 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         st = (phase, buf, idx, w(r, slot), s(r, slot + 10),
               bytes(r[0xC326:0xC326 + 26]).hex(), w(r, 0xFF0E98),
               w(r, 0xFF0E92), twin_xy(r),
-              tuple(bit(r, n) for n in (22, 23, 132, 133, 134, 135, 136)),
+              tuple(bit(r, n) for n in (22, 23, 100, 132, 133, 134, 135, 136)),
               cell_tile(r, 3, 3),
               bytes(r[0xC33E:0xC33E + 12]).hex(), w(r, 0xFF00AC),
               int(r[0xA7F8]), int(r[0xBB72]))
         if st != last:
             log.append({"frame": f, "phase": phase, "loc": st[6],
                         "locword": "%04X" % st[7], "twin_xy": st[8],
-                        "bits22_132_136": list(st[9]),
+                        "bits": list(st[9]),
                         "cell33_tile": st[10],
                         "inv_bitmaps": st[11], "menu": st[13],
                         "menu_idx": st[14],
@@ -5723,11 +5820,11 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         bm = bytes(r[off:off + 26])
         bitmaps[name] = {"event_bitmap": bm.hex(),
                          "bits": {n: (bm[n >> 3] >> (n & 7)) & 1
-                                  for n in (22, 23, 132, 133, 134, 135, 136)}}
+                                  for n in (22, 23, 100, 132, 133, 134, 135, 136)}}
     bm = bytes(r[0xC326:0xC326 + 26])
     bitmaps["final"] = {"event_bitmap": bm.hex(),
                         "bits": {n: bit(r, n)
-                                 for n in (22, 23, 132, 133, 134, 135, 136)}}
+                                 for n in (22, 23, 100, 132, 133, 134, 135, 136)}}
     ring = []
     for i in range(8):
         slot = 0xFFBC94 + i * 210
@@ -5738,7 +5835,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
     final = {"frames": md.n, "phase": int(r[0xD800]),
              "timeout_flag": w(r, 0xFFD812), "entry_at": entry_at,
              "kind": kind, "grant_flip": grant_flip,
-             "clear_bit23": clear_bit23,
+             "clear_bit23": clear_bit23, "set_bit100": set_bit100,
              "leader": w(r, 0xFFD80C), "selector": w(r, 0xFFD810),
              "id_count_pre": w(r, 0xFFD8C8),
              "id_count_post_forge": w(r, 0xFFD8CA),
@@ -5749,11 +5846,16 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
              "id_count_after_reentry": w(r, 0xFFD8D0),
              "flip_count_after_reentry": w(r, 0xFFD8D2),
              "map_count_after_reentry": w(r, 0xFFD8D4),
+             "ring650_count_pre": w(r, 0xFFD8DC),
+             "ring650_count_post_forge": w(r, 0xFFD8DE),
+             "ring650_count_after_reentry": w(r, 0xFFD8D6),
+             "leader_ring_word": "%04X" % w(
+                 r, 0xFF02B4 + 52 * (w(r, 0xFF02B2) % 56) + 0x2E),
              "inv_bitmaps_pre": bytes(r[0xD8E0:0xD8E0 + 12]).hex(),
              "inv_bitmaps_post_forge": bytes(r[0xD8EC:0xD8EC + 12]).hex(),
              "loc": w(r, 0xFF0E98), "locword": "%04X" % w(r, 0xFF0E92),
              "bits": {n: bit(r, n)
-                      for n in (22, 23, 132, 133, 134, 135, 136)},
+                      for n in (22, 23, 100, 132, 133, 134, 135, 136)},
              "cell33_tile": cell_tile(r, 3, 3),
              "twin_xy": twin_xy(r), "chars": chars(r),
              "seen_texts": seen_texts}
@@ -5885,6 +5987,16 @@ def main():
     ap.add_argument("--clear-bit23", action="store_true",
                     help="with --flip-stone: clear event bit 23 "
                          "before entry (forged control)")
+    ap.add_argument("--fezzik-ring", action="store_true",
+                    help="normal-play Ring of Perfection ev100 "
+                         "mode-5 pickup at anchor 405 (no case; "
+                         "plain = bit-100-clear control, "
+                         "--set-bit100 = conditional pickup; "
+                         "see docstring)")
+    ap.add_argument("--set-bit100", action="store_true",
+                    help="with --fezzik-ring: set event bit 100 "
+                         "before entry, as case 6's op-11 leaves "
+                         "it (forged)")
     ap.add_argument("--grant-flip", action="store_true",
                     help="with --lenny-rescue: grant code 900 Flip "
                          "Stone via shipped inv_apply_resource "
@@ -5934,14 +6046,17 @@ def main():
         run_seal_use(rom, out_dir, stem, rings=a.seal_rings,
                      no_seal=a.no_seal)
         return
-    if a.id_chest or a.lenny_rescue or a.flip_stone:
+    if a.id_chest or a.lenny_rescue or a.flip_stone or a.fezzik_ring:
         kind = ("idchest" if a.id_chest else
-                "lenny" if a.lenny_rescue else "flipstone")
+                "lenny" if a.lenny_rescue else
+                "fezzikring" if a.fezzik_ring else "flipstone")
         rom, stem = build_prereq_rom(a.rom, out_dir, kind,
                                      grant_flip=a.grant_flip,
-                                     clear_bit23=a.clear_bit23)
+                                     clear_bit23=a.clear_bit23,
+                                     set_bit100=a.set_bit100)
         run_prereq(rom, out_dir, stem, kind, grant_flip=a.grant_flip,
-                   clear_bit23=a.clear_bit23)
+                   clear_bit23=a.clear_bit23,
+                   set_bit100=a.set_bit100)
         return
     if a.seal_chest:
         rom, stem = build_seal_chest_rom(a.rom, out_dir,

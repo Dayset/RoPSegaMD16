@@ -1,5 +1,16 @@
 # Cutscene: The Final Animation (game completed, 11 rings found)
 
+> **Status (2026-12-20, issue #274 fezzik-ring batch): the Ring of
+> Perfection ground-item pickup is now live-proven**
+> (`--fezzik-ring [--set-bit100]`, see `docs/cutscene-fezzik.md` §9):
+> ev100 mode-5 spawn at anchor 405 (2,5) gated by bit 100 (case 6's
+> op-11), B pickup grants code 650 ("PERFCTIN TAKEN. (RINGS)",
+> leader +`$2E` `0x0000`→`0x0004`, 3000-XP side-effect), bit 100
+> cleared, repeat/re-entry grant nothing; bit-100-clear control: no
+> spawn. Forged arrival + bit 100 labelled. Still open: overland
+> arrival, an un-forged Darius victory, spawn-table-28 Woman
+> identity, and case 6's text-637 branch / entry greeting.
+>
 > **Status (2026-12-19, issue #274 flip-stone batch): obtaining
 > the Flip Stone itself is now live-proven** (`--flip-stone
 > [--clear-bit23]`), removing the last forged grant from the
@@ -572,7 +583,9 @@ spawn arm `$030CCC` stores the event index at char +0x14 and
 `sys_struct52_set_field`, clears that bit, enqueues the
 type-12 message (picture byte cat 14 = 68) and plays song 8
 — the same mechanism as the Fezzik ring ground item (ev100,
-anchor 405), whose own pickup remains unrun. Uniqueness
+anchor 405), whose own pickup is now likewise live-proven
+(2026-12-20, `--fezzik-ring [--set-bit100]`; see
+`docs/cutscene-fezzik.md` §9). Uniqueness
 sweeps: ev23 is the only `$D601E` record (of 184) carrying
 code 900, so no chest/other location event grants it; all
 1,005 `$D3102` dialogue records contain no class-6 give of
