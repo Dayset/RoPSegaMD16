@@ -25,11 +25,48 @@ from grid_atlas import GridAB  # noqa: E402
 import x4_tiles as X  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
+SIDES = ("x-1", "x+1", "y-1", "y+1")
+GRAVEL = 0x7D                   # plain gravel
+
+
+class SynthAB(GridAB):
+    """GridAB plus half-road cells made from the originals (Dayset's road
+    rule): word ((side + 1) << 20) | cell keeps the cell's top on that side
+    of its middle (x-1: u < 0, x+1: u > 0, y-1: v < 0, y+1: v > 0) and
+    plain gravel on the other"""
+
+    def cell_calls(self, tile, row=4, col=4, phase=0, complete=False):
+        if tile < 0x100000:
+            return GridAB.cell_calls(self, tile, row, col, phase, complete)
+        calls = GridAB.cell_calls(self, tile & 0xFFFF, row, col, phase, complete)
+        s, d0, d1, d3 = calls[-1]
+        calls[-1] = ((tile >> 20) << 16 | s, d0, d1, d3)
+        return calls
+
+    def props(self, stream):
+        return GridAB.props(self, stream & 0xFFFF)
+
+    def footprint(self, tile, phase=0):
+        return GridAB.footprint(self, tile & 0xFFFF, phase)
+
+    def call(self, s, d3):
+        if s < 0x10000:
+            return GridAB.call(self, s, d3)
+        if (s, d3) not in self._p:
+            from grid_atlas import FH, NW
+            img, m = GridAB.call(self, s & 0xFFFF, d3)
+            gi, gm = GridAB.call(self, GRAVEL, 0)
+            Y, X = np.mgrid[:FH, :NW]
+            u = ((X - 56) / 16 + (Y - 96) / 8) / 2
+            v = ((Y - 96) / 8 - (X - 56) / 16) / 2
+            keep = (u < 0, u > 0, v < 0, v > 0)[(s >> 16) - 1]
+            self._p[(s, d3)] = (np.where(keep, img, gi), np.where(keep, m, gm))
+        return self._p[(s, d3)]
 
 
 class World:
     def __init__(self, rom):
-        self.ab = GridAB(rom)
+        self.ab = SynthAB(rom)
         self.rom = rom
         self.M = np.array([t for _, _, t in overworld_cells(self.ab)], np.int64).reshape(224, 352)
         self._r, self._s, self._h, self._d = {}, {}, {}, {}
@@ -44,6 +81,7 @@ class World:
                         sim[u] += 1
                         sim[v] += 1
         self.field = {k for k in n if sim[k] / n[k] >= 0.3}
+        self.M_ids = set(ids.ravel().tolist())
 
     def rows(self, t):          # screen rows the cell paints at height 0
         k = t & 0x1FFF
@@ -85,6 +123,56 @@ class World:
                               and (np.abs(np.diff(top, 2)) > 1).mean() < 0.05
                               and hh[9] + hh[10] + hh[13] < 0.3)
         return self._slope[k]
+
+    def raised(self, t):        # which corners of a slope stand a level up
+        k = t & 0x1FFF
+        if not hasattr(self, "_raised"):
+            self._raised = {}
+            C0, _ = self.ab.render([(0, 0, 0)])
+            m0 = C0 > 0
+            self._cols = np.flatnonzero(m0.any(0))
+            self._top0 = {c: np.flatnonzero(m0[:, c])[0] for c in self._cols}
+        if k not in self._raised:
+            C, _ = self.ab.render([(0, 0, k)])
+            m = C > 0
+            cl, cr = self._cols[0], self._cols[-1]
+            ct = (cl + cr) // 2
+            up = lambda c: self._top0[c] - np.flatnonzero(m[:, c])[0] >= 4     # noqa: E731
+            self._raised[k] = "".join(n for n, c in (("L", cl), ("T", ct), ("R", cr)) if up(c))
+        return self._raised[k]
+
+    def slope_like(self, t, sig):   # the straight slope of t's ground toward sig
+        f = self.like(t, sorted(self.field))
+        for v in range(512):
+            if v in self.M_ids and self.slope(v) and self.raised(v) == sig and \
+                    self.like(v, sorted(self.field)) == f:
+                return v
+        return t
+
+    def road(self, t):          # gravel with grass along some sides -> those sides
+        k = t & 0x1FF
+        if not hasattr(self, "_road"):
+            self._road = {}
+            C0, _ = self.ab.render([(0, 0, 0)])
+            m0 = C0 > 0
+            ys, xs = np.nonzero(m0)
+            cy, cx = (ys.min() + ys.max() + 1) / 2, (xs.min() + xs.max() + 1) / 2
+            Y, X = np.mgrid[:C0.shape[0], :C0.shape[1]]
+            u = ((X - cx) / 16 + (Y - cy) / 8) / 2
+            v = ((Y - cy) / 8 - (X - cx) / 16) / 2
+            self._rq = (m0, (u < -0.25, u > 0.25, v < -0.25, v > 0.25))
+        if k not in self._road:
+            hh = self.hist(k)
+            out = ()
+            if self.rows(k) <= 15 and not self.side(k) and hh[[7, 9, 11, 13]].sum() > 0.3:
+                C, _ = self.ab.render([(0, 0, k)])
+                m0, q = self._rq
+                g = np.isin(C, [3, 5, 8]) & m0
+                out = tuple(n for n, r in zip(SIDES, q) if g[r & m0].mean() > 0.7)
+                if len(out) > 2:        # (grass with a rock in it)
+                    out = ()
+            self._road[k] = out
+        return self._road[k]
 
     def rock(self, t):          # mountains and rocks: grey, own side
         hh = self.hist(t)
@@ -173,23 +261,41 @@ class World:
                     if self.side(t):
                         mm = (mm & 0x1FFF) | (min(7, (t >> 13) + 1) << 13)
                     out[y * k:(y + 1) * k, x * k:(x + 1) * k] = mm
-            for y in range(h):          # a slope: its tile only on the block's side(s)
-                for x in range(w):      # toward the higher ground, the rest flat
-                    t = int(R[y, x])
+            for y in range(h):          # a slope (Dayset): flat ground at its low
+                for x in range(w):      # level, its tile only on the block's side
+                    t = int(R[y, x])    # that faces the higher ground
                     if not self.slope(t):
                         continue
-                    hgt = t >> 13
-                    up = [(b, a) for b, a in ((-1, 0), (1, 0), (0, -1), (0, 1))
-                          if 0 <= y + b < h and 0 <= x + a < w and
-                          ((int(R[y + b, x + a]) >> 13) > hgt or self.side(int(R[y + b, x + a])))]
+                    sig = self.raised(t)
                     out[y * k:(y + 1) * k, x * k:(x + 1) * k] = self.like(t, fields) | (t & 0xE000)
-                    if not up:
-                        out[y * k + k // 2, x * k + k // 2] = t
-                    for b, a in up:
-                        for q in range(k):
-                            j = (0 if b < 0 else k - 1) if b else q
-                            i = (0 if a < 0 else k - 1) if a else q
-                            out[y * k + j, x * k + i] = t
+                    hb = t & 0xE000
+                    for j in range(k):
+                        for i in range(k):
+                            if sig == "LTR":            # inner corner: both back sides
+                                v = t if i == 0 and j == 0 else \
+                                    self.slope_like(t, "LT") if i == 0 else \
+                                    self.slope_like(t, "TR") if j == 0 else None
+                            elif sig == "LT":           # toward x - 1
+                                v = t if i == 0 else None
+                            elif sig == "TR":           # toward y - 1
+                                v = t if j == 0 else None
+                            else:                       # a corner (x - 1, y - 1)
+                                v = t if i == 0 and j == 0 else None
+                            if v is not None:
+                                out[y * k + j, x * k + i] = (v & 0x1FFF) | hb if v != t else t
+            for y in range(h):          # a road (Dayset): grass + gravel only on the
+                for x in range(w):      # block's sides that face grass, full gravel
+                    t = int(R[y, x])    # between: one road, not three side by side
+                    S = self.road(t)
+                    if not S or obj[y, x]:
+                        continue
+                    for j in range(k):
+                        for i in range(k):
+                            g = [n for n, c in (("x-1", i == 0), ("x+1", i == k - 1),
+                                                ("y-1", j == 0), ("y+1", j == k - 1)) if c and n in S]
+                            out[y * k + j, x * k + i] = (
+                                GRAVEL | (t & 0xE000) if not g else t if len(g) == len(S)
+                                else (SIDES.index(g[0]) + 1) << 20 | t)
             kind = np.vectorize(lambda v: int(v) & 0x1FF)(out)
             for y in range(h):
                 for x in range(w):

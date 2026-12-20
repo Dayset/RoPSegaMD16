@@ -55,11 +55,25 @@
 
 	org ORGVAL
 
+; ---- bigger-world tests (X4: 4x, X9: 9x; a game position P, 1/16
+; cell, is shown at XK P + XOFF on a display grid XK times as fine) ----
+	ifd	X9
+X4		equ 1
+XK		equ 3			; 9x: every cell at its own size, 3x3 a cell
+XOFF		equ 16			; (the middle display cell)
+XLIFT		equ 1			; cells keep their own heights
+	else
+	ifd	X4
+XK		equ 2			; 4x: pieces pixel-doubled, 2x2 a cell
+XOFF		equ 8			; (between the four)
+XLIFT		equ 2			; 16 px a level
+	endif
+	endif
 ; ---- tuning ----------------------------------------------------------
 	ifd	SIZE8M			; pre-drawn view: one steady walk
 TD_WALK		equ 16		; frames per cell walked, overworld and rooms
 	ifd	X4			; 4x world: a game cell is twice as wide on
-TD_T1		equ 2*TD_WALK	; screen; the same 1 px a frame walk takes 32
+TD_T1		equ XK*TD_WALK	; screen; the same 1 px a frame walk takes XK*16
 	else
 TD_T1		equ TD_WALK	; frames per world tick, overworld (orig avg 26.5)
 	endif
@@ -4131,15 +4145,17 @@ td_chars:
 	endif
 	bsr.w	td_ilift		; lift of its target cell
 	ifd	X4
-	bsr.w	ta_x2			; 4x world: shown at 2P + 8, lifts 16 px
-	bne.s	.n4			; a level
-	add.w	d5,d5
-	addq.w	#8,d5
-	add.w	d6,d6
-	addq.w	#8,d6
+	bsr.w	ta_x2			; bigger world: shown at XK P + XOFF
+	bne.s	.n4
+	muls.w	#XK,d5
+	add.w	#XOFF,d5
+	muls.w	#XK,d6
+	add.w	#XOFF,d6
+	if	XLIFT=2			; (4x: lifts 16 px a level)
 	move.w	TD_TLIFT,d0
 	add.w	d0,d0
 	move.w	d0,TD_TLIFT
+	endif
 .n4:
 	endif
 	bsr.w	td_far			; well off the screen: no slot taken,
@@ -9866,10 +9882,12 @@ ta_occ:
 	move.w	d2,d5
 	lsr.w	#3,d5
 	ifd	X4
+	if	XLIFT=2
 	bsr.w	ta_x2			; (4x world: 16 px a level)
 	bne.s	.kx
 	lsr.w	#1,d5
 .kx:
+	endif
 	endif
 	subq.w	#1,d5
 	bpl.s	.k0
@@ -10949,12 +10967,10 @@ ta_rub:	; Track the controller's figure, else the game camera cell.
 	ifd	X4
 	bsr.s	ta_x2
 	bne.s	.c1
-	add.w	d0,d0			; the middle of its 2x2 display cells
-	add.w	d1,d1
-	mulu.w	#TI_CU,d0
-	mulu.w	#TI_CU,d1
-	add.w	#TI_CU/2,d0
-	add.w	#TI_CU/2,d1
+	mulu.w	#XK*TI_CU,d0		; the middle of its display cells
+	mulu.w	#XK*TI_CU,d1
+	add.w	#XOFF*TI_CU/16,d0
+	add.w	#XOFF*TI_CU/16,d1
 	bra.s	.set
 .c1:
 	endif
@@ -12076,8 +12092,8 @@ ta_look:	; d5 = row, d4 = column -> d0.l = tile id, -1 blank
 .n:	movem.l	(a7)+,d3/d6/a2
 .o:	rts
 	ifd	X4			; 4x world (#4x test): the display grid
-TA_WX		equ 704			; is twice as fine each way
-TA_WY		equ 448
+TA_WX		equ 352*XK		; is XK times as fine each way
+TA_WY		equ 224*XK
 	else
 TA_WX		equ 352
 TA_WY		equ 224

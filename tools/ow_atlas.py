@@ -53,6 +53,7 @@ from e358_atlas import (AtlasBuilder, overworld_cells, room_cells,  # noqa: E402
 from grid_atlas import GridAB, OWN0  # noqa: E402
 
 X2 = os.environ.get("ROP_X2", "0") == "1"     # 4x overworld test (tools/grid_atlas2.py)
+X3 = os.environ.get("ROP_X3", "0") == "1"     # 9x overworld test (tools/xk_world.py spread)
 FIRE = os.environ.get("ROP_FIRE", "1") == "1"   # fire, flags, fountains: the game's 2nd phase on the grid (#330)
 GRID = os.environ.get("ROP_GRID", "1") == "1"   # the 16-px lattice (#320):
 CW = 16 if GRID else 14     # cells 16 px across, 8 down, 8 px a level
@@ -542,7 +543,16 @@ def areas(rom):
     repeated zones and floor lattices are gone); the overworld keeps
     its filler lattice"""
     ab = (GridAB if GRID else AtlasBuilder)(rom)
-    if X2:
+    if X3:                      # every cell at its own size, 3x3 display cells
+        from xk_world import World      # a game cell (fields repeat, a piece
+        w = World(rom)                  # stands once on its ground, slopes and
+        x0, y0, x1, y1 = (int(v) for v in os.environ.get("ROP_X3BOX", "67,78,167,148").split(","))
+        S = w.spread(w.M[y0:y1, x0:x1], 3, edges=True)  # edges by Dayset's rules)
+        box = {(3 * x0 + i, 3 * y0 + j): int(S[j, i]) for j in range(S.shape[0]) for i in range(S.shape[1])}
+        ow = render(ab, [(X, Y, box.get((X, Y), 0x1C))  # deep sea past the box, from
+                         for Y in range(-3, 3 * y1 + 3)  # the origin (masks keep
+                         for X in range(-3, 3 * x1 + 3)])  # absolute depths)
+    elif X2:
         from grid_atlas2 import GridAB2
         x0, y0, x1, y1 = (int(v) for v in os.environ.get("ROP_X2BOX", "37,61,197,165").split(","))
         ow = render(GridAB2(rom), [c if x0 <= c[0] < x1 and y0 <= c[1] < y1 else (c[0], c[1], 0x1C)
@@ -983,10 +993,10 @@ def hud_copy(rom):
 
 def build(rom: bytes) -> bytes:
     cache = (Path(__file__).resolve().parent.parent / "build" /
-             ("ow-atlas34-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X-w%d-f%d-x%d%s.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16, SHIMMER, FIRE, CHESTS, "-x2" if X2 else "")))
+             ("ow-atlas34-%s-t%d-h%d-c%d-s%d-a%d-n%d-k%d-g%d-z%X-w%d-f%d-x%d%s.bin" % (hashlib.md5(rom).hexdigest()[:12], TWIN, HALF, COMPOSE, SOLID, STATIC, NOISE, BLACK, GRID, SIZE >> 16, SHIMMER, FIRE, CHESTS, "-x2" if X2 else "-x3" if X3 else "")))
     if cache.is_file():
         return cache.read_bytes()
-    acache = cache.with_name("ow-areas18-%s-k%d-g%d-f%d-x%d%s.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID, FIRE, CHESTS, "-x2" if X2 else ""))
+    acache = cache.with_name("ow-areas18-%s-k%d-g%d-f%d-x%d%s.npz" % (hashlib.md5(rom).hexdigest()[:12], BLACK, GRID, FIRE, CHESTS, "-x2" if X2 else "-x3" if X3 else ""))
     import pickle
     if acache.is_file():
         ar = pickle.loads(acache.read_bytes())
