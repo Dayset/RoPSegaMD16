@@ -137,9 +137,13 @@ class World:
             m = C > 0
             cl, cr = self._cols[0], self._cols[-1]
             ct = (cl + cr) // 2
-            up = lambda c: self._top0[c] - np.flatnonzero(m[:, c])[0] >= 4     # noqa: E731
+            up = lambda c: m[:, c].any() and self._top0[c] - np.flatnonzero(m[:, c])[0] >= 4     # noqa: E731
             self._raised[k] = "".join(n for n, c in (("L", cl), ("T", ct), ("R", cr)) if up(c))
         return self._raised[k]
+
+    def stair(self, t):         # steps: a non-green one-level rise toward a back side
+        return (self.rows(t) == 22 and not self.side(t) and not self.slope(t)
+                and self.hist(t)[[3, 5, 8]].sum() <= 0.4 and self.raised(t) in ("LT", "TR"))
 
     def slope_like(self, t, sig):   # the straight slope of t's ground toward sig
         f = self.like(t, sorted(self.field))
@@ -179,11 +183,11 @@ class World:
         return bool(self.side(t)) and hh[7] + hh[9] + hh[11] + hh[13] > 0.6
 
     def like(self, t, fields):  # the field whose colours are nearest
-        k = t & 0x1FF
+        k = (t & 0x1FF, tuple(fields))
         if not hasattr(self, "_like"):
             self._like = {}
         if k not in self._like:
-            self._like[k] = min(fields, key=lambda f: np.abs(self.hist(f) - self.hist(k)).sum())
+            self._like[k] = min(fields, key=lambda f: np.abs(self.hist(f) - self.hist(k[0])).sum())
         return self._like[k]
 
     def repeat(self, t):
@@ -212,10 +216,14 @@ class World:
         h, w = R.shape
         out = np.repeat(np.repeat(R, k, 0), k, 1)
         F = sorted(self.field)
+        FL = [f for f in F if not self.raised(f)]       # truly flat ground (no raised corner)
+        if edges:
+            F = FL
         raised = lambda t: (self.side(t) and not self.rock(t) and          # noqa: E731
-                            1 - 0.5 * np.abs(self.hist(t) - self.hist(self.like(t, F))).sum() >= 0.8)
+                            (1 - 0.5 * np.abs(self.hist(t) - self.hist(self.like(t, F))).sum() >= 0.8
+                             or (edges and green(t) and self.rows(t) <= 24)))   # a grass cube
         obj = np.vectorize(lambda t: (self.rows(int(t)) > 16 + 8 * self.side(int(t))
-                                      and not (edges and self.slope(int(t))))
+                                      and not (edges and (self.slope(int(t)) or self.stair(int(t)))))
                            or (edges and self.side(int(t)) and not self.rock(int(t)) and not raised(int(t))))(R)
         seen = np.zeros_like(obj)
         put = []
@@ -241,33 +249,78 @@ class World:
                 else:
                     parts = [comp] if len(comp) <= group else [[c] for c in comp]
                 for part in parts:
+                    if edges and not green(R[part[0]]) and (len(part) <= 3 or collections.Counter(
+                            int(R[c]) & 0x1FF for c in part).most_common(1)[0][1] * 2 >= len(part)):
+                        for j, i in part:   # (Dayset) a fountain, a small house: the cell
+                            out[j * k:(j + 1) * k, i * k:(i + 1) * k] = R[j, i]   # fills its block
+                        continue
                     cy = sum(c[0] for c in part) // len(part)
                     cx = sum(c[1] for c in part) // len(part)
                     for j, i in part:
-                        nb = [int(R[b, a]) & 0x1FFF for b in range(max(0, j - 1), min(h, j + 2))
+                        nb = [self.like(int(R[b, a]), F) | (int(R[b, a]) & 0xE000) if edges else int(R[b, a]) & 0x1FFF
+                              for b in range(max(0, j - 1), min(h, j + 2))
                               for a in range(max(0, i - 1), min(w, i + 2)) if self.repeat(int(R[b, a]))]
                         g = collections.Counter(nb).most_common(1)
                         out[j * k:(j + 1) * k, i * k:(i + 1) * k] = (g[0][0] if g else 0) | (int(R[j, i]) & 0xE000)
                         f = 2 if big else 1
                         put.append((k * cy + k // 2 + f * (j - cy), k * cx + k // 2 + f * (i - cx), int(R[j, i])))
         if edges:                       # every flat cell repeats: a shore, bank or road
-            fields = sorted(self.field)     # edge as the field it is most like; a raised
+            fields = FL                     # edge as the field it is most like; a raised
             for y in range(h):              # block as that field one level up; rocks as
                 for x in range(w):          # they are. The edge tile itself stays only
                     t = int(R[y, x])        # where two kinds of ground meet.
-                    if self.repeat(t) or obj[y, x] or self.rock(t) or self.slope(t):
+                    if self.repeat(t) and self.raised(t) and not obj[y, x]:     # grass with a
+                        out[y * k:(y + 1) * k, x * k:(x + 1) * k] = self.like(t, fields) | (t & 0xE000)
+                        continue                                    # raised corner: flat
+                    if self.repeat(t) or obj[y, x] or self.rock(t) or self.slope(t) or self.stair(t):
                         continue
                     mm = self.like(t, fields) | (t & 0xE000)
-                    if self.side(t):
-                        mm = (mm & 0x1FFF) | (min(7, (t >> 13) + 1) << 13)
+                    # (Dayset) a raised grass block is flat ground at its own height
                     out[y * k:(y + 1) * k, x * k:(x + 1) * k] = mm
+            top = np.full((h, w), -9)   # ground top level: a field at its height, a
+            for y in range(h):          # raised block one more
+                for x in range(w):
+                    t = int(R[y, x])
+                    if obj[y, x] or self.rock(t) or self.slope(t) or self.stair(t) or self.road(t):
+                        continue
+                    if self.repeat(t) or self.side(t):
+                        top[y, x] = t >> 13
+            for y in range(h):          # one level up toward a back neighbour (Dayset):
+                for x in range(w):      # the block stays flat, the slope tile only on
+                    if top[y, x] < 0:   # the side that goes up
+                        continue
+                    L = top[y, x]
+                    up = lambda b, a: 0 <= b < h and 0 <= a < w and top[b, a] == L + 1   # noqa: E731
+                    ux, uy, ud = up(y, x - 1), up(y - 1, x), up(y - 1, x - 1)
+                    f = int(out[y * k + k // 2, x * k + k // 2])
+                    hb = f & 0xE000
+                    tl = lambda sig: self.slope_like(f & 0x1FF, sig)    # noqa: E731
+                    for j in range(k):
+                        for i in range(k):
+                            v = None
+                            if ux and uy:
+                                v = tl("LTR") if i == 0 and j == 0 else tl("LT") if i == 0 else \
+                                    tl("TR") if j == 0 else None
+                            elif ux:
+                                v = tl("LT") if i == 0 else None
+                            elif uy:
+                                v = tl("TR") if j == 0 else None
+                            elif ud:
+                                v = tl("T") if i == 0 and j == 0 else None
+                            if v is not None and v != (f & 0x1FF):
+                                out[y * k + j, x * k + i] = v | hb
             for y in range(h):          # a slope (Dayset): flat ground at its low
                 for x in range(w):      # level, its tile only on the block's side
                     t = int(R[y, x])    # that faces the higher ground
-                    if not self.slope(t):
+                    st = self.stair(t)
+                    if not self.slope(t) and not st:
                         continue
                     sig = self.raised(t)
-                    out[y * k:(y + 1) * k, x * k:(x + 1) * k] = self.like(t, fields) | (t & 0xE000)
+                    nb = [self.like(int(R[b, a]), fields) for b in range(max(0, y - 1), min(h, y + 2))
+                          for a in range(max(0, x - 1), min(w, x + 2)) if self.repeat(int(R[b, a]))]
+                    g = collections.Counter(nb).most_common(1)
+                    base = (g[0][0] if st and g else self.like(t, fields)) & 0x1FFF
+                    out[y * k:(y + 1) * k, x * k:(x + 1) * k] = base | (t & 0xE000)
                     hb = t & 0xE000
                     for j in range(k):
                         for i in range(k):
@@ -300,7 +353,7 @@ class World:
             for y in range(h):
                 for x in range(w):
                     t = int(R[y, x])
-                    if self.repeat(t) or obj[y, x] or self.rock(t) or self.side(t) or self.slope(t):
+                    if self.repeat(t) or obj[y, x] or self.rock(t) or self.side(t) or self.slope(t) or self.stair(t):
                         continue
                     for j in range(y * k, (y + 1) * k):
                         for i in range(x * k, (x + 1) * k):
