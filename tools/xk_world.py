@@ -33,6 +33,7 @@ ACADEMY = {0x1E0, 0x1E4}        # 9x (Dayset): the Academy's walls 3 times talle
 EDGE = {0x5C: (0x5D, "x+1"),    # 9x (Dayset): an edge piece: its plain ground on 2x3,
         0x5E: (0x5D, "x-1")}    # a line of it on its edge's side
 SLOPES = {0x000: {"LT": 0x005, "TR": 0x004, "LTR": 0x00D, "T": 0x009}}   # (Dayset) grass
+SHIPS = {0xC0, 0xC1}            # 9x (Dayset): a ship once, on the side nearest the land
 MIRROR = 9 << 20                # synthetic cell: the cell mirrored (x and y swapped)
 SHORE = {"x-1": 0x13, "x+1": 0x15, "y-1": MIRROR | 0x13, "y+1": MIRROR | 0x15,   # thin
          "x-1y-1": 0x18, "x-1y+1": 0x16, "x+1y+1": 0x1A, "x+1y-1": MIRROR | 0x16}   # shore lines
@@ -269,13 +270,33 @@ class World:
                                 st.append((jj, ii))
                 if edges:               # (Dayset) trees and palms fill their blocks; a
                     tree = lambda c: not self.side(int(R[c]))   # noqa: E731   building of
-                    keep = [c for c in comp if not tree(c)]     # several cells keeps its shape
+                    ship = lambda c: int(R[c]) & 0x1FF in SHIPS     # noqa: E731
+                    keep = [c for c in comp if not tree(c) and not ship(c)]   # several cells
                     parts = ([keep] if 1 < len(keep) <= group else [[c] for c in keep]) + \
-                        [[c] for c in comp if tree(c)]
+                        [[c] for c in comp if tree(c) or ship(c)]          # keeps its shape
                 else:
                     parts = [comp] if len(comp) <= group else [[c] for c in comp]
                 for part in parts:
                     t0 = int(R[part[0]]) & 0x1FF
+                    if edges and t0 in SHIPS:
+                        for j, i in part:
+                            t = int(R[j, i])
+                            nb = [int(R[b, a]) & 0x1FF for b in range(max(0, j - 1), min(h, j + 2))
+                                  for a in range(max(0, i - 1), min(w, i + 2))
+                                  if self.repeat(int(R[b, a])) and self.water(int(R[b, a])) > 0.6]
+                            sea = collections.Counter(nb).most_common(1)[0][0] if nb else \
+                                self.like(0x10, [f for f in F if self.water(f) > 0.6])   # its water
+                            out[j * k:(j + 1) * k, i * k:(i + 1) * k] = sea | (t & 0xE000)
+                            pj, pi = k // 2, k // 2
+                            for dj, di, qj, qi in ((0, -1, k // 2, 0), (0, 1, k // 2, k - 1),
+                                                   (-1, 0, 0, k // 2), (1, 0, k - 1, k // 2)):
+                                b, a = j + dj, i + di
+                                if 0 <= b < h and 0 <= a < w and (int(R[b, a]) & 0x1FF) not in SHIPS \
+                                        and self.water(int(R[b, a])) < 0.5:
+                                    pj, pi = qj, qi
+                                    break
+                            out[j * k + pj, i * k + pi] = t
+                        continue
                     if edges and len(part) == 1 and t0 in FENCE:
                         j, i = part[0]
                         fx = any(0 <= i + d < w and int(R[j, i + d]) & 0x1FF in FENCE for d in (-1, 1))
@@ -429,12 +450,26 @@ class World:
                             if sx or sy:
                                 out[j, i] = SHORE[sx + sy] | (t & 0xE000)
             ac = np.isin(R & 0x1FF, list(ACADEMY))
-            if ac.any():                # its height above the ground it stands on, x3
-                g = min(int(R[b, a]) >> 13 for y, x in zip(*np.nonzero(ac))
-                        for b, a in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1))
-                        if 0 <= b < h and 0 <= a < w and not ac[b, a] and not obj[b, a])
-                for y, x in zip(*np.nonzero(ac)):
-                    hh = min(7, g + 3 * max(0, (int(R[y, x]) >> 13) - g))
+            seen2 = np.zeros_like(ac)
+            for y0, x0 in zip(*np.nonzero(ac)):     # each building: its height above
+                if seen2[y0, x0]:                   # the ground it stands on, x3
+                    continue
+                comp, st = [], [(y0, x0)]
+                seen2[y0, x0] = True
+                while st:
+                    y, x = st.pop()
+                    comp.append((y, x))
+                    for b in (y - 1, y, y + 1):
+                        for a in (x - 1, x, x + 1):
+                            if 0 <= b < h and 0 <= a < w and ac[b, a] and not seen2[b, a]:
+                                seen2[b, a] = True
+                                st.append((b, a))
+                gs = [int(R[b, a]) >> 13 for y, x in comp
+                      for b, a in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1))
+                      if 0 <= b < h and 0 <= a < w and not ac[b, a]]
+                g = min(gs) if gs else 0
+                for y, x in comp:       # (a block's top is a level above its height)
+                    hh = min(7, g + 3 * max(0, (int(R[y, x]) >> 13) - g + 1) - 1)
                     blk = out[y * k:(y + 1) * k, x * k:(x + 1) * k]
                     blk[:] = (blk & ~0xE000) | (hh << 13)
             for y in range(h):
