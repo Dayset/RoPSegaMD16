@@ -40,6 +40,7 @@
 ;   $01B97E  jsr menu_format -> jsr td_menufmt (menu_format waits for
 ;            a VBlank and rewrites the HUD sprites; update right after)
 ;   $00D2BE  tst.w $FF00AC (main loop head) -> jsr td_poll_head
+;   $00D432  jsr queue_depth -> jsr td_command_depth
 ;   $00D97E  jsr combat_turn_run -> jsr td_poll_turn
 ;   $013876  move.w $FF0016,d0 (wait_vblank's loop) -> jsr td_wv
 ;   $0118A6  jsr vdp_data_write (gfx_tilemap_draw) -> jsr td_vdw
@@ -2045,6 +2046,8 @@ td_menufmt:
 	beq.s	.go
 	tst.w	$FF0098			; map-chunk redraw (leaving a place):
 	bne.s	.go			; the message stays, not an ending
+	tst.w	$FF0110			; script owns the scroll between pages
+	bne.s	.go
 	tst.w	$FF00AC			; menu closed: nested quick C close
 	beq.s	.blank			; bypassed redraw_check, blank anyway
 	cmpi.w	#7,$FF0E7E		; greeting type 7 leaves rows 20-21
@@ -2172,7 +2175,12 @@ cm_mblank:
 
 td_poll_turn:
 	bsr.w	td_poll_vb
-	jmp	($0226BC).l		; combat_turn_run (returns to the caller)
+	ifd	SIZE8M
+	jmp	(td_turn_gate).l
+	else
+	jmp	($0226BC).l
+	endif
+
 
 ; td_poll_pgc — map_grid_place_chars per-character loop head
 ; ($0246C0: move.w d7,d0 / muls.w #$34,d0): update the picture if a new
@@ -3461,7 +3469,13 @@ tq_write:	; d0 = 0: stop where VBlank ends, -1: all of it, n > 0: n-1
 	bne.s	.x
 	tst.w	TQ_TL
 	beq.s	.x
-	movem.l	d1-d4/a0-a2,-(a7)
+	tst.w	d0			; forced drains (including overflow) must run
+	bmi.s	.write
+	tst.w	TD_MSGF
+	beq.s	.write
+	tst.w	$FF0110			; defer partial scripted dialogue to cb_msg
+	bne.s	.x
+.write:	movem.l	d1-d4/a0-a2,-(a7)
 	lea	TQ,a2
 	bsr.s	qw_core
 	movem.l	(a7)+,d1-d4/a0-a2
@@ -12695,4 +12709,52 @@ ta_dbl2:	; odd rows: p q p q
 	dc.w	$E0E0,$E1E1,$E2E2,$E3E3,$E4E4,$E5E5,$E6E6,$E7E7,$E8E8,$E9E9,$EAEA,$EBEB,$ECEC,$EDED,$EEEE,$EFEF
 	dc.w	$F0F0,$F1F1,$F2F2,$F3F3,$F4F4,$F5F5,$F6F6,$F7F7,$F8F8,$F9F9,$FAFA,$FBFB,$FCFC,$FDFD,$FEFE,$FFFF
 ta_end:
+	endif
+
+; Only the command filter at $D432 sees zero depth. The real queue and
+; MORE indicator remain intact. A6 is main_loop's frame here.
+td_command_depth:
+	ifd	SIZE8M
+	btst	#0,$FF010F		; low byte of combat flags
+	beq.s	.native
+	tst.w	$FF0110			; never bypass scripted text
+	bne.s	.native
+	tst.w	$FF00AC
+	bne.s	.allow
+	cmpi.b	#$14,-4(a6)		; START opens combat options
+	bne.s	.native
+.allow:	moveq	#0,d0
+	rts
+	endif
+.native:	jmp	($01E49A).l
+
+	ifd	SIZE8M
+td_turn_gate:
+	cmpi.l	#$FFB0BC,GRIDPTR
+	bne.s	.turn
+	btst	#0,$FF010F
+	beq.s	.turn
+	tst.w	$FF0110
+	bne.s	.turn
+	tst.w	$FF00AC			; no attacks while choosing
+	bne.s	.end
+	cmpi.w	#2,TD_ARN		; main_loop skipped menu_verb_input
+	bne.s	.turn
+	tst.w	$FF0112
+	bne.s	.turn
+	move.w	#1,TD_ARN
+	move.w	FRAME,d1
+.wait:	btst	#7,$FF0018
+	bne.s	.start
+	move.w	FRAME,d0
+	sub.w	d1,d0
+	cmpi.w	#90,d0
+	bcs.s	.wait
+.turn:	jmp	($0226BC).l
+.start:	move.b	#$80,$FF0244		; consume the Start edge
+	move.w	#10,-(a7)		; same as native dispatch at $D524
+	move.w	#$17,-(a7)
+	jsr	($020A36).l
+	addq.w	#4,a7
+.end:	rts
 	endif
