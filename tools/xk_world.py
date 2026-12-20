@@ -84,7 +84,7 @@ class World:
         C, o = self.ab.render([(x, y, int(R[y, x])) for y in range(h) for x in range(w)])
         return C[:C.shape[0] // 8 * 8, :C.shape[1] // 8 * 8], o
 
-    def spread(self, R, k=3, group=16):
+    def spread(self, R, k=3, group=16, big=False):
         """Dayset's 9x: the map k times bigger per side, nothing enlarged. Fields,
         shores, slopes and rocks fill their k x k block (rivers and coasts stay
         whole); a tree, sign or house stands once, at its place scaled k times,
@@ -120,11 +120,29 @@ class World:
                               for a in range(max(0, i - 1), min(w, i + 2)) if self.repeat(int(R[b, a]))]
                         g = collections.Counter(nb).most_common(1)
                         out[j * k:(j + 1) * k, i * k:(i + 1) * k] = (g[0][0] if g else 0) | (int(R[j, i]) & 0xE000)
-                        put.append((k * cy + k // 2 + j - cy, k * cx + k // 2 + i - cx, int(R[j, i])))
+                        f = 2 if big else 1
+                        put.append((k * cy + k // 2 + f * (j - cy), k * cx + k // 2 + f * (i - cx), int(R[j, i])))
+        if big:
+            return out, put
         for j, i, t in put:
             if 0 <= j < h * k and 0 <= i < w * k:
                 out[j, i] = t
         return out
+
+    def render_mix(self, R, k=3):
+        """9x spread fields, objects pixel-doubled (the 4x size) in the middle of
+        their blocks, painted over the fields in depth order"""
+        out, objs = self.spread(R, k, big=True)
+        C, o = self.render1(out)
+        for j, i, t in sorted(objs, key=lambda a: (a[0] + a[1], a[1])):
+            C2, ox2, oy2 = self.doubled(t, 2)
+            x = 16 * (i - j) + 56 - 112 + ox2 - o[0]
+            y = 8 * (i + j) + 96 - 192 + oy2 - o[1]
+            if x < 0 or y < 0 or y + C2.shape[0] > C.shape[0] or x + C2.shape[1] > C.shape[1]:
+                continue
+            m = C2 > 0
+            C[y:y + C2.shape[0], x:x + C2.shape[1]][m] = C2[m]
+        return C, o
 
     def render2(self, R, k=2, extra=()):
         """k: the world k times bigger per side (k x k repeats, k-fold objects);
@@ -227,7 +245,7 @@ def main():
         R = w.M[cy - 20:cy + 20, cx - 20:cx + 20]
         ims = []
         for C, o, c in ((*w.render1(R), (20, 20, 1)), (*w.render2(R, 2), (20, 20, 2)),
-                        (*w.render1(w.spread(R, 3)), (61, 61, 1))):
+                        (*w.render1(w.spread(R, 3)), (61, 61, 1)), (*w.render_mix(R, 3), (61, 61, 1))):
             px, py = centre(o, *c)
             ims += [pal[C[py - 112:py + 112, px - 160:px + 160]], np.zeros((224, 6, 3), np.uint8)]
         Image.fromarray(np.concatenate(ims[:-1], 1)).save(a.place[2])
@@ -245,8 +263,9 @@ def main():
         return
     print("plain fields repeated: %.0f%% of cells" % (100 * np.mean([w.repeat(int(t)) for t in w.M.ravel()])))
     out = {}
-    for k in (1, 2, 3):                 # 1: now, 2: 4x enlarged, 3: 9x spread
-        C, o = w.render1(w.M) if k == 1 else w.render2(w.M, 2) if k == 2 else w.render1(w.spread(w.M, 3))
+    for k in (1, 2, 3, 4):              # 1: now, 2: 4x enlarged, 3: 9x spread, 4: 9x + 4x objects
+        C, o = (w.render1(w.M) if k == 1 else w.render2(w.M, 2) if k == 2 else
+                w.render1(w.spread(w.M, 3)) if k == 3 else w.render_mix(w.M, 3))
         out[k] = (o,) + cut(C)
         del C
     rng = np.random.default_rng(7)
@@ -255,7 +274,7 @@ def main():
         cx, cy = rng.integers(20, 332), rng.integers(20, 204)
         win = {}
         for k, (o, n, T) in out.items():
-            px, py = centre(o, cx, cy, 2) if k == 2 else centre(o, 3 * cx + 1, 3 * cy + 1, 1) if k == 3 \
+            px, py = centre(o, cx, cy, 2) if k == 2 else centre(o, 3 * cx + 1, 3 * cy + 1, 1) if k >= 3 \
                 else centre(o, cx, cy, 1)
             win[k] = T[py // 8 - 14:py // 8 + 14, px // 8 - 21:px // 8 + 21]
         if all(v.shape == (28, 42) for v in win.values()):
@@ -265,7 +284,7 @@ def main():
     for k, (o, n, T) in out.items():
         v = np.array(s[k])
         c, u = X.walk(T, 1, steps=5000)
-        print(("now", "4x enlarged", "9x spread")[k - 1] + ": tiles stored %d | per land screen %d (max %d) | per 16-px step cells %.0f, uploads %.1f"
+        print(("now", "4x enlarged", "9x spread", "9x + 4x objects")[k - 1] + ": tiles stored %d | per land screen %d (max %d) | per 16-px step cells %.0f, uploads %.1f"
               % (n, v[land].mean(), v.max(), c, u))
 
 
