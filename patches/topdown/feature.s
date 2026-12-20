@@ -1255,10 +1255,12 @@ cb_picture_head:
 	bne.s	.select
 	move.l	#$24AA0000,VDP_CTRL	; SAT $2400 + 21*8 + 2
 	move.w	VDP_DATA,d0
-	cmpi.w	#$0F37,d0		; closed scroll now links to 55
-	bne.s	.select
+	cmpi.w	#$0F2F,d0		; copy the live continuation after the menu
+	bcs.s	.select			; (slots 30..46), up to cursor 67
+	cmpi.w	#$0F43,d0
+	bhi.s	.select
 	move.l	#$64CA0000,VDP_CTRL
-	move.w	#$0F37,VDP_DATA
+	move.w	d0,VDP_DATA
 .select:
 	move.l	(a7)+,d0
 	move.w	#22,TD_GHEAD
@@ -2075,6 +2077,8 @@ td_menufmt:
 	movem.l	d0-d7/a0-a6,-(a7)
 	tst.w	$FF0114			; chain head menu_format just set:
 	bne.s	.h22			; set: right picture segment
+	bsr.w	cm_closing
+	beq.s	.hdone
 	move.w	#2,TD_GHEAD		; clear: scroll segment
 	bra.s	.hdone
 .h22:	move.w	#22,TD_GHEAD
@@ -2126,6 +2130,21 @@ cm_mset:	; $020AE0 `move.w 8(a6),$FF00AC`: the menu flag restored
 	bsr.s	cm_mblank
 .s:	move.w	8(a6),$FF00AC
 	rts
+; C closes TALK before the type 7 place picture is ready. During this
+; interval only the cursor should follow the world sprites. Both the
+; sprite 0 hook and menu_format can otherwise put the empty scroll back.
+cm_closing:
+	cmpi.w	#67,TD_GHEAD
+	bne.s	.x
+	cmpi.w	#1,TD_DLG
+	bne.s	.x
+	tst.w	$FF0110
+	bne.s	.x
+	tst.w	$FF00AC
+	bne.s	.x
+	cmpi.b	#$16,$FF0240
+.x:	rts
+
 cm_mblank:
 	movem.l	d0-d2/a0-a1,-(a7)
 	ifd	SIZE8M
@@ -2137,7 +2156,30 @@ cm_mblank:
 	move.w	#$2700,sr
 	moveq	#-1,d0
 	bsr.w	tq_write		; queued words first, then the blank
-	moveq	#1,d1
+	cmpi.w	#1,TD_DLG
+	bne.s	.rows
+	tst.w	$FF0110
+	bne.s	.rows
+	cmpi.l	#$FFB0BC,GRIDPTR
+	beq.s	.rows
+	cmpi.w	#2,TD_GHEAD
+	bne.s	.rows
+	cmpi.b	#$16,$FF0240
+	bne.s	.rows
+	move.w	#67,TD_GHEAD
+	move.w	TD_STAIL,d0
+	beq.s	.erase
+	move.w	d0,d2
+	andi.w	#$7F,d0
+	lsl.w	#3,d0
+	add.w	SPRBASE,d0
+	addq.w	#2,d0
+	bsr.w	td_vwrite
+	andi.w	#$FF00,d2
+	ori.w	#67,d2
+	move.w	d2,VDP_DATA
+.erase:	bsr.w	cb_dblank
+.rows:	moveq	#1,d1
 .row:	move.w	d1,d0
 	lsl.w	#7,d0
 	add.w	#$1000,d0
@@ -3436,9 +3478,14 @@ tq_s0:
 	move.w	d0,d1
 	andi.w	#$7F,d1			; the game's first sprite
 	cmpi.w	#TD_SLOT0,d1
-	bcc.s	.keep
+	bcc.w	.keep
 	move.w	TD_GHEAD,d2
-	move.w	d1,TD_GHEAD
+	cmpi.w	#2,d1
+	bne.s	.link
+	bsr.w	cm_closing
+	bne.s	.link
+	move.w	d2,d1
+.link:	move.w	d1,TD_GHEAD
 	andi.w	#$FF80,d0
 	ori.w	#TD_SLOT0,d0
 	move.w	d0,VDP_DATA
