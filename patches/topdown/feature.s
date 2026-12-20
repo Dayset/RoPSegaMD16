@@ -4159,6 +4159,7 @@ td_chars:
 	asr.w	#4,d1
 	muls.w	#XK,d1
 	muls.w	#XK,d0
+	addq.l	#8,d0			; (rounded: a third rests on its cell)
 	asr.l	#4,d0
 	sub.w	d1,d0
 	add.w	d0,d5
@@ -4167,6 +4168,7 @@ td_chars:
 	asr.w	#4,d1
 	muls.w	#XK,d1
 	muls.w	#XK,d0
+	addq.l	#8,d0
 	asr.l	#4,d0
 	sub.w	d1,d0
 	add.w	d0,d6
@@ -9340,7 +9342,11 @@ ta_ctl:
 	beq.s	.hd			; the step if still held TA_TURN frames
 	move.w	FRAME,TA_TRN		; on (its walk images get drawn)
 	bra.s	.hd
-.rl:	tst.w	TA_BLK			; released: a step under way goes on
+.rl:
+	ifd	X9			; 9x: a release stops at the next third
+	bra.s	.hd			; (worked out below)
+	endif
+	tst.w	TA_BLK			; released: a step under way goes on
 	bne.s	.hd			; to the next cell, never back
 	move.w	TA_FACE,d0
 	add.w	d0,d0
@@ -9371,6 +9377,59 @@ ta_ctl:
 	beq.s	.nh
 	clr.w	TA_BLK			; another direction: try again
 .nh:	move.w	d4,TA_LH
+	ifd	X9			; 9x (Dayset): he walks the display cells,
+	moveq	#0,d2			; 3 a game cell each way: the offset rests
+	moveq	#0,d3			; at thirds of a cell (-85, 0, 85); the
+	tst.w	TA_CMT			; game gets the step only to leave its
+	beq.s	.k1			; cell. Handed out, not taken: stay.
+	move.w	TA_OX,d2
+	move.w	TA_OY,d3
+	bra.w	.t
+.k1:	move.w	TA_FACE,d0
+	moveq	#2,d1			; 2: released: to the third ahead
+	tst.w	TA_CF
+	beq.s	.k2
+	move.w	TA_CDIR,d0		; 3: taken: on into the next cell
+	moveq	#3,d1
+	bra.s	.k4
+.k2:	tst.w	TA_BLK
+	beq.s	.k3
+	moveq	#0,d1			; 0: refused: the nearest third
+	bra.s	.k4
+.k3:	tst.w	d4
+	bmi.s	.k4
+	move.w	FRAME,d6		; turning: not yet
+	sub.w	TA_TRN,d6
+	cmpi.w	#TA_TURN,d6
+	bcs.s	.k4
+	move.w	d4,d0			; 1: held: the next third that way
+	moveq	#1,d1
+.k4:	add.w	d0,d0
+	add.w	d0,d0
+	lea	ta_dxy(pc),a0
+	move.w	(a0,d0.w),d2
+	move.w	2(a0,d0.w),d3
+	move.w	d2,d0			; p = offset . direction
+	muls.w	TA_OX,d0
+	move.w	d3,d6
+	muls.w	TA_OY,d6
+	add.w	d6,d0
+	bsr.w	ta_third
+	tst.w	d2
+	beq.s	.ky
+	muls.w	d0,d2			; along x; y stays on its third
+	move.w	TA_OY,d0
+	moveq	#0,d1
+	bsr.w	ta_third
+	move.w	d0,d3
+	bra.w	.t
+.ky:	muls.w	d0,d3			; along y; x stays on its third
+	move.w	TA_OX,d0
+	moveq	#0,d1
+	bsr.w	ta_third
+	move.w	d0,d2
+	bra.w	.t
+	endif
 	moveq	#0,d2			; target offset: a cell that way, or 0
 	moveq	#0,d3
 	tst.w	TA_CMT			; a step handed out goes on whatever
@@ -9432,6 +9491,9 @@ ta_ctl:
 	mulu.w	TA_CEL,d6		; (the frames it missed too)
 	endif
 	clr.w	TA_MOV
+	ifd	X9			; (the other axis keeps its third)
+	bra.s	.both
+	endif
 	tst.w	d2			; moving along x: y back to 0 first
 	beq.s	.ny
 	tst.w	TA_OY
@@ -9502,7 +9564,11 @@ ta_ctl:
 	move.w	TA_OY,d2
 	muls.w	2(a0,d0.w),d2
 	add.l	d2,d1
+	ifd	X9
+	cmpi.l	#TA_CMTP+85,d1		; 9x: only from the last third
+	else
 	cmpi.l	#TA_CMTP,d1		; (at once: its answer comes before he
+	endif
 	blt.s	.x			; is far, so a wall stops him short)
 	move.w	#64,TA_CAP		; #289: not as far into a wall or a lake
 	move.w	FRAME,d0		; before the game says no (was 96 / 192:
@@ -9541,6 +9607,37 @@ ta_toward:	; (a0) toward d0 by at most d6; TA_WPH, TA_MOV count it
 .o:	rts
 
 ta_dxy:	dc.w	0,-1, 1,0, 0,1, -1,0
+
+	ifd	X9
+ta_third:	; d0 = offset (1/256 cell), d1 = mode -> d0 = a third of a cell:
+	; 0 the nearest, 1 the next one past it, 2 the next one at or past
+	; it (never into the next cell), 3 a whole cell (256)
+	cmpi.w	#3,d1
+	bne.s	.a
+	move.w	#256,d0
+	rts
+.a:	muls.w	#3,d0
+	cmpi.w	#1,d1
+	bne.s	.b
+	addq.l	#3,d0
+	asr.l	#8,d0
+	addq.l	#1,d0
+	bra.s	.c
+.b:	cmpi.w	#2,d1
+	bne.s	.r
+	add.l	#255,d0
+	asr.l	#8,d0
+	cmpi.l	#1,d0
+	ble.s	.c
+	moveq	#1,d0
+	bra.s	.c
+.r:	add.l	#128,d0
+	asr.l	#8,d0
+.c:	muls.w	#256,d0
+	divs.w	#3,d0
+	ext.l	d0
+	rts
+	endif
 
 ;=======================================================================
 ; ta_ovl — td_chars: the overlay (ta_occ) as a list entry, kind 3: a
