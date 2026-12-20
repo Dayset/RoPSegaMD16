@@ -1,5 +1,19 @@
 # Cutscene: The Final Animation (game completed, 11 rings found)
 
+> **Status (2026-12-19, issue #274 flip-stone batch): obtaining
+> the Flip Stone itself is now live-proven** (`--flip-stone
+> [--clear-bit23]`), removing the last forged grant from the
+> Holy Seal chain: ev23 kind-3 mode-5 spawn at anchor 99
+> nibble 3, cell (6,5), bit 23 init SET and unmoved by any
+> dialogue/script/shop write (full sweeps); plain run (arrival
+> only forged) B-pickup at frame 4844, "FLIPST TAKEN.
+> (GOODS)", bit 23 cleared (bitmap byte 2 `$EC`→`$6C`), flip
+> count 0→1, re-entry no respawn; bit-23-clear control: no
+> spawn, nothing granted. Flip Stones are also buyable trade
+> goods (price rec 190, base 50). Still open: overland
+> arrival (anchors 90/99/303/321/392), an un-forged Darius
+> victory, and the spawn-table-28 Woman identity.
+>
 > **Status (2026-12-19, issue #274 seal-prereqs batch): both
 > prerequisites forged in the seal-obtain batch are now
 > live-proven** (`--id-chest`, `--lenny-rescue [--grant-flip]`):
@@ -463,7 +477,7 @@ takes 900), rec148 (text 244, gives code 1089 map paper), rec149
 (text 245, CLEAR bit 22, SET bit 132) — live-proven 2026-12-19
 (`--lenny-rescue`, below; the code-900 grant itself forged and
 labelled there, its ev23 mode-5 spawn at anchor 99 cell (6,5)
-still static-pinned). This fits the lore: text 652, the Holy Seal was stolen by
+live-proven separately, `--flip-stone` below). This fits the lore: text 652, the Holy Seal was stolen by
 bandits; it sits in their treasury.
 
 **Live-proven (2026-12-19, `--seal-chest`; forged arrival at
@@ -529,6 +543,52 @@ green: `--seal-chest --grant-id --lenny-rescued` (bits
 127–132 = [1,1,1,0,1,1], doors/chest 275/275/264) and
 `--seal-use --seal-rings 11` (text 1119, bit 143, door 275,
 walk to (10,10)).
+
+**Live-proven (2026-12-19, `--flip-stone` plain run and
+`--clear-bit23` control; forged arrival at anchor 99 nibble 3
+labelled, real pads inside, nothing else forged in the plain
+run):** entry (4,1) dest 57 chunk 134, mode-5 entity slot 2
+id 900 at (6,5) with char +0x14 = 23, bits 22/23 = [1,1],
+flip count 0 (shipped `item_category_of` $02C8F2). Plain B
+control at entry: "There is nothing of interest there." Walk
+to (6,6), face north (the entity blocks stepping onto (6,5)),
+B: grant frame 4844, screenshot "FLIPST TAKEN. (GOODS)",
+message ring slot 7 arg0 `$0044` (picture 68) / arg1 `$000C`
+(type 12) / arg2 `$0384` (code 900), bit 23 clear, event
+bitmap diff pre-entry→final exactly byte 2 `$EC`→`$6C`. Hook
+re-entry via anchor 90: no mode-5 code-900 entity (bit-23
+gate; leftover Academy ev9/ev10 mode-5s in slots 11/12 are
+unrelated), flip count after re-entry 1, walk onto (6,5) and
+B grants nothing — the ground Flip Stone is once-only, which
+is exactly what the Lenny chain needs (one stone, consumed).
+Control (`--clear-bit23`, bit 23 cleared before entry,
+labelled): no code-900 spawn at entry, walk onto (6,5), B
+"There is nothing of interest there.", bits unchanged.
+Static backing: ev23 record w0=`$9B84` (kind 3, code 900,
+top bit SET ⇒ bit 23 init SET via `shop_merchant_scan`
+$02B5F4), w1=`$3063` (anchor 99 nibble 3), b4/b5 = 6/5;
+spawn arm `$030CCC` stores the event index at char +0x14 and
+`world_step_tile`'s mode-5 arm (`$02A68C`) grants via
+`sys_struct52_set_field`, clears that bit, enqueues the
+type-12 message (picture byte cat 14 = 68) and plays song 8
+— the same mechanism as the Fezzik ring ground item (ev100,
+anchor 405), whose own pickup remains unrun. Uniqueness
+sweeps: ev23 is the only `$D601E` record (of 184) carrying
+code 900, so no chest/other location event grants it; all
+1,005 `$D3102` dialogue records contain no class-6 give of
+900 (only rec146 class-15 `$F384` holding-check and rec147
+class-7 `$7384` take) and no class-5/12/13 command on bit
+23; script op-11 effective bits are 0–6/79–81/100 and shop
+writes touch bits 62/63/143/180, so nothing sets or clears
+bit 23 in play. But the stone is not unique to the ground:
+FlipSt is trade-goods slot 4 (cat 14 minor 4), price rec 190
+raw 26 / base 50, guide buy 27 / sell 54 (docs/logic.md
+§3.5) — buyable at goods merchants, so Lenny's stone can
+also simply be bought; anchor 99 is the free one. Regressions
+re-run green: `--lenny-rescue --grant-flip` (texts 241–245,
+flip 1→0, map 0→1, bits 22 clear / 132 set) and
+`--seal-chest --grant-id --lenny-rescued` (bits 127–132 =
+[1,1,1,0,1,1], doors/chest 275/275/264).
 
 Text-number resolution, verified: `text_show_message($a)` passes `$a` to
 `text_event_resolve` (`$032D4C`) with `$9==4`, whose dispatch case 4
@@ -1162,9 +1222,18 @@ forged arrival labelled, code-900 grant labelled in the full
 Lenny run; real pads inside):** the Bandit ID chest and
 Lenny's rescue chain — see "Obtaining the seal ITEM" above.
 
+**Live-proven (2026-12-19, issue #274, `tools/cutscene_probe.py`
+`--flip-stone` / `--flip-stone --clear-bit23`; forged arrival
+labelled, bit-23 clear labelled in the control; real pads
+inside):** obtaining the Flip Stone — ev23 mode-5 spawn at
+anchor 99 (6,5), B pickup frame 4844 "FLIPST TAKEN. (GOODS)",
+bit 23 cleared, count 0→1, re-entry no respawn, clear-bit
+control no spawn. See "Obtaining the seal ITEM" above. No
+forged grant remains in the Holy Seal chain; only overland
+arrival is still forged in each link's probe.
+
 **Static-only (verified verbatim against ROM bytes / `rop.s`, not run
-live):** obtaining the Flip Stone (ev23 mode-5 spawn, anchor
-99); the rec442 fight-arm
+live):** the rec442 fight-arm
 live effect; the event-15 SET live delta (bit already set in
 slot_0); walking to anchor 392 overland; an un-forged Darius
 victory.

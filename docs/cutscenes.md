@@ -258,9 +258,11 @@ verbatim, but never run. Nothing here claims live proof it does not have.
   forged arrival/ID grant/bit 132 labelled); ID chest +
   Lenny rescue **live-proven 2026-12-19** (`--id-chest` /
   `--lenny-rescue [--grant-flip]`, arrival + 900 grant
-  labelled). Remainder: overland arrival, obtaining the
-  Flip Stone (ev23, anchor 99), un-forged victory,
-  spawn-table-28 Woman identity.
+  labelled); obtaining the Flip Stone **live-proven
+  2026-12-19** (`--flip-stone [--clear-bit23]`, ev23 mode-5
+  pickup at anchor 99, bit 23 cleared, no respawn; arrival
+  forged, also buyable as trade goods). Remainder: overland
+  arrival, un-forged victory, spawn-table-28 Woman identity.
 - **Engine:** the grid+`$A` (`$FFB0B6`) writer / cycle driver (gates
   `sys_event_run` calls); the `$0A`-execution gate during the pan; op-0
   w4 meaning (0 vs 1 across scripts).
