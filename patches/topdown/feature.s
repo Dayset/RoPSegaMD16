@@ -9548,13 +9548,13 @@ ta_ctl:
 	move.w	FRAME,TA_LMF
 .mv:
 	tst.w	d4			; the step to the game
-	bmi.s	.x
+	bmi.w	.x
 	tst.w	TA_BLK
-	bne.s	.x
+	bne.w	.x
 	tst.w	TA_CMT
-	bne.s	.x
+	bne.w	.x
 	tst.w	TA_CF
-	bne.s	.x
+	bne.w	.x
 	move.w	d4,d0			; progress = offset . direction
 	add.w	d0,d0
 	add.w	d0,d0
@@ -9566,6 +9566,12 @@ ta_ctl:
 	add.l	d2,d1
 	ifd	X9
 	cmpi.l	#TA_CMTP+85,d1		; 9x: only from the last third
+	blt.w	.x
+	bsr.w	ta_roof			; onto a tall building's roof: refused
+	beq.s	.r9
+	move.w	#1,TA_BLK
+	bra.w	.x
+.r9:	cmpi.l	#TA_CMTP+85,d1
 	else
 	cmpi.l	#TA_CMTP,d1		; (at once: its answer comes before he
 	endif
@@ -9609,6 +9615,56 @@ ta_toward:	; (a0) toward d0 by at most d6; TA_WPH, TA_MOV count it
 ta_dxy:	dc.w	0,-1, 1,0, 0,1, -1,0
 
 	ifd	X9
+ta_roof:	; d4 = direction -> Z clear if that step climbs onto a building
+	; drawn 3 times taller (tools/xk_world.py TALL): its roof is not a
+	; place to walk (a door at the same level still is)
+	movem.l	d0-d3/a0-a1,-(a7)
+	move.w	TA_G0Y,-(a7)
+	move.w	TA_G0X,-(a7)
+	jsr	(CELLREAD).l
+	addq.w	#4,a7
+	movea.l	d0,a0
+	move.w	(a0),d3			; here
+	move.w	d4,d0
+	add.w	d0,d0
+	add.w	d0,d0
+	lea	ta_dxy(pc),a0
+	move.w	TA_G0X,d1
+	add.w	(a0,d0.w),d1
+	move.w	TA_G0Y,d2
+	add.w	2(a0,d0.w),d2
+	move.w	d2,-(a7)
+	move.w	d1,-(a7)
+	jsr	(CELLREAD).l
+	addq.w	#4,a7
+	movea.l	d0,a0
+	move.w	(a0),d2			; there
+	move.w	d2,d0
+	andi.w	#$1FF,d0
+	move.w	d0,d1
+	lsr.w	#3,d1
+	andi.w	#7,d0
+	lea	ta_tall(pc),a0
+	btst	d0,(a0,d1.w)		; (bit 7 - n: flipped below)
+	beq.s	.no
+	rol.w	#3,d2
+	andi.w	#7,d2
+	rol.w	#3,d3
+	andi.w	#7,d3
+	cmp.w	d3,d2
+	bls.s	.no
+	movem.l	(a7)+,d0-d3/a0-a1
+	andi	#$FB,ccr
+	rts
+.no:	movem.l	(a7)+,d0-d3/a0-a1
+	ori	#4,ccr
+	rts
+ta_tall:	; tile ids drawn 3 times taller, bit (id & 7) of byte id >> 3
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$80,$00,$00,$00,$00
+	dc.b	$00,$20,$7F,$13,$00,$03,$00,$00,$00,$98,$00,$00,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$17,$00,$00,$00
+	even
 ta_third:	; d0 = offset (1/256 cell), d1 = mode -> d0 = a third of a cell:
 	; 0 the nearest, 1 the next one past it, 2 the next one at or past
 	; it (never into the next cell), 3 a whole cell (256)

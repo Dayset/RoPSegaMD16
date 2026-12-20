@@ -29,7 +29,7 @@ SIDES = ("x-1", "x+1", "y-1", "y+1")
 GRAVEL = 0x7D                   # plain gravel
 FENCE = {0x97, 0x9A}            # 9x: a fence stays one line along its run
 SIGN = {0xAD}                   # 9x: a sign stands once, in the middle
-ACADEMY = {0x1E0, 0x1E4}        # 9x (Dayset): the Academy's walls 3 times taller
+ACADEMY = {0x05F, 0x08D, 0x090, 0x091, 0x092, 0x093, 0x094, 0x095, 0x096, 0x098, 0x099, 0x09C, 0x0A8, 0x0A9, 0x0CB, 0x0CC, 0x0CF, 0x1E0, 0x1E1, 0x1E2, 0x1E4}   # 9x (Dayset): buildings 3 times taller (feature.s ta_tall: same ids)
 EDGE = {0x5C: (0x5D, "x+1"),    # 9x (Dayset): an edge piece: its plain ground on 2x3,
         0x5E: (0x5D, "x-1")}    # a line of it on its edge's side
 SLOPES = {0x000: {"LT": 0x005, "TR": 0x004, "LTR": 0x00D, "T": 0x009}}   # (Dayset) grass
