@@ -391,6 +391,25 @@ via anchor 303 showing Lenny absent. Walking to anchors
 proved. Writes probe_idchest / probe_lenny[_flip]
 .gen/_log.json plus entry/chest/greeting/show/reentry/end
 shots.
+
+--flip-stone (no case) live-proves obtaining the Flip Stone
+itself, removing the --lenny-rescue --grant-flip forge:
+anchor 99 nibble 3 (dest 57, chunk 134, entry (4,1)), ev23
+kind 3 (w0 $9B84, code 900 cat 14, offset (6,5)); bit 23 is
+init SET (w0 top bit via shop_merchant_scan) and no dialogue
+record / script op-11 / shop write moves it (full sweeps), so
+plain run forges arrival only: mode-5 entity spawns at (6,5)
+(+0x14 = event 23), B facing it runs world_step_tile's
+mode-5 arm ($02A68C: sys_struct52_set_field grant, bit 23
+cleared via +0x14, type-12 message picture 68, song 8),
+hook re-entry via anchor 90 must show no respawn (bit 23
+clear) and flip count 1. --clear-bit23 is the labelled
+control: bit 23 cleared before entry, no spawn, B at (6,5)
+grants nothing, count 0. Flip Stones are also ordinary
+trade goods (price rec 190, base 50; guide buy 27), so the
+ground item is not the only source -- it is the free one.
+Writes probe_flipstone[_clear23].gen/_log.json plus
+entry/pickup/reentry/end shots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -5052,6 +5071,13 @@ def run_seal_chest(probe_rom, out_dir, stem, max_frames=90000,
 # takes 900, gives code 1089 map paper, CLEAR bit 22, SET
 # bit 132), then hook re-entry (via anchor 303) must show
 # Lenny absent (bit 22 clear). Real pads inside both.
+# --flip-stone: anchor 99 nibble 3 (dest 57, chunk 134, 11x11,
+# entry (4,1)); ev23 kind 3 mode-5 spawn code 900 at (6,5),
+# bit 23 init SET. Plain = success (arrival only forged):
+# B facing the entity picks it up (world_step_tile mode-5
+# arm $02A68C clears bit 23 via char +0x14), hook re-entry
+# via anchor 90 shows no respawn. --clear-bit23 control:
+# bit 23 cleared before entry (labelled), no spawn.
 PREREQ_ASM = r"""
         org $FD400
 probe:
@@ -5189,6 +5215,8 @@ probe:
         jmp     $127A
 """
 
+PREREQ_CLEAR23 = "        bclr    #7,$FFC328\n"
+
 PREREQ_FLIP_GRANT = ("        move.w  #1,-(a7)\n"
                      "        move.w  #1,-(a7)\n"
                      "        move.w  #900,-(a7)\n"
@@ -5207,14 +5235,27 @@ PREREQ_KINDS = {
     "lenny": (0x305A, 68, 145, 0x212F, 100,
               "        btst    #4,$FFC336\n"
               "        bne.w   .reenter\n"),
+    # bit 23 = byte 2 of $FFC326 ($FFC328), mask bit 7; the
+    # mode-5 pickup clears it -> re-enter via anchor 90.
+    "flipstone": (0x3063, 57, 134, 0x305A, 68,
+                  "        btst    #7,$FFC328\n"
+                  "        beq.w   .reenter\n"),
 }
 
 
-def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False):
-    stem = "probe_" + kind + ("_flip" if grant_flip else "")
+def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
+                     clear_bit23=False):
+    stem = ("probe_" + kind + ("_flip" if grant_flip else "")
+            + ("_clear23" if clear_bit23 else ""))
     locword, dest, _chunk, viaword, viadest, wait = PREREQ_KINDS[kind]
     asm = PREREQ_ASM.replace("@GRANT@",
-                             PREREQ_FLIP_GRANT if grant_flip else "")
+                             PREREQ_FLIP_GRANT if grant_flip else
+                             PREREQ_CLEAR23 if clear_bit23 else "")
+    if clear_bit23:
+        # No pickup can clear bit 23 (already clear, no spawn):
+        # never trigger the hook re-entry.
+        wait = ("        btst    #7,$FFC328\n"
+                "        bne.w   .reenter\n")
     asm = asm.replace("@LOCWORD@", "$%04X" % locword)
     asm = asm.replace("@VIAWORD@", "$%04X" % viaword)
     asm = asm.replace("@DEST@", str(dest))
@@ -5240,6 +5281,7 @@ def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False):
 
 
 def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
+               clear_bit23=False,
                max_frames=90000):
     sys.path.insert(0, str(REPO / "tools"))
     os.chdir(REPO)
@@ -5299,7 +5341,8 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
             if mode:
                 out.append({"slot": i, "mode": mode, "id": w(r, base + 2),
                             "xy": (w(r, base + 0xC), w(r, base + 0xE)),
-                            "dir": w(r, base + 0xA)})
+                            "dir": w(r, base + 0xA),
+                            "sel14": w(r, base + 0x14)})
         return out
 
     def twin_xy(r):
@@ -5316,8 +5359,9 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
               "locword": "%04X" % w(r, 0xFF0E92),
               "twin_xy": twin_xy(r),
               "bits": {n: bit(r, n)
-                       for n in (22, 132, 133, 134, 135, 136)},
+                       for n in (22, 23, 132, 133, 134, 135, 136)},
               "cell33_tile": cell_tile(r, 3, 3),
+              "cell65_tile": cell_tile(r, 6, 5),
               "inv_bitmaps": bytes(r[0xC33E:0xC33E + 12]).hex(),
               "menu": int(r[0xA7F8]), "menu_idx": int(r[0xBB72]),
               "menu_open": w(r, 0xFF00AC),
@@ -5365,7 +5409,8 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                            or terrain[t] >= 0x23 and t not in (263, 264))
 
     def bfs(r, start, goals):
-        npc_cells = {c["xy"] for c in chars(r) if c["mode"] == 4}
+        npc_cells = {c["xy"] for c in chars(r)
+                     if c["mode"] in (4, 5)}
         npc_cells.discard(start)
         q = deque([start])
         prev = {start: None}
@@ -5579,6 +5624,52 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         shot("end")
         event("end")
 
+    def pickup_b(tag):
+        # B facing the mode-5 entity cell (6,5) from a
+        # reachable side (south (6,6) first).
+        for goal, facing in (((6, 6), "U"), ((5, 5), "R"),
+                             ((7, 5), "L"), ((6, 4), "D")):
+            r = md.ram()
+            if bfs(r, twin_xy(r), {goal}) is None:
+                continue
+            if not (yield from walk_to(goal, tag + "_walk")):
+                continue
+            yield from face(facing)
+            yield from tap("B", 20, 240)
+            shot(tag)
+            event(tag + "_b")
+            yield from dismiss(tag + "_dismissed")
+            return True
+        event(tag + "_unreachable")
+        return False
+
+    def program_flipstone():
+        for _ in range(240):
+            yield ""
+        shot("entry")
+        event("entry", tiles=True)
+        yield from tap("B", 20, 180)
+        event("control_b")
+        yield from dismiss("control_b_dismissed")
+        yield from pickup_b("pickup")
+        if clear_bit23:
+            shot("end")
+            event("end")
+            return
+        for _ in range(6000):
+            if int(md.ram()[0xD800]) >= 6:
+                break
+            yield ""
+        for _ in range(240):
+            yield ""
+        shot("reentry")
+        event("reentry", tiles=True)
+        # No respawn expected (bit 23 clear): B at (6,5) again
+        # must grant nothing.
+        yield from pickup_b("pickup_after_reentry")
+        shot("end")
+        event("end")
+
     log, last, entry_at, done_r = [], None, None, None
     seen_texts = []
     gen = None
@@ -5587,7 +5678,9 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         phase = int(r[0xD800])
         if phase >= 1 and entry_at is None:
             entry_at = f
-            gen = program_idchest() if kind == "idchest" else program_lenny()
+            gen = (program_idchest() if kind == "idchest" else
+                   program_lenny() if kind == "lenny" else
+                   program_flipstone())
         buf = s(r, 0xFFBB86)
         if buf and (not seen_texts or seen_texts[-1] != buf):
             seen_texts.append(buf)
@@ -5596,7 +5689,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         st = (phase, buf, idx, w(r, slot), s(r, slot + 10),
               bytes(r[0xC326:0xC326 + 26]).hex(), w(r, 0xFF0E98),
               w(r, 0xFF0E92), twin_xy(r),
-              tuple(bit(r, n) for n in (22, 132, 133, 134, 135, 136)),
+              tuple(bit(r, n) for n in (22, 23, 132, 133, 134, 135, 136)),
               cell_tile(r, 3, 3),
               bytes(r[0xC33E:0xC33E + 12]).hex(), w(r, 0xFF00AC),
               int(r[0xA7F8]), int(r[0xBB72]))
@@ -5630,11 +5723,11 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         bm = bytes(r[off:off + 26])
         bitmaps[name] = {"event_bitmap": bm.hex(),
                          "bits": {n: (bm[n >> 3] >> (n & 7)) & 1
-                                  for n in (22, 132, 133, 134, 135, 136)}}
+                                  for n in (22, 23, 132, 133, 134, 135, 136)}}
     bm = bytes(r[0xC326:0xC326 + 26])
     bitmaps["final"] = {"event_bitmap": bm.hex(),
                         "bits": {n: bit(r, n)
-                                 for n in (22, 132, 133, 134, 135, 136)}}
+                                 for n in (22, 23, 132, 133, 134, 135, 136)}}
     ring = []
     for i in range(8):
         slot = 0xFFBC94 + i * 210
@@ -5645,6 +5738,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
     final = {"frames": md.n, "phase": int(r[0xD800]),
              "timeout_flag": w(r, 0xFFD812), "entry_at": entry_at,
              "kind": kind, "grant_flip": grant_flip,
+             "clear_bit23": clear_bit23,
              "leader": w(r, 0xFFD80C), "selector": w(r, 0xFFD810),
              "id_count_pre": w(r, 0xFFD8C8),
              "id_count_post_forge": w(r, 0xFFD8CA),
@@ -5659,7 +5753,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
              "inv_bitmaps_post_forge": bytes(r[0xD8EC:0xD8EC + 12]).hex(),
              "loc": w(r, 0xFF0E98), "locword": "%04X" % w(r, 0xFF0E92),
              "bits": {n: bit(r, n)
-                      for n in (22, 132, 133, 134, 135, 136)},
+                      for n in (22, 23, 132, 133, 134, 135, 136)},
              "cell33_tile": cell_tile(r, 3, 3),
              "twin_xy": twin_xy(r), "chars": chars(r),
              "seen_texts": seen_texts}
@@ -5782,6 +5876,15 @@ def main():
                          "at anchor 90 (no case; plain = no-Flip-"
                          "Stone control, --grant-flip = full; "
                          "see docstring)")
+    ap.add_argument("--flip-stone", action="store_true",
+                    help="normal-play Flip Stone ev23 mode-5 "
+                         "pickup at anchor 99 (no case; plain = "
+                         "success, arrival only forged; "
+                         "--clear-bit23 = no-spawn control; "
+                         "see docstring)")
+    ap.add_argument("--clear-bit23", action="store_true",
+                    help="with --flip-stone: clear event bit 23 "
+                         "before entry (forged control)")
     ap.add_argument("--grant-flip", action="store_true",
                     help="with --lenny-rescue: grant code 900 Flip "
                          "Stone via shipped inv_apply_resource "
@@ -5831,11 +5934,14 @@ def main():
         run_seal_use(rom, out_dir, stem, rings=a.seal_rings,
                      no_seal=a.no_seal)
         return
-    if a.id_chest or a.lenny_rescue:
-        kind = "idchest" if a.id_chest else "lenny"
+    if a.id_chest or a.lenny_rescue or a.flip_stone:
+        kind = ("idchest" if a.id_chest else
+                "lenny" if a.lenny_rescue else "flipstone")
         rom, stem = build_prereq_rom(a.rom, out_dir, kind,
-                                     grant_flip=a.grant_flip)
-        run_prereq(rom, out_dir, stem, kind, grant_flip=a.grant_flip)
+                                     grant_flip=a.grant_flip,
+                                     clear_bit23=a.clear_bit23)
+        run_prereq(rom, out_dir, stem, kind, grant_flip=a.grant_flip,
+                   clear_bit23=a.clear_bit23)
         return
     if a.seal_chest:
         rom, stem = build_seal_chest_rom(a.rom, out_dir,
