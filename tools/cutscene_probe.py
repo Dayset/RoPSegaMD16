@@ -455,6 +455,35 @@ two gem grants. Battle victory, the scene-to-pickup chain
 405 overland and obtaining the gems are still not proved.
 Writes probe_fezzikwalk[_gems].gen/_log.json plus
 entry/greeting/scene/battle/end shots.
+
+--fezzik-victory (no case) continues --fezzik-walk --grant-gems
+through the battle and the scene-to-pickup chain in one run:
+forged arrival + forged Sun/Moon gem grants (labelled, as
+--fezzik-walk), real-pad walk/C-select/scene, then the loc-80
+battle driven with A/B/C pads while the hook continuously
+holds Fezzik-group type-4 chars (+$27 = template-342 slot) at
+HP 1 and the leader twin at HP 500 (Darius pattern; labelled
+forged stats -- one-shot forges lose to the battle HP reset).
+--unforged is the control: same run with no HP hold, so an
+un-forged victory (or death) is observed as shipped. Static
+predictions: npc_attitude_adjust ($035656) finds no type-5
+reward record for template 342 (reward $7530, no direct item
+grant -- the Ring is not handed over), clears bit 99 via the
+type-0 ev99 record (Fezzik does not respawn), and leaves bit
+100 set; the ev100 ground Ring spawns only on entry to anchor
+405, so whether the battle return itself spawns it (pickup in
+the same continuous run) or a leave/re-enter is needed is
+what the run settles. After the return to loc 131 the runner
+logs rewards/XP/gold/bits 99+100/gems/char table, attempts
+the (2,5) ring pickup and a repeat talk, then the hook
+re-enters anchor 405 via anchor 90 (16000 post-victory
+frames, labelled) for absence/pickup checks, and re-enters a
+second time for the no-respawn check. Forged, labelled: the
+anchor word, transition calls, gem grants, battle HP hold
+(not --unforged) and re-entry triggers. Obtaining the gems
+and walking to anchor 405 overland are still not proved.
+Writes probe_fezzikvictory[_unforged].gen/_log.json plus
+entry/greeting/scene/battle/victory/pickup/reentry/end shots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -5276,9 +5305,9 @@ probe:
 .phase:
         cmpi.b  #1,$FFD800
         beq.w   .waitbit
-        bra.w   .out
+@PHASE6@        bra.w   .out
 .waitbit:
-@WAITTEST@        addq.w  #1,$FFD80A
+@HOLD@@WAITTEST@        addq.w  #1,$FFD80A
         cmpi.w  #30000,$FFD80A
         blt.w   .out
         move.w  #1,$FFD812
@@ -5352,7 +5381,7 @@ probe:
 .rffound: move.w d1,$FFD8B2
         movem.l (a7)+,d0-d7/a0-a6
         move.b  #6,$FFD800
-.out:
+@SECOND@.out:
         move.w  #0,$FF0016
         jmp     $127A
 """
@@ -5373,6 +5402,110 @@ PREREQ_GEMS_GRANT = ("        move.w  #1,-(a7)\n"
                      "        move.w  $FF02B2,-(a7)\n"
                      "        jsr     $02BBD2\n"
                      "        lea     8(a7),a7\n")
+
+# --fezzik-victory battle hold (Darius pattern, continuous in
+# phase 1 while loc 80): Fezzik-group type-4 chars (+$27 =
+# template-342 slot low byte at $FFD8AD) held at HP 1, leader
+# twin (selector $FFD810) held at HP 500. Labelled forged.
+FEZZIK_HOLD = ("        cmpi.w  #80,$FF0E98\n"
+               "        bne.w   .fvnohold\n"
+               "        movem.l d0-d1/a0,-(a7)\n"
+               "        lea     $FF02B4,a0\n"
+               "        moveq   #0,d1\n"
+               ".fvscan: move.w (a0),d0\n"
+               "        andi.w  #$F,d0\n"
+               "        cmpi.w  #4,d0\n"
+               "        bne.w   .fvnext\n"
+               "        move.b  $27(a0),d0\n"
+               "        cmp.b   $FFD8AD,d0\n"
+               "        bne.w   .fvnext\n"
+               "        move.w  #1,$1C(a0)\n"
+               ".fvnext: lea    52(a0),a0\n"
+               "        addq.w  #1,d1\n"
+               "        cmpi.w  #56,d1\n"
+               "        blt.w   .fvscan\n"
+               "        move.w  $FFD810,d0\n"
+               "        mulu.w  #52,d0\n"
+               "        lea     $FF02B4,a0\n"
+               "        adda.l  d0,a0\n"
+               "        move.w  #500,$1C(a0)\n"
+               "        movem.l (a7)+,d0-d1/a0\n"
+               ".fvnohold:\n")
+# Victory wait: once battle (loc 80) has been seen and play is
+# back at loc 131, count 16000 frames (runner pickup/talk
+# attempts) then hook re-entry via anchor 90 (.reenter).
+FEZZIK_WAIT = ("        cmpi.w  #80,$FF0E98\n"
+               "        bne.w   .fvnotbattle\n"
+               "        move.w  #1,$FFD81C\n"
+               ".fvnotbattle:\n"
+               "        tst.w   $FFD81C\n"
+               "        beq.w   .fvwait\n"
+               "        cmpi.w  #131,$FF0E98\n"
+               "        bne.w   .fvwait\n"
+               "        addq.w  #1,$FFD818\n"
+               "        cmpi.w  #16000,$FFD818\n"
+               "        bhs.w   .reenter\n"
+               ".fvwait:\n")
+FEZZIK_PHASE6 = ("        cmpi.b  #6,$FFD800\n"
+                 "        beq.w   .fvsecond\n")
+# Second hook re-entry (phase 6 -> 7) 16000 frames after the
+# first, for the no-respawn check; snapshots bitmap $FFD880,
+# template-342 slot $FFD8B4, ring/gem counts $FFD8B6/$B8/$BA.
+FEZZIK_SECOND = r""".fvsecond:
+        addq.w  #1,$FFD81E
+        cmpi.w  #16000,$FFD81E
+        blt.w   .out
+        movem.l d0-d7/a0-a6,-(a7)
+        move.w  #@VIAWORD@,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #@VIADEST@,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        move.w  #@LOCWORD@,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #@DEST@,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        lea     $FFC326,a0
+        lea     $FFD880,a1
+        moveq   #25,d0
+.fvp3:  move.b  (a0)+,(a1)+
+        dbra    d0,.fvp3
+        move.w  #650,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8B6
+        move.w  #859,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8B8
+        move.w  #860,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8BA
+        lea     $FF02B4,a0
+        moveq   #0,d1
+.fvrf:  move.w  (a0),d0
+        andi.w  #$F,d0
+        cmpi.w  #1,d0
+        bne.w   .fvrfn
+        cmpi.w  #342,2(a0)
+        beq.w   .fvrff
+.fvrfn: lea     52(a0),a0
+        addq.w  #1,d1
+        cmpi.w  #56,d1
+        blt.w   .fvrf
+        move.w  #$FFFF,d1
+.fvrff: move.w  d1,$FFD8B4
+        movem.l (a7)+,d0-d7/a0-a6
+        move.b  #7,$FFD800
+        bra.w   .out
+"""
 
 PREREQ_FLIP_GRANT = ("        move.w  #1,-(a7)\n"
                      "        move.w  #1,-(a7)\n"
@@ -5409,16 +5542,23 @@ PREREQ_KINDS = {
     "fezzikwalk": (0x2195, 131, 208, 0x305A, 68,
                    "        btst    #4,$FFC332\n"
                    "        beq.w   .reenter\n"),
+    # Battle seen + back at loc 131 for 16000 frames ->
+    # hook re-entry; second re-entry from phase 6.
+    "fezzikvictory": (0x2195, 131, 208, 0x305A, 68, FEZZIK_WAIT),
 }
 
 
 def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
                      clear_bit23=False, set_bit100=False,
-                     grant_gems=False):
+                     grant_gems=False, unforged=False):
+    if kind == "fezzikvictory":
+        grant_gems = True  # labelled forged gem grants
     stem = ("probe_" + kind + ("_flip" if grant_flip else "")
             + ("_clear23" if clear_bit23 else "")
             + ("_bit100" if set_bit100 else "")
-            + ("_gems" if grant_gems else ""))
+            + ("_gems" if grant_gems and kind != "fezzikvictory"
+               else "")
+            + ("_unforged" if unforged else ""))
     locword, dest, _chunk, viaword, viadest, wait = PREREQ_KINDS[kind]
     asm = PREREQ_ASM.replace("@GRANT@",
                              PREREQ_FLIP_GRANT if grant_flip else
@@ -5445,6 +5585,19 @@ def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
         # never trigger the hook re-entry.
         wait = ("        btst    #4,$FFC332\n"
                 "        bne.w   .reenter\n")
+    asm = asm.replace("@HOLD@", FEZZIK_HOLD
+                      if kind == "fezzikvictory" and not unforged
+                      else "")
+    asm = asm.replace("@PHASE6@", FEZZIK_PHASE6
+                      if kind == "fezzikvictory" else "")
+    asm = asm.replace("@SECOND@", FEZZIK_SECOND
+                      if kind == "fezzikvictory" else "")
+    if kind == "fezzikvictory":
+        # Clear victory scratch (battle-seen / counters).
+        asm = asm.replace(
+            "        clr.w   $FFD81A\n",
+            "        clr.w   $FFD81A\n        clr.w   $FFD818\n"
+            "        clr.w   $FFD81C\n        clr.w   $FFD81E\n", 1)
     asm = asm.replace("@LOCWORD@", "$%04X" % locword)
     asm = asm.replace("@VIAWORD@", "$%04X" % viaword)
     asm = asm.replace("@DEST@", str(dest))
@@ -5471,7 +5624,9 @@ def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
 
 def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                clear_bit23=False, set_bit100=False,
-               grant_gems=False, max_frames=90000):
+               grant_gems=False, unforged=False, max_frames=90000):
+    if kind == "fezzikvictory":
+        grant_gems = True
     sys.path.insert(0, str(REPO / "tools"))
     os.chdir(REPO)
     from collections import deque
@@ -5563,6 +5718,14 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
               "cell25_tile": cell_tile(r, 2, 5),
               "leader_ring_word": "%04X" % w(
                   r, 0xFF02B4 + 52 * (w(r, 0xFF02B2) % 56) + 0x2E),
+              "leader_gold": w(r, 0xFF02B4
+                               + 52 * (w(r, 0xFF02B2) % 56) + 0x2A),
+              "leader_hp": w(r, 0xFF02B4
+                             + 52 * (w(r, 0xFF02B2) % 56) + 0x1C),
+              "enemy_reward": "%04X" % w(r, 0xFFC410),
+              "battle_gold_total": w(r, 0xFFC40C),
+              "battle_xp_total": w(r, 0xFFC40E),
+              "battle_won_flag": w(r, 0xFFC40A),
               "inv_bitmaps": bytes(r[0xC33E:0xC33E + 12]).hex(),
               "menu": int(r[0xA7F8]), "menu_idx": int(r[0xBB72]),
               "menu_open": w(r, 0xFF00AC),
@@ -5986,6 +6149,104 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         shot("end")
         event("end")
 
+    def battle_drive(tag, timeout=45000):
+        # A/B/C pads (Darius pattern) from scene end through
+        # the loc-80 battle until the shipped return to loc
+        # 131, death, or timeout. Returns True on return.
+        seen_battle = False
+        for i in range(timeout):
+            r = md.ram()
+            loc = w(r, 0xFF0E98)
+            if loc == 80:
+                if not seen_battle:
+                    shot(tag + "_battle")
+                    event(tag + "_battle")
+                seen_battle = True
+            if seen_battle and loc == 131:
+                break
+            if "killed in battle" in s(r, 0xFFBB86) or loc == 0:
+                event(tag + "_death")
+                return False
+            yield "ABC"[(i // 40) % 3] if i % 40 < 20 else ""
+        else:
+            event(tag + "_battle_timeout")
+            return False
+        for _ in range(120):
+            yield ""
+        shot(tag + "_victory")
+        event(tag + "_victory")
+        yield from dismiss(tag + "_victory_dismissed")
+        return True
+
+    def talk_attempt(tag):
+        # Repeat-talk attempt: approach Fezzik; absent is an
+        # event, present gets C + scene dismiss + any battle.
+        facing = yield from approach(342, tag)
+        if facing is None:
+            event(tag + "_absent_confirmed")
+            return
+        yield from tap("C", 20, 300)
+        shot(tag + "_greeting")
+        event(tag + "_greeting")
+        yield from scene_dismiss(tag + "_scene_done")
+        if w(md.ram(), 0xFF0E98) == 80:
+            yield from battle_drive(tag)
+        yield from dismiss(tag + "_dismissed")
+
+    def wait_phase(n, tag, timeout=70000):
+        for _ in range(timeout):
+            if int(md.ram()[0xD800]) >= n:
+                break
+            yield ""
+        for _ in range(240):
+            yield ""
+        shot(tag)
+        event(tag, tiles=True)
+
+    def program_fezzikvictory():
+        for _ in range(240):
+            yield ""
+        shot("entry")
+        event("entry", tiles=True)
+        yield from tap("B", 20, 180)
+        event("control_b")
+        yield from dismiss("control_b_dismissed")
+        if not (yield from talk_fezzik("fezzik")):
+            shot("end")
+            event("end")
+            return
+        if not (yield from battle_drive("victory")):
+            shot("end")
+            event("end")
+            return
+        # Same continuous run: ring pickup attempt at (2,5)
+        # (spawned on battle return, or not -- the question),
+        # XP-box dismiss, repeat-talk attempt.
+        yield from pickup_b("pickup_samerun", cell=(2, 5))
+        for _ in range(3):
+            yield from tap("A", 20, 90)
+        event("pickup_samerun_done")
+        yield from talk_attempt("repeat_talk")
+        # Hook re-entry via anchor 90 (16000 post-victory
+        # frames): absence / pickup checks.
+        yield from wait_phase(6, "reentry")
+        yield from pickup_b("pickup_after_reentry", cell=(2, 5))
+        for _ in range(3):
+            yield from tap("A", 20, 90)
+        event("pickup_after_reentry_done")
+        yield from talk_attempt("talk_after_reentry")
+        # Second hook re-entry: no-respawn check.
+        yield from wait_phase(7, "second_reentry")
+        yield from pickup_b("pickup_second_reentry", cell=(2, 5))
+        for _ in range(3):
+            yield from tap("A", 20, 90)
+        event("pickup_second_reentry_done")
+        facing = yield from approach(342, "fezzik_final")
+        if facing is None:
+            event("fezzik_final_absent")
+        shot("end")
+        event("end")
+
     log, last, entry_at, done_r = [], None, None, None
     seen_texts = []
     gen = None
@@ -5998,6 +6259,8 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                    program_lenny() if kind == "lenny" else
                    program_fezzikring() if kind == "fezzikring" else
                    program_fezzikwalk() if kind == "fezzikwalk" else
+                   program_fezzikvictory()
+                   if kind == "fezzikvictory" else
                    program_flipstone())
         buf = s(r, 0xFFBB86)
         if buf and (not seen_texts or seen_texts[-1] != buf):
@@ -6043,7 +6306,8 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
     r = done_r if done_r is not None else md.ram()
     bitmaps = {}
     for name, off in (("pre_entry", 0xD820), ("post_entry", 0xD840),
-                      ("after_reentry", 0xD860)):
+                      ("after_reentry", 0xD860),
+                      ("after_second_reentry", 0xD880)):
         bm = bytes(r[off:off + 26])
         bitmaps[name] = {"event_bitmap": bm.hex(),
                          "bits": {n: (bm[n >> 3] >> (n & 7)) & 1
@@ -6065,7 +6329,21 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
              "timeout_flag": w(r, 0xFFD812), "entry_at": entry_at,
              "kind": kind, "grant_flip": grant_flip,
              "clear_bit23": clear_bit23, "set_bit100": set_bit100,
-             "grant_gems": grant_gems,
+             "grant_gems": grant_gems, "unforged": unforged,
+             "fezzik342_slot_second_reentry": w(r, 0xFFD8B4),
+             "ring650_count_second_reentry": w(r, 0xFFD8B6),
+             "sgem859_count_second_reentry": w(r, 0xFFD8B8),
+             "mgem860_count_second_reentry": w(r, 0xFFD8BA),
+             "enemy_reward": "%04X" % w(r, 0xFFC410),
+             "battle_gold_total": w(r, 0xFFC40C),
+             "battle_xp_total": w(r, 0xFFC40E),
+             "battle_won_flag": w(r, 0xFFC40A),
+             "party": [{"slot": i,
+                        "char": w(r, 0xFF0E82 + 2 * i),
+                        "xp": w(r, 0xFF02B4 + 52 * (w(r, 0xFF0E82 + 2 * i) % 56) + 0x1A),
+                        "hp": w(r, 0xFF02B4 + 52 * (w(r, 0xFF0E82 + 2 * i) % 56) + 0x1C),
+                        "gold": w(r, 0xFF02B4 + 52 * (w(r, 0xFF0E82 + 2 * i) % 56) + 0x2A)}
+                       for i in range(6)],
              "sgem859_count_pre": w(r, 0xFFD8A0),
              "sgem859_count_post_forge": w(r, 0xFFD8A2),
              "sgem859_count_after_reentry": w(r, 0xFFD8A4),
@@ -6246,8 +6524,17 @@ def main():
                     help="normal-play walk + C (TALK) select Fezzik "
                          "at anchor 405, greeting 636 + case 6 "
                          "(no case; plain = lacks-a-gem branch, "
-                         "--grant-gems = both-gems scene + ring "
-                         "pickup; see docstring)")
+                         "--grant-gems = both-gems scene ending "
+                         "into battle; see docstring)")
+    ap.add_argument("--fezzik-victory", action="store_true",
+                    help="both-gems scene + forged-stat battle "
+                         "victory + same-run ring pickup attempt "
+                         "+ repeat talk + re-entry checks at "
+                         "anchor 405 (no case; gems forged; "
+                         "see docstring)")
+    ap.add_argument("--unforged", action="store_true",
+                    help="with --fezzik-victory: no battle HP "
+                         "hold (un-forged victory/death control)")
     ap.add_argument("--grant-gems", action="store_true",
                     help="with --fezzik-walk: grant codes 859+860 "
                          "Sun/Moon gems via shipped "
@@ -6302,20 +6589,23 @@ def main():
                      no_seal=a.no_seal)
         return
     if a.id_chest or a.lenny_rescue or a.flip_stone or a.fezzik_ring \
-            or a.fezzik_walk:
+            or a.fezzik_walk or a.fezzik_victory:
         kind = ("idchest" if a.id_chest else
                 "lenny" if a.lenny_rescue else
                 "fezzikring" if a.fezzik_ring else
-                "fezzikwalk" if a.fezzik_walk else "flipstone")
+                "fezzikwalk" if a.fezzik_walk else
+                "fezzikvictory" if a.fezzik_victory else "flipstone")
         rom, stem = build_prereq_rom(a.rom, out_dir, kind,
                                      grant_flip=a.grant_flip,
                                      clear_bit23=a.clear_bit23,
                                      set_bit100=a.set_bit100,
-                                     grant_gems=a.grant_gems)
+                                     grant_gems=a.grant_gems,
+                                     unforged=a.unforged)
         run_prereq(rom, out_dir, stem, kind, grant_flip=a.grant_flip,
                    clear_bit23=a.clear_bit23,
                    set_bit100=a.set_bit100,
-                   grant_gems=a.grant_gems)
+                   grant_gems=a.grant_gems, unforged=a.unforged,
+                   max_frames=180000 if a.fezzik_victory else 90000)
         return
     if a.seal_chest:
         rom, stem = build_seal_chest_rom(a.rom, out_dir,
