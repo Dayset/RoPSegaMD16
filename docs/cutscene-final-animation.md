@@ -1,5 +1,20 @@
 # Cutscene: The Final Animation (game completed, 11 rings found)
 
+> **Status (2026-12-19, issue #274 seal-obtain batch): obtaining
+> the Holy Seal is now pinned and live-proven** (`--seal-chest`):
+> it is the unlocked treasury chest at Bandit HQ (anchor 321,
+> cell (25,28); $D601E ev129 type-2 / ev130 type-4 code 861),
+> behind door ev127 (Bandit ID code 1113 shown to Man 335,
+> rec567 SET bit 127) and treasury door ev128 (Lenny 334
+> greeting rec568 SET bits 128+131, Lenny spawned by bit 132
+> from his rescue chain). Plain control (662, locked door),
+> ID-only control (663, treasury locked) and full run
+> (664, "H SEAL TAKEN. (ITEMS)", reopen empty, re-entry
+> repaint + Belmont spawn) all live; forged arrival, ID grant
+> and bit 132 labelled. Still open: overland arrival at
+> anchor 392, an un-forged Darius victory, the spawn-table-28
+> Woman identity, and live runs of the ID chest / Lenny rescue.
+>
 > **Status (2026-12-18, issue #274 Holy Seal batch): the Holy
 > Seal USE in normal play is now live-proven** (`--seal-use`,
 > real pads inside room 170: START → Inven → Items → H Seal;
@@ -7,9 +22,9 @@
 > still closed, the 11-ring run gives text 1119, sets bit
 > 143, paints tile 275 and walks through; forged arrival,
 > seal grant and ring bits labelled — see Live-proven).
-> Still open: overland arrival at anchor 392, seal-item 861
-> obtainability, an un-forged Darius victory, and the
-> spawn-table-28 Woman identity.
+> Still open then: overland arrival at anchor 392, seal-item
+> 861 obtainability (closed 2026-12-19, above), an un-forged
+> Darius victory, and the spawn-table-28 Woman identity.
 >
 > **Status (2026-12-18, issue #274 room-170 batch): the whole
 > ending chain is now live-proven end to end** (`tools/cutscene_probe.py`
@@ -69,7 +84,7 @@
 | Final battle | vs Darius group (template 424, spawnlist [110, 114, 117, 127, 138, 143]) in room 170 — greeting 666 (TALK path) + monologue 667–679 (case-7 script) + op-0 battle; bark 680 is a separate VOID-cultist TALK bark. Text 668's Kaos is where Darius had been living, not the fight site (live-proven 2026-12-18) |
 | Door location | Loc 392, key (12, 184), destination room 170, `$FF013E` = 6 (scripted encounter) |
 | Room 170 | Fount of Heaven interior, placement (15, 30), song 7; sole placed occupant is Darius (placement template 424, key 392, at (15, 9), gated on event bit 144 — see Room 170) |
-| Live-proven | **O5 (2026-11-24):** all four "missing" ring grants (probe_o5/o5b), Holy Seal gate (probe_o5c), monologue dialog (probe_case7). **Room 170 (2026-12-18):** spawn, TALK → greeting/monologue → battle, forged-stat victory → bit 144 clear → ending sequence → Academy return, plus bit-144/143 controls (`--darius-walk`/`--darius-victory`). **Holy Seal USE (2026-12-18):** real-pad menu USE inside room 170, plain/10-ring/11-ring/repeat/no-seal runs (`--seal-use`). Forged, labelled: arrival, bit-143 door set (darius runs), victory HP, seal grant + ring bits (seal runs). |
+| Live-proven | **O5 (2026-11-24):** all four "missing" ring grants (probe_o5/o5b), Holy Seal gate (probe_o5c), monologue dialog (probe_case7). **Room 170 (2026-12-18):** spawn, TALK → greeting/monologue → battle, forged-stat victory → bit 144 clear → ending sequence → Academy return, plus bit-144/143 controls (`--darius-walk`/`--darius-victory`). **Holy Seal USE (2026-12-18):** real-pad menu USE inside room 170, plain/10-ring/11-ring/repeat/no-seal runs (`--seal-use`). Forged, labelled: arrival, bit-143 door set (darius runs), victory HP, seal grant + ring bits (seal runs). **Seal obtain (2026-12-19):** Bandit HQ treasury chest, plain/ID-only/full runs (`--seal-chest`); forged arrival + ID grant + bit 132 labelled. |
 
 ## Entry / trigger
 
@@ -358,19 +373,102 @@ selected without owning code 861, so seal obtainability
 formality. Entry frame 4146 in all runs; USE text at frame
 ~5458; door reached frame 7566 (11-ring run).
 
-**The seal ITEM (861, "H Seal") has no consumer in the two `$D601E`
-dispatchers and no dialog grant** — residual unknown. Exactly one
-`$D601E` record carries it (rec130: `a35d00810100`, code 861, type 4),
-and no `$D3102` record carries 861 in `w8`/`w10` low bits (full
-1005-record enumeration). `world_enter_location` handles types 1, 2, 3
-only; `npc_attitude_event_apply` handles types 0–3 only (type ≥ 4 →
-return). So the gate works via event 143 without any item ("Holy Seal"
-is the gate action itself). Whether 861 is obtainable via shop stock or
-via the type-4/5/6 handling in other `$D601E` readers (`$02A80A`,
-`$02A906`, `$02AA26`, `$02AA5C`, `$02AA76`, `$02AA98`, `$02AC76`,
-`$02AC9A`, `$02ACB6`, `$02B604`) is open; the authority that would
-close it is enumerating those readers plus merchant-stock
-initialization.
+**Obtaining the seal ITEM (861, "H Seal") — pinned and live-proven
+2026-12-19 (`--seal-chest`).** The earlier residual ("no consumer in
+the two `$D601E` dispatchers, no dialog grant") was correct but
+incomplete: type-4 records are **chest contents**, consumed by
+`world_step_tile`'s chest arm, the reader family that had not been
+enumerated. Exhaustive sweep: all 1,005 `$D3102` dialogue records
+checked — operand 861 occurs in no `w8`/`w10` low bits (31
+first-dispatch key-6 give records, codes 65/274/642/643/647/649/
+771/773/777/778/834–837/840/849/850/852/854/857/858/862/1089/1094/
+1105/1107/1108/1112/1115–1117, none 861; no holds-861 condition).
+All 161 `$D601E` events checked (type counts 0:49, 1:31, 2:10,
+3:16, 4:10, 5:23, 6:22) — exactly one carries code 861: event
+**130** (`a35d00810100`, type 4, init SET, `w1`=129, amount byte
++4 = 1). The ten type-4 records pair exactly with the ten type-2
+chest records (`w1` = the type-2 index; contents 838/833/842/1100/
+776/859/855/**861**/1113/839). Shop cannot sell it: buy code is
+merchant-category×64+minor (`$01FBC4`), and category 13's merchant
+key B = 0, so `shop_merchant_setup`'s last-match scan (`$02A454`)
+never selects it (category 18, also B = 0, wins). Battle-end
+(type-5, 23 codes), tile-pickup (type-6, 22 codes) and mode-5
+spawn (type-3, 16 codes) lists contain no 861; no immediate 861 at
+any of the 45 `inv_apply_resource` call sites; the word `$A35D`
+occurs exactly once in the ROM, at event 130 itself (`$D632A`).
+So the chest is the **only** grant path.
+
+**The chest.** Event 129 (`10003141191c`, type 2, code 0, init
+CLEAR, key anchor **321** nibble 3, cell **(25,28)** — Bandit HQ,
+dest 164, chunk 241; tile 263 in the chunk and repainted
+`0x107`+bit129 on entry, `world_enter_location` type-2 arm
+`$030C84`). B facing the chest (`world_step_tile` `$02A562`, tile
+263/264 arm `$02A8AA`): type-2 lookup by (anchor, cell) via
+`sys_copy_stride6_2d284(2, key)` (`$02A8D8`), then
+`text_item_grant_message(leader, code, $56)` (`$02AF72`) — code 0
+returns 1 immediately (**unlocked**; the five locked chests carry
+codes 100/101/104/108/110 and need key item code+668, e.g. 768).
+The chest toggles open (tile 264, bit 129 set), then the type-4
+lookup `sys_copy_stride6_2d284(4, 129)` (`$02A9D0`) finds event
+130; while bit 130 is set it grants
+`inv_apply_resource(leader, 861, 1, 1)` (`$02AA3A`), clears bit
+130, enqueues the type-12 "H SEAL TAKEN. (ITEMS)" message
+(picture `$56`) and plays song 8. Closing and reopening grants
+nothing ("There is nothing interesting in that chest.") — bit
+130 is the once-only contents flag, and no dialogue record sets
+or clears bits 129/130 (full dispatch enumeration), so the seal
+can be obtained exactly once. The Bandit ID itself is the same
+mechanism: code **1113** (cat 17 minor 25, price rec 245 "ID") is
+the contents of chest ev135/136 at anchor 303 nibble 2, cell
+(3,3), also unlocked (static-pinned; not run live).
+
+**The two doors.** Neither tile-274 door opens with B: the type-1
+arm (`$02A76A`) looks the door up (code 99) and
+`text_item_grant_message(leader, 99, $58)` returns 0 (0 < code <
+100), showing "It is locked and will not budge." Door ev127 at
+(21,17) opens from Man template 335's kind-10 greeting: rec566
+(text 662 "No admittance without Bandit ID.", b5=`$FF`
+not-holding 1113, `w10=$3000` fight arm) vs rec567 (text 663
+"Very well, your ID looks okay, go on in.", b5=`$FE` holding
+1113, `w10=$C07F` SET bit 127 → `npc_attitude_event_apply(127,1)`
+paints tile 275 at (21,17) immediately, location match anchor
+321 nibble 3). Treasury door ev128 at (25,24) opens from Lenny
+template 334's greeting rec568 (text 664 "…I'll let you into the
+treasury…", b4=128 b5=`$FA` bit-128-clear, `w8=$C083` SET bit 131
+— MR. Belmont template 333's spawn gate — and `w10=$C080` SET bit
+128); repeat talk is rec569 (text 665). Lenny only spawns at
+anchor 321 with bit 132 set (init CLEAR); its shipped setter is
+his rescue chain at anchor 90 (template 102, gate ev22): rec145
+(text 241, asks for a Flip Stone), rec146 (kind 9 Show, b5=`$FE`
+holding code 900 FlipSt, a cat-14 goods item), rec147 (text 243,
+takes 900), rec148 (text 244, gives code 1089 map paper), rec149
+(text 245, CLEAR bit 22, SET bit 132) — static-pinned, not run
+live. This fits the lore: text 652, the Holy Seal was stolen by
+bandits; it sits in their treasury.
+
+**Live-proven (2026-12-19, `--seal-chest`; forged arrival at
+anchor 321 labelled, real pads inside):** entry (3,15), bits
+127–132 = [0,0,0,1,0,0], doors tile 274, chest tile 263, seal
+count 0. Plain control: B at entry "There is nothing of interest
+there."; TALK Man 335 from (19,16) → text 662, bit 127 stays
+clear; B at door 127 from (20,17) → locked text, tile 274, no
+path through. ID-only (`--grant-id`, code 1113 granted via
+shipped `inv_apply_resource`, count 0→1 labelled): TALK Man →
+text 663, bit 127 set, door tile 275; walk through to (25,23);
+B at treasury door → locked text, tile 274, no path through
+(Lenny absent, bit 132 clear). Full (`--grant-id
+--lenny-rescued`, bit 132 set before entry labelled): as ID-only,
+then TALK Lenny 334 — selected as a perpendicular scan-ahead hit
+from (25,22) facing east, since (26,23) has no facing-adjacent
+staging cell — → text 664, bits 128+131 set, treasury door tile
+275; walk to (25,27), B the chest (frame 6324): items bitmap
+byte 3 `$00`→`$20` (bit 29 = seal owned), bit 129 set, bit 130
+clear, chest tile 264, screenshot "H SEAL TAKEN. (ITEMS)"; B
+closes (tile 263, bit 129 clear), B reopens (tile 264, "There is
+nothing interesting in that chest.", items unchanged); hook
+re-entry repaints doors 275/275 and chest 264 and spawns Belmont
+template 333 (bit 131). Regression: `--seal-use --seal-rings 11`
+re-run green (text 1119, bit 143, walk through).
 
 Text-number resolution, verified: `text_show_message($a)` passes `$a` to
 `text_event_resolve` (`$032D4C`) with `$9==4`, whose dispatch case 4
@@ -988,8 +1086,19 @@ byte 17 `$37`→`$B7` (bit 143 only), door tile 275, repeat
 USE text 1120 (seal not consumed), walk through to (10,10).
 No-seal: USE list lacks H Seal (owned items only).
 
+**Live-proven (2026-12-19, issue #274, `tools/cutscene_probe.py`
+`--seal-chest` / `--grant-id` / `--grant-id --lenny-rescued`;
+forged arrival, ID grant and bit 132 labelled; real pads
+inside):** obtaining the Holy Seal from the Bandit HQ treasury
+chest — plain control (text 662, door 127 locked), ID-only
+(text 663, bit 127, door 275, treasury locked), full (text 664,
+bits 128+131, chest grant frame 6324, items byte 3 `$00`→`$20`,
+close/reopen empty, re-entry repaint + Belmont spawn). See
+"Obtaining the seal ITEM" above.
+
 **Static-only (verified verbatim against ROM bytes / `rop.s`, not run
-live):** the seal-item 861 obtainability; the rec442 fight-arm
+live):** the Bandit ID chest (ev135/136, anchor 303) and Lenny's
+rescue chain (rec145–149, anchor 90); the rec442 fight-arm
 live effect; the event-15 SET live delta (bit already set in
 slot_0); walking to anchor 392 overland; an un-forged Darius
 victory.
@@ -1011,9 +1120,10 @@ transition check are still open (O2 residual). Every forced value is
 logged as forced. **Update (2026-12-18):** the warp-and-USE
 variant is now done as `--seal-use` (real-pad menu USE inside
 room 170; plain/10-ring/11-ring/repeat/no-seal — see
-Live-proven). What remains unproven is obtaining the seal
-and the rings legitimately and arriving at anchor 392
-overland, not the USE itself.
+Live-proven), and obtaining the seal as `--seal-chest`
+(2026-12-19). What remains unproven is obtaining the rings
+legitimately end-to-end and arriving at anchor 392 overland,
+not the USE or the seal itself.
 
 Probe B/C — the Darius talk in room 170: **DONE (2026-12-18,
 `--darius-walk`)** — see Live-proven. Greeting 666 → monologue
@@ -1096,17 +1206,19 @@ filenames — check generated names after sed.
   (2026-12-18, `--darius-walk`: real TALK → greeting/monologue →
   battle loc 80; bit-144 clear → spell effect 9 → ending → text
   1121). The Holy Seal USE is likewise live (`--seal-use`,
-  2026-12-18). Overland arrival at anchor 392, seal
-  obtainability and an un-forged victory remain unrun.
+  2026-12-18); seal obtainability likewise live
+  (`--seal-chest`, 2026-12-19). Overland arrival at anchor 392
+  and an un-forged victory remain unrun.
 - **O5 — Ring grants for codes 642/643/647/649: CLOSED statically +
   live (2026-11-24).** All four granted by dialog via first-dispatch
   arm 6 (`$029B0C`): 643 Division rec313, 642 Intuitin rec442, 649
   Calling rec448, 647 Mutation rec497 — see "The four dialog ring
   grants". Live-proven by probe_o5/o5b (grants + handover consumption +
   the Intuitin `+0x17`=52 mechanism) and probe_o5c (Holy Seal gate).
-  Residuals: the seal ITEM 861 obtainability (no consumer in the two
-  `$D601E` dispatchers, no dialog grant — shop stock / type-4/5/6
-  readers unenumerated); the rec442 fight-arm live effect (statically
+  Residuals: the seal ITEM 861 obtainability is CLOSED
+  (2026-12-19: Bandit HQ treasury chest ev129/130, type-4 reader
+  in `world_step_tile`, live-proven `--seal-chest`); the rec442
+  fight-arm live effect (statically
   traced only); the event-15 SET live delta (bit already set in slot_0);
   which enemies map to the battle-end type-5 ring events 71/140/160.
 - **O6 — What happens inside room 170: partly closed statically

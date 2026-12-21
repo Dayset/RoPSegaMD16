@@ -333,6 +333,42 @@ through the opened door (tile 275). Walking to anchor 392
 overland and obtaining the seal/rings in normal play are
 still not proved. Writes probe_sealuse[_rings<N>][_noseal]
 .gen/_log.json plus entry/main/uselist/after_use/end shots.
+
+--seal-chest (no case) live-proves obtaining the Holy Seal
+(code 861) itself at anchor 321 (Bandit HQ, dest 164, chunk
+241, party enters (3,15)): the seal is the contents of the
+treasury chest $D601E event 129 (type 2, code 0 = unlocked,
+cell (25,28)) / event 130 (type 4, code 861, init SET),
+granted by world_step_tile's chest arm ($02A8AA-$02AAD4: B
+facing tile 263, type-4 lookup by the type-2 index,
+inv_apply_resource(leader, 861, 1, 1), bit 130 cleared).
+Two tile-274 doors gate it and B cannot open either (type-1
+code 99 fails text_item_grant_message): door ev127 at
+(21,17) opens when Man template 335's kind-10 greeting
+rec567 (text 663, b5=$FE holds code 1113 Bandit ID) SETs
+bit 127, and treasury door ev128 at (25,24) opens when
+Lenny template 334's greeting rec568 (text 664, b5=$FA
+bit 128 clear) SETs bits 128+131; Lenny only spawns with
+bit 132 set (his City of Speed rescue chain rec145-149).
+Plain run is the control: no ID, Lenny absent -- greeting
+662, B at door 127 fails, walk through blocked.
+--grant-id additionally grants code 1113 via shipped
+inv_apply_resource before entry (labelled forged; the ID
+chest ev135/136 at anchor 303 is static-pinned, same
+type-4 mechanism): door 127 opens, treasury stays shut.
+--lenny-rescued additionally sets bit 132 before entry
+(labelled forged rescue state) for the full run: TALK
+Man, walk through, TALK Lenny, walk to (25,27), B the
+chest three times (open = grant, close, reopen = no second
+grant), then the hook re-enters anchor 321 (via dest 159)
+900 frames after bit 130 clears so the entry repaint
+(chest tile 264, doors 275) and Belmont template 333's
+bit-131 spawn are logged. Forged, labelled: the anchor
+word, the transition calls, and per variant the ID grant
+and bit 132. Walking to anchor 321 overland, obtaining
+the Bandit ID, and rescuing Lenny are still not proved.
+Writes probe_sealchest[_id][_lenny].gen/_log.json plus
+entry/man/lenny/chest/end shots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -4344,6 +4380,639 @@ def run_seal_use(probe_rom, out_dir, stem, max_frames=60000,
     return final
 
 
+SEAL_CHEST_ASM = r"""
+        org $FD400
+probe:
+        tst.b   $FFD800
+        bne.w   .phase
+        cmpi.w  #156,$FF0E98
+        bne.w   .out
+        tst.w   $FF0110
+        bne.w   .out
+        addq.w  #1,$FFD804
+        cmpi.w  #200,$FFD804
+        blt.w   .out
+        clr.w   $FFD804
+        clr.w   $FFD80A
+        clr.w   $FFD812
+        clr.w   $FFD81A
+        move.b  #1,$FFD800
+        movem.l d0-d7/a0-a6,-(a7)
+        lea     $FFC326,a0
+        lea     $FFD820,a1
+        moveq   #25,d0
+.pre:   move.b  (a0)+,(a1)+
+        dbra    d0,.pre
+        lea     $FFC340,a0
+        lea     $FFD8E0,a1
+        moveq   #7,d0
+.prei:  move.b  (a0)+,(a1)+
+        dbra    d0,.prei
+        move.w  #861,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8C8
+        move.w  #1113,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8CC
+@GRANTID@@LENNY@        move.w  #861,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8CA
+        move.w  #1113,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8CE
+        lea     $FFC340,a0
+        lea     $FFD8E8,a1
+        moveq   #7,d0
+.posti: move.b  (a0)+,(a1)+
+        dbra    d0,.posti
+        move.w  #$3141,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #164,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        move.w  $FF02B2,$FFD80C
+        move.w  $FF02B2,d0
+        mulu.w  #52,d0
+        lea     $FF02B4,a0
+        adda.l  d0,a0
+        move.w  $14(a0),$FFD810
+        lea     $FFC326,a0
+        lea     $FFD840,a1
+        moveq   #25,d0
+.post:  move.b  (a0)+,(a1)+
+        dbra    d0,.post
+        movem.l (a7)+,d0-d7/a0-a6
+        bra.w   .out
+.phase:
+        cmpi.b  #1,$FFD800
+        beq.w   .waitbit
+        cmpi.b  #6,$FFD800
+        beq.w   .out
+        bra.w   .out
+.waitbit:
+        btst    #2,$FFC336
+        beq.w   .reenter
+        addq.w  #1,$FFD80A
+        cmpi.w  #30000,$FFD80A
+        blt.w   .out
+        move.w  #1,$FFD812
+        move.b  #5,$FFD800
+        bra.w   .out
+.reenter:
+        addq.w  #1,$FFD81A
+        cmpi.w  #900,$FFD81A
+        blt.w   .out
+        movem.l d0-d7/a0-a6,-(a7)
+        move.w  #$30C3,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #159,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        move.w  #$3141,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #164,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        lea     $FFC326,a0
+        lea     $FFD860,a1
+        moveq   #25,d0
+.p3:    move.b  (a0)+,(a1)+
+        dbra    d0,.p3
+        movem.l (a7)+,d0-d7/a0-a6
+        move.b  #6,$FFD800
+.out:
+        move.w  #0,$FF0016
+        jmp     $127A
+"""
+
+SEAL_ID_GRANT = ("        move.w  #1,-(a7)\n"
+                 "        move.w  #1,-(a7)\n"
+                 "        move.w  #1113,-(a7)\n"
+                 "        move.w  $FF02B2,-(a7)\n"
+                 "        jsr     $02BBD2\n"
+                 "        lea     8(a7),a7\n")
+# bit 132 = byte 16 of $FFC326, mask 1 << (132 & 7) = $10
+SEAL_LENNY = "        ori.b   #$10,$FFC336\n"
+
+# Chunk 241 passable grid (terrain type ($5EDC4 word >> 10) & $3F
+# in {5,6,7,9,17,18,19,25,26,27,28} or >= $23, as --leaf-walk).
+# D = door ev127 (21,17) / ev128 (25,24), passable only while its
+# event bit is set (tile 275); C = chest ev129 (25,28), blocked.
+SEAL_CHEST_GRID = (
+    "##########.#######.#######.###.#",
+    "###############.######.#########",
+    ".###.###########################",
+    "#.#.####.######...#######.####.#",
+    ".#..##.......##.#######.....###.",
+    "#..#.##########....######.#####.",
+    "###..#.##..#.####.#####.....####",
+    "#.#.##.##.####............######",
+    ".....####.####.##.##........####",
+    ".....#....#....##.##......######",
+    "#.#..####.##...##.##.####...####",
+    "##...####.##...##.##.##.....##..",
+    "###..#.#.....#.......####..####.",
+    "##...###...#####...###########.#",
+    "###..###...#####...############.",
+    "##..........###.....###.###.##..",
+    "###..................#.......#.#",
+    "##...................D......##.#",
+    "###.........###.....##..###.###.",
+    "##...###...####.....###.###.##..",
+    "#.#..####.####.......##.###.###.",
+    ".....#..#..#.#.......##.###.####",
+    ".....#..#....##.....###.....###.",
+    "#.#.#####....###...######..###.#",
+    "###..#..#.###############D####..",
+    "###..#..#.#####....######.#####.",
+    "##...####....####...###.....##..",
+    "#...###.###..####...###.....##..",
+    "##...#..###..##....######C##.##.",
+    "##############################..",
+    "#######################......##.",
+    "#######################..#......",
+)
+
+
+def build_seal_chest_rom(rom_path, out_dir, grant_id=False, lenny=False):
+    stem = "probe_sealchest"
+    if grant_id:
+        stem += "_id"
+    if lenny:
+        stem += "_lenny"
+    asm = SEAL_CHEST_ASM.replace("@GRANTID@",
+                                 SEAL_ID_GRANT if grant_id else "")
+    asm = asm.replace("@LENNY@", SEAL_LENNY if lenny else "")
+    assert "@" not in asm
+    src = out_dir / f"{stem}.s"
+    src.write_text(asm)
+    subprocess.run([str(REPO / "tools/vasm/vasmm68k_mot"), "-Fbin",
+                    "-o", str(out_dir / f"{stem}.bin"), str(src)],
+                   check=True, capture_output=True)
+    code = (out_dir / f"{stem}.bin").read_bytes()
+    rom = bytearray(Path(rom_path).read_bytes())
+    assert rom[0x1272:0x127A].hex() == "33fc000000ff0016", "hook site mismatch"
+    assert all(b == 0xFF for b in rom[0xFD400:0xFD400 + len(code)]), "scratch not free"
+    rom[0x1272:0x127A] = bytes.fromhex("4ef9000fd4004e71")  # jmp $FD400; nop
+    rom[0xFD400:0xFD400 + len(code)] = code
+    out = out_dir / f"{stem}.gen"
+    out.write_bytes(rom)
+    subprocess.run([sys.executable, str(REPO / "tools/checksum.py"),
+                    "fix-all", str(out), str(out)], check=True, capture_output=True)
+    return out, stem
+
+
+def run_seal_chest(probe_rom, out_dir, stem, max_frames=90000,
+                   grant_id=False, lenny=False):
+    sys.path.insert(0, str(REPO / "tools"))
+    os.chdir(REPO)
+    from collections import deque
+    from md_run import MD, parse_route
+    md = MD(str(probe_rom))
+    pads = []
+    for n, pad in parse_route("tools/playtest_route_buc_orig.txt"):
+        pads += [pad] * n
+
+    def w(r, a):
+        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+
+    def s(r, a, maxlen=210):
+        out, prev0 = [], False
+        for i in range(maxlen):
+            c = int(r[a - 0xFF0000 + i])
+            if c == 0:
+                if prev0:
+                    break
+                prev0 = True
+                out.append("|")
+                continue
+            prev0 = False
+            out.append(chr(c) if 32 <= c < 127 else "\\x%02x" % c)
+        return "".join(out).rstrip("|")
+
+    def bit(r, n):
+        return (int(r[0xC326 + (n >> 3)]) >> (n & 7)) & 1
+
+    def shot(name):
+        try:
+            from PIL import Image
+            Image.fromarray(md.screen()).save(out_dir / f"{stem}_{name}.png")
+        except Exception:
+            pass
+
+    def cell_tile(r, x, y):
+        buf = (w(r, 0xFFA896 + 4 * 241) << 16) | w(r, 0xFFA896 + 4 * 241 + 2)
+        if 0xFF0000 <= buf < 0x1000000 - 2 * (y * 32 + x):
+            return w(r, buf + 2 * (y * 32 + x)) & 0x1FF
+        return -1
+
+    def chars(r):
+        out = []
+        for i in range(56):
+            base = 0xFF02B4 + 52 * i
+            mode = w(r, base) & 0xF
+            if mode:
+                out.append({"slot": i, "mode": mode, "id": w(r, base + 2),
+                            "xy": (w(r, base + 0xC), w(r, base + 0xE)),
+                            "dir": w(r, base + 0xA)})
+        return out
+
+    def twin_xy(r):
+        leader = w(r, 0xFF02B2)
+        lbase = 0xFF02B4 + 52 * (leader % 56)
+        ltwin = w(r, lbase + 0x14)
+        if ltwin >= 56:
+            return (-1, -1)
+        ltbase = 0xFF02B4 + 52 * ltwin
+        return (w(r, ltbase + 0xC), w(r, ltbase + 0xE))
+
+    def state(r):
+        return {"loc": w(r, 0xFF0E98),
+                "locword": "%04X" % w(r, 0xFF0E92),
+                "twin_xy": twin_xy(r),
+                "bits127_132": [bit(r, n) for n in range(127, 133)],
+                "door127_tile": cell_tile(r, 21, 17),
+                "door128_tile": cell_tile(r, 25, 24),
+                "chest_tile": cell_tile(r, 25, 28),
+                "items_bitmap": bytes(r[0xC340:0xC340 + 8]).hex(),
+                "menu": int(r[0xA7F8]), "menu_open": w(r, 0xFF00AC),
+                "dialog_lock": "%04X" % w(r, 0xFF0110),
+                "combat": "%04X" % w(r, 0xFF010E),
+                "sel02a0": w(r, 0xFF02A0), "opt02a5": int(r[0x02A5]),
+                "twin_dir": [c["dir"] for c in chars(r)
+                             if c["slot"] == (w(r, 0xFF02B4 + 52 *
+                                                (w(r, 0xFF02B2) % 56)
+                                                + 0x14))],
+                "flags02a2": "%04X" % w(r, 0xFF02A2),
+                "buf": s(r, 0xFFBB86)}
+
+    events = []
+
+    def event(tag):
+        events.append({"event": tag, "frame": md.n, **state(md.ram())})
+
+    def tap(btn, n=20, idle=120):
+        for _ in range(n):
+            yield btn
+        for _ in range(idle):
+            yield ""
+
+    def dismiss(tag):
+        # A advances messages; C quits the TALK menu. Only press C
+        # while a menu is actually open so it cannot re-select.
+        for _ in range(10):
+            r = md.ram()
+            if w(r, 0xFF0110) == 0 and w(r, 0xFF00AC) == 0:
+                break
+            if w(r, 0xFF00AC) != 0 and w(r, 0xFF0110) == 0:
+                yield from tap("C", 20, 90)
+            else:
+                yield from tap("A", 20, 60)
+        event(tag)
+
+    def passable(r, x, y, npc_cells):
+        if not (0 <= x < 32 and 0 <= y < 32):
+            return False
+        if (x, y) in npc_cells:
+            return False
+        c = SEAL_CHEST_GRID[y][x]
+        if c == ".":
+            return True
+        if c == "D":
+            return bit(r, 127 if (x, y) == (21, 17) else 128) == 1
+        return False
+
+    def bfs(r, start, goals):
+        npc_cells = {c["xy"] for c in chars(r) if c["mode"] == 4}
+        npc_cells.discard(start)
+        q = deque([start])
+        prev = {start: None}
+        while q:
+            x, y = q.popleft()
+            if (x, y) in goals:
+                path = []
+                cur = (x, y)
+                while prev[cur] is not None:
+                    path.append(cur)
+                    cur = prev[cur]
+                return list(reversed(path))
+            for dx, dy in ((0, -1), (1, 0), (0, 1), (-1, 0)):
+                n = (x + dx, y + dy)
+                if n not in prev and passable(r, n[0], n[1], npc_cells):
+                    prev[n] = (x, y)
+                    q.append(n)
+        return None
+
+    def walk_path(path, tag):
+        # Closed-loop: hold the direction to each next cell until
+        # the leader twin stands on it; idle-wait out NPC blocks.
+        for target in path:
+            waited = 0
+            while twin_xy(md.ram()) != target:
+                xy = twin_xy(md.ram())
+                if abs(xy[0] - target[0]) + abs(xy[1] - target[1]) != 1:
+                    event(tag + "_offpath")
+                    return False
+                if waited > 1800:
+                    event(tag + "_blocked")
+                    return False
+                waited += 1
+                if waited % 600 > 300:
+                    yield ""
+                elif target[0] != xy[0]:
+                    yield "R" if target[0] > xy[0] else "L"
+                else:
+                    yield "D" if target[1] > xy[1] else "U"
+            for _ in range(6):
+                yield ""
+        event(tag + "_reached")
+        return True
+
+    def walk_to(goal, tag):
+        for attempt in range(6):
+            r = md.ram()
+            path = bfs(r, twin_xy(r), {goal})
+            if path is None:
+                event(tag + "_nopath")
+                for _ in range(240):
+                    yield ""
+                continue
+            if (yield from walk_path(path, tag)):
+                return True
+            for _ in range(240):
+                yield ""
+        return False
+
+    def face(direction):
+        # Tap until the leader twin's direction byte matches;
+        # a fixed short tap does not reliably turn (scan-ahead
+        # then selects whoever is in the old facing line).
+        want = {"U": 0, "R": 1, "D": 2, "L": 3}[direction]
+        for _ in range(60):
+            r = md.ram()
+            leader = w(r, 0xFF02B2)
+            ltwin = w(r, 0xFF02B4 + 52 * (leader % 56) + 0x14)
+            if ltwin < 56 and w(r, 0xFF02B4 + 52 * ltwin + 0xA) == want:
+                break
+            yield direction
+            yield direction
+            yield ""
+            yield ""
+        for _ in range(20):
+            yield ""
+
+    def talk(template, tag, success_bit=None):
+        # Approach the template's mode-4 twin, face it, press C
+        # (TALK select). Retry as the NPC wanders.
+        for attempt in range(14):
+            r = md.ram()
+            twins = [c for c in chars(r)
+                     if c["mode"] == 4 and c["id"] == template]
+            if not twins:
+                # mode-4 twin id is the spawn index, not the
+                # template; fall back to the mode-1 char's twin.
+                mains = [c for c in chars(r)
+                         if c["mode"] == 1 and c["id"] == template]
+                if not mains:
+                    event(tag + "_absent")
+                    return False
+                sel = w(r, 0xFF02B4 + 52 * mains[0]["slot"] + 0x14)
+                twins = [c for c in chars(r) if c["slot"] == sel]
+                if not twins:
+                    event(tag + "_notwin")
+                    return False
+            tx, ty = twins[0]["xy"]
+            # Scan-ahead checks the facing line's centre and
+            # +/- perpendicular cells for 10 steps, and the
+            # direction byte only updates on a successful step.
+            # Try stand cells (nearest first) from which the NPC
+            # is a centre/perpendicular scan hit, arriving with
+            # a final step in the facing direction. Lenny at
+            # (26,23) has no facing-adjacent staging cell; he is
+            # a perpendicular hit from row 22 facing east.
+            candidates = []
+            for dx, dy, facing in ((1, 0, "R"), (-1, 0, "L"),
+                                   (0, 1, "D"), (0, -1, "U")):
+                for k in range(1, 7):
+                    for j in (-1, 0, 1):
+                        stand = (tx - dx * k - dy * j,
+                                 ty - dy * k + dx * j)
+                        staging = (stand[0] - dx, stand[1] - dy)
+                        candidates.append((k + abs(j), stand, staging,
+                                           facing))
+            candidates.sort()
+            approached = False
+            for _dist, stand, staging, facing in candidates:
+                r = md.ram()
+                npc_cells = {c["xy"] for c in chars(r)
+                             if c["mode"] == 4}
+                npc_cells.discard(twin_xy(r))
+                if not (passable(r, stand[0], stand[1], npc_cells)
+                        and passable(r, staging[0], staging[1],
+                                     npc_cells)):
+                    continue
+                path = bfs(r, twin_xy(r), {staging})
+                if path is None:
+                    continue
+                if not (yield from walk_path(path, tag + "_approach")):
+                    continue
+                if not (yield from walk_path([stand],
+                                             tag + "_approach")):
+                    continue
+                approached = True
+                break
+            if not approached:
+                for _ in range(240):
+                    yield ""
+                continue
+            yield from face(facing)
+            buf_before = s(md.ram(), 0xFFBB86)
+            yield from tap("C", 20, 240)
+            shot(tag)
+            event(tag + "_talked")
+            yield from dismiss(tag + "_dismissed")
+            if success_bit is None or bit(md.ram(), success_bit):
+                return True
+            # Greeting seen but gate bit not set (plain control):
+            # one clean talk is the evidence; do not loop forever.
+            if s(md.ram(), 0xFFBB86) != buf_before:
+                return False
+        event(tag + "_failed")
+        return False
+
+    def face_and_b(goal_xy, facing, tag):
+        ok = yield from walk_to(goal_xy, tag + "_walk")
+        if not ok:
+            return False
+        yield from face(facing)
+        yield from tap("B", 20, 240)
+        shot(tag)
+        event(tag + "_b")
+        yield from dismiss(tag + "_dismissed")
+        return True
+
+    def program():
+        for _ in range(240):
+            yield ""
+        shot("entry")
+        event("entry")
+        # Plain B control at the entry cell (no grant expected).
+        yield from tap("B", 20, 180)
+        event("control_b")
+        yield from dismiss("control_b_dismissed")
+        # Man 335 greeting: 662 without ID, 663 + bit 127 with it.
+        yield from talk(335, "man", success_bit=127)
+        if not grant_id:
+            # B at door 127 from (20,17) facing east must fail,
+            # and the walk through must block.
+            yield from face_and_b((20, 17), "R", "door127")
+            r = md.ram()
+            path = bfs(r, twin_xy(r), {(22, 17)})
+            event("door127_through_path_%s" % ("found" if path else "none"))
+            shot("end")
+            event("end")
+            return
+        # Through door 127 to Lenny's side of the HQ.
+        yield from walk_to((23, 18), "through127")
+        if not lenny:
+            yield from face_and_b((25, 23), "D", "door128")
+            r = md.ram()
+            path = bfs(r, twin_xy(r), {(25, 25)})
+            event("door128_through_path_%s" % ("found" if path else "none"))
+            shot("end")
+            event("end")
+            return
+        # Lenny 334 greeting: text 664, bits 128+131.
+        yield from talk(334, "lenny", success_bit=128)
+        # Treasury chest: B open (grant), B close, B reopen.
+        yield from face_and_b((25, 27), "D", "chest_open")
+        yield from face("D")
+        yield from tap("B", 20, 240)
+        event("chest_close_b")
+        yield from dismiss("chest_close_dismissed")
+        yield from face("D")
+        yield from tap("B", 20, 240)
+        shot("chest_reopen")
+        event("chest_reopen_b")
+        yield from dismiss("chest_reopen_dismissed")
+        # Hook re-enters anchor 321 900f after bit 130 cleared.
+        for _ in range(6000):
+            if int(md.ram()[0xD800]) >= 6:
+                break
+            yield ""
+        for _ in range(240):
+            yield ""
+        shot("reentry")
+        event("reentry")
+        shot("end")
+        event("end")
+
+    log, last, entry_at, done_r = [], None, None, None
+    seen_texts = []
+    gen = None
+    for f in range(max_frames):
+        r = md.ram()
+        phase = int(r[0xD800])
+        if phase >= 1 and entry_at is None:
+            entry_at = f
+            gen = program()
+        buf = s(r, 0xFFBB86)
+        if buf and (not seen_texts or seen_texts[-1] != buf):
+            seen_texts.append(buf)
+        idx = w(r, 0xFFC324)
+        slot = 0xFFBC94 + (idx % 8) * 210
+        st = (phase, buf, idx, w(r, slot), s(r, slot + 10),
+              bytes(r[0xC326:0xC326 + 26]).hex(), w(r, 0xFF0E98),
+              w(r, 0xFF0E92), twin_xy(r),
+              tuple(bit(r, n) for n in range(127, 133)),
+              cell_tile(r, 21, 17), cell_tile(r, 25, 24),
+              cell_tile(r, 25, 28),
+              bytes(r[0xC340:0xC340 + 8]).hex(), w(r, 0xFF00AC))
+        if st != last:
+            log.append({"frame": f, "phase": phase, "loc": st[6],
+                        "locword": "%04X" % st[7], "twin_xy": st[8],
+                        "bits127_132": list(st[9]),
+                        "door127_tile": st[10], "door128_tile": st[11],
+                        "chest_tile": st[12], "items_bitmap": st[13],
+                        "ring_idx": idx, "slot_arg0": "%04X" % st[3],
+                        "slot_text": st[4], "buf": buf,
+                        "event_bitmap": st[5]})
+            last = st
+        if entry_at is None:
+            md.step(pads[f] if f < len(pads) else "")
+            continue
+        try:
+            pad = next(gen)
+        except StopIteration:
+            done_r = bytes(r)
+            break
+        if phase == 5:
+            done_r = bytes(r)
+            break
+        md.step(pad)
+    r = done_r if done_r is not None else md.ram()
+    bitmaps = {}
+    for name, off in (("pre_entry", 0xD820), ("post_entry", 0xD840),
+                      ("after_reentry", 0xD860)):
+        bm = bytes(r[off:off + 26])
+        bitmaps[name] = {"event_bitmap": bm.hex(),
+                         "bits127_132": [(bm[n >> 3] >> (n & 7)) & 1
+                                         for n in range(127, 133)]}
+    bm = bytes(r[0xC326:0xC326 + 26])
+    bitmaps["final"] = {"event_bitmap": bm.hex(),
+                        "bits127_132": [bit(r, n) for n in range(127, 133)]}
+    ring = []
+    for i in range(8):
+        slot = 0xFFBC94 + i * 210
+        ring.append({"slot": i, "arg0": "%04X" % w(r, slot),
+                     "arg1": "%04X" % w(r, slot + 6),
+                     "arg2": "%04X" % w(r, slot + 8),
+                     "text": s(r, slot + 10)})
+    final = {"frames": md.n, "phase": int(r[0xD800]),
+             "timeout_flag": w(r, 0xFFD812), "entry_at": entry_at,
+             "grant_id": grant_id, "lenny": lenny,
+             "leader": w(r, 0xFFD80C), "selector": w(r, 0xFFD810),
+             "seal_count_pre": w(r, 0xFFD8C8),
+             "seal_count_post_forge": w(r, 0xFFD8CA),
+             "id_count_pre": w(r, 0xFFD8CC),
+             "id_count_post_forge": w(r, 0xFFD8CE),
+             "items_bitmap_pre": bytes(r[0xD8E0:0xD8E8]).hex(),
+             "items_bitmap_post_forge": bytes(r[0xD8E8:0xD8F0]).hex(),
+             "loc": w(r, 0xFF0E98), "locword": "%04X" % w(r, 0xFF0E92),
+             "bits127_132": [bit(r, n) for n in range(127, 133)],
+             "door127_tile": cell_tile(r, 21, 17),
+             "door128_tile": cell_tile(r, 25, 24),
+             "chest_tile": cell_tile(r, 25, 28),
+             "twin_xy": twin_xy(r), "chars": chars(r),
+             "seen_texts": seen_texts}
+    (out_dir / f"{stem}_log.json").write_text(
+        json.dumps({"final": final, "bitmaps": bitmaps, "ring": ring,
+                    "events": events, "log": log}, indent=1))
+    print(stem, {k: v for k, v in final.items()
+                 if k not in ("seen_texts", "chars")})
+    for name, bm2 in bitmaps.items():
+        print(name, bm2)
+    for e in events:
+        print("event", e)
+    for t in seen_texts:
+        print("text:", repr(t))
+    for e in ring:
+        if e["text"]:
+            print("ring", e["slot"], "arg0", e["arg0"], repr(e["text"]))
+    return final
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("case", type=int, nargs="?", default=None,
@@ -4426,6 +5095,17 @@ def main():
     ap.add_argument("--no-seal", action="store_true",
                     help="with --seal-use: skip the forged code-861 "
                          "grant (USE-list control)")
+    ap.add_argument("--seal-chest", action="store_true",
+                    help="normal-play Holy Seal chest at anchor 321 "
+                         "(no case; plain = no-ID control, --grant-id "
+                         "+ --lenny-rescued = full; see docstring)")
+    ap.add_argument("--grant-id", action="store_true",
+                    help="with --seal-chest: grant code 1113 Bandit "
+                         "ID via shipped inv_apply_resource before "
+                         "entry (forged)")
+    ap.add_argument("--lenny-rescued", action="store_true",
+                    help="with --seal-chest: set event bit 132 "
+                         "(Lenny rescued) before entry (forged)")
     a = ap.parse_args()
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -4470,6 +5150,13 @@ def main():
                                        no_seal=a.no_seal)
         run_seal_use(rom, out_dir, stem, rings=a.seal_rings,
                      no_seal=a.no_seal)
+        return
+    if a.seal_chest:
+        rom, stem = build_seal_chest_rom(a.rom, out_dir,
+                                         grant_id=a.grant_id,
+                                         lenny=a.lenny_rescued)
+        run_seal_chest(rom, out_dir, stem, grant_id=a.grant_id,
+                       lenny=a.lenny_rescued)
         return
     if a.leaf_reset:
         roms = {}
