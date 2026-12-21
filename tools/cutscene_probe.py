@@ -484,6 +484,37 @@ anchor word, transition calls, gem grants, battle HP hold
 and walking to anchor 405 overland are still not proved.
 Writes probe_fezzikvictory[_unforged].gen/_log.json plus
 entry/greeting/scene/battle/victory/pickup/reentry/end shots.
+
+--sun-gem / --moon-gem (no case) live-prove obtaining the
+Sun/Moon gems case 6 needs (codes 859/860; see
+docs/cutscene-fezzik.md section 9). --sun-gem: anchor 164
+nibble 1 (dest 107, chunk 184, entry (1,4)); chest ev97
+(type 2, code 110 = locked, needs key code 778, cell (5,5))
+/ ev98 (type 4, code 859 S Gem, init SET). Plain run is the
+locked control (arrival only forged, no key): B at the chest
+must refuse and grant nothing. --grant-key additionally
+grants code 778 via shipped inv_apply_resource before entry
+(labelled forged; in normal play the Sun Priest, identity
+366 at anchor 164 nibble 2, gives it via dialogue rec525
+after Show of MedSup 858, rec524): B opens the chest and
+grants 859, close/reopen is empty, hook re-entry via anchor
+90 shows no second grant. The chest cell (5,5) is ringed by
+terrain-33 lava/platform tiles 272/273 impassable on foot
+from the floor ring in this rig (B from (5,8) facing it
+grants nothing, with or without the key), so the leader
+twin position (5,6) facing north is additionally forged
+after entry/re-entry, labelled; walking onto the platform
+in normal play is not run here. --moon-gem: anchor 158 nibble 3
+(dest 110, chunk 187, entry (1,4)); ev101 (type 6 tile
+pickup, code 860 M Gem, cell (5,5), init CLEAR). Plain run
+is the bit-101-clear control: B at (5,5) grants nothing.
+--set-bit101 forges bit 101 before entry (labelled; in
+normal play dialogue rec534, Moon Priest identity 373
+topic 25 = Quest gated on bit 183, sets it): B facing (5,5)
+grants 860 and clears bit 101, repeat B and hook re-entry
+via anchor 90 grant nothing. Real pads inside both.
+Writes probe_sungem[_key]/probe_moongem[_bit101]
+.gen/_log.json plus entry/pickup/reentry/end shots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -5263,7 +5294,7 @@ probe:
         move.w  #1,-(a7)
         jsr     $01DA6C
         lea     6(a7),a7
-        move.w  $FF02B2,$FFD80C
+@POSTENTRY@        move.w  $FF02B2,$FFD80C
         move.w  $FF02B2,d0
         mulu.w  #52,d0
         lea     $FF02B4,a0
@@ -5330,7 +5361,7 @@ probe:
         move.w  #1,-(a7)
         jsr     $01DA6C
         lea     6(a7),a7
-        lea     $FFC326,a0
+@POSTENTRY@        lea     $FFC326,a0
         lea     $FFD860,a1
         moveq   #25,d0
 .p3:    move.b  (a0)+,(a1)+
@@ -5389,6 +5420,31 @@ probe:
 PREREQ_CLEAR23 = "        bclr    #7,$FFC328\n"
 # bit 100 = byte 12 of $FFC326 ($FFC332), mask bit 4.
 PREREQ_SET100 = "        ori.b   #$10,$FFC332\n"
+# bit 101 = byte 12 of $FFC326 ($FFC332), mask bit 5.
+PREREQ_SET101 = "        ori.b   #$20,$FFC332\n"
+# Sun-gem chest position forge (labelled): the chest cell
+# (5,5) is ringed by terrain-33 lava/platform tiles 272/273,
+# impassable on foot from the floor ring in this rig (B from
+# (5,8) facing it grants nothing), so the leader twin is
+# placed at (5,6) facing north after entry/re-entry. The
+# chest grant itself then runs shipped with real pads.
+PREREQ_SUN_POS = ("        move.w  $FF02B2,d0\n"
+                  "        mulu.w  #52,d0\n"
+                  "        lea     $FF02B4,a0\n"
+                  "        adda.l  d0,a0\n"
+                  "        move.w  $14(a0),d0\n"
+                  "        mulu.w  #52,d0\n"
+                  "        lea     $FF02B4,a0\n"
+                  "        adda.l  d0,a0\n"
+                  "        move.w  #5,$C(a0)\n"
+                  "        move.w  #6,$E(a0)\n"
+                  "        clr.w   $A(a0)\n")
+PREREQ_KEY_GRANT = ("        move.w  #1,-(a7)\n"
+                    "        move.w  #1,-(a7)\n"
+                    "        move.w  #778,-(a7)\n"
+                    "        move.w  $FF02B2,-(a7)\n"
+                    "        jsr     $02BBD2\n"
+                    "        lea     8(a7),a7\n")
 
 PREREQ_GEMS_GRANT = ("        move.w  #1,-(a7)\n"
                      "        move.w  #1,-(a7)\n"
@@ -5545,12 +5601,24 @@ PREREQ_KINDS = {
     # Battle seen + back at loc 131 for 16000 frames ->
     # hook re-entry; second re-entry from phase 6.
     "fezzikvictory": (0x2195, 131, 208, 0x305A, 68, FEZZIK_WAIT),
+    # bit 98 = byte 12 of $FFC326 ($FFC332), mask bit 2; the
+    # chest-contents flag clears on grant -> re-enter via
+    # anchor 90. Plain (locked) it stays set: no re-entry.
+    "sungem": (0x10A4, 107, 184, 0x305A, 68,
+               "        btst    #2,$FFC332\n"
+               "        beq.w   .reenter\n"),
+    # bit 101 = byte 12 ($FFC332), mask bit 5; the tile
+    # pickup clears it -> re-enter via anchor 90.
+    "moongem": (0x309E, 110, 187, 0x305A, 68,
+                "        btst    #5,$FFC332\n"
+                "        beq.w   .reenter\n"),
 }
 
 
 def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
                      clear_bit23=False, set_bit100=False,
-                     grant_gems=False, unforged=False):
+                     grant_gems=False, unforged=False,
+                     grant_key=False, set_bit101=False):
     if kind == "fezzikvictory":
         grant_gems = True  # labelled forged gem grants
     stem = ("probe_" + kind + ("_flip" if grant_flip else "")
@@ -5558,13 +5626,17 @@ def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
             + ("_bit100" if set_bit100 else "")
             + ("_gems" if grant_gems and kind != "fezzikvictory"
                else "")
-            + ("_unforged" if unforged else ""))
+            + ("_unforged" if unforged else "")
+            + ("_key" if grant_key else "")
+            + ("_bit101" if set_bit101 else ""))
     locword, dest, _chunk, viaword, viadest, wait = PREREQ_KINDS[kind]
     asm = PREREQ_ASM.replace("@GRANT@",
                              PREREQ_FLIP_GRANT if grant_flip else
                              PREREQ_CLEAR23 if clear_bit23 else
                              PREREQ_SET100 if set_bit100 else
-                             PREREQ_GEMS_GRANT if grant_gems else "")
+                             PREREQ_GEMS_GRANT if grant_gems else
+                             PREREQ_KEY_GRANT if grant_key else
+                             PREREQ_SET101 if set_bit101 else "")
     if clear_bit23:
         # No pickup can clear bit 23 (already clear, no spawn):
         # never trigger the hook re-entry.
@@ -5580,11 +5652,18 @@ def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
                 "        bne.w   .reenter\n") if not grant_gems else \
                ("        btst    #3,$FFC332\n"
                 "        beq.w   .reenter\n")
+    if kind == "moongem" and not set_bit101:
+        # Control: bit 101 starts clear and nothing sets it:
+        # never trigger the hook re-entry.
+        wait = ("        btst    #5,$FFC332\n"
+                "        bne.w   .reenter\n")
     if kind == "fezzikring" and not set_bit100:
         # Control: bit 100 starts clear and nothing sets it:
         # never trigger the hook re-entry.
         wait = ("        btst    #4,$FFC332\n"
                 "        bne.w   .reenter\n")
+    asm = asm.replace("@POSTENTRY@",
+                      PREREQ_SUN_POS if kind == "sungem" else "")
     asm = asm.replace("@HOLD@", FEZZIK_HOLD
                       if kind == "fezzikvictory" and not unforged
                       else "")
@@ -5624,7 +5703,8 @@ def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
 
 def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                clear_bit23=False, set_bit100=False,
-               grant_gems=False, unforged=False, max_frames=90000):
+               grant_gems=False, unforged=False, max_frames=90000,
+               grant_key=False, set_bit101=False):
     if kind == "fezzikvictory":
         grant_gems = True
     sys.path.insert(0, str(REPO / "tools"))
@@ -5642,7 +5722,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
     terrain = [((rom_bytes[0x5EDC4 + 2 * t] << 8
                  | rom_bytes[0x5EDC4 + 2 * t + 1]) >> 10) & 0x3F
                for t in range(512)]
-    walk_terrain = {5, 6, 7, 9, 17, 18, 19, 25, 26, 27, 28}
+    walk_terrain = {1, 5, 6, 7, 9, 17, 18, 19, 25, 26, 27, 28}
 
     def w(r, a):
         return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
@@ -5705,8 +5785,8 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
               "locword": "%04X" % w(r, 0xFF0E92),
               "twin_xy": twin_xy(r),
               "bits": {n: bit(r, n)
-                       for n in (22, 23, 99, 100, 132, 133, 134, 135,
-                                 136, 174)},
+                       for n in (22, 23, 97, 98, 99, 100, 101, 132, 133, 134, 135,
+                                 136, 174, 183)},
               "ptr": "%06X" % ((w(r, 0xFFC384) << 16)
                                | w(r, 0xFFC386)),
               "leader_xp": w(r, 0xFF02B4
@@ -5716,6 +5796,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
               "cell33_tile": cell_tile(r, 3, 3),
               "cell65_tile": cell_tile(r, 6, 5),
               "cell25_tile": cell_tile(r, 2, 5),
+              "cell55_tile": cell_tile(r, 5, 5),
               "leader_ring_word": "%04X" % w(
                   r, 0xFF02B4 + 52 * (w(r, 0xFF02B2) % 56) + 0x2E),
               "leader_gold": w(r, 0xFF02B4
@@ -5902,12 +5983,20 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         event(tag + "_failed")
         return None
 
-    def chest_b(tag):
+    def chest_b(tag, cell=(3, 3)):
         # B facing the chest cell (3,3) from a reachable side
         # (south (3,4) first: north/west cells are wall/door,
         # east (4,3) is Man 331's spawn).
-        for goal, facing in (((3, 4), "U"), ((4, 3), "L"),
-                             ((2, 3), "R"), ((3, 2), "D")):
+        cx, cy = cell
+        # Adjacent sides first, then two-away sides (the gem
+        # chests/pool cells are ringed by terrain-33 tiles
+        # 272/273 the BFS will not enter; B may still reach).
+        for goal, facing in (((cx, cy + 1), "U"), ((cx + 1, cy), "L"),
+                             ((cx - 1, cy), "R"), ((cx, cy - 1), "D"),
+                             ((cx, cy + 2), "U"), ((cx + 2, cy), "L"),
+                             ((cx - 2, cy), "R"), ((cx, cy - 2), "D"),
+                             ((cx, cy + 3), "U"), ((cx + 3, cy), "L"),
+                             ((cx - 3, cy), "R"), ((cx, cy - 3), "D")):
             r = md.ram()
             if bfs(r, twin_xy(r), {goal}) is None:
                 continue
@@ -5994,7 +6083,11 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         # steps onto the cell itself and B still fires there.
         cx, cy = cell
         for goal, facing in (((cx, cy + 1), "U"), ((cx - 1, cy), "R"),
-                             ((cx + 1, cy), "L"), ((cx, cy - 1), "D")):
+                             ((cx + 1, cy), "L"), ((cx, cy - 1), "D"),
+                             ((cx, cy + 2), "U"), ((cx - 2, cy), "R"),
+                             ((cx + 2, cy), "L"), ((cx, cy - 2), "D"),
+                             ((cx, cy + 3), "U"), ((cx - 3, cy), "R"),
+                             ((cx + 3, cy), "L"), ((cx, cy - 3), "D")):
             r = md.ram()
             if bfs(r, twin_xy(r), {goal}) is None:
                 continue
@@ -6247,6 +6340,65 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         shot("end")
         event("end")
 
+    def program_sungem():
+        for _ in range(240):
+            yield ""
+        shot("entry")
+        event("entry", tiles=True)
+        # No entry B control: the forged position faces the
+        # chest, so the first B is the chest attempt itself
+        # (locked refusal plain, SUN KEY USED + grant with
+        # --grant-key).
+        yield from chest_b("chest_open", cell=(5, 5))
+        if not grant_key:
+            shot("end")
+            event("end")
+            return
+        # Clear the queued SUN KEY USED / S GEM TAKEN boxes.
+        for _ in range(3):
+            yield from tap("A", 20, 90)
+        event("chest_open_boxes_cleared")
+        yield from chest_b("chest_close", cell=(5, 5))
+        yield from chest_b("chest_reopen", cell=(5, 5))
+        for _ in range(6000):
+            if int(md.ram()[0xD800]) >= 6:
+                break
+            yield ""
+        for _ in range(240):
+            yield ""
+        shot("reentry")
+        event("reentry", tiles=True)
+        yield from chest_b("chest_after_reentry_close", cell=(5, 5))
+        yield from chest_b("chest_after_reentry_reopen", cell=(5, 5))
+        shot("end")
+        event("end")
+
+    def program_moongem():
+        for _ in range(240):
+            yield ""
+        shot("entry")
+        event("entry", tiles=True)
+        yield from tap("B", 20, 180)
+        event("control_b")
+        yield from dismiss("control_b_dismissed")
+        yield from pickup_b("pickup", cell=(5, 5))
+        if not set_bit101:
+            shot("end")
+            event("end")
+            return
+        yield from pickup_b("pickup_repeat", cell=(5, 5))
+        for _ in range(6000):
+            if int(md.ram()[0xD800]) >= 6:
+                break
+            yield ""
+        for _ in range(240):
+            yield ""
+        shot("reentry")
+        event("reentry", tiles=True)
+        yield from pickup_b("pickup_after_reentry", cell=(5, 5))
+        shot("end")
+        event("end")
+
     log, last, entry_at, done_r = [], None, None, None
     seen_texts = []
     gen = None
@@ -6261,6 +6413,8 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                    program_fezzikwalk() if kind == "fezzikwalk" else
                    program_fezzikvictory()
                    if kind == "fezzikvictory" else
+                   program_sungem() if kind == "sungem" else
+                   program_moongem() if kind == "moongem" else
                    program_flipstone())
         buf = s(r, 0xFFBB86)
         if buf and (not seen_texts or seen_texts[-1] != buf):
@@ -6270,8 +6424,8 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         st = (phase, buf, idx, w(r, slot), s(r, slot + 10),
               bytes(r[0xC326:0xC326 + 26]).hex(), w(r, 0xFF0E98),
               w(r, 0xFF0E92), twin_xy(r),
-              tuple(bit(r, n) for n in (22, 23, 99, 100, 132, 133,
-                                        134, 135, 136, 174)),
+              tuple(bit(r, n) for n in (22, 23, 97, 98, 99, 100, 101, 132, 133,
+                                        134, 135, 136, 174, 183)),
               (w(r, 0xFFC384) << 16) | w(r, 0xFFC386),
               w(r, 0xFF0110), w(r, 0xFF02A0), int(r[0x02A5]),
               cell_tile(r, 3, 3),
@@ -6311,13 +6465,13 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         bm = bytes(r[off:off + 26])
         bitmaps[name] = {"event_bitmap": bm.hex(),
                          "bits": {n: (bm[n >> 3] >> (n & 7)) & 1
-                                  for n in (22, 23, 99, 100, 132, 133, 134, 135,
-                                  136, 174)}}
+                                  for n in (22, 23, 97, 98, 99, 100, 101, 132, 133, 134, 135,
+                                  136, 174, 183)}}
     bm = bytes(r[0xC326:0xC326 + 26])
     bitmaps["final"] = {"event_bitmap": bm.hex(),
                         "bits": {n: bit(r, n)
-                                 for n in (22, 23, 99, 100, 132, 133, 134, 135,
-                                  136, 174)}}
+                                 for n in (22, 23, 97, 98, 99, 100, 101, 132, 133, 134, 135,
+                                  136, 174, 183)}}
     ring = []
     for i in range(8):
         slot = 0xFFBC94 + i * 210
@@ -6330,6 +6484,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
              "kind": kind, "grant_flip": grant_flip,
              "clear_bit23": clear_bit23, "set_bit100": set_bit100,
              "grant_gems": grant_gems, "unforged": unforged,
+             "grant_key": grant_key, "set_bit101": set_bit101,
              "fezzik342_slot_second_reentry": w(r, 0xFFD8B4),
              "ring650_count_second_reentry": w(r, 0xFFD8B6),
              "sgem859_count_second_reentry": w(r, 0xFFD8B8),
@@ -6377,8 +6532,8 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
              "inv_bitmaps_post_forge": bytes(r[0xD8EC:0xD8EC + 12]).hex(),
              "loc": w(r, 0xFF0E98), "locword": "%04X" % w(r, 0xFF0E92),
              "bits": {n: bit(r, n)
-                      for n in (22, 23, 99, 100, 132, 133, 134, 135,
-                                  136, 174)},
+                      for n in (22, 23, 97, 98, 99, 100, 101, 132, 133, 134, 135,
+                                  136, 174, 183)},
              "cell33_tile": cell_tile(r, 3, 3),
              "twin_xy": twin_xy(r), "chars": chars(r),
              "seen_texts": seen_texts}
@@ -6539,6 +6694,25 @@ def main():
                     help="with --fezzik-walk: grant codes 859+860 "
                          "Sun/Moon gems via shipped "
                          "inv_apply_resource before entry (forged)")
+    ap.add_argument("--sun-gem", action="store_true",
+                    help="normal-play Sun gem chest ev97/98 at "
+                         "anchor 164 (no case; plain = locked "
+                         "control, --grant-key = conditional "
+                         "grant of code 859; see docstring)")
+    ap.add_argument("--grant-key", action="store_true",
+                    help="with --sun-gem: grant code 778 chest "
+                         "key via shipped inv_apply_resource "
+                         "before entry (forged)")
+    ap.add_argument("--moon-gem", action="store_true",
+                    help="normal-play Moon gem ev101 tile pickup "
+                         "at anchor 158 (no case; plain = "
+                         "bit-101-clear control, --set-bit101 = "
+                         "conditional grant of code 860; see "
+                         "docstring)")
+    ap.add_argument("--set-bit101", action="store_true",
+                    help="with --moon-gem: set event bit 101 "
+                         "before entry, as dialogue rec534 "
+                         "leaves it (forged)")
     ap.add_argument("--grant-flip", action="store_true",
                     help="with --lenny-rescue: grant code 900 Flip "
                          "Stone via shipped inv_apply_resource "
@@ -6589,22 +6763,28 @@ def main():
                      no_seal=a.no_seal)
         return
     if a.id_chest or a.lenny_rescue or a.flip_stone or a.fezzik_ring \
-            or a.fezzik_walk or a.fezzik_victory:
+            or a.fezzik_walk or a.fezzik_victory or a.sun_gem \
+            or a.moon_gem:
         kind = ("idchest" if a.id_chest else
                 "lenny" if a.lenny_rescue else
                 "fezzikring" if a.fezzik_ring else
                 "fezzikwalk" if a.fezzik_walk else
-                "fezzikvictory" if a.fezzik_victory else "flipstone")
+                "fezzikvictory" if a.fezzik_victory else
+                "sungem" if a.sun_gem else
+                "moongem" if a.moon_gem else "flipstone")
         rom, stem = build_prereq_rom(a.rom, out_dir, kind,
                                      grant_flip=a.grant_flip,
                                      clear_bit23=a.clear_bit23,
                                      set_bit100=a.set_bit100,
                                      grant_gems=a.grant_gems,
-                                     unforged=a.unforged)
+                                     unforged=a.unforged,
+                                     grant_key=a.grant_key,
+                                     set_bit101=a.set_bit101)
         run_prereq(rom, out_dir, stem, kind, grant_flip=a.grant_flip,
                    clear_bit23=a.clear_bit23,
                    set_bit100=a.set_bit100,
                    grant_gems=a.grant_gems, unforged=a.unforged,
+                   grant_key=a.grant_key, set_bit101=a.set_bit101,
                    max_frames=180000 if a.fezzik_victory else 90000)
         return
     if a.seal_chest:

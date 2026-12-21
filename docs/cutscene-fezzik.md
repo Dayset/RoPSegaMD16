@@ -51,6 +51,15 @@ and the event call that does *not* grant the Ring.
   it is left on the ground for Buc — and the battle return itself
   spawns it, so the pickup works in the same continuous run after
   victory (**live-proven 2026-12-20**, §9), no leave/re-enter needed.
+- **The gems:** Sun gem 859 is the contents of the locked
+  chest ev97/98 at anchor 164 nibble 1 (5,5), opened with
+  the Sun Key (778) the Sun Priest gives for MedSup 858;
+  Moon gem 860 is the ev101 tile pickup at anchor 158
+  nibble 3 (5,5) in the pool of foam, gated by bit 101
+  from the Moon Priest after the Sparta arena chain.
+  Both **live-proven 2026-12-21** (§9), with the Sun
+  chest position forged (lava platform impassable in the
+  rig) and the key/bit-101 prerequisites forged.
 - **Exit:** op-0 (w4=1, as case 5) grants 0 XP, clears the dialog
   lock (`$FF0110`) and ends into battle with Fezzik's group (loc 80;
   **live-proven 2026-12-20**, §9). Victory (**live-proven
@@ -526,9 +535,123 @@ green: `--fezzik-ring` plain (no spawn, ring word `0000`),
 and `--grant-gems` (scene into battle loc 80, bits 99/100
 set).
 
+**Obtaining the Sun/Moon gems — pinned and live-proven
+2026-12-21 (`tools/cutscene_probe.py --sun-gem [--grant-key]`
+and `--moon-gem [--set-bit101]`; forged arrival labelled in
+all four runs, real pads inside).** Exhaustive static sweep:
+all 1,005 `$D3102` dialogue records checked — the 31
+first-dispatch key-6 give records grant codes 65/274/642/
+643/647/649/771/773/777/778/834–837/840/849/850/852/854/
+857/858/862/1089/1094/1105/1107/1108/1112/1115–1117, none
+859/860, and no `w8`/`w10` low bits equal 859/860 in any
+record. All 161 `$D601E` events checked (kind counts 0:49,
+1:31, 2:10, 3:16, 4:10, 5:23, 6:22) — exactly one record
+carries code 859 and exactly one carries code 860 (below);
+the 23 kind-5 battle rewards and 16 kind-3 mode-5 spawns
+contain neither. Shops cannot sell them: buy code is
+merchant-category×64+minor, category 13's merchant key
+B = 0, so `shop_merchant_setup`'s last-match scan never
+selects it (category 18, also B = 0, wins) — price records
+180/181 ("S Gem"/"M Gem", raw 99) are value only. No
+immediate 859/860 at any of the 45 `inv_apply_resource`
+call sites in `disasm/src/rop.s`. Text mentions are exactly
+three: 621 (sun gem), 630 (Moon gem), 637 (both, §4).
+
+- **Sun gem (859): a locked chest in the Sun temple.**
+  Event **97** (`106e10a40505`, kind 2, code 110 = locked,
+  init CLEAR, key anchor **164** nibble 1, cell **(5,5)**;
+  anchor 164 key (268,154) = 26°8′/15°4′, dest 107, chunk
+  184) pairs with event **98** (`a35b00610100`, kind 4
+  chest contents, code **859**, init SET, `w1` = 97,
+  amount 1) — the same chest mechanism as the H Seal
+  (ev129/130). Code 110 needs key item 110+668 = **778**
+  ("Sun Key", price record 148). The key is dialogue
+  record **525**'s give arm (`w10 = $630A`, text 621:
+  *"I shouldn't do this but you can have my key… The sun
+  gem opens half of the way to Perfection."*), chained from
+  record 524 (topic 9 = Show, identity 366, `b5 = $FE`
+  holding MedSup **858**, text 620; `w8 = $735A` takes the
+  MedSup). Identity/template 366 is the Sun Priest at
+  anchor 164 nibble 2, (5,9); his Quest chain is records
+  521–523 (topic 25 = Quest, texts 617–619, the embalming
+  fluid request). No dialogue record sets or clears bits
+  97/98 (full SET/CLEAR/TOGGLE sweep: 50/18/1 words), so
+  the chest contents are once-only. Live: plain run (no
+  key) B facing the chest — *"You can't budge that without
+  a key."*, tile 263, bits 97/98 = 0/1, gem count 0.
+  `--grant-key` (code 778 forged via shipped
+  `inv_apply_resource`, labelled; inv bitmap byte 0
+  `$00`→`$04`): B opens it — queued boxes "SUN KEY USED.
+  (KEYS)" (message ring arg0 `$57`/arg1 `$000B`/arg2
+  `$030A` = 778) then "S GEM TAKEN. (ITEMS)" (`$56`/
+  `$000C`/`$035B` = 859), tile 263→264, bits 97/98 =
+  1/0, inv bitmap `000401000000000100000000`→
+  `000401000008000100000000`, gem count 0→1 (after
+  re-entry snapshot). Close (tile 264→263, bit 97 clear),
+  reopen *"There is nothing interesting in that chest."*,
+  hook re-entry via anchor 90 repaints tile 264 and
+  close/reopen grants nothing — once-only. **Caveat:** the
+  chest cell is ringed by terrain-33 lava/platform tiles
+  272/273, impassable on foot from the floor ring in this
+  rig (B from (5,8) facing it grants nothing, with or
+  without the key; the stair tile 283 at (9,9) transitions
+  nibble 1→0, loc 107→106), so the leader twin position
+  (5,6) facing north is additionally forged after
+  entry/re-entry, labelled. How the platform is walked
+  onto in normal play is not observed here and remains
+  open; the chest grant itself runs shipped.
+- **Moon gem (860): a gated tile pickup in the Moon
+  temple pool.** Event **101** (`335c309e0505`, kind 6
+  tile pickup, code **860**, init **CLEAR**, key anchor
+  **158** nibble 3, cell **(5,5)**; anchor 158 key
+  (258,152) = 25°8′/15°2′, dest 110, chunk 187) — the
+  same mechanism as the Flip Stone/leaf tile grants: B
+  facing the cell with bit 101 set grants
+  `inv_apply_resource(leader, 860, 1, 1)`, clears bit
+  101, enqueues the type-12 message, song 8. Bit 101's
+  only setter in the dialogue sweep is record **534**
+  (topic 25 = Quest, identity 373 = the Moon Priest,
+  template 373 at anchor 158 nibble 2, (5,9); `b4` = 22,
+  `b5 = $FD` = bit 183 set; `w8 = $C065` SET 101;
+  text 630: *"Thank you for negotiating on the behalf of
+  my people. You can find the Moon gem hidden in the
+  center of our pool of foam on the top floor of the
+  temple."*). His Quest chain is records 531–533 (texts
+  627–629; record 533 gives code **1112**, the "note" to
+  the Spartan king). Bit 183's only setter is record
+  **537** (topic 10 greeting, identity 307 = the King of
+  Sparta, `b4` = 92/`b5 = $FA` = bit 92 clear — ev92 is
+  template 314's spawn gate, cleared by the arena
+  victory; `w10 = $C116`, operand 278−95 = 183; text 633,
+  the arena-triumph favour). Live: plain run (bit 101
+  clear, its initial state) walk into the foam pool
+  (tiles 474, terrain 1) to (5,6), face north, B —
+  *"There is nothing of interest there."*, gem count 0.
+  `--set-bit101` (bit forged before entry, labelled, as
+  record 534 leaves it; post-entry bitmap byte 12
+  `$CD`→`$ED`): B at (5,6) grants — screenshot "M GEM
+  TAKEN. (ITEMS)", message ring arg0 `$56`/arg1 `$000C`/
+  arg2 `$035C` = 860, bit 101 cleared, inv bitmap
+  `000001000000000100000000`→`000001000010000100000000`,
+  gem count 0→1. Repeat B and hook re-entry via anchor
+  90 (entry (1,4), walk back to (5,6), B) grant nothing —
+  once-only. No position forge was needed: the pool foam
+  is walkable, unlike the Sun lava platform.
+- Regressions re-run green: `--fezzik-ring` plain (no
+  spawn, ring word `0000`) and `--set-bit100` (pickup,
+  count 650 = 1, bit 100 cleared), `--flip-stone` plain
+  (count 900 = 1, bit 23 cleared) and `--clear-bit23`
+  (count 0), `--fezzik-walk` plain (lacks-a-gem, reset)
+  and `--grant-gems` (scene into battle, bit 100 set),
+  `--id-chest` (grant, phase 6).
+
 Not live-proven: an un-forged battle victory (the control
-loses), obtaining the Sun/Moon gems in normal play, and
-walking to anchor 405 overland.
+loses), walking onto the Sun temple lava platform in
+normal play (the chest position is forged in the rig, see
+above), the Sun/Moon priest dialogue chains themselves
+(records 521–525 / 531–534 and the Sparta arena chain are
+static-pinned; the key grant and bit-101 set are forged in
+the conditional runs), and walking to anchor 405 overland.
 
 ## 10. Open items
 
