@@ -515,6 +515,27 @@ grants 860 and clears bit 101, repeat B and hook re-entry
 via anchor 90 grant nothing. Real pads inside both.
 Writes probe_sungem[_key]/probe_moongem[_bit101]
 .gen/_log.json plus entry/pickup/reentry/end shots.
+
+--sun-priest / --moon-priest (no case) live-prove the priest
+dialogue chains the gem runs forged (see
+docs/cutscene-fezzik.md section 9). --sun-priest: anchor 164
+nibble 2 (dest 108, chunk 185), Sun Priest template 366 at
+(5,9), spawn time-gated $FF0E16>=558 (forged to 600, labelled;
+arrival forged as usual, real pads inside). TALK -> Quest
+(menu index 3, topic 25, rec521-523) then TALK -> Show
+(index 7, topic 9, rec524): plain run has no MedSup 858 and
+must grant no Sun Key 778; --grant-medsup grants 858 via
+shipped inv_apply_resource before entry (labelled forged),
+Show then takes it and rec525 gives key 778, and a repeat
+Show grants no second key. --moon-priest: anchor 158 nibble
+2 (dest 109, chunk 186), Moon Priest template 373 at (5,9),
+spawn time-gated $FF0E16<=557 (forged to 0, labelled).
+TALK -> Quest twice: plain run runs rec531-533 (note 1112
+given) and bit 101 stays clear; --set-bit183 forges bit 183
+before entry (labelled; in normal play the Sparta arena
+chain sets it), Quest then runs rec534 and sets bit 101.
+Writes probe_sunpriest[_medsup]/probe_moonpriest[_bit183]
+.gen/_log.json plus entry/greeting/quest/show/end shots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -5253,6 +5274,21 @@ probe:
         jsr     $02C8F2
         addq.w  #4,a7
         move.w  d0,$FFD8A6
+        move.w  #858,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8F8
+        move.w  #778,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8FA
+        move.w  #1112,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8FC
 @GRANT@        move.w  #1113,-(a7)
         move.w  $FF02B2,-(a7)
         jsr     $02C8F2
@@ -5283,6 +5319,21 @@ probe:
         jsr     $02C8F2
         addq.w  #4,a7
         move.w  d0,$FFD8A8
+        move.w  #858,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD8FE
+        move.w  #778,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD900
+        move.w  #1112,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD902
         lea     $FFC33E,a0
         lea     $FFD8EC,a1
         moveq   #11,d0
@@ -5563,6 +5614,19 @@ FEZZIK_SECOND = r""".fvsecond:
         bra.w   .out
 """
 
+PREREQ_MEDSUP_GRANT = ("        move.w  #1,-(a7)\n"
+                       "        move.w  #1,-(a7)\n"
+                       "        move.w  #858,-(a7)\n"
+                       "        move.w  $FF02B2,-(a7)\n"
+                       "        jsr     $02BBD2\n"
+                       "        lea     8(a7),a7\n")
+# bit 183 = byte 22 of $FFC326 ($FFC33C), mask bit 7.
+PREREQ_SET183 = "        ori.b   #$80,$FFC33C\n"
+# Priest spawn time gates (labelled forged): Sun temple
+# placements need $FF0E16>=558, Moon temple <=557.
+PREREQ_SUN_TIME = "        move.w  #600,$FF0E16\n"
+PREREQ_MOON_TIME = "        clr.w   $FF0E16\n"
+
 PREREQ_FLIP_GRANT = ("        move.w  #1,-(a7)\n"
                      "        move.w  #1,-(a7)\n"
                      "        move.w  #900,-(a7)\n"
@@ -5612,13 +5676,22 @@ PREREQ_KINDS = {
     "moongem": (0x309E, 110, 187, 0x305A, 68,
                 "        btst    #5,$FFC332\n"
                 "        beq.w   .reenter\n"),
+    # Priest dialogue: no hook re-entry (bit 100 never sets
+    # in either run, so the wait test never fires).
+    "sunpriest": (0x20A4, 108, 185, 0x305A, 68,
+                  "        btst    #4,$FFC332\n"
+                  "        bne.w   .reenter\n"),
+    "moonpriest": (0x209E, 109, 186, 0x305A, 68,
+                   "        btst    #4,$FFC332\n"
+                   "        bne.w   .reenter\n"),
 }
 
 
 def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
                      clear_bit23=False, set_bit100=False,
                      grant_gems=False, unforged=False,
-                     grant_key=False, set_bit101=False):
+                     grant_key=False, set_bit101=False,
+                     grant_medsup=False, set_bit183=False):
     if kind == "fezzikvictory":
         grant_gems = True  # labelled forged gem grants
     stem = ("probe_" + kind + ("_flip" if grant_flip else "")
@@ -5628,15 +5701,23 @@ def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
                else "")
             + ("_unforged" if unforged else "")
             + ("_key" if grant_key else "")
-            + ("_bit101" if set_bit101 else ""))
+            + ("_bit101" if set_bit101 else "")
+            + ("_medsup" if grant_medsup else "")
+            + ("_bit183" if set_bit183 else ""))
     locword, dest, _chunk, viaword, viadest, wait = PREREQ_KINDS[kind]
     asm = PREREQ_ASM.replace("@GRANT@",
-                             PREREQ_FLIP_GRANT if grant_flip else
-                             PREREQ_CLEAR23 if clear_bit23 else
-                             PREREQ_SET100 if set_bit100 else
-                             PREREQ_GEMS_GRANT if grant_gems else
-                             PREREQ_KEY_GRANT if grant_key else
-                             PREREQ_SET101 if set_bit101 else "")
+                             (PREREQ_SUN_TIME if kind == "sunpriest"
+                              else PREREQ_MOON_TIME
+                              if kind == "moonpriest" else "")
+                             + (PREREQ_FLIP_GRANT if grant_flip else
+                                PREREQ_CLEAR23 if clear_bit23 else
+                                PREREQ_SET100 if set_bit100 else
+                                PREREQ_GEMS_GRANT if grant_gems else
+                                PREREQ_KEY_GRANT if grant_key else
+                                PREREQ_SET101 if set_bit101 else
+                                PREREQ_MEDSUP_GRANT if grant_medsup
+                                else PREREQ_SET183 if set_bit183
+                                else ""))
     if clear_bit23:
         # No pickup can clear bit 23 (already clear, no spawn):
         # never trigger the hook re-entry.
@@ -5704,7 +5785,8 @@ def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
 def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                clear_bit23=False, set_bit100=False,
                grant_gems=False, unforged=False, max_frames=90000,
-               grant_key=False, set_bit101=False):
+               grant_key=False, set_bit101=False,
+               grant_medsup=False, set_bit183=False):
     if kind == "fezzikvictory":
         grant_gems = True
     sys.path.insert(0, str(REPO / "tools"))
@@ -6399,6 +6481,88 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         shot("end")
         event("end")
 
+    def talk_session(template, picks, tag):
+        # One TALK session: approach, C-select (greeting),
+        # then for each (menu index, tag) pick navigate from
+        # the current index with Down taps (Quest 3 / Show 7;
+        # 6-frame taps as --keef-walk), B pick, and A-advance
+        # the dialogue boxes until the text buffer and
+        # message ring stop changing (the TALK menu stays
+        # open behind the boxes; C does not close it while a
+        # MORE box is up, observed 2026-12-21).
+        facing = yield from approach(template, tag)
+        if facing is None:
+            return False
+        yield from tap("C", 20, 300)
+        shot(tag + "_greeting")
+        event(tag + "_greeting")
+        for target, ptag in picks:
+            # Navigate, A-advancing any MORE box that blocks
+            # menu movement (the text buffer already holds
+            # the last queued line, so buffer/ring quiet does
+            # not mean the boxes are cleared; menu index
+            # movement is the test).
+            for _attempt in range(12):
+                cur = int(md.ram()[0xBB72])
+                if cur == target:
+                    break
+                for _ in range((target - cur) % 11):
+                    yield from tap("D", 6, 90)
+                if int(md.ram()[0xBB72]) == target:
+                    break
+                yield from tap("A", 20, 150)
+                yield from tap("A", 20, 150)
+            shot(ptag + "_selected")
+            event(ptag + "_selected")
+            yield from tap("B", 20, 300)
+            shot(ptag + "_picked")
+            event(ptag + "_picked")
+            # Clear question/reply/grant boxes with A taps,
+            # stopping as soon as the menu index moves again
+            # (Down+Up probe): extra A taps at the open menu
+            # re-pick the current item (observed 2026-12-21:
+            # a second Quest chain), so do not overshoot.
+            for _ in range(20):
+                cur = int(md.ram()[0xBB72])
+                yield from tap("D", 6, 90)
+                if int(md.ram()[0xBB72]) != cur:
+                    yield from tap("U", 6, 90)
+                    break
+                yield from tap("A", 20, 150)
+            shot(ptag + "_dismissed")
+            event(ptag + "_dismissed")
+        for _ in range(4):
+            if w(md.ram(), 0xFF00AC) == 0:
+                break
+            yield from tap("C", 20, 150)
+        event(tag + "_closed")
+        return True
+
+    def program_sunpriest():
+        for _ in range(240):
+            yield ""
+        shot("entry")
+        event("entry", tiles=True)
+        picks = [(3, "quest"), (7, "show")]
+        if grant_medsup:
+            # Repeat Show in the same session: MedSup was
+            # taken, so no second key.
+            picks.append((7, "show_repeat"))
+        yield from talk_session(366, picks, "sunpriest")
+        shot("end")
+        event("end")
+
+    def program_moonpriest():
+        for _ in range(240):
+            yield ""
+        shot("entry")
+        event("entry", tiles=True)
+        yield from talk_session(
+            373, [(3, "quest"), (3, "quest_repeat")],
+            "moonpriest")
+        shot("end")
+        event("end")
+
     log, last, entry_at, done_r = [], None, None, None
     seen_texts = []
     gen = None
@@ -6415,7 +6579,9 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                    if kind == "fezzikvictory" else
                    program_sungem() if kind == "sungem" else
                    program_moongem() if kind == "moongem" else
-                   program_flipstone())
+                   program_sunpriest() if kind == "sunpriest" else
+                   program_moonpriest() if kind == "moonpriest"
+                   else program_flipstone())
         buf = s(r, 0xFFBB86)
         if buf and (not seen_texts or seen_texts[-1] != buf):
             seen_texts.append(buf)
@@ -6485,6 +6651,14 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
              "clear_bit23": clear_bit23, "set_bit100": set_bit100,
              "grant_gems": grant_gems, "unforged": unforged,
              "grant_key": grant_key, "set_bit101": set_bit101,
+             "grant_medsup": grant_medsup,
+             "set_bit183": set_bit183,
+             "medsup858_count_pre": w(r, 0xFFD8F8),
+             "sunkey778_count_pre": w(r, 0xFFD8FA),
+             "note1112_count_pre": w(r, 0xFFD8FC),
+             "medsup858_count_post_forge": w(r, 0xFFD8FE),
+             "sunkey778_count_post_forge": w(r, 0xFFD900),
+             "note1112_count_post_forge": w(r, 0xFFD902),
              "fezzik342_slot_second_reentry": w(r, 0xFFD8B4),
              "ring650_count_second_reentry": w(r, 0xFFD8B6),
              "sgem859_count_second_reentry": w(r, 0xFFD8B8),
@@ -6713,6 +6887,26 @@ def main():
                     help="with --moon-gem: set event bit 101 "
                          "before entry, as dialogue rec534 "
                          "leaves it (forged)")
+    ap.add_argument("--sun-priest", action="store_true",
+                    help="normal-play Sun Priest dialogue "
+                         "rec521-525 at anchor 164 nibble 2 "
+                         "(no case; plain = no-MedSup control, "
+                         "--grant-medsup = Show grants Sun Key "
+                         "778; see docstring)")
+    ap.add_argument("--grant-medsup", action="store_true",
+                    help="with --sun-priest: grant code 858 "
+                         "MedSup via shipped inv_apply_resource "
+                         "before entry (forged)")
+    ap.add_argument("--moon-priest", action="store_true",
+                    help="normal-play Moon Priest dialogue "
+                         "rec531-534 at anchor 158 nibble 2 "
+                         "(no case; plain = note chain, bit 101 "
+                         "clear, --set-bit183 = rec534 sets "
+                         "bit 101; see docstring)")
+    ap.add_argument("--set-bit183", action="store_true",
+                    help="with --moon-priest: set event bit 183 "
+                         "before entry, as the Sparta arena "
+                         "chain leaves it (forged)")
     ap.add_argument("--grant-flip", action="store_true",
                     help="with --lenny-rescue: grant code 900 Flip "
                          "Stone via shipped inv_apply_resource "
@@ -6764,14 +6958,16 @@ def main():
         return
     if a.id_chest or a.lenny_rescue or a.flip_stone or a.fezzik_ring \
             or a.fezzik_walk or a.fezzik_victory or a.sun_gem \
-            or a.moon_gem:
+            or a.moon_gem or a.sun_priest or a.moon_priest:
         kind = ("idchest" if a.id_chest else
                 "lenny" if a.lenny_rescue else
                 "fezzikring" if a.fezzik_ring else
                 "fezzikwalk" if a.fezzik_walk else
                 "fezzikvictory" if a.fezzik_victory else
                 "sungem" if a.sun_gem else
-                "moongem" if a.moon_gem else "flipstone")
+                "moongem" if a.moon_gem else
+                "sunpriest" if a.sun_priest else
+                "moonpriest" if a.moon_priest else "flipstone")
         rom, stem = build_prereq_rom(a.rom, out_dir, kind,
                                      grant_flip=a.grant_flip,
                                      clear_bit23=a.clear_bit23,
@@ -6779,12 +6975,16 @@ def main():
                                      grant_gems=a.grant_gems,
                                      unforged=a.unforged,
                                      grant_key=a.grant_key,
-                                     set_bit101=a.set_bit101)
+                                     set_bit101=a.set_bit101,
+                                     grant_medsup=a.grant_medsup,
+                                     set_bit183=a.set_bit183)
         run_prereq(rom, out_dir, stem, kind, grant_flip=a.grant_flip,
                    clear_bit23=a.clear_bit23,
                    set_bit100=a.set_bit100,
                    grant_gems=a.grant_gems, unforged=a.unforged,
                    grant_key=a.grant_key, set_bit101=a.set_bit101,
+                   grant_medsup=a.grant_medsup,
+                   set_bit183=a.set_bit183,
                    max_frames=180000 if a.fezzik_victory else 90000)
         return
     if a.seal_chest:

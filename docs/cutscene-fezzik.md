@@ -59,7 +59,11 @@ and the event call that does *not* grant the Ring.
   from the Moon Priest after the Sparta arena chain.
   Both **live-proven 2026-12-21** (§9), with the Sun
   chest position forged (lava platform impassable in the
-  rig) and the key/bit-101 prerequisites forged.
+  rig) and the key/bit-101 prerequisites forged. The
+  priest dialogue chains that supply those prerequisites
+  are also **live-proven 2026-12-21** (§9): Sun Priest
+  Quest + Show of MedSup gives the Sun Key; Moon Priest
+  Quest gives the note, and with bit 183 set sets bit 101.
 - **Exit:** op-0 (w4=1, as case 5) grants 0 XP, clears the dialog
   lock (`$FF0110`) and ends into battle with Fezzik's group (loc 80;
   **live-proven 2026-12-20**, §9). Victory (**live-proven
@@ -645,13 +649,80 @@ three: 621 (sun gem), 630 (Moon gem), 637 (both, §4).
   and `--grant-gems` (scene into battle, bit 100 set),
   `--id-chest` (grant, phase 6).
 
+**Priest dialogue chains — live-proven 2026-12-21
+(`tools/cutscene_probe.py --sun-priest [--grant-medsup]`
+and `--moon-priest [--set-bit183]`; forged arrival and
+spawn time gate labelled in all four runs, real pads
+inside).** Both priests sit at (5,9) in nibble 2 of their
+temple anchor (Sun: anchor 164, locword `$20A4`, dest 108,
+chunk 185, template 366, spawn gated `$FF0E16>=558` forged
+to 600; Moon: anchor 158, locword `$209E`, dest 109,
+chunk 186, template 373, spawn gated `$FF0E16<=557`
+forged to 0). One TALK session each: walk up, C-select
+(greeting *"Welcome to the Celestial City area."*, menu 23,
+topic 10), then menu picks by Down taps (Quest index 3 =
+topic 25, Show index 7 = topic 9; `$FF02A5` confirms
+25/9), A-advancing the MORE boxes between picks. Rig
+notes: the TALK menu stays open behind the dialogue
+boxes and C does not close it while a MORE box is up;
+extra A taps at the open menu re-pick the current item
+(a second Quest chain was observed that way), so the
+runner A-advances only until the menu index moves again.
+
+- **Sun Priest (records 521–525):** Quest runs the
+  embalming-fluid chain live — *"I'm one of the guardians
+  of the Ring of Perfection…"*, *"…special embalming
+  fluids…"*, *"Try looking it up at the university
+  library…"* (ring arg0 `$36` throughout). Plain Show
+  (no MedSup): *"Take a look at this."* → *"You have
+  nothing that interests me."*, inv bitmap unchanged
+  (`000001000000000100000000`), no key. `--grant-medsup`
+  (code 858 forged via shipped `inv_apply_resource`,
+  labelled; count 0→1, inv bitmap
+  `…000004000100000000`): Show runs *"Thank you for the
+  embalming supplies…"* then *"I shouldn't do this but
+  you can have my key… The sun gem opens half of the way
+  to Perfection."* — MedSup taken and Sun Key granted in
+  the same pick (ring arg0 `$56`/arg2 `$035A` = 858 lost,
+  arg0 `$57`/arg2 `$030A` = 778 taken; inv bitmap
+  `000001000004000100000000`→`000401000000000100000000`).
+  Repeat Show in the same session: *"You have nothing
+  that interests me."*, bitmap unchanged — no second key.
+  So the `--sun-gem --grant-key` forge is now backed by
+  the shipped dialogue that grants the key; obtaining
+  MedSup itself in normal play was not run here.
+- **Moon Priest (records 531–534):** plain Quest runs
+  *"Like my brother the Sun Priest I am a guardian of
+  the Ring of Perfection…"*, *"…Warriors of Sparta attack
+  us frequently…"*, *"Take my message to the Spartan
+  king…"* and grants the note (ring arg2 `$0458` = 1112;
+  inv bitmap `000001000000000100000000`→
+  `000001000000000100000100`), bit 101 stays clear;
+  repeat Quest replays the chain, bitmap unchanged.
+  `--set-bit183` (bit forged before entry, labelled, as
+  the Sparta arena chain leaves it): Quest instead runs
+  record 534 — *"Thank you for negotiating on the behalf
+  of my people. You can find the Moon gem hidden in the
+  center of our pool of foam on the top floor of the
+  temple."* — and bit 101 sets 0→1 in the same pick, no
+  note granted; repeat Quest replays text 630, bit 101
+  stays set. So the `--moon-gem --set-bit101` forge is
+  now backed by the shipped dialogue that sets the bit;
+  the Sparta arena chain that sets bit 183 (record 537
+  and the arena victory clearing ev92's gate) was not
+  run here.
+- Regressions re-run green: `--sun-gem` plain (locked
+  refusal) and `--grant-key` (grant, reopen empty),
+  `--moon-gem` plain (nothing) and `--set-bit101`
+  (grant, repeat nothing), `--fezzik-walk` plain
+  (lacks-a-gem branch).
+
 Not live-proven: an un-forged battle victory (the control
 loses), walking onto the Sun temple lava platform in
 normal play (the chest position is forged in the rig, see
-above), the Sun/Moon priest dialogue chains themselves
-(records 521–525 / 531–534 and the Sparta arena chain are
-static-pinned; the key grant and bit-101 set are forged in
-the conditional runs), and walking to anchor 405 overland.
+above), obtaining MedSup 858 in normal play, the Sparta
+arena chain that sets bit 183, and walking to anchor 405
+overland.
 
 ## 10. Open items
 
