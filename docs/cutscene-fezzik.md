@@ -48,12 +48,18 @@ and the event call that does *not* grant the Ring.
   2026-12-20** (`--fezzik-ring [--set-bit100]`, §9): "PERFCTIN TAKEN.
   (RINGS)", leader ring word +`$2E` `0x0000`→`0x0004`, bit 100
   cleared, no respawn. In fiction Fezzik takes the Ring; mechanically
-  it is left on the ground for Buc on (re-)entry to 405.
+  it is left on the ground for Buc — and the battle return itself
+  spawns it, so the pickup works in the same continuous run after
+  victory (**live-proven 2026-12-20**, §9), no leave/re-enter needed.
 - **Exit:** op-0 (w4=1, as case 5) grants 0 XP, clears the dialog
   lock (`$FF0110`) and ends into battle with Fezzik's group (loc 80;
-  **live-proven 2026-12-20**, §9). The lacks-a-gem branch instead
-  aborts at op-15, and dismissing text 637 then resets the game in
-  the probe rig (§9).
+  **live-proven 2026-12-20**, §9). Victory (**live-proven
+  2026-12-20** with labelled forged stats, §9) grants no item
+  directly (reward `$7530`), clears bit 99 (Fezzik never respawns),
+  leaves bit 100 set, and returns to anchor 405 with the ev100
+  ground Ring already spawned at (2,5) for the same-run pickup.
+  The lacks-a-gem branch instead aborts at op-15, and dismissing
+  text 637 then resets the game in the probe rig (§9).
 
 ## 1. Entry
 
@@ -288,9 +294,11 @@ jump table `$02BBB4`).
   405 on entry with bit 100 set. **The ground item is pickable and
   grants the Ring (live-proven 2026-12-20, §9)** — so Buc does get
   the Ring of Perfection, by picking it up in the trap room after the
-  scene (spawn is on entry, so in practice after leaving and
-  re-entering 405; that last step is inference from the spawn gate,
-  the scene itself has not been run at 405). Whether bit 100 is also
+  scene (spawn is on entry — and the battle return counts as an
+  entry: **live-proven 2026-12-20**, §9, the ground Ring is already
+  at (2,5) when play returns to 405 after victory, so no
+  leave/re-enter step is needed; the earlier inference that one
+  was is withdrawn). Whether bit 100 is also
   read as "Perfection obtained / attempted" anywhere else is still
   open; the pickup clears it, so it reads as a one-shot spawn gate.
 
@@ -302,11 +310,17 @@ with Fezzik's group (loc 80), as case 5's op-0 does
 (**live-proven 2026-12-20**, §9: pointer `$1A520`, leader twin
 repositioned to (5,7), Fezzik twin (5,3) with the five Nobody
 twins). Fezzik takes the Ring in fiction and fights Buc for it;
-the ground-item Ring (ev100) is what Buc can pick up afterwards
-(§9, pickup live-proven 2026-12-20 in the `--fezzik-ring` rig).
-Battle victory and the scene→victory→pickup chain are not yet
-run: with A/B/C pads and forged HP the battle outlasted the Void
-timer in exploratory runs, so it stays an honest remainder.
+the ground-item Ring (ev100) is what Buc picks up afterwards.
+Battle victory and the full scene→victory→pickup chain are
+**live-proven 2026-12-20** (§9, `--fezzik-victory`): with the
+continuous labelled HP hold (Darius pattern) and A/B/C pads the
+battle is won, `npc_attitude_adjust` finds no type-5 reward
+record for template 342 (reward `$7530`, no direct grant),
+clears bit 99 via the type-0 ev99 record, leaves bit 100 set,
+and the return to anchor 405 spawns ev100 at (2,5) immediately.
+The un-forged control (`--unforged`) loses: solo Buc (HP 20)
+is killed ~618 frames into the battle, so an un-forged victory
+remains an honest remainder.
 
 ## 7. Camera
 
@@ -340,14 +354,17 @@ From `docs/npc-by-location.md` (rendered from the ROM) and the live probe
 (329,184), dest 131, msg 16, chunk 208 (11x11); the party enters at song
 rec 131: (4,1) dir 2 song 15.
 
-- Template 342, Fezzik, floor nibble 2, at (3,8) dir 2. Gate ev99, init
-  SET. Spawn list [108, 113, 121, 130, 137, 145] = Fezzik + five
-  Nobodies. Home 60, w12 34, b18 90, b19 2.
+- Template 342, Fezzik, floor nibble 2, at (3,8) dir 2. Gate ev99
+  (`80 00 01 56 00 00`, kind 0, w1 = 342), init SET; victory
+  clears bit 99, so Fezzik does not respawn (**live-proven
+  2026-12-20**, §9). Spawn list [108, 113, 121, 130, 137, 145] =
+  Fezzik + five Nobodies. Home 60, w12 34, b18 90, b19 2.
 - Location event at 405: ev100 (kind 3, nibble 2) spawns a mode-5 ground
   item, code 650 (Ring of Perfctin), at (2,5) when bit 100 is set
   (live-proven, renders as a gold key). The bit is set by the scene's
-  op-11 `$1A508`; the Ring appears on entry after the scene, it is not
-  granted by the script. **B facing it picks it up and grants code
+  op-11 `$1A508`; the Ring appears on entry after the scene — the
+  battle return is such an entry (**live-proven 2026-12-20**, §9) —
+  it is not granted by the script or by victory. **B facing it picks it up and grants code
   650 (live-proven 2026-12-20, §9), clearing bit 100 — once only, no
   respawn on re-entry.**
 - ev99's kind-0 tile gate is anchor 342, not the trap room, so the op-11
@@ -464,11 +481,54 @@ green: `--fezzik-ring` plain (no spawn, ring word `0000`) and
 `--set-event-bit 174` at loc 156 (texts 638–641, pictures
 `$17`/`$00`/`$0D`/`$00` as before).
 
-Not live-proven: battle victory (forged-HP exploratory runs
-outlasted the Void timer) and with it the scene→victory→pickup
-chain in one rig, repeat talk after the scene, obtaining the
-Sun/Moon gems in normal play, and walking to anchor 405
-overland.
+**Battle victory + scene→victory→pickup chain live-proven
+(2026-12-20, `tools/cutscene_probe.py --fezzik-victory` and
+`--fezzik-victory --unforged` control; forged arrival and
+forged Sun/Moon gem grants labelled in both, continuous
+labelled battle HP hold in the victory run only — Fezzik-group
+type-4 chars held at HP 1, leader twin at HP 500, Darius
+pattern — real pads inside).** Static predictions, all
+confirmed: no direct item grant, bit 99 clears, bit 100 stays
+until pickup, no respawn. Scene as the `--grant-gems` run
+(636/638/639/640/641, bit 100 set at op-11 frame 5452), battle
+loc 80 from frame 5638 (leader twin (5,7) HP 500 held, Fezzik
+twin (5,3) + five Nobodies HP 1 held), A/B/C pads win it:
+bit 99 clears at frame 15091 (the `npc_attitude_adjust`
+type-0 ev99 clear), return to loc 131 frame 15093 with
+`$FFC410` enemy reward `$7530` (no type-5 record for template
+342 — the Ring is not handed over), battle gold total 747
+(leader gold 1000→1747), battle XP total 50/member, leader
+ring word still `0000`, gems still held (counts 859/860 = 1/1,
+items bitmap unchanged), bit 100 still set — and the char
+table on return already holds ev100 as a mode-5 entity
+(slot 2, id 650) at (2,5): **the battle return spawns the
+ground Ring, no leave/re-enter is needed.** Walk to (2,6),
+face north, B: pickup grants code 650 (frame 15430, message
+ring arg0 `$0043` / arg1 `$000C` / arg2 `$028A`), leader ring
+word `0000`→`0004`, bit 100 cleared, and the queued box reads
+"Congratulations, Buc has earned 3050 experience points
+therefore reaching the order of Influence…" (50 battle XP +
+3000 ring XP). Repeat talk: template 342 absent from the char
+table. Hook re-entry via anchor 90 (frame 32835→131): entry
+(4,1), Fezzik slot `$FFFF`, no code-650 entity, B at (2,5)
+grants nothing, ring word stays `0004`, gem counts still 1/1,
+event bitmap diff vs pre-entry exactly byte 12 `$CD`→`$C5`
+(bits 99+100 clear). Second hook re-entry (frame 49654→131):
+same absence, B grants nothing, ring count 1 — once-only, no
+respawn. Un-forged control: identical scene, battle from
+frame 5638 with no HP hold, solo Buc killed at frame 6282
+("You have been killed in battle. Your quest is over."),
+bits 99/100 still set, no rewards — an un-forged victory
+(with a real party/levels) is not run. Regressions re-run
+green: `--fezzik-ring` plain (no spawn, ring word `0000`),
+`--set-bit100` (pickup, `0004`, bit 100 cleared, no respawn),
+`--fezzik-walk` plain (lacks-a-gem, A-dismiss reset, loc 0)
+and `--grant-gems` (scene into battle loc 80, bits 99/100
+set).
+
+Not live-proven: an un-forged battle victory (the control
+loses), obtaining the Sun/Moon gems in normal play, and
+walking to anchor 405 overland.
 
 ## 10. Open items
 
@@ -491,8 +551,11 @@ overland.
    and grants code 650** (live-proven 2026-12-20, §9 — "PERFCTIN
    TAKEN. (RINGS)", leader +`$2E` bit 10 set, 3000-XP side-effect,
    bit 100 cleared, once-only, no respawn). Bit 100 is the one-shot
-   spawn gate for the Ring's ground item; whether anything else reads
-   it is still open.
+   spawn gate for the Ring's ground item, and the battle return
+   itself is a spawning entry (**live-proven 2026-12-20**, §9:
+   scene→victory→same-run pickup, reward `$7530`, bit 99 cleared,
+   Fezzik absent on both re-entries); whether anything else reads
+   bit 100 is still open.
 3. **The gem-check contradiction — answered 2026-12-20.** The
    lacks-a-gem branch clears `$FF0110` and live-aborts the script
    at `$1A4F0` (§9): text 637 shows, text 638 never follows, bit
