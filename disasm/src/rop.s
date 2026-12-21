@@ -290,10 +290,10 @@ L0004D8:
 attract_scroll:
 	tst.w ram_boot_field_c000.l	; $0004E6
 	bne.b L00054C	; $0004EC
-	tst.w ram_sys_field_c002.l	; $0004EE
+	tst.w ram_attract_phase_count.l	; $0004EE
 	blt.w L000524	; $0004F4
-	move.w ram_sys_field_c002.l,d0	; $0004F8
-	subq.w #$1,ram_sys_field_c002.l	; $0004FE
+	move.w ram_attract_phase_count.l,d0	; $0004F8
+	subq.w #$1,ram_attract_phase_count.l	; $0004FE
 	move.w d0,d1	; $000504
 	neg.w d0	; $000506
 	move.l #$60000000,vdp_ctrl.l	; $000508
@@ -310,7 +310,7 @@ L000524:
 	move.w #$1,ram_sys_field_c006.l	; $00052E
 	tst.w ram_sys_field_c004.l	; $000536
 	bne.b L000550	; $00053C
-	tst.w ram_sys_field_c002.l	; $00053E
+	tst.w ram_attract_phase_count.l	; $00053E
 	bge.b L000550	; $000544
 	st.b ram_boot_field_c000.l	; $000546
 L00054C:
@@ -550,7 +550,7 @@ plane_cell_index:
 	rts	; $0008DA
 	; code $0008DC-$0008F3
 sys_bitmap_pixel_addr:
-	move.l ram_sys_field_c008.l,d3	; $0008DC
+	move.l ram_gfx_bitmap_pattern.l,d3	; $0008DC
 	move.l d0,d5	; $0008E2
 	swap d5	; $0008E4
 	move.w d5,d4	; $0008E6
@@ -585,7 +585,7 @@ L000922:
 	addi.w #$20,d4	; $000922
 	cmp.w d4,d7	; $000926
 	beq.b L000934	; $000928
-	move.l ram_sys_field_c008.l,(a6,d4.w)	; $00092A
+	move.l ram_gfx_bitmap_pattern.l,(a6,d4.w)	; $00092A
 	bra.b L000922	; $000932
 L000934:
 	move.l d6,(a6,d7.w)	; $000934
@@ -620,7 +620,7 @@ L000982:
 	ext.w d5	; $000984
 	moveq #$5,d0	; $000986
 L000988:
-	move.l #$aaaaaaaa,ram_sys_field_c008.l	; $000988
+	move.l #$aaaaaaaa,ram_gfx_bitmap_pattern.l	; $000988
 	cmp.w #$1b,d6	; $000992
 	beq.b L0009A2	; $000996
 	bgt.b L00099E	; $000998
@@ -638,13 +638,13 @@ L0009A2:
 	ble.b L0009E4	; $0009AC
 	cmp.w #$1,d5	; $0009AE
 	bne.b L0009BE	; $0009B2
-	move.l #$33333333,ram_sys_field_c008.l	; $0009B4
+	move.l #$33333333,ram_gfx_bitmap_pattern.l	; $0009B4
 L0009BE:
 	move.l d3,d1	; $0009BE
 	move.l a1,d2	; $0009C0
 	cmp.w #$5,d0	; $0009C2
 	bne.b L0009DA	; $0009C6
-	move.l #$dddddddd,ram_sys_field_c008.l	; $0009C8
+	move.l #$dddddddd,ram_gfx_bitmap_pattern.l	; $0009C8
 	cmp.w #$8,d1	; $0009D2
 	bge.b L0009DA	; $0009D6
 	moveq #$8,d1	; $0009D8
@@ -655,7 +655,7 @@ L0009DA:
 	bra.b L000A00	; $0009E2
 L0009E4:
 	blt.b L000A00	; $0009E4
-	move.l #$33333333,ram_sys_field_c008.l	; $0009E6
+	move.l #$33333333,ram_gfx_bitmap_pattern.l	; $0009E6
 	move.l d3,d1	; $0009F0
 	move.b (a2)+,d2	; $0009F2
 	ext.w d2	; $0009F4
@@ -778,16 +778,16 @@ L000B68:
 	ext.w d5	; $000B6A
 	moveq #$5,d0	; $000B6C
 L000B6E:
-	move.l #$bbbbbbbb,ram_sys_field_c008.l	; $000B6E
+	move.l #$bbbbbbbb,ram_gfx_bitmap_pattern.l	; $000B6E
 	tst.w d5	; $000B78
 	ble.b L000BA4	; $000B7A
 	cmp.w #$1,d5	; $000B7C
 	bne.b L000B8C	; $000B80
-	move.l #$22222222,ram_sys_field_c008.l	; $000B82
+	move.l #$22222222,ram_gfx_bitmap_pattern.l	; $000B82
 L000B8C:
 	cmp.w #$5,d0	; $000B8C
 	bne.b L000B9C	; $000B90
-	move.l #$eeeeeeee,ram_sys_field_c008.l	; $000B92
+	move.l #$eeeeeeee,ram_gfx_bitmap_pattern.l	; $000B92
 L000B9C:
 	move.l d3,d1	; $000B9C
 	move.l a1,d2	; $000B9E
@@ -795,7 +795,7 @@ L000B9C:
 L000BA4:
 	tst.w d5	; $000BA4
 	bne.b L000BCA	; $000BA6
-	move.l #$22222222,ram_sys_field_c008.l	; $000BA8
+	move.l #$22222222,ram_gfx_bitmap_pattern.l	; $000BA8
 	moveq #$0,d2	; $000BB2
 	move.b (a4)+,d2	; $000BB4
 	beq.b L000BC2	; $000BB6
@@ -892,7 +892,7 @@ L000CCC:
 	bsr.b vdp_write_word_pair	; $000CE8
 	move.w #$7136,(a4)	; $000CEA
 	move.w d4,(a5)	; $000CEE
-	move.w #$96,ram_sys_field_c002.l	; $000CF0
+	move.w #$96,ram_attract_phase_count.l	; $000CF0
 	rts	; $000CF8
 	; code $000CFA-$000D03
 vdp_write_word_pair:
@@ -1033,7 +1033,7 @@ L000DC8:
 	; code $00119E-$00126F
 main_init:
 	movea.l #$ffec1e,a7	; $00119E
-	move.l ram_sys_field_0010.l,d7	; $0011A4
+	move.l ram_frame_counter.l,d7	; $0011A4
 	movea.l #$ff0000,a0	; $0011AA
 	move.l #$3fff,d0	; $0011B0
 L0011B6:
@@ -1068,10 +1068,10 @@ L001216:
 	move.l #$4d414e58,$4(a0)	; $00122A
 	move.b #$0,ram_sys_field_0018.l	; $001232
 	move.b #$0,ram_sys_field_002c.l	; $00123A
-	move.b #$0,ram_sys_field_001a.l	; $001242
-	move.b #$0,ram_sys_field_001b.l	; $00124A
+	move.b #$0,ram_pad_queue_head.l	; $001242
+	move.b #$0,ram_pad_queue_tail.l	; $00124A
 	move.b #$3,ram_sys_field_0019.l	; $001252
-	move.l d7,ram_sys_field_0010.l	; $00125A
+	move.l d7,ram_frame_counter.l	; $00125A
 	jsr sound_upload.l	; $001260
 	move.w #$2000,sr	; $001266
 	jmp game_dispatch.l	; $00126A
@@ -1080,8 +1080,8 @@ hblank_empty:
 	rte	; $001270
 	; code $001272-$00133B
 vblank_handler:
-	move.w #$0,ram_sys_field_0016.l	; $001272
-	addq.l #$1,ram_sys_field_0010.l	; $00127A
+	move.w #$0,ram_vblank_flag.l	; $001272
+	addq.l #$1,ram_frame_counter.l	; $00127A
 	movem.l d0-d2/a0,-(a7)	; $001280
 	move.w #$100,z80_busreq.l	; $001284
 	move.b #$40,pad_port1_ctrl.l	; $00128C
@@ -1114,15 +1114,15 @@ L0012D0:
 	rte	; $001312
 L001314:
 	moveq #$0,d1	; $001314
-	move.b ram_sys_field_001a.l,d1	; $001316
+	move.b ram_pad_queue_head.l,d1	; $001316
 	move.b d1,d2	; $00131C
 	lea.l ram_sys_ff001c.l,a0	; $00131E
 	addq.b #$1,d2	; $001324
 	and.b #$f,d2	; $001326
-	cmp.b ram_sys_field_001b.l,d2	; $00132A
+	cmp.b ram_pad_queue_tail.l,d2	; $00132A
 	beq.b FUN_00133c	; $001330
 	move.b d0,(a0,d1.w)	; $001332
-	move.b d2,ram_sys_field_001a.l	; $001336
+	move.b d2,ram_pad_queue_head.l	; $001336
 	; code $00133C-$001341
 FUN_00133c:
 	movem.l (a7)+,d0-d2/a0	; $00133C
@@ -1138,15 +1138,15 @@ joypad_queue_pop:
 	moveq #$0,d0	; $001350
 	moveq #$0,d1	; $001352
 	move.w #$2700,sr	; $001354
-	move.b ram_sys_field_001b.l,d1	; $001358
+	move.b ram_pad_queue_tail.l,d1	; $001358
 	lea.l ram_sys_ff001c.l,a0	; $00135E
-	cmp.b ram_sys_field_001a.l,d1	; $001364
+	cmp.b ram_pad_queue_head.l,d1	; $001364
 	beq.b L001388	; $00136A
 	move.b (a0,d1.w),d0	; $00136C
 	move.b d0,ram_sys_field_002c.l	; $001370
 	addq.b #$1,d1	; $001376
 	and.b #$f,d1	; $001378
-	move.b d1,ram_sys_field_001b.l	; $00137C
+	move.b d1,ram_pad_queue_tail.l	; $00137C
 	move.w #$2000,sr	; $001382
 	rts	; $001386
 L001388:
@@ -6617,7 +6617,7 @@ main_loop:
 L00D2BE:
 	tst.w ram_menu_field_00ac.l	; $00D2BE
 	beq.b L00D2E0	; $00D2C4
-	cmpi.w #$32,ram_sys_field_0030.l	; $00D2C6
+	cmpi.w #$32,ram_frame_pacing_count.l	; $00D2C6
 	bgt.b L00D2E0	; $00D2CE
 	lea.l ram_menu_field_02a2.l,a0	; $00D2D0
 	move.w (a0),d0	; $00D2D6
@@ -6629,7 +6629,7 @@ L00D2E0:
 L00D2E6:
 	tst.w ram_sys_field_011e.l	; $00D2E6
 	bne.w struct52_dispatch	; $00D2EC
-	cmpi.w #$ffff,ram_sys_field_0120.l	; $00D2F0
+	cmpi.w #$ffff,ram_entity_index.l	; $00D2F0
 	bne.w struct52_dispatch	; $00D2F8
 	tst.w ram_world_field_0094.l	; $00D2FC
 	beq.b L00D30E	; $00D302
@@ -6706,27 +6706,27 @@ L00D3E4:
 	beq.b L00D3FA	; $00D3EA
 	tst.b -$4(a6)	; $00D3EC
 	beq.b L00D3FA	; $00D3F0
-	clr.w ram_sys_field_0030.l	; $00D3F2
+	clr.w ram_frame_pacing_count.l	; $00D3F2
 	bra.b L00D42C	; $00D3F8
 L00D3FA:
-	move.w ram_sys_field_0030.l,d0	; $00D3FA
+	move.w ram_frame_pacing_count.l,d0	; $00D3FA
 	addq.w #$1,d0	; $00D400
 	cmp.w #$7530,d0	; $00D402
 	ble.b L00D40E	; $00D406
 	move.w #$7530,d0	; $00D408
 	bra.b L00D426	; $00D40C
 L00D40E:
-	move.w ram_sys_field_0030.l,d0	; $00D40E
+	move.w ram_frame_pacing_count.l,d0	; $00D40E
 	addq.w #$1,d0	; $00D414
 	tst.w d0	; $00D416
 	bge.b L00D41E	; $00D418
 	moveq #$0,d0	; $00D41A
 	bra.b L00D426	; $00D41C
 L00D41E:
-	move.w ram_sys_field_0030.l,d0	; $00D41E
+	move.w ram_frame_pacing_count.l,d0	; $00D41E
 	addq.w #$1,d0	; $00D424
 L00D426:
-	move.w d0,ram_sys_field_0030.l	; $00D426
+	move.w d0,ram_frame_pacing_count.l	; $00D426
 L00D42C:
 	pea.l ram_menu_field_0e18.l	; $00D42C
 	jsr queue_depth.l	; $00D432
@@ -6776,7 +6776,7 @@ L00D4AC:
 L00D4C6:
 	move.w ram_party_leader.l,d0	; $00D4C6
 	muls.w #$48,d0	; $00D4CC
-	lea.l ram_sys_field_0e30.l,a0	; $00D4D0
+	lea.l ram_leader_step_queue.l,a0	; $00D4D0
 	add.l a0,d0	; $00D4D6
 	move.l d0,-(a7)	; $00D4D8
 	moveq #$0,d0	; $00D4DA
@@ -6873,7 +6873,7 @@ L00D5EA:
 	jsr msg_queue_consume.l	; $00D5EE
 	addq.w #$2,a7	; $00D5F4
 L00D5F6:
-	move.w #$64,ram_sys_field_0030.l	; $00D5F6
+	move.w #$64,ram_frame_pacing_count.l	; $00D5F6
 	move.w #$ffff,-(a7)	; $00D5FE
 	move.w #$11,-(a7)	; $00D602
 	jsr sfx_request.l	; $00D606
@@ -7082,9 +7082,9 @@ L00D8B6:
 	bra.w L00D95C	; $00D8B6
 struct52_dispatch:
 	clr.b -$4(a6)	; $00D8BA
-	cmpi.w #$ffff,ram_sys_field_0120.l	; $00D8BE
+	cmpi.w #$ffff,ram_entity_index.l	; $00D8BE
 	beq.w L00D94E	; $00D8C6
-	move.w ram_sys_field_0120.l,d0	; $00D8CA
+	move.w ram_entity_index.l,d0	; $00D8CA
 	muls.w #$34,d0	; $00D8D0
 	lea.l ram_combat_field_02db.l,a0	; $00D8D4
 	moveq #$0,d1	; $00D8DA
@@ -7115,7 +7115,7 @@ L00D920:
 	andi.w #$fc0f,(a0)	; $00D932
 	ori.w #$20,(a0)	; $00D936
 L00D93A:
-	move.w ram_sys_field_0120.l,-(a7)	; $00D93A
+	move.w ram_entity_index.l,-(a7)	; $00D93A
 	move.w ram_party_index_array.l,-(a7)	; $00D940
 	jsr combat_select_unit.l	; $00D946
 	addq.w #$4,a7	; $00D94C
@@ -7126,7 +7126,7 @@ L00D94E:
 L00D95C:
 	tst.w ram_menu_field_00ac.l	; $00D95C
 	beq.b L00D97E	; $00D962
-	cmpi.w #$32,ram_sys_field_0030.l	; $00D964
+	cmpi.w #$32,ram_frame_pacing_count.l	; $00D964
 	bgt.b L00D97E	; $00D96C
 	lea.l ram_menu_field_02a2.l,a0	; $00D96E
 	move.w (a0),d0	; $00D974
@@ -7229,7 +7229,7 @@ vdp_dma_copy:
 	move.w $c(a7),d2	; $00DA9A
 	move.l d3,-(a7)	; $00DA9E
 	move.w sr,-(a7)	; $00DAA0
-	move.w #$ffff,ram_sys_field_0016.l	; $00DAA2
+	move.w #$ffff,ram_vblank_flag.l	; $00DAA2
 	move.w #$8f02,vdp_ctrl.l	; $00DAAA
 	move.w #$9300,d3	; $00DAB2
 	move.b d2,d3	; $00DAB6
@@ -7257,7 +7257,7 @@ vdp_dma_copy:
 	and.w #$3fff,d1	; $00DB02
 	add.w #$4000,d1	; $00DB06
 L00DB0A:
-	move.w ram_sys_field_0016.l,d3	; $00DB0A
+	move.w ram_vblank_flag.l,d3	; $00DB0A
 	bne.b L00DB0A	; $00DB10
 	move.w d1,vdp_ctrl.l	; $00DB12
 	move.w d0,vdp_ctrl.l	; $00DB18
@@ -13378,7 +13378,7 @@ pad_latch_11bb8:
 	jsr pad1_read.l	; $011BBC
 	move.b d0,ram_sys_field_0e14.l	; $011BC2
 	jsr pad2_read.l	; $011BC8
-	move.b d0,ram_sys_field_8646.l	; $011BCE
+	move.b d0,ram_pad2_byte.l	; $011BCE
 	unlk a6	; $011BD4
 	rts	; $011BD6
 	; code $011BD8-$011C49
@@ -13791,7 +13791,7 @@ text_blit:
 	link.w a6,#$ff10	; $012072
 	clr.w ram_world_field_0114.l	; $012076
 	jsr menu_format.l	; $01207C
-	move.w ram_world_field_8648.l,d0	; $012082
+	move.w ram_text_record_tile_base.l,d0	; $012082
 	add.w #$6000,d0	; $012088
 	moveq #$0,d1	; $01208C
 	move.w d0,d1	; $01208E
@@ -13815,7 +13815,7 @@ text_blit:
 	jsr gfx_tilemap_fill(pc)	; $0120D6
 	lea.l $10(a7),a7	; $0120DA
 	move.w #$3,-(a7)	; $0120DE
-	move.w ram_world_field_8648.l,-(a7)	; $0120E2
+	move.w ram_text_record_tile_base.l,-(a7)	; $0120E2
 	move.w #$26,-(a7)	; $0120E8
 	jsr tile_record_load(pc)	; $0120EC
 	addq.w #$6,a7	; $0120F0
@@ -14008,9 +14008,9 @@ window_down:
 	jsr pal_load_set(pc)	; $01241A
 	addq.w #$6,a7	; $01241E
 	jsr pad2_read.l	; $012420
-	move.b d0,ram_sys_field_8646.l	; $012426
+	move.b d0,ram_pad2_byte.l	; $012426
 	moveq #$0,d0	; $01242C
-	move.b ram_sys_field_8646.l,d0	; $01242E
+	move.b ram_pad2_byte.l,d0	; $01242E
 	cmp.w #$fa,d0	; $012434
 	bne.b L012440	; $012438
 	move.w #$1,-$e(a6)	; $01243A
@@ -14552,11 +14552,11 @@ L012B40:
 rand_next:
 	link.w a6,#$0	; $012B82
 	move.l #$41c64e6d,d1	; $012B86
-	move.l ram_sys_field_0072.l,d0	; $012B8C
+	move.l ram_rng_state.l,d0	; $012B8C
 	jsr mul32.l	; $012B92
 	add.l #$3039,d0	; $012B98
-	move.l d0,ram_sys_field_0072.l	; $012B9E
-	move.l ram_sys_field_0072.l,d0	; $012BA4
+	move.l d0,ram_rng_state.l	; $012B9E
+	move.l ram_rng_state.l,d0	; $012BA4
 	moveq #$10,d1	; $012BAA
 	lsr.l d1,d0	; $012BAC
 	moveq #$0,d1	; $012BAE
@@ -14564,7 +14564,7 @@ rand_next:
 	and.l #$7fff,d1	; $012BB2
 	tst.l d1	; $012BB8
 	bcc.b L012BD6	; $012BBA
-	move.l ram_sys_field_0072.l,d0	; $012BBC
+	move.l ram_rng_state.l,d0	; $012BBC
 	moveq #$10,d1	; $012BC2
 	lsr.l d1,d0	; $012BC4
 	moveq #$0,d1	; $012BC6
@@ -14574,7 +14574,7 @@ rand_next:
 	neg.l d0	; $012BD2
 	bra.b L012BEC	; $012BD4
 L012BD6:
-	move.l ram_sys_field_0072.l,d0	; $012BD6
+	move.l ram_rng_state.l,d0	; $012BD6
 	moveq #$10,d1	; $012BDC
 	lsr.l d1,d0	; $012BDE
 	move.w d0,d1	; $012BE0
@@ -14591,11 +14591,11 @@ L012BEC:
 sys_rng_seed_frame:
 	link.w a6,#$0	; $012BFC
 	move.l #$ffff,d1	; $012C00
-	move.l ram_sys_field_0010.l,d0	; $012C06
+	move.l ram_frame_counter.l,d0	; $012C06
 	jsr math_mod32.l	; $012C0C
 	moveq #$0,d1	; $012C12
 	move.w d0,d1	; $012C14
-	move.l d1,ram_sys_field_0072.l	; $012C16
+	move.l d1,ram_rng_state.l	; $012C16
 	unlk a6	; $012C1C
 	rts	; $012C1E
 	; code $012C20-$012F47
@@ -14683,7 +14683,7 @@ world_map_draw:
 	move.w #$24,-(a7)	; $012D60
 	jsr sys_counter_add.l	; $012D64
 	addq.w #$2,a7	; $012D6A
-	move.w d0,ram_world_field_8648.l	; $012D6C
+	move.w d0,ram_text_record_tile_base.l	; $012D6C
 	move.w #$33c,-(a7)	; $012D72
 	jsr sys_counter_add.l	; $012D76
 	addq.w #$2,a7	; $012D7C
@@ -14704,7 +14704,7 @@ world_map_draw:
 	jsr gfx_dma_tile_upload.l	; $012DB2
 	addq.w #$6,a7	; $012DB8
 	move.w d0,ram_world_field_867c.l	; $012DBA
-	move.w ram_world_field_867c.l,ram_world_field_8678.l	; $012DC0
+	move.w ram_world_field_867c.l,ram_map_plane_tile_base.l	; $012DC0
 	move.w #$4c,-(a7)	; $012DCA
 	move.w #$11,-(a7)	; $012DCE
 	jsr map_decode(pc)	; $012DD2
@@ -14777,9 +14777,9 @@ world_map_draw:
 	move.w #$8174,-(a7)	; $012ED2
 	jsr vdp_ctrl_write.l	; $012ED6
 	addq.w #$2,a7	; $012EDC
-	clr.w ram_world_field_0e78.l	; $012EDE
+	clr.w ram_text_record_index.l	; $012EDE
 	move.w #$3,-(a7)	; $012EE4
-	move.w ram_world_field_8648.l,-(a7)	; $012EE8
+	move.w ram_text_record_tile_base.l,-(a7)	; $012EE8
 	move.w #$17,-(a7)	; $012EEE
 	jsr tile_record_load.l	; $012EF2
 	addq.w #$6,a7	; $012EF8
@@ -14807,7 +14807,7 @@ pad_poll_queued_12f48:
 	jsr joypad_queue_pop.l	; $012F4C
 	move.b d0,ram_sys_field_0e14.l	; $012F52
 	jsr pad2_read.l	; $012F58
-	move.b d0,ram_sys_field_8646.l	; $012F5E
+	move.b d0,ram_pad2_byte.l	; $012F5E
 	tst.b ram_sys_field_0e14.l	; $012F64
 	bne.b L012F78	; $012F6A
 	jsr joypad_queue_pop.l	; $012F6C
@@ -14821,7 +14821,7 @@ pad_any_held_12f80:
 	link.w a6,#$0	; $012F80
 	tst.b ram_sys_field_0e14.l	; $012F84
 	bne.b L012F9A	; $012F8A
-	tst.b ram_sys_field_8646.l	; $012F8C
+	tst.b ram_pad2_byte.l	; $012F8C
 	bne.b L012F9A	; $012F92
 	moveq #$0,d0	; $012F94
 L012F96:
@@ -15563,9 +15563,9 @@ map_decode:
 	; code $01386A-$013881
 wait_vblank:
 	link.w a6,#$0	; $01386A
-	move.w #$ffff,ram_sys_field_0016.l	; $01386E
+	move.w #$ffff,ram_vblank_flag.l	; $01386E
 L013876:
-	move.w ram_sys_field_0016.l,d0	; $013876
+	move.w ram_vblank_flag.l,d0	; $013876
 	bne.b L013876	; $01387C
 	unlk a6	; $01387E
 	rts	; $013880
@@ -18493,7 +18493,7 @@ world_map_redraw:
 	lea.l $14(a7),a7	; $016366
 	tst.w ram_world_field_0114.l	; $01636A
 	beq.b L0163AC	; $016370
-	move.w ram_world_field_8648.l,d0	; $016372
+	move.w ram_text_record_tile_base.l,d0	; $016372
 	add.w #$6000,d0	; $016378
 	moveq #$0,d1	; $01637C
 	move.w d0,d1	; $01637E
@@ -18509,7 +18509,7 @@ world_map_redraw:
 	lea.l $10(a7),a7	; $0163A6
 	bra.b L0163E4	; $0163AA
 L0163AC:
-	move.w ram_world_field_8648.l,d0	; $0163AC
+	move.w ram_text_record_tile_base.l,d0	; $0163AC
 	add.w #$6000,d0	; $0163B2
 	moveq #$0,d1	; $0163B6
 	move.w d0,d1	; $0163B8
@@ -18602,7 +18602,7 @@ L01649C:
 	lsr.w #$2,d0	; $0164A2
 	and.w #$3f,d0	; $0164A4
 	add.w d0,d1	; $0164A8
-	add.w ram_world_field_8678.l,d1	; $0164AA
+	add.w ram_map_plane_tile_base.l,d1	; $0164AA
 	move.w d1,-(a7)	; $0164B0
 	jsr vdp_data_write.l	; $0164B2
 	addq.w #$2,a7	; $0164B8
@@ -18633,7 +18633,7 @@ L0164E2:
 	rol.w #$6,d0	; $0164E8
 	and.w #$3f,d0	; $0164EA
 	add.w d0,d1	; $0164EE
-	add.w ram_world_field_8678.l,d1	; $0164F0
+	add.w ram_map_plane_tile_base.l,d1	; $0164F0
 	move.w d1,-(a7)	; $0164F6
 	jsr vdp_data_write.l	; $0164F8
 	addq.w #$2,a7	; $0164FE
@@ -18722,7 +18722,7 @@ L0165CC:
 	lsr.w #$2,d0	; $0165D2
 	and.w #$3f,d0	; $0165D4
 	add.w d0,d1	; $0165D8
-	add.w ram_world_field_8678.l,d1	; $0165DA
+	add.w ram_map_plane_tile_base.l,d1	; $0165DA
 	move.w d1,-(a7)	; $0165E0
 	jsr vdp_data_write.l	; $0165E2
 	addq.w #$2,a7	; $0165E8
@@ -18753,7 +18753,7 @@ L016612:
 	rol.w #$6,d0	; $016618
 	and.w #$3f,d0	; $01661A
 	add.w d0,d1	; $01661E
-	add.w ram_world_field_8678.l,d1	; $016620
+	add.w ram_map_plane_tile_base.l,d1	; $016620
 	move.w d1,-(a7)	; $016626
 	jsr vdp_data_write.l	; $016628
 	addq.w #$2,a7	; $01662E
@@ -18831,7 +18831,7 @@ L0166C8:
 	jsr sprite_set_link.l	; $016730
 	addq.w #$8,a7	; $016736
 	move.w #$40,-(a7)	; $016738
-	move.w ram_world_field_8678.l,-(a7)	; $01673C
+	move.w ram_map_plane_tile_base.l,-(a7)	; $01673C
 	move.w #$a,-(a7)	; $016742
 	jsr map_decode.l	; $016746
 	addq.w #$2,a7	; $01674C
@@ -19060,7 +19060,7 @@ L016A52:
 	lsr.w #$2,d0	; $016A58
 	and.w #$3f,d0	; $016A5A
 	add.w d0,d1	; $016A5E
-	add.w ram_world_field_8678.l,d1	; $016A60
+	add.w ram_map_plane_tile_base.l,d1	; $016A60
 	move.w d1,-(a7)	; $016A66
 	jsr vdp_data_write.l	; $016A68
 	addq.w #$2,a7	; $016A6E
@@ -19091,7 +19091,7 @@ L016A98:
 	rol.w #$6,d0	; $016A9E
 	and.w #$3f,d0	; $016AA0
 	add.w d0,d1	; $016AA4
-	add.w ram_world_field_8678.l,d1	; $016AA6
+	add.w ram_map_plane_tile_base.l,d1	; $016AA6
 	move.w d1,-(a7)	; $016AAC
 	jsr vdp_data_write.l	; $016AAE
 	addq.w #$2,a7	; $016AB4
@@ -19120,7 +19120,7 @@ L016B04:
 	jsr joypad_queue_pop.l	; $016B04
 	move.b d0,ram_sys_field_0e14.l	; $016B0A
 	jsr pad2_read.l	; $016B10
-	move.b d0,ram_sys_field_8646.l	; $016B16
+	move.b d0,ram_pad2_byte.l	; $016B16
 	tst.w d4	; $016B1C
 	bne.b L016B24	; $016B1E
 	moveq #$1,d4	; $016B20
@@ -19235,7 +19235,7 @@ L016C20:
 	addq.w #$8,a7	; $016C6E
 L016C70:
 	moveq #$0,d0	; $016C70
-	move.b ram_sys_field_8646.l,d0	; $016C72
+	move.b ram_pad2_byte.l,d0	; $016C72
 	cmp.w #$e0,d0	; $016C78
 	bne.b L016CB0	; $016C7C
 	move.w d7,d0	; $016C7E
@@ -19256,7 +19256,7 @@ L016C70:
 	addq.w #$4,a7	; $016CAE
 L016CB0:
 	moveq #$0,d0	; $016CB0
-	move.b ram_sys_field_8646.l,d0	; $016CB2
+	move.b ram_pad2_byte.l,d0	; $016CB2
 	cmp.w #$a5,d0	; $016CB8
 	bne.b L016D32	; $016CBC
 	move.w ram_party_index_array.l,d0	; $016CBE
@@ -19789,7 +19789,7 @@ L017390:
 	; code $0173BC-$0173EB
 song_request:
 	link.w a6,#$0	; $0173BC
-	move.w ram_world_field_012e.l,d0	; $0173C0
+	move.w ram_song_index.l,d0	; $0173C0
 	cmp.w $8(a6),d0	; $0173C6
 	bne.b L0173DA	; $0173CA
 	jsr snd_is_song_playing.l	; $0173CC
@@ -19799,7 +19799,7 @@ L0173D6:
 	unlk a6	; $0173D6
 	rts	; $0173D8
 L0173DA:
-	move.w $8(a6),ram_world_field_012e.l	; $0173DA
+	move.w $8(a6),ram_song_index.l	; $0173DA
 	move.w $8(a6),-(a7)	; $0173E2
 	bsr.b song_play_direct	; $0173E6
 	addq.w #$2,a7	; $0173E8
@@ -20254,8 +20254,8 @@ L017908:
 	lea.l $14(a7),a7	; $01795A
 L01795E:
 	move.w #$3,-(a7)	; $01795E
-	move.w ram_world_field_8648.l,-(a7)	; $017962
-	move.w ram_world_field_0e78.l,-(a7)	; $017968
+	move.w ram_text_record_tile_base.l,-(a7)	; $017962
+	move.w ram_text_record_index.l,-(a7)	; $017968
 	jsr tile_record_load.l	; $01796E
 	addq.w #$6,a7	; $017974
 	jsr palette_fade(pc)	; $017976
@@ -22317,7 +22317,7 @@ L0195A6:
 	jsr snd_music_start(pc)	; $0195BE
 	addq.w #$2,a7	; $0195C2
 	jsr world_map_draw.l	; $0195C4
-	move.w ram_world_field_8648.l,d0	; $0195CA
+	move.w ram_text_record_tile_base.l,d0	; $0195CA
 	add.w #$6000,d0	; $0195D0
 	moveq #$0,d1	; $0195D4
 	move.w d0,d1	; $0195D6
@@ -22383,16 +22383,16 @@ L019670:
 map_chunk_load:
 	link.w a6,#$fffc	; $019692
 	moveq #$0,d0	; $019696
-	move.b ram_sys_field_a894.l,d0	; $019698
+	move.b ram_chunk_cache_slot.l,d0	; $019698
 	addq.w #$1,d0	; $01969E
 	and.w #$3,d0	; $0196A0
-	move.b d0,ram_sys_field_a894.l	; $0196A4
+	move.b d0,ram_chunk_cache_slot.l	; $0196A4
 	move.w ram_sys_field_a880.l,d0	; $0196AA
 	cmp.w ram_sys_ffa882.l,d0	; $0196B0
 	bge.b L0196EC	; $0196B6
 	addq.w #$1,ram_sys_field_a880.l	; $0196B8
 	moveq #$0,d0	; $0196BE
-	move.b ram_sys_field_a894.l,d0	; $0196C0
+	move.b ram_chunk_cache_slot.l,d0	; $0196C0
 	moveq #$b,d1	; $0196C6
 	asl.l d1,d0	; $0196C8
 	lea.l ram_sys_ff868c.l,a0	; $0196CA
@@ -22401,40 +22401,40 @@ map_chunk_load:
 	move.w $8(a6),d0	; $0196D6
 	ext.l d0	; $0196DA
 	asl.l #$2,d0	; $0196DC
-	lea.l ram_sys_field_a896.l,a0	; $0196DE
+	lea.l ram_chunk_ptr_table.l,a0	; $0196DE
 	move.l -$4(a6),(a0,d0.l)	; $0196E4
 	bra.b L019764	; $0196EA
 L0196EC:
 	moveq #$0,d0	; $0196EC
-	move.b ram_sys_field_a894.l,d0	; $0196EE
+	move.b ram_chunk_cache_slot.l,d0	; $0196EE
 	asl.l #$1,d0	; $0196F4
-	lea.l ram_sys_field_a884.l,a0	; $0196F6
+	lea.l ram_chunk_slot_index_table.l,a0	; $0196F6
 	move.w (a0,d0.l),d1	; $0196FC
 	ext.l d1	; $019700
 	asl.l #$2,d1	; $019702
-	lea.l ram_sys_field_a896.l,a0	; $019704
+	lea.l ram_chunk_ptr_table.l,a0	; $019704
 	move.l (a0,d1.l),-$4(a6)	; $01970A
 	moveq #$0,d0	; $019710
-	move.b ram_sys_field_a894.l,d0	; $019712
+	move.b ram_chunk_cache_slot.l,d0	; $019712
 	asl.l #$1,d0	; $019718
-	lea.l ram_sys_field_a884.l,a0	; $01971A
+	lea.l ram_chunk_slot_index_table.l,a0	; $01971A
 	move.w (a0,d0.l),d1	; $019720
 	ext.l d1	; $019724
 	asl.l #$2,d1	; $019726
-	lea.l ram_sys_field_a896.l,a0	; $019728
+	lea.l ram_chunk_ptr_table.l,a0	; $019728
 	move.w $8(a6),d0	; $01972E
 	ext.l d0	; $019732
 	asl.l #$2,d0	; $019734
-	lea.l ram_sys_field_a896.l,a1	; $019736
+	lea.l ram_chunk_ptr_table.l,a1	; $019736
 	move.l (a0,d1.l),(a1,d0.l)	; $01973C
 	moveq #$0,d0	; $019742
-	move.b ram_sys_field_a894.l,d0	; $019744
+	move.b ram_chunk_cache_slot.l,d0	; $019744
 	asl.l #$1,d0	; $01974A
-	lea.l ram_sys_field_a884.l,a0	; $01974C
+	lea.l ram_chunk_slot_index_table.l,a0	; $01974C
 	move.w (a0,d0.l),d1	; $019752
 	ext.l d1	; $019756
 	asl.l #$2,d1	; $019758
-	lea.l ram_sys_field_a896.l,a0	; $01975A
+	lea.l ram_chunk_ptr_table.l,a0	; $01975A
 	clr.l (a0,d1.l)	; $019760
 L019764:
 	move.l -$4(a6),-(a7)	; $019764
@@ -22444,12 +22444,12 @@ L019764:
 	jsr text_record_dispatch.l	; $019778
 	lea.l $e(a7),a7	; $01977E
 	moveq #$0,d0	; $019782
-	move.b ram_sys_field_a894.l,d0	; $019784
+	move.b ram_chunk_cache_slot.l,d0	; $019784
 	asl.l #$1,d0	; $01978A
-	lea.l ram_sys_field_a884.l,a0	; $01978C
+	lea.l ram_chunk_slot_index_table.l,a0	; $01978C
 	move.w $8(a6),(a0,d0.l)	; $019792
 	moveq #$0,d0	; $019798
-	move.b ram_sys_field_a894.l,d0	; $01979A
+	move.b ram_chunk_cache_slot.l,d0	; $01979A
 	asl.l #$1,d0	; $0197A0
 	lea.l ram_sys_ffa88c.l,a0	; $0197A2
 	clr.w (a0,d0.l)	; $0197A8
@@ -23188,7 +23188,7 @@ new_game_init:
 	move.w #$ff,-(a7)	; $01B72A
 	jsr shop_merchant_setup.l	; $01B72E
 	addq.w #$2,a7	; $01B734
-	clr.w ram_world_field_0e78.l	; $01B736
+	clr.w ram_text_record_index.l	; $01B736
 	clr.w ram_menu_field_0e7e.l	; $01B73C
 	jsr map_prepare.l	; $01B742
 	lea.l ram_sys_field_b08c.l,a0	; $01B748
@@ -23263,7 +23263,7 @@ L01B81A:
 	move.w #$20,-(a7)	; $01B866
 	move.w ram_party_leader.l,d0	; $01B86A
 	muls.w #$48,d0	; $01B870
-	lea.l ram_sys_field_0e30.l,a0	; $01B874
+	lea.l ram_leader_step_queue.l,a0	; $01B874
 	add.l a0,d0	; $01B87A
 	move.l d0,-(a7)	; $01B87C
 	jsr queue_init.l	; $01B87E
@@ -24559,7 +24559,7 @@ map_chunk_load_buf:
 	move.w $8(a6),d0	; $01C806
 	ext.l d0	; $01C80A
 	asl.l #$2,d0	; $01C80C
-	lea.l ram_sys_field_a896.l,a0	; $01C80E
+	lea.l ram_chunk_ptr_table.l,a0	; $01C80E
 	tst.l (a0,d0.l)	; $01C814
 	bne.b L01C826	; $01C818
 	move.w $8(a6),-(a7)	; $01C81A
@@ -24569,7 +24569,7 @@ L01C826:
 	move.w $8(a6),d0	; $01C826
 	ext.l d0	; $01C82A
 	asl.l #$2,d0	; $01C82C
-	lea.l ram_sys_field_a896.l,a0	; $01C82E
+	lea.l ram_chunk_ptr_table.l,a0	; $01C82E
 	move.l d0,d1	; $01C834
 	move.l (a0,d1.l),d0	; $01C836
 	unlk a6	; $01C83A
@@ -24589,12 +24589,12 @@ location_divide:
 	divs.w $4(a0),d1	; $01C868
 	add.w d1,d0	; $01C86C
 	move.w d0,-(a7)	; $01C86E
-	cmpi.w #$ffff,ram_sys_field_0e98.l	; $01C870
+	cmpi.w #$ffff,ram_location_index.l	; $01C870
 	bne.b L01C87E	; $01C878
 	moveq #$0,d0	; $01C87A
 	bra.b L01C888	; $01C87C
 L01C87E:
-	move.w ram_sys_field_0e98.l,d0	; $01C87E
+	move.w ram_location_index.l,d0	; $01C87E
 	add.w #$4d,d0	; $01C884
 L01C888:
 	move.w d0,d1	; $01C888
@@ -26077,7 +26077,7 @@ L01DC08:
 	lea.l ram_sys_ffb09c.l,a0	; $01DC08
 	move.l a0,ram_map_grid_base.l	; $01DC0E
 L01DC14:
-	move.w $a(a6),ram_sys_field_0e98.l	; $01DC14
+	move.w $a(a6),ram_location_index.l	; $01DC14
 	move.w #$2,ram_location_mode.l	; $01DC1C
 	jsr world_enter_location.l	; $01DC24
 	cmpi.w #$3,$8(a6)	; $01DC2A
@@ -26098,7 +26098,7 @@ L01DC14:
 	moveq #$0,d1	; $01DC64
 	move.b (a0,d0.l),d1	; $01DC66
 	and.w #$f,d1	; $01DC6A
-	move.w d1,ram_world_field_012e.l	; $01DC6E
+	move.w d1,ram_song_index.l	; $01DC6E
 	bra.b L01DC98	; $01DC74
 L01DC76:
 	move.w $a(a6),d0	; $01DC76
@@ -26237,7 +26237,7 @@ L01DDDE:
 	jsr song_request.l	; $01DE3C
 	addq.w #$2,a7	; $01DE42
 L01DE44:
-	move.w #$ffff,ram_sys_field_0e98.l	; $01DE44
+	move.w #$ffff,ram_location_index.l	; $01DE44
 	move.w ram_sys_field_0e9a.l,d4	; $01DE4C
 	move.w ram_sys_field_0e9c.l,d5	; $01DE52
 	move.w ram_sys_ff0e9e.l,d6	; $01DE58
@@ -26293,7 +26293,7 @@ L01DF08:
 	muls.w #$34,d0	; $01DF30
 	lea.l ram_char_y_pos.l,a0	; $01DF34
 	move.w (a0,d0.l),ram_sys_ff0ea6.l	; $01DF3A
-	move.w ram_sys_field_0e98.l,ram_sys_ff0e96.l	; $01DF42
+	move.w ram_location_index.l,ram_sys_ff0e96.l	; $01DF42
 	move.w $c(a6),-(a7)	; $01DF4C
 	jsr sys_struct52_nibble_read.l	; $01DF50
 	addq.w #$2,a7	; $01DF56
@@ -26321,7 +26321,7 @@ L01DF08:
 	andi.w #$7fff,(a0)	; $01DFA8
 	lea.l ram_sys_ffb0bc.l,a0	; $01DFAC
 	move.l a0,ram_map_grid_base.l	; $01DFB2
-	move.w $a(a6),ram_sys_field_0e98.l	; $01DFB8
+	move.w $a(a6),ram_location_index.l	; $01DFB8
 	clr.w -(a7)	; $01DFC0
 	move.w #$7,-(a7)	; $01DFC2
 	move.w #$5,-(a7)	; $01DFC6
@@ -26334,7 +26334,7 @@ L01DF08:
 	move.w $c(a6),-(a7)	; $01DFE4
 	jsr npc_place_group.l	; $01DFE8
 	addq.w #$8,a7	; $01DFEE
-	move.w #$6,ram_world_field_012e.l	; $01DFF0
+	move.w #$6,ram_song_index.l	; $01DFF0
 	move.w #$1,ram_loc_pic_req.l	; $01DFF8
 	move.w #$ffff,ram_world_field_0124.l	; $01E000
 	clr.w ram_world_field_0126.l	; $01E008
@@ -26906,7 +26906,7 @@ menu_record_reload:
 	link.w a6,#$ff90	; $01E5A0
 	movem.l d4-d7/a3-a4,-(a7)	; $01E5A4
 	movea.w ram_shop_merchant_02a8.l,a3	; $01E5A8
-	movea.w ram_sys_field_02aa.l,a4	; $01E5AE
+	movea.w ram_shop_stock_offset.l,a4	; $01E5AE
 	moveq #$0,d0	; $01E5B4
 	move.b ram_sys_verb_a7f8.l,d0	; $01E5B6
 	asl.l #$1,d0	; $01E5BC
@@ -27907,14 +27907,14 @@ L01F15A:
 	move.w ram_party_leader.l,-(a7)	; $01F17A
 	jsr shop_find_nth_category_item.l	; $01F180
 	addq.w #$6,a7	; $01F186
-	move.b d0,ram_sys_field_bb70.l	; $01F188
+	move.b d0,ram_menu_verb_index.l	; $01F188
 	moveq #$0,d0	; $01F18E
 	move.b ram_sys_verb_bb6f.l,d0	; $01F190
 	muls.w #$a,d0	; $01F196
 	lea.l L0D66A8.l,a0	; $01F19A
 	move.w (a0,d0.l),d1	; $01F1A0
 	moveq #$0,d0	; $01F1A4
-	move.b ram_sys_field_bb70.l,d0	; $01F1A6
+	move.b ram_menu_verb_index.l,d0	; $01F1A6
 	add.w d0,d1	; $01F1AC
 	ext.l d1	; $01F1AE
 	asl.l #$2,d1	; $01F1B0
@@ -28065,7 +28065,7 @@ L01F384:
 	bra.b L01F404	; $01F3BA
 L01F3BC:
 	movea.l -$4(a6),a0	; $01F3BC
-	move.b $c(a0),ram_sys_field_bb6c.l	; $01F3C0
+	move.b $c(a0),ram_menu_record_c_byte.l	; $01F3C0
 	bra.b L01F410	; $01F3C8
 L01F3CA:
 	movea.l -$4(a6),a0	; $01F3CA
@@ -28102,7 +28102,7 @@ L01F410:
 	move.w ram_party_leader.l,-(a7)	; $01F426
 	jsr shop_find_nth_category_item.l	; $01F42C
 	addq.w #$6,a7	; $01F432
-	move.b d0,ram_sys_field_bb70.l	; $01F434
+	move.b d0,ram_menu_verb_index.l	; $01F434
 	movea.l -$4(a6),a0	; $01F43A
 	move.b $b(a0),ram_sys_verb_a7f8.l	; $01F43E
 	clr.b ram_shop_stock_byte.l	; $01F446
@@ -28172,7 +28172,7 @@ L01F532:
 	jsr mul32.l	; $01F53C
 	movea.l d0,a0	; $01F542
 	adda.l -$4(a6),a0	; $01F544
-	move.b $c(a0),ram_sys_field_bb6c.l	; $01F548
+	move.b $c(a0),ram_menu_record_c_byte.l	; $01F548
 	bra.b L01F57A	; $01F550
 L01F552:
 	moveq #$0,d0	; $01F552
@@ -28391,7 +28391,7 @@ L01F852:
 	jsr mul32.l	; $01F85C
 	movea.l d0,a0	; $01F862
 	adda.l -$4(a6),a0	; $01F864
-	move.b $c(a0),ram_sys_field_bb6c.l	; $01F868
+	move.b $c(a0),ram_menu_record_c_byte.l	; $01F868
 	bra.b L01F89A	; $01F870
 L01F872:
 	moveq #$0,d0	; $01F872
@@ -28471,7 +28471,7 @@ L01F92A:
 	jsr mul32.l	; $01F98E
 	movea.l d0,a0	; $01F994
 	adda.l -$4(a6),a0	; $01F996
-	move.b $c(a0),ram_sys_field_bb6c.l	; $01F99A
+	move.b $c(a0),ram_menu_record_c_byte.l	; $01F99A
 L01F9A2:
 	moveq #$0,d0	; $01F9A2
 	move.b ram_shop_stock_byte.l,d0	; $01F9A4
@@ -28511,7 +28511,7 @@ L01FA2C:
 	jsr mul32.l	; $01FA36
 	movea.l d0,a0	; $01FA3C
 	adda.l -$4(a6),a0	; $01FA3E
-	move.b $c(a0),ram_sys_field_bb6c.l	; $01FA42
+	move.b $c(a0),ram_menu_record_c_byte.l	; $01FA42
 	bra.w L01FB00	; $01FA4A
 L01FA4E:
 	moveq #$0,d0	; $01FA4E
@@ -28681,7 +28681,7 @@ L01FC98:
 L01FCA4:
 	moveq #$0,d0	; $01FCA4
 	move.b ram_shop_stock_byte.l,d0	; $01FCA6
-	add.w ram_sys_field_02aa.l,d0	; $01FCAC
+	add.w ram_shop_stock_offset.l,d0	; $01FCAC
 	move.w d0,-$e(a6)	; $01FCB2
 	lea.l -$1a(a6),a0	; $01FCB6
 	move.w ram_shop_merchant_02a8.l,d0	; $01FCBA
@@ -28936,14 +28936,14 @@ L020030:
 	move.w ram_party_leader.l,-(a7)	; $020052
 	jsr shop_find_nth_category_item.l	; $020058
 	addq.w #$6,a7	; $02005E
-	move.b d0,ram_sys_field_bb70.l	; $020060
+	move.b d0,ram_menu_verb_index.l	; $020060
 	moveq #$0,d0	; $020066
 	move.b ram_sys_verb_bb6f.l,d0	; $020068
 	muls.w #$a,d0	; $02006E
 	lea.l L0D66A8.l,a0	; $020072
 	move.w (a0,d0.l),d1	; $020078
 	moveq #$0,d0	; $02007C
-	move.b ram_sys_field_bb70.l,d0	; $02007E
+	move.b ram_menu_verb_index.l,d0	; $02007E
 	add.w d0,d1	; $020084
 	ext.l d1	; $020086
 	asl.l #$2,d1	; $020088
@@ -29011,7 +29011,7 @@ L020162:
 	beq.w L02077A	; $02016E
 L020172:
 	moveq #$0,d0	; $020172
-	move.b ram_sys_field_bb6c.l,d0	; $020174
+	move.b ram_menu_record_c_byte.l,d0	; $020174
 	move.w d0,-$6(a6)	; $02017A
 	move.w -$6(a6),d0	; $02017E
 	ext.l d0	; $020182
@@ -29088,7 +29088,7 @@ L020252:
 	bra.w settings_menu_open	; $02027A
 L02027E:
 	moveq #$0,d0	; $02027E
-	move.b ram_sys_field_bb70.l,d0	; $020280
+	move.b ram_menu_verb_index.l,d0	; $020280
 	move.w d0,-(a7)	; $020286
 	moveq #$0,d0	; $020288
 	move.b ram_sys_verb_bb6f.l,d0	; $02028A
@@ -29195,7 +29195,7 @@ L0203DE:
 L0203E8:
 	move.w #$1,-(a7)	; $0203E8
 	moveq #$0,d0	; $0203EC
-	move.b ram_sys_field_bb70.l,d0	; $0203EE
+	move.b ram_menu_verb_index.l,d0	; $0203EE
 	move.w d0,-(a7)	; $0203F4
 	moveq #$0,d0	; $0203F6
 	move.b ram_sys_verb_bb6f.l,d0	; $0203F8
@@ -29206,7 +29206,7 @@ L0203E8:
 L02040C:
 	move.w #$1,-(a7)	; $02040C
 	moveq #$0,d0	; $020410
-	move.b ram_sys_field_bb70.l,d0	; $020412
+	move.b ram_menu_verb_index.l,d0	; $020412
 	move.w d0,-(a7)	; $020418
 	moveq #$0,d0	; $02041A
 	move.b ram_sys_verb_bb6f.l,d0	; $02041C
@@ -29365,7 +29365,7 @@ L0205F4:
 	move.b ram_sys_verb_bb6f.l,d0	; $020614
 	asl.w #$6,d0	; $02061A
 	moveq #$0,d1	; $02061C
-	move.b ram_sys_field_bb70.l,d1	; $02061E
+	move.b ram_menu_verb_index.l,d1	; $02061E
 	add.w d1,d0	; $020624
 	move.w d0,ram_sys_ff02b0.l	; $020626
 	move.w #$ffff,-$10(a6)	; $02062C
@@ -29583,7 +29583,7 @@ L020904:
 	move.l a0,-$4(a6)	; $020910
 	clr.b ram_sys_field_bb74.l	; $020914
 	clr.b ram_sys_field_bb7a.l	; $02091A
-	clr.b ram_sys_field_bb6c.l	; $020920
+	clr.b ram_menu_record_c_byte.l	; $020920
 	clr.b ram_sys_field_bb6d.l	; $020926
 	clr.b ram_sys_field_bb6e.l	; $02092C
 	clr.b ram_sys_verb_bb6f.l	; $020932
@@ -29594,7 +29594,7 @@ L020904:
 	move.w #$ffff,ram_menu_field_00ac.l	; $020956
 	cmpi.w #$1,$8(a6)	; $02095E
 	bne.b L0209C0	; $020964
-	move.b #$10,ram_sys_field_bb6c.l	; $020966
+	move.b #$10,ram_menu_record_c_byte.l	; $020966
 	lea.l ram_combat_flags.l,a0	; $02096E
 	move.w (a0),d0	; $020974
 	and.w #$1,d0	; $020976
@@ -29743,7 +29743,7 @@ L020B48:
 L020B62:
 	clr.b ram_sys_field_bb74.l	; $020B62
 	clr.b ram_sys_field_bb7a.l	; $020B68
-	clr.b ram_sys_field_bb6c.l	; $020B6E
+	clr.b ram_menu_record_c_byte.l	; $020B6E
 	clr.b ram_sys_field_bb6d.l	; $020B74
 	clr.b ram_sys_field_bb6e.l	; $020B7A
 	clr.b ram_sys_verb_bb6f.l	; $020B80
@@ -29867,7 +29867,7 @@ L020CD2:
 	; code $020CF6-$020D09
 shop_merchant_clear_all:
 	link.w a6,#$0	; $020CF6
-	clr.w ram_sys_field_0096.l	; $020CFA
+	clr.w ram_active_record_count.l	; $020CFA
 	jsr table_fill_ff(pc)	; $020D00
 	bsr.b sys_record12_scan_20cca	; $020D04
 	unlk a6	; $020D06
@@ -30092,7 +30092,7 @@ L020F98:
 	jsr map_grid_set_cell_1(pc)	; $020FA4
 	addq.w #$6,a7	; $020FA8
 L020FAA:
-	addq.w #$1,ram_sys_field_0096.l	; $020FAA
+	addq.w #$1,ram_active_record_count.l	; $020FAA
 	move.w -$2(a6),d0	; $020FB0
 	muls.w #$c,d0	; $020FB4
 	lea.l ram_sys_field_b0cc.l,a0	; $020FB8
@@ -30238,7 +30238,7 @@ L021122:
 	add.l d1,d0	; $02117C
 	lea.l ram_sys_field_b36c.l,a0	; $02117E
 	move.b #$ff,(a0,d0.l)	; $021184
-	subq.w #$1,ram_sys_field_0096.l	; $02118A
+	subq.w #$1,ram_active_record_count.l	; $02118A
 	unlk a6	; $021190
 	rts	; $021192
 	; code $021194-$0212FB
@@ -30610,7 +30610,7 @@ L0215FC:
 	jsr snd_is_song_playing.l	; $021608
 	tst.w d0	; $02160E
 	bne.b L021620	; $021610
-	move.w ram_world_field_012e.l,-(a7)	; $021612
+	move.w ram_song_index.l,-(a7)	; $021612
 	jsr song_play_direct.l	; $021618
 	addq.w #$2,a7	; $02161E
 L021620:
@@ -32023,7 +32023,7 @@ L0227FC:
 	bne.w L022962	; $0228A4
 	move.w ram_party_leader.l,d0	; $0228A8
 	muls.w #$48,d0	; $0228AE
-	lea.l ram_sys_field_0e30.l,a0	; $0228B2
+	lea.l ram_leader_step_queue.l,a0	; $0228B2
 	add.l a0,d0	; $0228B8
 	move.l d0,-(a7)	; $0228BA
 	pea.l -$e(a6)	; $0228BC
@@ -32156,7 +32156,7 @@ L022A18:
 L022A5E:
 	move.w ram_party_leader.l,d0	; $022A5E
 	muls.w #$48,d0	; $022A64
-	lea.l ram_sys_field_0e30.l,a0	; $022A68
+	lea.l ram_leader_step_queue.l,a0	; $022A68
 	add.l a0,d0	; $022A6E
 	move.l d0,-(a7)	; $022A70
 	pea.l -$e(a6)	; $022A72
@@ -32505,7 +32505,7 @@ L022F34:
 	cmp.w #$38,d4	; $022F36
 	blt.w L0227FC	; $022F3A
 L022F3E:
-	move.w ram_sys_field_0096.l,d7	; $022F3E
+	move.w ram_active_record_count.l,d7	; $022F3E
 	tst.w d7	; $022F44
 	ble.w L02309C	; $022F46
 	moveq #$0,d4	; $022F4A
@@ -37213,14 +37213,14 @@ L026D02:
 	mulu.w #$d2,d0	; $026D34
 	lea.l ram_sys_ffbc9c.l,a0	; $026D38
 	move.w (a0,d0.l),-$8(a6)	; $026D3E
-	move.w ram_world_field_0e78.l,d0	; $026D44
+	move.w ram_text_record_index.l,d0	; $026D44
 	cmp.w -$4(a6),d0	; $026D4A
 	beq.b L026D7E	; $026D4E
 	cmpi.w #$ffff,-$4(a6)	; $026D50
 	beq.b L026D7E	; $026D56
-	move.w -$4(a6),ram_world_field_0e78.l	; $026D58
+	move.w -$4(a6),ram_text_record_index.l	; $026D58
 	move.w #$3,-(a7)	; $026D60
-	move.w ram_world_field_8648.l,-(a7)	; $026D64
+	move.w ram_text_record_tile_base.l,-(a7)	; $026D64
 	move.w -$4(a6),-(a7)	; $026D6A
 	jsr tile_record_load.l	; $026D6E
 	addq.w #$6,a7	; $026D74
@@ -37847,7 +37847,7 @@ text_event_message:
 	beq.b L027616	; $0275D0
 	clr.w ram_world_field_0114.l	; $0275D2
 	jsr menu_format.l	; $0275D8
-	move.w ram_world_field_8648.l,d0	; $0275DE
+	move.w ram_text_record_tile_base.l,d0	; $0275DE
 	add.w #$6000,d0	; $0275E4
 	moveq #$0,d1	; $0275E8
 	move.w d0,d1	; $0275EA
@@ -39067,7 +39067,7 @@ L028664:
 	moveq #$0,d0	; $02871C
 	move.b ram_shop_stock_byte.l,d0	; $02871E
 	move.w d0,d7	; $028724
-	add.w ram_sys_field_02aa.l,d7	; $028726
+	add.w ram_shop_stock_offset.l,d7	; $028726
 	lea.l -$6(a6),a0	; $02872C
 	move.w ram_shop_merchant_02a8.l,d0	; $028730
 	mulu.w #$a,d0	; $028736
@@ -39811,7 +39811,7 @@ L029128:
 	jsr menu_format.l	; $029136
 	tst.w d6	; $02913C
 	bne.b L029178	; $02913E
-	move.w ram_world_field_8648.l,d0	; $029140
+	move.w ram_text_record_tile_base.l,d0	; $029140
 	add.w #$6000,d0	; $029146
 	moveq #$0,d1	; $02914A
 	move.w d0,d1	; $02914C
@@ -41099,7 +41099,7 @@ L02A2BC:
 combat_select_unit:
 	link.w a6,#$fffa	; $02A2CA
 	clr.w -$6(a6)	; $02A2CE
-	move.w #$ffff,ram_sys_field_0120.l	; $02A2D2
+	move.w #$ffff,ram_entity_index.l	; $02A2D2
 	lea.l ram_combat_flags.l,a0	; $02A2DA
 	move.w (a0),d0	; $02A2E0
 	and.w #$1,d0	; $02A2E2
@@ -41213,7 +41213,7 @@ shop_merchant_setup:
 	clr.b ram_sys_field_02a4.l	; $02A47E
 	clr.w ram_sys_field_02a6.l	; $02A484
 	move.w #$7530,ram_shop_merchant_02a8.l	; $02A48A
-	clr.w ram_sys_field_02aa.l	; $02A492
+	clr.w ram_shop_stock_offset.l	; $02A492
 	clr.w ram_menu_record_02ac.l	; $02A498
 	cmpi.w #$ff,$8(a6)	; $02A49E
 	beq.w L02A540	; $02A4A4
@@ -41244,7 +41244,7 @@ L02A4BC:
 	lea.l ram_char_spell_sel.l,a0	; $02A506
 	moveq #$0,d1	; $02A50C
 	move.b (a0,d0.l),d1	; $02A50E
-	move.w d1,ram_sys_field_02aa.l	; $02A512
+	move.w d1,ram_shop_stock_offset.l	; $02A512
 	move.w $8(a6),d0	; $02A518
 	muls.w #$34,d0	; $02A51C
 	lea.l ram_sys_field_02d9.l,a0	; $02A520
@@ -41705,7 +41705,7 @@ L02AB44:
 	move.w #$ffff,-$c(a6)	; $02AB44
 L02AB4A:
 	move.w -$c(a6),d0	; $02AB4A
-	add.w ram_sys_field_0e98.l,d0	; $02AB4E
+	add.w ram_location_index.l,d0	; $02AB4E
 	move.w d0,-$12(a6)	; $02AB54
 	move.w ram_party_index_array.l,d0	; $02AB58
 	muls.w #$34,d0	; $02AB5E
@@ -43293,14 +43293,14 @@ sys_set_key_flag:
 sys_set_item_flag:
 	move.w $e(a6),-(a7)	; $02C0BE
 	move.w -$4(a6),-(a7)	; $02C0C2
-	pea.l ram_sys_field_c340.l	; $02C0C6
+	pea.l ram_items_bitmap.l	; $02C0C6
 	jsr sys_bitmap_write(pc)	; $02C0CC
 	addq.w #$8,a7	; $02C0D0
 	bra.w L02C8EE	; $02C0D2
 sys_set_paper_flag:
 	move.w $e(a6),-(a7)	; $02C0D6
 	move.w -$4(a6),-(a7)	; $02C0DA
-	pea.l ram_sys_field_c345.l	; $02C0DE
+	pea.l ram_papers_bitmap.l	; $02C0DE
 	jsr sys_bitmap_write(pc)	; $02C0E4
 	addq.w #$8,a7	; $02C0E8
 	bra.w L02C8EE	; $02C0EA
@@ -43308,7 +43308,7 @@ sys_adjust_goods_qty:
 	cmpi.w #$1,-$4(a6)	; $02C0EE
 	ble.w L02C17A	; $02C0F4
 	move.w -$4(a6),d0	; $02C0F8
-	lea.l ram_save_field_c34a.l,a0	; $02C0FC
+	lea.l ram_goods_qty_table.l,a0	; $02C0FC
 	moveq #$0,d1	; $02C102
 	move.b (a0,d0.w),d1	; $02C104
 	add.w $c(a6),d1	; $02C108
@@ -43325,7 +43325,7 @@ sys_adjust_goods_qty:
 	bra.b L02C168	; $02C134
 L02C136:
 	move.w -$4(a6),d0	; $02C136
-	lea.l ram_save_field_c34a.l,a0	; $02C13A
+	lea.l ram_goods_qty_table.l,a0	; $02C13A
 	moveq #$0,d1	; $02C140
 	move.b (a0,d0.w),d1	; $02C142
 	add.w $c(a6),d1	; $02C146
@@ -43335,14 +43335,14 @@ L02C136:
 	bra.b L02C168	; $02C150
 L02C152:
 	move.w -$4(a6),d0	; $02C152
-	lea.l ram_save_field_c34a.l,a0	; $02C156
+	lea.l ram_goods_qty_table.l,a0	; $02C156
 	move.w d0,d1	; $02C15C
 	moveq #$0,d0	; $02C15E
 	move.b (a0,d1.w),d0	; $02C160
 	add.w $c(a6),d0	; $02C164
 L02C168:
 	move.w -$4(a6),d1	; $02C168
-	lea.l ram_save_field_c34a.l,a0	; $02C16C
+	lea.l ram_goods_qty_table.l,a0	; $02C16C
 	move.b d0,(a0,d1.w)	; $02C172
 	bra.w L02C20E	; $02C176
 L02C17A:
@@ -44031,13 +44031,13 @@ L02CABE:
 	bra.w L02CA14	; $02CACE
 L02CAD2:
 	move.w -$4(a6),-(a7)	; $02CAD2
-	pea.l ram_sys_field_c340.l	; $02CAD6
+	pea.l ram_items_bitmap.l	; $02CAD6
 	jsr sys_bitmap_test(pc)	; $02CADC
 	addq.w #$6,a7	; $02CAE0
 	bra.w L02CA14	; $02CAE2
 L02CAE6:
 	move.w -$4(a6),-(a7)	; $02CAE6
-	pea.l ram_sys_field_c345.l	; $02CAEA
+	pea.l ram_papers_bitmap.l	; $02CAEA
 	jsr sys_bitmap_test(pc)	; $02CAF0
 	addq.w #$6,a7	; $02CAF4
 	bra.w L02CA14	; $02CAF6
@@ -44045,7 +44045,7 @@ L02CAFA:
 	cmpi.w #$1,-$4(a6)	; $02CAFA
 	ble.b L02CB18	; $02CB00
 	move.w -$4(a6),d0	; $02CB02
-	lea.l ram_save_field_c34a.l,a0	; $02CB06
+	lea.l ram_goods_qty_table.l,a0	; $02CB06
 	move.w d0,d1	; $02CB0C
 	moveq #$0,d0	; $02CB0E
 	move.b (a0,d1.w),d0	; $02CB10
@@ -44322,7 +44322,7 @@ L02CDDC:
 	clr.w -$2(a6)	; $02CDF6
 L02CDFA:
 	move.w -$2(a6),d0	; $02CDFA
-	lea.l ram_sys_field_c340.l,a0	; $02CDFE
+	lea.l ram_items_bitmap.l,a0	; $02CDFE
 	clr.b (a0,d0.w)	; $02CE04
 	addq.w #$1,-$2(a6)	; $02CE08
 	cmpi.w #$5,-$2(a6)	; $02CE0C
@@ -44330,17 +44330,17 @@ L02CDFA:
 	clr.w -$2(a6)	; $02CE14
 L02CE18:
 	move.w -$2(a6),d0	; $02CE18
-	lea.l ram_sys_field_c345.l,a0	; $02CE1C
+	lea.l ram_papers_bitmap.l,a0	; $02CE1C
 	clr.b (a0,d0.w)	; $02CE22
 	addq.w #$1,-$2(a6)	; $02CE26
 	cmpi.w #$5,-$2(a6)	; $02CE2A
 	blt.b L02CE18	; $02CE30
-	move.b #$1,ram_sys_field_c345.l	; $02CE32
-	move.b #$1,ram_sys_field_c340.l	; $02CE3A
+	move.b #$1,ram_papers_bitmap.l	; $02CE32
+	move.b #$1,ram_items_bitmap.l	; $02CE3A
 	clr.w -$2(a6)	; $02CE42
 L02CE46:
 	move.w -$2(a6),d0	; $02CE46
-	lea.l ram_save_field_c34a.l,a0	; $02CE4A
+	lea.l ram_goods_qty_table.l,a0	; $02CE4A
 	clr.b (a0,d0.w)	; $02CE50
 	addq.w #$1,-$2(a6)	; $02CE54
 	cmpi.w #$19,-$2(a6)	; $02CE58
@@ -46384,7 +46384,7 @@ L02E9A2:
 	; code $02E9A6-$02E9EB
 world_seen_reset:
 	link.w a6,#$fffe	; $02E9A6
-	clr.w ram_sys_field_0122.l	; $02E9AA
+	clr.w ram_seen_ring_index.l	; $02E9AA
 	clr.w -$2(a6)	; $02E9B0
 L02E9B4:
 	move.w -$2(a6),d0	; $02E9B4
@@ -46405,7 +46405,7 @@ L02E9B4:
 	; code $02E9EC-$02EA3F
 world_seen_record:
 	link.w a6,#$0	; $02E9EC
-	move.w ram_sys_field_0122.l,d0	; $02E9F0
+	move.w ram_seen_ring_index.l,d0	; $02E9F0
 	ext.l d0	; $02E9F6
 	asl.l #$1,d0	; $02E9F8
 	lea.l ram_sys_ffc388.l,a0	; $02E9FA
@@ -46413,17 +46413,17 @@ world_seen_record:
 	lea.l ram_menu_field_0e92.l,a0	; $02EA06
 	move.w (a0),d0	; $02EA0C
 	and.w #$3ff,d0	; $02EA0E
-	move.w ram_sys_field_0122.l,d1	; $02EA12
+	move.w ram_seen_ring_index.l,d1	; $02EA12
 	ext.l d1	; $02EA18
 	asl.l #$1,d1	; $02EA1A
 	lea.l ram_sys_ffc3c8.l,a0	; $02EA1C
 	move.w d0,(a0,d1.l)	; $02EA22
-	move.w ram_sys_field_0122.l,d0	; $02EA26
+	move.w ram_seen_ring_index.l,d0	; $02EA26
 	addq.w #$1,d0	; $02EA2C
 	ext.l d0	; $02EA2E
 	divs.w #$20,d0	; $02EA30
 	swap d0	; $02EA34
-	move.w d0,ram_sys_field_0122.l	; $02EA36
+	move.w d0,ram_seen_ring_index.l	; $02EA36
 	unlk a6	; $02EA3C
 	rts	; $02EA3E
 	; code $02EA40-$02EA91
@@ -47566,7 +47566,7 @@ L02F8E6:
 	jsr shop_merchant_scan.l	; $02F904
 	jsr world_seen_reset(pc)	; $02F90A
 	jsr world_reset_supplies.l	; $02F90E
-	clr.b ram_save_field_c34a.l	; $02F914
+	clr.b ram_goods_qty_table.l	; $02F914
 	clr.b ram_sys_ffc34b.l	; $02F91A
 	clr.w -(a7)	; $02F920
 	move.w #$9,-(a7)	; $02F922
@@ -48711,7 +48711,7 @@ world_enter_location:
 	rol.w #$4,d0	; $030928
 	and.w #$f,d0	; $03092A
 	move.w d0,d5	; $03092E
-	movea.w ram_sys_field_0e98.l,a3	; $030930
+	movea.w ram_location_index.l,a3	; $030930
 	cmpa.w #$af,a3	; $030936
 	blt.b L030956	; $03093A
 	clr.w -(a7)	; $03093C
@@ -51578,7 +51578,7 @@ L032BD4:
 	beq.b L032BFA	; $032BD8
 	move.w ram_party_leader.l,d0	; $032BDA
 	muls.w #$48,d0	; $032BE0
-	lea.l ram_sys_field_0e30.l,a0	; $032BE4
+	lea.l ram_leader_step_queue.l,a0	; $032BE4
 	add.l a0,d0	; $032BEA
 	move.l d0,-(a7)	; $032BEC
 	move.w d7,-(a7)	; $032BEE
@@ -52779,7 +52779,7 @@ L033A76:
 	move.b (a0,d0.l),d1	; $033A8E
 	cmp.w -$1c(a6),d1	; $033A92
 	beq.b L033AA0	; $033A96
-	move.w $8(a6),ram_sys_field_0120.l	; $033A98
+	move.w $8(a6),ram_entity_index.l	; $033A98
 L033AA0:
 	pea.l -$a(a6)	; $033AA0
 	pea.l -$8(a6)	; $033AA4
@@ -52903,7 +52903,7 @@ L033C5E:
 	move.b (a0,d0.l),d1	; $033C76
 	cmp.w -$1c(a6),d1	; $033C7A
 	beq.b L033C88	; $033C7E
-	move.w $8(a6),ram_sys_field_0120.l	; $033C80
+	move.w $8(a6),ram_entity_index.l	; $033C80
 L033C88:
 	bra.w L03472A	; $033C88
 L033C8C:
@@ -61392,7 +61392,7 @@ L03AB38:
 	move.w #$14,-(a7)	; $03AB38
 	jsr song_play_direct.l	; $03AB3C
 	addq.w #$2,a7	; $03AB42
-	move.w #$4,ram_world_field_012e.l	; $03AB44
+	move.w #$4,ram_song_index.l	; $03AB44
 	move.w #$ffff,-(a7)	; $03AB4C
 	move.w #$5b,-(a7)	; $03AB50
 	jsr sfx_request.l	; $03AB54
@@ -71273,7 +71273,7 @@ eeprom_ack_read:
 	rts	; $042FC6
 	; code $042FC8-$042FD7
 eeprom_init:
-	move.w #$a,ram_sys_field_014c.l	; $042FC8
+	move.w #$a,ram_eeprom_retry_limit.l	; $042FC8
 	move.w #$0,ram_eeprom_err_count.l	; $042FD0
 	; code $042FD8-$043005
 eeprom_delay:
@@ -71331,7 +71331,7 @@ L043036:
 	addq.w #$1,ram_eeprom_err_count.l	; $04307A
 	bmi.b L0430E2	; $043080
 	move.w ram_eeprom_err_count.l,d1	; $043082
-	cmp.w ram_sys_field_014c.l,d1	; $043088
+	cmp.w ram_eeprom_retry_limit.l,d1	; $043088
 	bpl.b L0430E2	; $04308E
 	jsr eeprom_delay(pc)	; $043090
 	bra.b L043034	; $043094
@@ -71367,15 +71367,15 @@ sys_wrap_stack_arg:
 	; code $0430F4-$04323B
 eeprom_write_byte:
 	move.w #$0,ram_eeprom_err_count.l	; $0430F4
-	move.l a0,ram_sys_field_0160.l	; $0430FC
-	move.l d0,ram_sys_field_0164.l	; $043102
+	move.l a0,ram_eeprom_saved_buffer.l	; $0430FC
+	move.l d0,ram_eeprom_saved_addr.l	; $043102
 	move.l d1,-(a7)	; $043108
 	bra.b L043110	; $04310A
 L04310C:
 	jsr eeprom_delay(pc)	; $04310C
 L043110:
-	movea.l ram_sys_field_0160.l,a0	; $043110
-	move.l ram_sys_field_0164.l,d0	; $043116
+	movea.l ram_eeprom_saved_buffer.l,a0	; $043110
+	move.l ram_eeprom_saved_addr.l,d0	; $043116
 	jsr eeprom_start(pc)	; $04311C
 	and.w #$7f,d0	; $043120
 	lsl.w #$1,d0	; $043124
@@ -71395,7 +71395,7 @@ L043110:
 	addq.w #$1,ram_eeprom_err_count.l	; $043156
 	bmi.w L043232	; $04315C
 	move.w ram_eeprom_err_count.l,d1	; $043160
-	cmp.w ram_sys_field_014c.l,d1	; $043166
+	cmp.w ram_eeprom_retry_limit.l,d1	; $043166
 	bpl.w L043232	; $04316C
 	jsr eeprom_delay(pc)	; $043170
 	bra.b L04310C	; $043174
@@ -71416,7 +71416,7 @@ L043176:
 	addq.w #$1,ram_eeprom_err_count.l	; $0431A2
 	bmi.w L043232	; $0431A8
 	move.w ram_eeprom_err_count.l,d1	; $0431AC
-	cmp.w ram_sys_field_014c.l,d1	; $0431B2
+	cmp.w ram_eeprom_retry_limit.l,d1	; $0431B2
 	bpl.b L043232	; $0431B8
 	jsr eeprom_delay(pc)	; $0431BA
 	bra.w L04310C	; $0431BE
@@ -71430,25 +71430,25 @@ L0431CA:
 	move.b ram_sys_ff015e.l,d0	; $0431D2
 	lsr.l #$1,d0	; $0431D8
 	moveq #$1,d1	; $0431DA
-	move.l ram_sys_field_0164.l,d0	; $0431DC
+	move.l ram_eeprom_saved_addr.l,d0	; $0431DC
 	lea.l ram_sys_ff015f.l,a0	; $0431E2
 	jsr eeprom_read_block(pc)	; $0431E8
 	tst.w ram_eeprom_err_count.l	; $0431EC
 	bmi.b L043232	; $0431F2
-	movea.l ram_sys_field_0160.l,a0	; $0431F4
+	movea.l ram_eeprom_saved_buffer.l,a0	; $0431F4
 	move.b ram_sys_ff015f.l,d0	; $0431FA
 	cmp.b (a0),d0	; $043200
 	bpl.b L043222	; $043202
 	addq.w #$1,ram_eeprom_err_count.l	; $043204
 	bmi.b L043232	; $04320A
 	move.w ram_eeprom_err_count.l,d1	; $04320C
-	cmp.w ram_sys_field_014c.l,d1	; $043212
+	cmp.w ram_eeprom_retry_limit.l,d1	; $043212
 	bpl.b L043232	; $043218
 	jsr eeprom_delay(pc)	; $04321A
 	bra.w L04310C	; $04321E
 L043222:
-	movea.l ram_sys_field_0160.l,a0	; $043222
-	move.l ram_sys_field_0164.l,d0	; $043228
+	movea.l ram_eeprom_saved_buffer.l,a0	; $043222
+	move.l ram_eeprom_saved_addr.l,d0	; $043228
 	move.l (a7)+,d1	; $04322E
 	rts	; $043230
 L043232:
@@ -71464,13 +71464,13 @@ save_validate:
 	beq.b L0432B6	; $043254
 	moveq #$0,d0	; $043256
 	move.l #$80,d1	; $043258
-	lea.l ram_save_field_016a.l,a0	; $04325E
+	lea.l ram_eeprom_buffer.l,a0	; $04325E
 	jsr eeprom_read_block(pc)	; $043264
 	tst.w ram_eeprom_err_count.l	; $043268
 	bmi.w L0432F6	; $04326E
 	moveq #$7d,d1	; $043272
 	clr.w d0	; $043274
-	lea.l ram_save_field_016a.l,a0	; $043276
+	lea.l ram_eeprom_buffer.l,a0	; $043276
 L04327C:
 	add.b (a0)+,d0	; $04327C
 	dbra d1,L04327C	; $04327E
@@ -71500,14 +71500,14 @@ L0432A2:
 	bra.b L043316	; $0432B4
 L0432B6:
 	move.w #$1,ram_sys_ff0168.l	; $0432B6
-	lea.l ram_save_field_016a.l,a0	; $0432BE
+	lea.l ram_eeprom_buffer.l,a0	; $0432BE
 	moveq #$7f,d0	; $0432C4
 	clr.l d1	; $0432C6
 L0432C8:
 	move.b d1,(a0)+	; $0432C8
 	dbra d0,L0432C8	; $0432CA
 	move.b #$ff,ram_sys_ff01e8.l	; $0432CE
-	lea.l ram_save_field_016a.l,a0	; $0432D6
+	lea.l ram_eeprom_buffer.l,a0	; $0432D6
 	moveq #$0,d0	; $0432DC
 L0432DE:
 	jsr eeprom_write_byte(pc)	; $0432DE
@@ -71542,7 +71542,7 @@ L043328:
 	move.w #$f0,d0	; $043328
 	bra.b L04333A	; $04332C
 L04332E:
-	lea.l ram_save_field_016a.l,a0	; $04332E
+	lea.l ram_eeprom_buffer.l,a0	; $04332E
 	movem.l (a7)+,d0-d1	; $043334
 	rts	; $043338
 L04333A:
@@ -372338,7 +372338,7 @@ L0EB7C2:
 	rts	; $0EB7C6
 	; code $0EB7C8-$0EB805
 sound_stop:
-	sf.b ram_sys_field_021e.l	; $0EB7C8
+	sf.b ram_sound_on.l	; $0EB7C8
 	movem.l d0/a0,-(a7)	; $0EB7CE
 	move.w sr,-(a7)	; $0EB7D2
 	bsr.w z80_bus_request	; $0EB7D4
@@ -372357,7 +372357,7 @@ L0EB7F2:
 	; code $0EB806-$0EB889
 sound_upload:
 	move.w sr,-(a7)	; $0EB806
-	sf.b ram_sys_field_021e.l	; $0EB808
+	sf.b ram_sound_on.l	; $0EB808
 	movem.l d0-d2/a0-a2,-(a7)	; $0EB80E
 	move.b sys_version.l,d0	; $0EB812
 	btst #$6,d0	; $0EB818
@@ -372406,7 +372406,7 @@ sound_start_song:
 	move.w #$0,z80_busreq.l	; $0EB8CA
 	move.w (a7)+,sr	; $0EB8D2
 	movem.l (a7)+,d0-d1/a0-a1	; $0EB8D4
-	st.b ram_sys_field_021e.l	; $0EB8D8
+	st.b ram_sound_on.l	; $0EB8D8
 	rts	; $0EB8DE
 	; code $0EB8E0-$0EB8F1
 z80_write_val24_nobus:
@@ -372502,7 +372502,7 @@ snd_post_cmd_12_arg1:
 	; code $0EB9C4-$0EB9ED
 snd_is_song_playing:
 	moveq #$0,d0	; $0EB9C4
-	move.b ram_sys_field_021e.l,d0	; $0EB9C6
+	move.b ram_sound_on.l,d0	; $0EB9C6
 	beq.b L0EB9EC	; $0EB9CC
 	move.l a0,-(a7)	; $0EB9CE
 	move.w sr,-(a7)	; $0EB9D0
@@ -372524,11 +372524,11 @@ snd_sfx_busy:
 	bra.w L0EB978	; $0EB9FC
 	; code $0EBA00-$0EBA7D
 snd_music_streamer:
-	tst.b ram_sys_field_021e.l	; $0EBA00
+	tst.b ram_sound_on.l	; $0EBA00
 	beq.b L0EBA7C	; $0EBA06
 	movem.l d0-d1/a0-a2,-(a7)	; $0EBA08
-	movea.l ram_sys_field_0224.l,a1	; $0EBA0C
-	movea.l ram_sys_field_0228.l,a2	; $0EBA12
+	movea.l ram_song_stream_src.l,a1	; $0EBA0C
+	movea.l ram_song_stream_dst.l,a2	; $0EBA12
 	move.w sr,-(a7)	; $0EBA18
 	bsr.w z80_bus_request	; $0EBA1A
 	move.b $b(a0),d1	; $0EBA1E
@@ -372539,15 +372539,15 @@ snd_music_streamer:
 	move.b d1,ram_sys_ff021f.l	; $0EBA30
 	move.w #$ff,d0	; $0EBA36
 	bsr.w snd_copy_bytes_plus1	; $0EBA3A
-	move.l a1,ram_sys_field_0224.l	; $0EBA3E
-	move.l a2,ram_sys_field_0228.l	; $0EBA44
+	move.l a1,ram_song_stream_src.l	; $0EBA3E
+	move.l a2,ram_song_stream_dst.l	; $0EBA44
 	cmpa.l ram_sys_ff0230.l,a1	; $0EBA4A
 	bne.b L0EBA5C	; $0EBA50
-	move.l ram_sys_ff022c.l,ram_sys_field_0224.l	; $0EBA52
+	move.l ram_sys_ff022c.l,ram_song_stream_src.l	; $0EBA52
 L0EBA5C:
 	cmpa.l #$a01a00,a2	; $0EBA5C
 	blt.b L0EBA6E	; $0EBA62
-	move.l #$a01600,ram_sys_field_0228.l	; $0EBA64
+	move.l #$a01600,ram_song_stream_dst.l	; $0EBA64
 L0EBA6E:
 	move.w #$0,z80_busreq.l	; $0EBA6E
 	move.w (a7)+,sr	; $0EBA76
@@ -372558,7 +372558,7 @@ L0EBA7C:
 z80_song_chunk_set:
 	movem.l d0/a1-a2,-(a7)	; $0EBA7E
 	movea.l #$a01600,a2	; $0EBA82
-	move.l a2,ram_sys_field_0228.l	; $0EBA88
+	move.l a2,ram_song_stream_dst.l	; $0EBA88
 	move.b #$16,ram_sys_ff021f.l	; $0EBA8E
 	movea.l d0,a1	; $0EBA96
 	move.w #$100,z80_busreq.l	; $0EBA98
@@ -372566,7 +372566,7 @@ z80_song_chunk_set:
 	move.b #$16,z80_mailbox_da.l	; $0EBAA4
 	bsr.w snd_copy_bytes_plus1	; $0EBAAC
 	move.w #$0,z80_busreq.l	; $0EBAB0
-	move.l a1,ram_sys_field_0224.l	; $0EBAB8
+	move.l a1,ram_song_stream_src.l	; $0EBAB8
 	movem.l (a7)+,d0/a1-a2	; $0EBABE
 	move.l a1,d0	; $0EBAC2
 	rts	; $0EBAC4
@@ -372605,7 +372605,7 @@ snd_sfx_muted:
 	move.w d1,-(a7)	; $0EBB04
 	moveq #$6,d1	; $0EBB06
 L0EBB08:
-	tst.b ram_sys_field_021e.l	; $0EBB08
+	tst.b ram_sound_on.l	; $0EBB08
 	bne.b L0EBB14	; $0EBB0E
 	bsr.w sound_upload	; $0EBB10
 L0EBB14:
@@ -372632,7 +372632,7 @@ L0EBB56:
 	move.w (a7)+,sr	; $0EBB5E
 	movem.l (a7)+,d0/d3/a1-a2	; $0EBB60
 	move.w (a7)+,d1	; $0EBB64
-	st.b ram_sys_field_021e.l	; $0EBB66
+	st.b ram_sound_on.l	; $0EBB66
 	rts	; $0EBB6C
 L0EBB6E:
 	; Z80 sound driver: disasm/z80/snd_driver.s -> build/z80_snd_driver.bin (tools/z80_carve.py)

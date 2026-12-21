@@ -100,88 +100,88 @@ addr,size,name,tier,note
 0xFFC410,2,ram_enemy_reward,2,"enemy gold/XP value (from $D601E & 0x7FF, or 0x7530 = 30000 default); docs/logic.md"
 0xFF0114,2,ram_world_field_0114,0,11 refs; subsystem from majority of named users; role not read
 0xFF013A,2,ram_opt_combat,2,"Combat option flag, toggled in verb_exec, saved as 1 bit; docs/save.md"
-0xFF8648,2,ram_world_field_8648,0,tile base captured in world_map_draw (sys_counter_add 0x24 return); used as text-blit tile base in text_blit; left tier 0
+0xFF8648,2,ram_text_record_tile_base,2,shared 36 tile VRAM slot base for loaded sprite or portrait record; writer world_map_draw at $012D6C; readers text_blit msg_queue_consume text_event_message; docs/graphics.md
 0xFFC380,2,ram_damage_display,2,damage display amount (signed: <=0 = heal path); docs/logic.md
 0xFF0292,2,ram_spell_0292,1,static: 11 of 11 sites in spell_effect_step
-0xFFC008,4,ram_sys_field_c008,0,10 refs; subsystem from majority of named users; role not read
+0xFFC008,4,ram_gfx_bitmap_pattern,0,bitmap dither pattern long; writers gfx_bitmap_dither_fill and vram_cram_clear store repeated nibble patterns; readers sys_bitmap_pixel_addr and sys_bitmap_fill_range; mixed owner so tier 0
 0xFF8644,2,ram_sprite_table_base,2,"sprite-table base, $2400 in Layout G or $4400 in Layout L; sprite writers offset from it; docs/graphics.md §6.3"
 0xFF8684,2,ram_sys_8684,1,static: 8 of 10 sites in scene_draw subsystem sys default
 0xFF02DA,4,ram_sys_field_02da,0,"char struct +0x26, mode-dependent: mode-1 template+18 influence %, mode-4 reverse-link low byte; docs/logic.md §1; left tier 0"
 0xFF010A,2,ram_sys_field_010a,0,9 refs; subsystem from majority of named users; role not read
 0xFF0116,2,ram_opt_direct,2,"Direct option flag, toggled in verb_exec, saved as 1 bit; docs/save.md"
 0xFF868A,2,ram_sys_field_868a,0,9 refs; subsystem from majority of named users; role not read
-0xFFBB70,1,ram_sys_field_bb70,0,9 refs; subsystem from majority of named users; role not read
-0xFFBB6C,1,ram_sys_field_bb6c,0,9 refs; subsystem from majority of named users; role not read
+0xFFBB70,1,ram_menu_verb_index,2,menu verb selection index paired with ram_sys_verb_bb6f; writers cmd10_handler and verb_exec; readers verb dispatch paths; docs/cutscene-final-animation.md and docs/logic-audit.md
+0xFFBB6C,1,ram_menu_record_c_byte,2,current menu record C byte copied by verb_exec from record +$C; C dispatch switch reads it; cleared by cmd24_handler and menu_set_mode; docs/save.md and docs/logic-audit.md
 0xFFB0D0,4,ram_enemy_table,2,"enemy table, 12-byte records indexed by char +0x04 x 12; docs/logic.md §1"
 0xFFC40C,2,ram_battle_gold_total,2,"battle gold total, starts 20; docs/logic.md"
 0xFF0290,2,ram_sys_field_0290,0,tier 0 owner read: spell_effect_step 9 of 9 sites; role not read
-0xFF0030,2,ram_sys_field_0030,0,"tier 0 owner read: main_loop 7, struct52_dispatch 1 of 8 sites; role not read"
-0xFF8646,1,ram_sys_field_8646,0,"tier 0 owner read: map_view 3, window_down 2 of 8 sites; role not read"
+0xFF0030,2,ram_frame_pacing_count,2,"per iteration frame pacing counter; main_loop compares with $32, clears and sets $64; struct52_dispatch compares $32; docs/architecture.md"
+0xFF8646,1,ram_pad2_byte,2,per frame pad 2 button byte; writers pad_latch_11bb8 window_down pad_poll_queued_12f48 and map_view; reader pad_any_held_12f80; docs/architecture.md and docs/logic-audit.md
 0xFF8674,2,ram_map_tile_base,2,map-chunk VRAM tile base; redraw_check DMA-uploads the chunk to VRAM $FF8674 x 32; docs/graphics.md §6.1
-0xFF8678,2,ram_world_field_8678,0,"tier 0 owner read: map_view 3, row_write 2 of 8 sites; role not read"
+0xFF8678,2,ram_map_plane_tile_base,2,Plane A scrolling map tile index base copied from ram_world_field_867c in world_map_draw; readers row_write column_write and map_view; docs/graphics.md and docs/maps.md
 0xFF0134,2,ram_opt_diags,2,"Diags (debug) option flag, saved as 1 bit; tested in menu_verb_input $013030; docs/save.md"
 0xFF0132,2,ram_opt_help,2,"Help option flag, toggled in verb_exec, saved as 1 bit; docs/save.md"
-0xFFA894,1,ram_sys_field_a894,0,tier 0 owner read: map_chunk_load 8 of 8 sites; role not read
-0xFF0E98,2,ram_sys_field_0e98,0,"tier 0 owner read: world_location_transition 4, location_divide 2 of 8 sites; role not read"
+0xFFA894,1,ram_chunk_cache_slot,2,"map chunk cache round robin slot counter, low two bits select slot; all 8 sites in map_chunk_load; docs/maps.md"
+0xFF0E98,2,ram_location_index,2,"current location or anchor index, $FFFF for overworld base; writer world_location_transition; readers location_divide world_step_tile and world_enter_location; docs/logic.md and docs/maps.md"
 0xFFBB74,4,ram_sys_field_bb74,0,"tier 0 owner read: verb_exec 5, cmd22_handler 1 of 8 sites; role not read"
 0xFFBB7A,4,ram_sys_field_bb7a,0,"tier 0 owner read: verb_exec 5, cmd22_handler 1 of 8 sites; role not read"
 0xFF011C,2,ram_sys_field_011c,0,"tier 0 owner read: combat_move_unit 3, sys_struct52_flag_test 3 of 8 sites; role not read"
 0xFFC40E,2,ram_battle_xp_total,2,"battle XP total, starts 6; docs/logic.md; set to 6 then accumulated in npc_attitude_adjust"
 0xFFC37C,2,ram_msg_target,2,"message target char index, -1 = none; docs/logic.md"
-0xFF0120,2,ram_sys_field_0120,0,"tier 0 owner read: struct52_dispatch 3, npc_place_char 2 of 7 sites; role not read"
+0xFF0120,2,ram_entity_index,2,"selected entity index, $FFFF when none; writer npc_place_char and combat_select_unit clears to $FFFF; readers main_loop and struct52_dispatch; docs/architecture.md"
 0xFF0128,2,ram_world_field_0128,0,"tier 0 owner read: main_loop 3, new_game_init 2 of 7 sites; role not read"
 0xFF1EC0,4,ram_decode_buffer,2,"decode buffer (0x19E0 longs), cleared by clear_decode_buffer $11DE8; docs/graphics.md §6.1"
 0xFFA7FA,2,ram_menu_field_a7fa,0,"tier 0 owner read: sys_event_run 4, menu_format 1 of 7 sites; role not read"
 0xFF8688,2,ram_sys_field_8688,0,tier 0 owner read: scene_draw 5, snd_music_start 2 of 7 sites; role not read
-0xFFA896,4,ram_sys_field_a896,0,tier 0 owner read: map_chunk_load 5, map_chunk_load_buf 2 of 7 sites; role not read
+0xFFA896,4,ram_chunk_ptr_table,2,map chunk cache pointer table base; readers map_chunk_load and map_chunk_load_buf; docs/maps.md
 0xFFBB6D,1,ram_sys_field_bb6d,0,tier 0 owner read: verb_exec 5, cmd24_handler 1, menu_set_mode 1 of 7 sites; role not read
 0xFF02E2,4,ram_sys_field_02e2,0,tier 0 owner read: entity_spawn 3, inv_apply_resource 2, item_category_of 2 of 7 sites; role not read
-0xFFC34A,4,ram_save_field_c34a,0,tier 0 owner read: sys_adjust_goods_qty 4, item_category_of 1, world_reset_supplies 1 of 7 sites; role not read
+0xFFC34A,4,ram_goods_qty_table,2,"goods quantity byte table, minor index 2 and up; writers sys_adjust_goods_qty and world_reset_supplies; reader item_category_of; docs/logic.md"
 0xFFBC86,2,ram_sys_field_bc86,0,tier 0 owner read: npc_place_char 7 of 7 sites; role not read
 0xFF024C,2,ram_sys_field_024c,0,tier 0 owner read: spell_damage_calc 7 of 7 sites; role not read
 0xFF024E,2,ram_sys_field_024e,0,tier 0 owner read: spell_damage_calc 7 of 7 sites; role not read
-0xFF021E,1,ram_sys_field_021e,0,tier 0 owner read: snd_sfx_muted 2, sound_stop 1 of 7 sites; role not read
+0xFF021E,1,ram_sound_on,2,"sound on flag; sound_stop and sound_upload clear it, sound_start_song sets it; readers snd_is_song_playing snd_music_streamer and snd_sfx_muted; docs/sound.md"
 0xFF0094,2,ram_world_field_0094,0,tier 0 owner read: combat_turn_run 3, main_loop 1 of 6 sites; role not read
 0xFF8672,2,ram_sys_field_8672,0,tier 0 owner read: window_down 6 of 6 sites; role not read
-0xFF0072,4,ram_sys_field_0072,0,tier 0 owner read: rand_next 5, sys_rng_seed_frame 1 of 6 sites; role not read
+0xFF0072,4,ram_rng_state,2,"32 bit LCG state; rand_next reads, advances and stores it; sys_rng_seed_frame seeds it; docs/logic.md"
 0xFF0240,4,ram_menu_field_0240,0,tier 0 owner read: menu_verb_input 6 of 6 sites; role not read
 0xFF0126,2,ram_world_field_0126,0,tier 0 owner read: world_location_transition 4, palette_fade 1 of 6 sites; role not read
-0xFF012E,2,ram_world_field_012e,0,tier 0 owner read: song_request 2, world_location_transition 2 of 6 sites; role not read
+0xFF012E,2,ram_song_index,2,"current song index, $FFFF when none; writer song_request and location transition paths; readers song_request and world_tick; docs/sound.md"
 0xFF0098,2,ram_redraw_map_chunk,2,map-chunk redraw flag; redraw_check services it with the map-chunk DMA upload; docs/graphics.md §6.1, redraw_flag_set 1 of 6 sites; role not read
 0xFF0118,2,ram_sys_field_0118,0,tier 0 owner read: cmd10_handler 4, sys_direct_apply 2 of 6 sites; role not read
 0xFF011A,2,ram_sys_field_011a,0,tier 0 owner read: cmd10_handler 4, sys_direct_apply 2 of 6 sites; role not read
 0xFF02D9,4,ram_sys_field_02d9,0,tier 0 owner read: entity_spawn 2, shop_merchant_setup 2 of 6 sites; role not read
 0xFF0252,4,ram_sys_field_0252,0,tier 0 owner read: spell_damage_calc 6 of 6 sites; role not read
-0xFFC002,2,ram_sys_field_c002,0,tier 0 owner read: attract_scroll 4, vram_cram_clear 1 of 5 sites; role not read
-0xFF0016,2,ram_sys_field_0016,0,tier 0 owner read: vdp_dma_copy 2, wait_vblank 2 of 5 sites; role not read
-0xFF0E30,4,ram_sys_field_0e30,0,tier 0 owner read: combat_turn_run 2, main_loop 1 of 5 sites; role not read
+0xFFC002,2,ram_attract_phase_count,2,"attract scroll phase countdown, starts $96 and decrements in attract_scroll; writer vram_cram_clear; docs/graphics.md"
+0xFF0016,2,ram_vblank_flag,2,"VBlank wait flag; vblank_handler clears it, vdp_dma_copy and wait_vblank set $FFFF and poll it; docs/architecture.md"
+0xFF0E30,4,ram_leader_step_queue,2,"leader step direction queue struct; world terrain direction pushes steps, combat_turn_run pops and combat_move_unit steps; docs/logic.md"
 0xFF0138,2,ram_sys_field_0138,0,tier 0 owner read: main_loop 3, cmd24_handler 1 of 5 sites; role not read
 0xFF866A,2,ram_sys_field_866a,0,tier 0 owner read: window_down 5 of 5 sites; role not read
-0xFF0E78,2,ram_world_field_0e78,0,tier 0 owner read: msg_queue_consume 2, world_map_draw 1 of 5 sites; role not read
+0xFF0E78,2,ram_text_record_index,2,"currently loaded record index for ram_text_record_tile_base slot; msg_queue_consume compares and stores portrait record, world_map_draw and new_game_init clear; docs/graphics.md"
 0xFF0108,2,ram_sys_field_0108,0,tier 0 owner read: new_game_init 3, intro_helper 2 of 5 sites; role not read
 0xFF009E,2,ram_loc_pic_req,2,"location-picture request; set to 1 at 0x1DFF8, redraw_check calls $17860($FF009E) then sets $FFFF; docs/graphics.md §6.1", world_location_transition 2 of 5 sites; role not read
 0xFF0140,2,ram_sys_field_0140,0,tier 0 owner read: world_location_transition 4, combat_battle_end 1 of 5 sites; role not read
-0xFF02AA,2,ram_sys_field_02aa,0,tier 0 owner read: shop_merchant_setup 2, menu_record_reload 1 of 5 sites; role not read
+0xFF02AA,2,ram_shop_stock_offset,0,shop stock index offset copied from merchant char field +$24 by shop_merchant_setup; buy and shop display add selected stock byte; menu_record_reload reads it; below tier 1 site count so tier 0
 0xFFB0D6,4,ram_sys_field_b0d6,0,tier 0 owner read: combat_move_unit 2, map_grid_create 1 of 5 sites; role not read
 0xFF0144,2,ram_world_field_0144,0,tier 0 owner read: world_tick 5 of 5 sites; role not read
 0xFF010C,2,ram_sys_field_010c,0,tier 0 owner read: combat_turn_run 2, combat_battle_end 1 of 5 sites; role not read
 0xFFC378,2,ram_sys_field_c378,0,tier 0 owner read: combat_action_main 2, combat_turn_run 1 of 5 sites; role not read
 0xFFC376,2,ram_sys_field_c376,0,tier 0 owner read: combat_action_main 3, combat_turn_run 1 of 5 sites; role not read
 0xFF02CB,4,ram_sys_field_02cb,0,tier 0 owner read: npc_find_state1_2e8c8 2, entity_spawn 1 of 5 sites; role not read
-0xFF0122,2,ram_sys_field_0122,0,tier 0 owner read: world_seen_record 4, world_seen_reset 1 of 5 sites; role not read
+0xFF0122,2,ram_seen_ring_index,0,"seen ring write index modulo 32; world_seen_reset clears it, world_seen_record stores template and location words then advances it; below tier 1 site count so tier 0"
 0xFFC41A,2,ram_sys_field_c41a,0,tier 0 owner read: combat_action_main 3, attack_dispatch 2 of 5 sites; role not read
-0xFF014C,2,ram_sys_field_014c,0,tier 0 owner read: eeprom_write_byte 3, eeprom_init 1 of 5 sites; role not read
-0xFF016A,4,ram_save_field_016a,0,tier 0 owner read: save_validate 4, FUN_043314 1 of 5 sites; role not read
+0xFF014C,2,ram_eeprom_retry_limit,2,EEPROM retry limit set to 10 by eeprom_init; readers eeprom_read_block and eeprom_write_byte compare error count; docs/save.md
+0xFF016A,4,ram_eeprom_buffer,2,128 byte EEPROM image buffer base; save_validate reads it and clear path zeroes it; docs/save.md
 0xFFC000,2,ram_boot_field_c000,0,tier 0 owner read: attract_scroll 2, boot_display_attract 1 of 4 sites; role not read
 0xFFC004,2,ram_sys_field_c004,0,tier 0 owner read: attract_scroll 4 of 4 sites; role not read
-0xFF0010,4,ram_sys_field_0010,0,tier 0 owner read: main_init 2, vblank_handler 1 of 4 sites; role not read
-0xFF001A,2,ram_sys_field_001a,0,tier 0 owner read: vblank_handler 2, main_init 1 of 4 sites; role not read
-0xFF001B,2,ram_sys_field_001b,0,tier 0 owner read: joypad_queue_pop 2, main_init 1 of 4 sites; role not read
+0xFF0010,4,ram_frame_counter,2,32 bit frame counter incremented by vblank_handler; main_init preserves it across RAM clear; sys_rng_seed_frame reads it; docs/architecture.md
+0xFF001A,2,ram_pad_queue_head,2,"joypad queue producer index; vblank_handler advances it, joypad_queue_pop compares it with tail; docs/architecture.md"
+0xFF001B,2,ram_pad_queue_tail,2,"joypad queue consumer index; joypad_queue_pop reads and advances it, vblank_handler compares it with head; docs/architecture.md"
 0xFF011E,2,ram_sys_field_011e,0,tier 0 owner read: main_loop 1, struct52_dispatch 1 of 4 sites; role not read
 0xFF867C,2,ram_world_field_867c,0,tier 0 owner read: world_map_draw 2, world_sprites_setup 1 of 4 sites; role not read
-0xFFA884,4,ram_sys_field_a884,0,tier 0 owner read: map_chunk_load 4 of 4 sites; role not read
+0xFFA884,4,ram_chunk_slot_index_table,2,map chunk cache slot to chunk index table base; all 4 sites in map_chunk_load; docs/maps.md
 0xFF01EA,4,ram_sys_field_01ea,0,tier 0 owner read: sys_state_clear 1, menu_record_reload 1 of 4 sites; role not read
-0xFF0096,2,ram_sys_field_0096,0,tier 0 owner read: shop_merchant_clear_all 1, map_grid_create 1 of 4 sites; role not read
+0xFF0096,2,ram_active_record_count,2,"active map record count; map_grid_create increments, map_record_remove decrements, shop_merchant_clear_all clears; docs/maps.md"
 0xFFB0D2,4,ram_sys_field_b0d2,0,tier 0 owner read: sys_record12_scan 1, map_grid_create 1 of 4 sites; role not read
 0xFFB0CE,4,ram_sys_field_b0ce,0,tier 0 owner read: map_grid_create 1, combat_effect_apply 1 of 4 sites; role not read
 0xFF02A4,1,ram_sys_field_02a4,0,tier 0 owner read: npc_merchant_attitude_tick 2, npc_attitude_positive 1 of 4 sites; role not read
@@ -189,12 +189,12 @@ addr,size,name,tier,note
 0xFF0148,2,ram_sys_field_0148,0,tier 0 owner read: map_animated_tile 4 of 4 sites; role not read
 0xFF02C4,4,ram_sys_field_02c4,0,tier 0 owner read: combat_move_unit 2, npc_struct_setup 1 of 4 sites; role not read
 0xFF02A6,2,ram_sys_field_02a6,0,tier 0 owner read: npc_attitude_positive 3, shop_merchant_setup 1 of 4 sites; role not read
-0xFFC340,4,ram_sys_field_c340,0,tier 0 owner read: world_reset_supplies 2, sys_set_item_flag 1 of 4 sites; role not read
-0xFFC345,4,ram_sys_field_c345,0,tier 0 owner read: world_reset_supplies 2, sys_set_paper_flag 1 of 4 sites; role not read
-0xFF0160,4,ram_sys_field_0160,0,tier 0 owner read: eeprom_write_byte 4 of 4 sites; role not read
-0xFF0164,4,ram_sys_field_0164,0,tier 0 owner read: eeprom_write_byte 4 of 4 sites; role not read
-0xFF0224,4,ram_sys_field_0224,0,tier 0 owner read: snd_music_streamer 3, z80_song_chunk_set 1 of 4 sites; role not read
-0xFF0228,4,ram_sys_field_0228,0,tier 0 owner read: snd_music_streamer 3, z80_song_chunk_set 1 of 4 sites; role not read
+0xFFC340,4,ram_items_bitmap,2,"category 13 items ownership bitmap base; sys_set_item_flag and item_category_of use it, world_reset_supplies sets bit 0; docs/logic.md"
+0xFFC345,4,ram_papers_bitmap,2,"category 17 papers ownership bitmap base; sys_set_paper_flag and item_category_of use it, world_reset_supplies sets bit 0; docs/logic.md"
+0xFF0160,4,ram_eeprom_saved_buffer,2,saved EEPROM write buffer pointer; eeprom_write_byte stores a0 at entry and restores it on retry and verify paths; docs/save.md
+0xFF0164,4,ram_eeprom_saved_addr,2,saved EEPROM write address; eeprom_write_byte stores d0 at entry and reloads it on retry and verify paths; docs/save.md
+0xFF0224,4,ram_song_stream_src,2,"68k song stream source pointer, advances by refill; snd_music_streamer and z80_song_chunk_set write it; docs/sound.md"
+0xFF0228,4,ram_song_stream_dst,2,Z80 song stream destination pointer in $A01600 ring; snd_music_streamer and z80_song_chunk_set write it; docs/sound.md
 0xFFC00E,2,ram_boot_field_c00e,0,tier 0 owner read: pad1_read_boot 2, boot_display_attract 1 of 3 sites; role not read
 0xFFC006,2,ram_sys_field_c006,0,tier 0 owner read: attract_scroll 3 of 3 sites; role not read
 0xFFD2EA,4,ram_sys_field_d2ea,0,tier 0 owner read: attract_scroll 2, gfx_bitmap_dither_fill 1 of 3 sites; role not read
