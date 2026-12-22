@@ -71,7 +71,14 @@ and the event call that does *not* grant the Ring.
   (code 1111). Obtaining the pass itself is likewise
   **live-proven 2026-12-22** (§9): the ev102 tile pickup
   at anchor 298 (14,9), chained in one run to the guard
-  and the Necromancer with no pass forge.
+  and the Necromancer with no pass forge. The Sparta
+  arena chain that sets bit 183 is likewise
+  **live-proven 2026-12-22** (§9): note 1112 shown to
+  the King (rec536) and the arena guard (rec539, bit 90
+  door) at anchor 322, arena beasts 313–316 defeated
+  (bits 91/92 cleared), King greeting rec537 sets bit
+  183, chained in one run to the Moon Priest rec534
+  setting bit 101 with no bit-183 forge.
 - **Exit:** op-0 (w4=1, as case 5) grants 0 XP, clears the dialog
   lock (`$FF0110`) and ends into battle with Fezzik's group (loc 80;
   **live-proven 2026-12-20**, §9). Victory (**live-proven
@@ -893,11 +900,113 @@ pass count 0, inv bitmap `000001000000000100000000`.
   nothing), `--flip-stone` plain (bit 23 cleared,
   count 1 after re-entry, no respawn).
 
-Not live-proven: an un-forged battle victory (the control
-loses), walking onto the Sun temple lava platform in
-normal play (the chest position is forged in the rig, see
-above), the Sparta arena chain that sets bit 183, and
-walking to anchor 405 overland (nor to anchors 298/114).
+**Sparta arena chain — pinned and live-proven
+2026-12-22 (`tools/cutscene_probe.py --sparta
+[--grant-note] [--unforged]`; forged arrival labelled in
+all runs, real pads inside).** Static pin: anchor **322**
+nibble 3, key (115,215), dest 166, chunk 243 (32×32),
+entry (30,15) dir 3. King template **307** at (23,16)
+(spawn 181, twin HP 125): record **535** (topic 22,
+text 631 *"I am the King of Sparta…"*), record **536**
+(topic 9 = Show, `b5 = $FE` holding note **1112**,
+`w8 = $F458`, text 632 *"So, those pathetic fools want
+mercy… Prove yourself in my arena!"*, no chain/effect
+word), record **537** (topic 10 greeting, `b4` = 92 /
+`b5 = $FA` = bit 92 **clear**, `w10 = $C116` SET
+operand 278 → bit **183**, text 633 *"Your triumph in
+the arena entitles you to a favor…"*). Arena guard
+template **312** at (18,16) (spawn 176, HP 65): record
+**538** (`b5 = $FF`, not holding 1112, text 634 *"You
+can't enter the arena until the King has given you
+permission."*) vs record **539** (`b5 = $FE`, holding
+1112, `w10 = $C05A` SET bit **90**, text 635 *"Very
+well, you may enter. To be victorious, you must kill
+both the bears and the dragons. Talk to the King when
+you are done."*). Bit 90 is ev90 (`08633142110f`, kind
+1, code 99, init CLEAR, anchor 322 nibble 3, cell
+(17,15)): the arena door tile, 274 closed / 275 open.
+Arena beasts, all home −90, `b19` 11: template **313**
+(15,14, spawn 87, HP 140, gated ev91 `800001390000`
+kind 0 init SET), **314** (12,13, spawn 92, HP 140,
+gated ev92 `8000013a0000` init SET), **315** (14,16,
+spawn 86, HP 95) and **316** (13,16, spawn 91, HP
+125), the latter two seen-ring gated. Full dialogue
+sweep: rec537 is bit 183's only setter and rec539 bit
+90's only setter among the records checked; no record
+sets/clears bits 91/92 (victory clears them, as ev99).
+Note the exact gates: rec537 tests bit 92 only (not
+91, not the note), and the guard tests the note
+directly — Showing it to the King (rec536) has no
+effect word, so it is flavour, not a mechanical
+prerequisite, on the static reading.
+
+- **Live, plain control (no note):** entry (30,15)
+  dest 166, King slot 4 / guard slot 16 / beasts
+  313–316 slots 18/20/22/24, bits 90/91/92/183 =
+  0/1/1/0, door tile 274. King greeting generic
+  *"Hello."* (bit 92 set, rec537 gated off), Show
+  *"You have nothing that interests me."*, guard
+  text 634 verbatim (no TALK menu, sel 255), walk to
+  (16,15) west of the door has no path (wall column
+  x=17), repeat King greeting *"Hello."* — bits
+  90/183 stay clear, note count 0.
+- **Live, `--grant-note`** (code 1112 forged via
+  shipped `inv_apply_resource`, labelled; count 0→1,
+  inv bitmap `000001000000000100000000`→
+  `000001000000000100000100`; continuous labelled
+  battle HP hold as `--fezzik-victory` — non-leader
+  type-4 chars HP 1, leader twin HP 500): King Show
+  runs text 632 verbatim; guard greeting text 635
+  verbatim sets bit 90 in the same select (sel 16,
+  TALK menu open) and the door tile repaints
+  274→275. Arena battles by C-selecting each beast
+  (313 *"GRRRRRrrrrowl!"*, 314 *"Roooaaaaarrr!"*,
+  315 growl, 316 roar; wrong scan-hits on templates
+  308/312 observed and dismissed/retried in the
+  runner): victories return to loc 166, reward
+  `$7530` each, gold/XP totals 248/50 (313, bit 91
+  clears), 172/50 (314, bit 92 clears), 135/50
+  (315), 223/41 (316), leader gold 1000→1778. All
+  four beasts were killed in this run; whether
+  315/316 are required is not separately run — the
+  rec537 gate is bit 92 only (static, above). King
+  greeting then runs text 633 verbatim and sets bit
+  183 0→1 in the same select; repeat greeting
+  replays text 633, bit stays set. Hook re-entry via
+  anchor 90: entry (30,15), templates 313–316 all
+  absent, bits 90/91/92/183 = 1/0/0/1 (event bitmap
+  post-entry→after-reentry `…befacd…`→`…bee6cd…`
+  byte 11, plus byte 22 `$00`→`$80`), King greeting
+  text 633 again. The run then hook-transitions
+  (via anchor 90, spawn time gate forged, labelled)
+  to the Moon Priest anchor 158 nibble 2 carrying
+  the genuinely set bit 183: Quest runs rec534 text
+  630 and sets bit 101 0→1, repeat Quest replays —
+  retiring the `--moon-priest --set-bit183` forge.
+  Rig note: an earlier chain variant died on the
+  error-402 Void screen at the Moon transition
+  (screenshot; `docs/error-codes.md` — fatal-error
+  display, not a timer); routing via anchor 90 and
+  clearing the clock between transitions runs clean.
+  Walking to anchor 322 overland is still not run,
+  and obtaining the note itself is the Moon Priest
+  rec533 grant (live-proven `--moon-priest` plain),
+  forged here.
+- **Live, `--grant-note --unforged`** (no HP hold):
+  identical King/guard chain, solo Buc is killed in
+  the first arena battle (template 313, *"You have
+  been killed in battle…"*), bits 91/92/183 stay
+  1/1/0 — an un-forged arena victory is not run.
+- Regressions re-run green: `--moon-priest` plain
+  (note chain, bit 101 clear) and `--set-bit183`
+  (rec534, bit 101 set), `--flip-stone` (bit 23
+  cleared), `--fezzik-walk` plain (lacks-a-gem).
+
+Not live-proven: an un-forged battle victory (the
+controls lose), walking onto the Sun temple lava
+platform in normal play (the chest position is forged
+in the rig, see above), and walking to anchor 405
+overland (nor to anchors 298/114/322).
 
 ## 10. Open items
 
