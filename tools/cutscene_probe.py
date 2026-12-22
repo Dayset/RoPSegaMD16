@@ -536,6 +536,30 @@ before entry (labelled; in normal play the Sparta arena
 chain sets it), Quest then runs rec534 and sets bit 101.
 Writes probe_sunpriest[_medsup]/probe_moonpriest[_bit183]
 .gen/_log.json plus entry/greeting/quest/show/end shots.
+
+--medsup (no case) live-proves obtaining MedSup 858, the
+Sun Priest Show prerequisite the priest batch forged (see
+docs/cutscene-fezzik.md section 9). Static pin: dialogue
+rec529 (topic 50 chain from rec528 topic-10 greeting,
+identity/template 131, the Necromancer at anchor 114
+nibble 2 (5,6), key (156,183) = 15'6"/18'3", dest 76,
+chunk 153) gives code 858 (wA $635A) and sets bit 182
+(w8 $C115); rec528 is gated b4=21/b5=$FC on bit 182
+clear, so the grant is once-only. The lab guard template
+130 at (3,3) gates entry on the pass code 1111: rec526
+(no pass, text 622, wA $3001) vs rec527 (pass held,
+text 623); in normal play the pass is the ev102 kind-6
+tile pickup at anchor 298 nibble 3 (14,9), init SET.
+Plain run is the no-pass control: the guard auto-greets
+on entry (text 622), battle follows, no MedSup.
+--grant-pass grants code 1111
+via shipped inv_apply_resource before entry (labelled
+forged; obtaining the pass at anchor 298 is not run
+here): guard text 623, then TALK the Necromancer --
+greeting texts 624/625 grant 858 and set bit 182 -- and
+a repeat TALK grants no second MedSup. Arrival forged
+as usual, real pads inside. Writes probe_medsup[_pass]
+.gen/_log.json plus entry/guard/necro/repeat/end shots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -5289,6 +5313,11 @@ probe:
         jsr     $02C8F2
         addq.w  #4,a7
         move.w  d0,$FFD8FC
+        move.w  #1111,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD904
 @GRANT@        move.w  #1113,-(a7)
         move.w  $FF02B2,-(a7)
         jsr     $02C8F2
@@ -5334,6 +5363,11 @@ probe:
         jsr     $02C8F2
         addq.w  #4,a7
         move.w  d0,$FFD902
+        move.w  #1111,-(a7)
+        move.w  $FF02B2,-(a7)
+        jsr     $02C8F2
+        addq.w  #4,a7
+        move.w  d0,$FFD906
         lea     $FFC33E,a0
         lea     $FFD8EC,a1
         moveq   #11,d0
@@ -5622,6 +5656,12 @@ PREREQ_MEDSUP_GRANT = ("        move.w  #1,-(a7)\n"
                        "        lea     8(a7),a7\n")
 # bit 183 = byte 22 of $FFC326 ($FFC33C), mask bit 7.
 PREREQ_SET183 = "        ori.b   #$80,$FFC33C\n"
+PREREQ_PASS_GRANT = ("        move.w  #1,-(a7)\n"
+                     "        move.w  #1,-(a7)\n"
+                     "        move.w  #1111,-(a7)\n"
+                     "        move.w  $FF02B2,-(a7)\n"
+                     "        jsr     $02BBD2\n"
+                     "        lea     8(a7),a7\n")
 # Priest spawn time gates (labelled forged): Sun temple
 # placements need $FF0E16>=558, Moon temple <=557.
 PREREQ_SUN_TIME = "        move.w  #600,$FF0E16\n"
@@ -5684,6 +5724,11 @@ PREREQ_KINDS = {
     "moonpriest": (0x209E, 109, 186, 0x305A, 68,
                    "        btst    #4,$FFC332\n"
                    "        bne.w   .reenter\n"),
+    # MedSup dialogue: no hook re-entry (bit 100 never sets;
+    # once-only is the repeat TALK, bit 182 gate on rec528).
+    "medsup": (0x2072, 76, 153, 0x305A, 68,
+               "        btst    #4,$FFC332\n"
+               "        bne.w   .reenter\n"),
 }
 
 
@@ -5691,7 +5736,8 @@ def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
                      clear_bit23=False, set_bit100=False,
                      grant_gems=False, unforged=False,
                      grant_key=False, set_bit101=False,
-                     grant_medsup=False, set_bit183=False):
+                     grant_medsup=False, set_bit183=False,
+                     grant_pass=False):
     if kind == "fezzikvictory":
         grant_gems = True  # labelled forged gem grants
     stem = ("probe_" + kind + ("_flip" if grant_flip else "")
@@ -5703,7 +5749,8 @@ def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
             + ("_key" if grant_key else "")
             + ("_bit101" if set_bit101 else "")
             + ("_medsup" if grant_medsup else "")
-            + ("_bit183" if set_bit183 else ""))
+            + ("_bit183" if set_bit183 else "")
+            + ("_pass" if grant_pass else ""))
     locword, dest, _chunk, viaword, viadest, wait = PREREQ_KINDS[kind]
     asm = PREREQ_ASM.replace("@GRANT@",
                              (PREREQ_SUN_TIME if kind == "sunpriest"
@@ -5717,6 +5764,7 @@ def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
                                 PREREQ_SET101 if set_bit101 else
                                 PREREQ_MEDSUP_GRANT if grant_medsup
                                 else PREREQ_SET183 if set_bit183
+                                else PREREQ_PASS_GRANT if grant_pass
                                 else ""))
     if clear_bit23:
         # No pickup can clear bit 23 (already clear, no spawn):
@@ -5786,7 +5834,8 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                clear_bit23=False, set_bit100=False,
                grant_gems=False, unforged=False, max_frames=90000,
                grant_key=False, set_bit101=False,
-               grant_medsup=False, set_bit183=False):
+               grant_medsup=False, set_bit183=False,
+               grant_pass=False):
     if kind == "fezzikvictory":
         grant_gems = True
     sys.path.insert(0, str(REPO / "tools"))
@@ -5868,7 +5917,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
               "twin_xy": twin_xy(r),
               "bits": {n: bit(r, n)
                        for n in (22, 23, 97, 98, 99, 100, 101, 132, 133, 134, 135,
-                                 136, 174, 183)},
+                                 136, 174, 182, 183)},
               "ptr": "%06X" % ((w(r, 0xFFC384) << 16)
                                | w(r, 0xFFC386)),
               "leader_xp": w(r, 0xFF02B4
@@ -6563,6 +6612,66 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         shot("end")
         event("end")
 
+    def talk_greeting(template, tag):
+        # Greeting-only session (no menu picks): approach,
+        # C-select, A-advance the greeting/MORE boxes until
+        # the menu index moves again (Down+Up probe, as in
+        # talk_session pick dismissal), then C-close.
+        for attempt in range(6):
+            facing = yield from approach(template, tag)
+            if facing is None:
+                return False
+            yield from tap("C", 20, 300)
+            if w(md.ram(), 0xFF00AC) != 0:
+                break
+            # C scan missed (the twin wandered): retry.
+            event(tag + "_select_missed")
+            for _ in range(240):
+                yield ""
+        shot(tag + "_greeting")
+        event(tag + "_greeting")
+        for _ in range(20):
+            cur = int(md.ram()[0xBB72])
+            yield from tap("D", 6, 90)
+            if int(md.ram()[0xBB72]) != cur:
+                yield from tap("U", 6, 90)
+                break
+            yield from tap("A", 20, 150)
+        shot(tag + "_dismissed")
+        event(tag + "_dismissed")
+        for _ in range(4):
+            if w(md.ram(), 0xFF00AC) == 0:
+                break
+            yield from tap("C", 20, 150)
+        event(tag + "_closed")
+        return True
+
+    def program_medsup():
+        for _ in range(240):
+            yield ""
+        shot("entry")
+        event("entry", tiles=True)
+        if not grant_pass:
+            # No-pass control: the guard template 130
+            # auto-greets on entry (rec526 text 622) and
+            # battle follows (loc 80); idle-observe, no
+            # pads, so the death box cannot reset the rig.
+            for _ in range(1500):
+                yield ""
+            shot("end")
+            event("end")
+            return
+        # Guard greeting rec527 text 623 is auto-shown on
+        # entry (entry event buf; no battle, loc stays 76).
+        # Necromancer template 131 greeting rec528->529:
+        # texts 624/625, MedSup 858 given, bit 182 set.
+        yield from talk_greeting(131, "necro")
+        # Repeat TALK: rec528 gated on bit 182 clear, so
+        # no second MedSup.
+        yield from talk_greeting(131, "necro_repeat")
+        shot("end")
+        event("end")
+
     log, last, entry_at, done_r = [], None, None, None
     seen_texts = []
     gen = None
@@ -6581,6 +6690,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                    program_moongem() if kind == "moongem" else
                    program_sunpriest() if kind == "sunpriest" else
                    program_moonpriest() if kind == "moonpriest"
+                   else program_medsup() if kind == "medsup"
                    else program_flipstone())
         buf = s(r, 0xFFBB86)
         if buf and (not seen_texts or seen_texts[-1] != buf):
@@ -6591,7 +6701,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
               bytes(r[0xC326:0xC326 + 26]).hex(), w(r, 0xFF0E98),
               w(r, 0xFF0E92), twin_xy(r),
               tuple(bit(r, n) for n in (22, 23, 97, 98, 99, 100, 101, 132, 133,
-                                        134, 135, 136, 174, 183)),
+                                        134, 135, 136, 174, 182, 183)),
               (w(r, 0xFFC384) << 16) | w(r, 0xFFC386),
               w(r, 0xFF0110), w(r, 0xFF02A0), int(r[0x02A5]),
               cell_tile(r, 3, 3),
@@ -6632,12 +6742,12 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         bitmaps[name] = {"event_bitmap": bm.hex(),
                          "bits": {n: (bm[n >> 3] >> (n & 7)) & 1
                                   for n in (22, 23, 97, 98, 99, 100, 101, 132, 133, 134, 135,
-                                  136, 174, 183)}}
+                                  136, 174, 182, 183)}}
     bm = bytes(r[0xC326:0xC326 + 26])
     bitmaps["final"] = {"event_bitmap": bm.hex(),
                         "bits": {n: bit(r, n)
                                  for n in (22, 23, 97, 98, 99, 100, 101, 132, 133, 134, 135,
-                                  136, 174, 183)}}
+                                  136, 174, 182, 183)}}
     ring = []
     for i in range(8):
         slot = 0xFFBC94 + i * 210
@@ -6653,6 +6763,9 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
              "grant_key": grant_key, "set_bit101": set_bit101,
              "grant_medsup": grant_medsup,
              "set_bit183": set_bit183,
+             "grant_pass": grant_pass,
+             "pass1111_count_pre": w(r, 0xFFD904),
+             "pass1111_count_post_forge": w(r, 0xFFD906),
              "medsup858_count_pre": w(r, 0xFFD8F8),
              "sunkey778_count_pre": w(r, 0xFFD8FA),
              "note1112_count_pre": w(r, 0xFFD8FC),
@@ -6707,7 +6820,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
              "loc": w(r, 0xFF0E98), "locword": "%04X" % w(r, 0xFF0E92),
              "bits": {n: bit(r, n)
                       for n in (22, 23, 97, 98, 99, 100, 101, 132, 133, 134, 135,
-                                  136, 174, 183)},
+                                  136, 174, 182, 183)},
              "cell33_tile": cell_tile(r, 3, 3),
              "twin_xy": twin_xy(r), "chars": chars(r),
              "seen_texts": seen_texts}
@@ -6907,6 +7020,17 @@ def main():
                     help="with --moon-priest: set event bit 183 "
                          "before entry, as the Sparta arena "
                          "chain leaves it (forged)")
+    ap.add_argument("--medsup", action="store_true",
+                    help="normal-play MedSup 858 dialogue "
+                         "rec528/529 at anchor 114 nibble 2 "
+                         "(no case; plain = no-pass guard "
+                         "control, --grant-pass = guard passes "
+                         "and Necromancer grants 858; see "
+                         "docstring)")
+    ap.add_argument("--grant-pass", action="store_true",
+                    help="with --medsup: grant code 1111 pass "
+                         "via shipped inv_apply_resource "
+                         "before entry (forged)")
     ap.add_argument("--grant-flip", action="store_true",
                     help="with --lenny-rescue: grant code 900 Flip "
                          "Stone via shipped inv_apply_resource "
@@ -6958,7 +7082,8 @@ def main():
         return
     if a.id_chest or a.lenny_rescue or a.flip_stone or a.fezzik_ring \
             or a.fezzik_walk or a.fezzik_victory or a.sun_gem \
-            or a.moon_gem or a.sun_priest or a.moon_priest:
+            or a.moon_gem or a.sun_priest or a.moon_priest \
+            or a.medsup:
         kind = ("idchest" if a.id_chest else
                 "lenny" if a.lenny_rescue else
                 "fezzikring" if a.fezzik_ring else
@@ -6967,7 +7092,8 @@ def main():
                 "sungem" if a.sun_gem else
                 "moongem" if a.moon_gem else
                 "sunpriest" if a.sun_priest else
-                "moonpriest" if a.moon_priest else "flipstone")
+                "moonpriest" if a.moon_priest else
+                   "medsup" if a.medsup else "flipstone")
         rom, stem = build_prereq_rom(a.rom, out_dir, kind,
                                      grant_flip=a.grant_flip,
                                      clear_bit23=a.clear_bit23,
@@ -6977,7 +7103,8 @@ def main():
                                      grant_key=a.grant_key,
                                      set_bit101=a.set_bit101,
                                      grant_medsup=a.grant_medsup,
-                                     set_bit183=a.set_bit183)
+                                     set_bit183=a.set_bit183,
+                                     grant_pass=a.grant_pass)
         run_prereq(rom, out_dir, stem, kind, grant_flip=a.grant_flip,
                    clear_bit23=a.clear_bit23,
                    set_bit100=a.set_bit100,
@@ -6985,6 +7112,7 @@ def main():
                    grant_key=a.grant_key, set_bit101=a.set_bit101,
                    grant_medsup=a.grant_medsup,
                    set_bit183=a.set_bit183,
+                   grant_pass=a.grant_pass,
                    max_frames=180000 if a.fezzik_victory else 90000)
         return
     if a.seal_chest:
