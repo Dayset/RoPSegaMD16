@@ -64,6 +64,11 @@ and the event call that does *not* grant the Ring.
   are also **live-proven 2026-12-21** (§9): Sun Priest
   Quest + Show of MedSup gives the Sun Key; Moon Priest
   Quest gives the note, and with bit 183 set sets bit 101.
+  Obtaining MedSup itself is likewise **live-proven
+  2026-12-21** (§9): the Necromancer (template 131) at
+  anchor 114 gives it in his greeting (rec528→529, bit
+  182 once-only), behind the lab guard's pass check
+  (code 1111; the pass pickup itself forged, labelled).
 - **Exit:** op-0 (w4=1, as case 5) grants 0 XP, clears the dialog
   lock (`$FF0110`) and ends into battle with Fezzik's group (loc 80;
   **live-proven 2026-12-20**, §9). Victory (**live-proven
@@ -690,7 +695,7 @@ runner A-advances only until the menu index moves again.
   that interests me."*, bitmap unchanged — no second key.
   So the `--sun-gem --grant-key` forge is now backed by
   the shipped dialogue that grants the key; obtaining
-  MedSup itself in normal play was not run here.
+  MedSup itself is run in the next batch below.
 - **Moon Priest (records 531–534):** plain Quest runs
   *"Like my brother the Sun Priest I am a guardian of
   the Ring of Perfection…"*, *"…Warriors of Sparta attack
@@ -717,12 +722,112 @@ runner A-advances only until the menu index moves again.
   (grant, repeat nothing), `--fezzik-walk` plain
   (lacks-a-gem branch).
 
+**Obtaining MedSup 858 — pinned and live-proven
+2026-12-21 (`tools/cutscene_probe.py --medsup
+[--grant-pass]`; forged arrival labelled in both runs,
+real pads inside).** Exhaustive static sweep: all 1,005
+`$D3102` dialogue records checked — exactly one record
+grants code 858, record **529** (`003208830000916f
+c115635a`, topic 50 chain, identity 131, `wA = $635A`
+first-dispatch key-6 give 858, `w8 = $C115` SET operand
+277 → bit **182**; text 625: *"There will be no charge
+for the fluids. A Necromancer never gets in the way of a
+good embalming job."*). The only other records whose
+`w8`/`w10` low bits equal 858 are the Sun Priest's
+Show/take pair 524/525. All 161 `$D601E` events checked
+(kind counts as the gem sweep) — none carries code 858.
+Shops cannot sell it: category 13's merchant key B = 0,
+as the gems (price record 179, "MedSup", raw 99, is
+value only). No immediate 858/`$35A` at any of the 45
+`inv_apply_resource` call sites in `disasm/src/rop.s`.
+So rec529 is the only source in the families checked.
+The Russian guide's cemetery lead verifies from ROM
+data, below.
+
+- **The Necromancer and the lab guard (anchor 114).**
+  Record 529 chains from record **528** (`000a088315fc
+  916f0211e064`, topic 10 greeting, identity **131**,
+  `b4` = 21/`b5 = $FC` = bit 182 (21+161) **clear**,
+  `w8` = 529 chain; text 624: *"Greetings. I'm busy
+  working on an experiment right now. I take it you want
+  some embalming fluids."*) — so the greeting itself
+  grants MedSup, once-only: bit 182's only setter in the
+  dialogue sweep is rec529, and ev182 (`00220a05030a`,
+  kind 0) inits it CLEAR. Record 530 (topic 22, text
+  626, *"I am the head researcher into the chemical side
+  of Necromancy."*) grants nothing. Identity/template
+  131 is at anchor **114** nibble 2, (5,6) dir 1, home
+  90, w12 5, spawn [127] = Nobody, b18 90, b19 12;
+  anchor 114 key (156,183) = 15′6″/18′3″, dest 76,
+  chunk 153, entry (5,8) dir 0 song 14 — the guide's
+  cemetery coordinates exactly. The guard is template
+  **130** at (3,3) dir 3, home 50, spawn
+  [127,127,127,127,64,64], b19 5: record **526**
+  (topic 10, identity 130, `b5 = $FF` = leader does
+  **not** hold `w8 & $FFF` = 1111, `wA = $3001`; text
+  622: *"No one enters here without a pass. Prepare to
+  die."*) vs record **527** (`b5 = $FE` = holds 1111,
+  `wA = $3000`; text 623: *"I see you have a pass. Go
+  on in."*). Code 1111 is category 17 minor 23, price
+  record 243 "pass"; its source is event **102**
+  (`b457312a0e09`, kind 6 tile pickup, code 1111, init
+  SET, key anchor **298** nibble 3, cell **(14,9)** —
+  beside template 268 at (15,10), whose topic-23 record
+  517, text 613, says the Necromancers *"gave me a
+  pass. I still have it around here somewhere."*;
+  anchor 298 key (254,54), dest 162, chunk 239 32×32).
+  No dialogue record grants 1111 (the 31 key-6 gives
+  list in the gem sweep has no 1111), and ev102 is the
+  only `$D601E` record carrying it.
+- **Live, plain control (no pass):** entry (5,8) dest
+  76 chunk 153, guard template 130 slot 2 auto-greets
+  on entry — text 622 verbatim, ring arg0 `$0009`,
+  `$FF02A0` = 2, `$FF02A5` = 10 — and battle follows
+  (loc 80, leader twin (5,7), guard twins HP 125/80);
+  idle-observed, solo Buc is killed (*"You have been
+  killed in battle…"*), inv bitmap unchanged
+  (`000001000000000100000000`), MedSup count 0, bit 182
+  clear. Without the pass the lab cannot be entered in
+  this rig; whether a stronger party could win the
+  guard battle and then talk to the Necromancer is not
+  run here.
+- **Live, `--grant-pass`** (code 1111 forged via shipped
+  `inv_apply_resource`, labelled; pass count 0→1, inv
+  bitmap `…000100800000`): entry text 623 verbatim,
+  ring arg0 `$0009`, no battle, loc stays 76; guard
+  slot 2 + Necromancer template 131 slot 9, twin slot
+  10 (wandered to (9,6) by the entry snapshot). Walk to
+  (5,7), face east, C: `$FF02A0` = 9, `$FF02A5` = 10,
+  menu 23, greeting text 624 then 625 verbatim (ring
+  arg0 `$0009`; screenshot shows the TALK menu over
+  text 624) — MedSup granted and bit 182 set in the
+  same select (inv bitmap
+  `000001000000000100800000`→`000001000004000100800000`,
+  event bitmap final vs post-entry exactly byte 22
+  `$00`→`$40`). A-advance/C-close, repeat TALK (two
+  C-scan misses on the wandering twin, then select
+  slot 9 at (1,7)): greeting is the generic *"Welcome."*,
+  inv bitmap unchanged, bit 182 stays set — no second
+  MedSup, once-only. So the `--sun-priest
+  --grant-medsup` forge is now backed by the shipped
+  dialogue that grants MedSup; obtaining the pass
+  itself (ev102 at anchor 298) was forged here and
+  remains a remainder, as does walking to anchor 114
+  overland.
+- Regressions re-run green: `--sun-priest` plain (Quest
+  chain, Show *"You have nothing that interests me."*,
+  inv unchanged) and `--grant-medsup` (Show takes 858,
+  grants Sun Key 778, inv
+  `000001000004000100000000`→`000401000000000100000000`,
+  repeat Show nothing), `--moon-priest` plain (note
+  1112 granted, bit 101 clear, repeat replays).
+
 Not live-proven: an un-forged battle victory (the control
 loses), walking onto the Sun temple lava platform in
 normal play (the chest position is forged in the rig, see
-above), obtaining MedSup 858 in normal play, the Sparta
-arena chain that sets bit 183, and walking to anchor 405
-overland.
+above), obtaining the pass 1111 at anchor 298 (forged in
+the MedSup run), the Sparta arena chain that sets bit
+183, and walking to anchor 405 overland.
 
 ## 10. Open items
 
