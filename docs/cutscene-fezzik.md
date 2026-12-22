@@ -68,7 +68,10 @@ and the event call that does *not* grant the Ring.
   2026-12-21** (§9): the Necromancer (template 131) at
   anchor 114 gives it in his greeting (rec528→529, bit
   182 once-only), behind the lab guard's pass check
-  (code 1111; the pass pickup itself forged, labelled).
+  (code 1111). Obtaining the pass itself is likewise
+  **live-proven 2026-12-22** (§9): the ev102 tile pickup
+  at anchor 298 (14,9), chained in one run to the guard
+  and the Necromancer with no pass forge.
 - **Exit:** op-0 (w4=1, as case 5) grants 0 XP, clears the dialog
   lock (`$FF0110`) and ends into battle with Fezzik's group (loc 80;
   **live-proven 2026-12-20**, §9). Victory (**live-proven
@@ -822,12 +825,79 @@ data, below.
   repeat Show nothing), `--moon-priest` plain (note
   1112 granted, bit 101 clear, repeat replays).
 
+**Obtaining the pass 1111 — live-proven 2026-12-22
+(`tools/cutscene_probe.py --pass-pickup
+[--clear-bit102] [--chain-guard]`; forged arrival
+labelled in all runs, real pads inside).** Static pin as
+above: ev102 (`b457312a0e09`, kind 6 tile pickup, code
+1111, init SET, key anchor 298 nibble 3, cell (14,9));
+no dialogue record grants 1111 and ev102 is the only
+`$D601E` record carrying it. Anchor 298 is a 32×32
+interior (chunk 239, dest 162), so the prereq runner's
+grid/cell-tile stride is now per-kind (32 here, 11
+elsewhere). Entry (4,29) dir 0, loc 162, locword
+`$312A`; template 268 is slot 10, its twin slot 13 at
+(15,10) beside the pickup cell (tile 233); bit 102 is
+set pre-entry (init SET, event bitmap byte 12 `$CD`),
+pass count 0, inv bitmap `000001000000000100000000`.
+
+- **Control, `--clear-bit102`** (bit 102 cleared before
+  entry, labelled forged, as `--clear-bit23`): entry B
+  control and B facing (14,9) from (14,10) both show
+  *"There is nothing of interest there."*, inv bitmap
+  unchanged, bit 102 stays clear — no grant without the
+  bit. (Plain is the success run, not a control: ev102
+  inits SET, as the Flip Stone ev23.)
+- **Live, plain `--pass-pickup`** (arrival only forged):
+  entry B control grants nothing; walk to (14,10), face
+  north, B — *"PASS TAKEN. (PAPERS)"* (pickup screenshot;
+  the type-12 box does not land in the `$FFBB86` text
+  buffer, which still reads the control line), inv
+  bitmap `000001000000000100000000`→
+  `000001000000000100800000` (the same bitmap the
+  `--grant-pass` forge produced), bit 102 clears 1→0 in
+  the same press (event bitmap final vs post-entry
+  exactly byte 12 `$CD`→`$8D`). Repeat B and hook
+  re-entry via anchor 90 (entry (4,29) again) + B at
+  (14,9) grant nothing, inv bitmap and bit 102
+  unchanged — once-only.
+- **Live, `--chain-guard`** (same run continued: after
+  the re-entry check the hook transitions to anchor 114
+  nibble 2 / dest 76, labelled forged arrival as
+  `--medsup`, carrying the genuinely obtained pass; no
+  pass forge anywhere in the run, pass count pre-entry
+  0): guard auto-greeting is rec527 text 623 *"I see
+  you have a pass. Go on in."* verbatim (ring arg0
+  `$0009`, `$FF02A5` = 10), no battle, loc stays 76.
+  The greeting box blocks movement until A-dismissed
+  (approach walks blocked at entry (5,8) without it —
+  observed, then fixed in the runner). Walk to the
+  Necromancer, C: `$FF02A0` = 9, greeting texts 624
+  then 625 verbatim, MedSup granted and bit 182 set in
+  the same select (inv bitmap
+  `000001000000000100800000`→`000001000004000100800000`,
+  event bitmap final vs after-second-reentry exactly
+  byte 22 `$00`→`$40`). Repeat TALK (two C-scan misses
+  on the wandering twin, then select slot 9): generic
+  *"Hello."*, inv bitmap unchanged, bit 182 stays set —
+  no second MedSup. So the `--medsup --grant-pass`
+  forge is retired: pass pickup → guard → Necromancer
+  now runs end-to-end on shipped code with only the two
+  arrivals forged. Walking to anchor 298 or 114
+  overland is still not run.
+- Regressions re-run green: `--medsup` plain (guard
+  text 622, battle loc 80, killed, no grant) and
+  `--grant-pass` (text 623, Necromancer grant + bit
+  182, repeat *"Welcome."*), `--moon-gem` plain
+  (nothing) and `--set-bit101` (grant, repeat/re-entry
+  nothing), `--flip-stone` plain (bit 23 cleared,
+  count 1 after re-entry, no respawn).
+
 Not live-proven: an un-forged battle victory (the control
 loses), walking onto the Sun temple lava platform in
 normal play (the chest position is forged in the rig, see
-above), obtaining the pass 1111 at anchor 298 (forged in
-the MedSup run), the Sparta arena chain that sets bit
-183, and walking to anchor 405 overland.
+above), the Sparta arena chain that sets bit 183, and
+walking to anchor 405 overland (nor to anchors 298/114).
 
 ## 10. Open items
 
