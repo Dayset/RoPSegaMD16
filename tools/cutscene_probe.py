@@ -583,6 +583,35 @@ repeat TALK, retiring the --grant-pass forge. Real pads
 inside. Writes probe_passpickup[_clear102][_chain]
 .gen/_log.json plus entry/pickup/reentry[/guard/necro]/
 end shots.
+
+--sparta (no case) live-proves the Sparta arena chain that
+sets bit 183, the prerequisite the Moon Priest batch forged
+(see docs/cutscene-fezzik.md section 9). Static pin: anchor
+322 nibble 3 (key (115,215), dest 166, chunk 243 32x32,
+entry (30,15)); King template 307 at (23,16) -- rec535
+topic 22 text 631, rec536 topic 9 Show gated on holding
+note 1112 (text 632), rec537 topic 10 greeting gated
+b4=92/b5=$FA on bit 92 clear (text 633, w10 $C116 SET
+operand 278 -> bit 183); arena guard template 312 at
+(18,16) -- rec538 (no note, text 634) vs rec539 (note
+held, text 635, w10 $C05A SET bit 90, the ev90 kind-1
+door tile at (17,15)); arena beasts templates 313 (15,14,
+spawn 87, gated ev91 init SET) and 314 (12,13, spawn 92,
+gated ev92 init SET), plus ungated 315/316. Plain run is
+the no-note control: Show/guard refuse, bit 90/183 stay
+clear. --grant-note grants code 1112 via shipped
+inv_apply_resource before entry (labelled forged; in
+normal play the Moon Priest rec533 gives it, live-proven
+--moon-priest): Show the King, guard sets bit 90, arena
+battles (continuous labelled HP hold as --fezzik-victory;
+--unforged drops the hold), King greeting rec537 sets
+bit 183, hook re-entry (313/314 absent), then a hook
+transition to the Moon Priest anchor 158 nibble 2
+(arrival + spawn time gate forged, labelled) carrying
+the genuine bit 183: Quest rec534 sets bit 101, retiring
+the --set-bit183 forge. Real pads inside. Writes
+probe_sparta[_unforged][_note].gen/_log.json plus
+entry/king/guard/battle/victory/reentry/moon/end shots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -4934,6 +4963,13 @@ def run_seal_chest(probe_rom, out_dir, stem, max_frames=90000,
         for target in path:
             waited = 0
             while twin_xy(md.ram()) != target:
+                if w(md.ram(), 0xFF00AC) != 0:
+                    # Proximity auto-greeting opened a TALK
+                    # menu mid-walk (Sparta template 309);
+                    # dismiss it and keep walking.
+                    yield from dismiss(tag + "_menu_dismiss")
+                    waited = 0
+                    continue
                 xy = twin_xy(md.ram())
                 if abs(xy[0] - target[0]) + abs(xy[1] - target[1]) != 1:
                     event(tag + "_offpath")
@@ -5727,6 +5763,86 @@ PASS_CHAIN_SECOND = r""".pcsecond:
         move.b  #7,$FFD800
 """
 
+PREREQ_NOTE_GRANT = ("        move.w  #1,-(a7)\n"
+                     "        move.w  #1,-(a7)\n"
+                     "        move.w  #1112,-(a7)\n"
+                     "        move.w  $FF02B2,-(a7)\n"
+                     "        jsr     $02BBD2\n"
+                     "        lea     8(a7),a7\n")
+# --sparta battle hold (continuous in phase 1 while loc 80):
+# every type-4 char except the leader twin (selector
+# $FFD810) held at HP 1, leader twin at HP 500. Labelled
+# forged, as FEZZIK_HOLD.
+SPARTA_HOLD = ("        cmpi.w  #80,$FF0E98\n"
+               "        bne.w   .spnohold\n"
+               "        movem.l d0-d1/a0,-(a7)\n"
+               "        lea     $FF02B4,a0\n"
+               "        moveq   #0,d1\n"
+               ".spscan: move.w (a0),d0\n"
+               "        andi.w  #$F,d0\n"
+               "        cmpi.w  #4,d0\n"
+               "        bne.w   .spnext\n"
+               "        cmp.w   $FFD810,d1\n"
+               "        beq.w   .spnext\n"
+               "        move.w  #1,$1C(a0)\n"
+               ".spnext: lea    52(a0),a0\n"
+               "        addq.w  #1,d1\n"
+               "        cmpi.w  #56,d1\n"
+               "        blt.w   .spscan\n"
+               "        move.w  $FFD810,d0\n"
+               "        mulu.w  #52,d0\n"
+               "        lea     $FF02B4,a0\n"
+               "        adda.l  d0,a0\n"
+               "        move.w  #500,$1C(a0)\n"
+               "        movem.l (a7)+,d0-d1/a0\n"
+               ".spnohold:\n")
+# Sparta wait: once bit 183 is set and play is at loc 166,
+# count 6000 frames (runner repeat-talk checks) then hook
+# re-entry via anchor 90 (.reenter). Plain control never
+# sets bit 183: no re-entry.
+SPARTA_WAIT = ("        clr.w   $FFD80A\n"
+               "        btst    #7,$FFC33C\n"
+               "        beq.w   .spwait\n"
+               "        cmpi.w  #166,$FF0E98\n"
+               "        bne.w   .spwait\n"
+               "        addq.w  #1,$FFD818\n"
+               "        cmpi.w  #6000,$FFD818\n"
+               "        bhs.w   .reenter\n"
+               ".spwait:\n")
+SPARTA_PHASE6 = ("        cmpi.b  #6,$FFD800\n"
+                 "        beq.w   .spsecond\n")
+# --sparta chain (phase 6 -> 7) 6000 frames after the
+# anchor-322 re-entry: labelled forged arrival at the Moon
+# Priest anchor 158 nibble 2 (locword $209E, dest 109, as
+# --moon-priest, spawn time gate clr.w $FF0E16) carrying
+# the genuinely set bit 183; snapshots bitmap $FFD880.
+SPARTA_SECOND = r""".spsecond:
+        addq.w  #1,$FFD81E
+        cmpi.w  #6000,$FFD81E
+        blt.w   .out
+        movem.l d0-d7/a0-a6,-(a7)
+        move.w  #$305A,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #68,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        clr.w   $FF0E16
+        move.w  #$209E,$FF0E92
+        move.w  #$FFFF,-(a7)
+        move.w  #109,-(a7)
+        move.w  #1,-(a7)
+        jsr     $01DA6C
+        lea     6(a7),a7
+        lea     $FFC326,a0
+        lea     $FFD880,a1
+        moveq   #25,d0
+.sp3:   move.b  (a0)+,(a1)+
+        dbra    d0,.sp3
+        movem.l (a7)+,d0-d7/a0-a6
+        move.b  #7,$FFD800
+"""
+
 # kind -> (locword, dest, chunk, via locword, via dest, wait test)
 PREREQ_KINDS = {
     # bit 136 = byte 17 of $FFC326 ($FFC337), mask bit 0; contents
@@ -5787,6 +5903,10 @@ PREREQ_KINDS = {
     "passpickup": (0x312A, 162, 239, 0x305A, 68,
                    "        btst    #6,$FFC332\n"
                    "        beq.w   .reenter\n"),
+    # bit 183 set + 16000 frames at loc 166 -> hook
+    # re-entry; second transition from phase 6 to the
+    # Moon Priest (SPARTA_SECOND).
+    "sparta": (0x3142, 166, 243, 0x305A, 68, SPARTA_WAIT),
 }
 
 
@@ -5796,7 +5916,7 @@ def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
                      grant_key=False, set_bit101=False,
                      grant_medsup=False, set_bit183=False,
                      grant_pass=False, clear_bit102=False,
-                     chain_guard=False):
+                     chain_guard=False, grant_note=False):
     if kind == "fezzikvictory":
         grant_gems = True  # labelled forged gem grants
     stem = ("probe_" + kind + ("_flip" if grant_flip else "")
@@ -5811,7 +5931,8 @@ def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
             + ("_bit183" if set_bit183 else "")
             + ("_pass" if grant_pass else "")
             + ("_clear102" if clear_bit102 else "")
-            + ("_chain" if chain_guard else ""))
+            + ("_chain" if chain_guard else "")
+            + ("_note" if grant_note else ""))
     locword, dest, _chunk, viaword, viadest, wait = PREREQ_KINDS[kind]
     asm = PREREQ_ASM.replace("@GRANT@",
                              (PREREQ_SUN_TIME if kind == "sunpriest"
@@ -5827,6 +5948,7 @@ def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
                                 else PREREQ_SET183 if set_bit183
                                 else PREREQ_PASS_GRANT if grant_pass
                                 else PREREQ_CLEAR102 if clear_bit102
+                                else PREREQ_NOTE_GRANT if grant_note
                                 else ""))
     if clear_bit23:
         # No pickup can clear bit 23 (already clear, no spawn):
@@ -5862,14 +5984,18 @@ def build_prereq_rom(rom_path, out_dir, kind, grant_flip=False,
                       PREREQ_SUN_POS if kind == "sungem" else "")
     asm = asm.replace("@HOLD@", FEZZIK_HOLD
                       if kind == "fezzikvictory" and not unforged
-                      else "")
+                      else SPARTA_HOLD
+                      if kind == "sparta" and grant_note
+                      and not unforged else "")
     asm = asm.replace("@PHASE6@", FEZZIK_PHASE6
                       if kind == "fezzikvictory" else
+                      SPARTA_PHASE6 if kind == "sparta" else
                       PASS_CHAIN_PHASE6 if chain_guard else "")
     asm = asm.replace("@SECOND@", FEZZIK_SECOND
                       if kind == "fezzikvictory" else
+                      SPARTA_SECOND if kind == "sparta" else
                       PASS_CHAIN_SECOND if chain_guard else "")
-    if kind == "fezzikvictory" or chain_guard:
+    if kind in ("fezzikvictory", "sparta") or chain_guard:
         # Clear victory/chain scratch (battle-seen / counters).
         asm = asm.replace(
             "        clr.w   $FFD81A\n",
@@ -5905,7 +6031,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                grant_key=False, set_bit101=False,
                grant_medsup=False, set_bit183=False,
                grant_pass=False, clear_bit102=False,
-               chain_guard=False):
+               chain_guard=False, grant_note=False):
     if kind == "fezzikvictory":
         grant_gems = True
     sys.path.insert(0, str(REPO / "tools"))
@@ -5920,7 +6046,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
     # Anchor 298 chunk 239 is 32x32; every other prereq
     # kind is an 11x11 interior. The chain run switches
     # both back to the anchor-114 values (chunk 153).
-    grid = 32 if kind == "passpickup" else 11
+    grid = 32 if kind in ("passpickup", "sparta") else 11
     # Terrain passability from the shipped table $5EDC4, as the
     # --seal-chest grid derivation: type in the set below walks.
     rom_bytes = Path(probe_rom).read_bytes()
@@ -5990,7 +6116,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
               "locword": "%04X" % w(r, 0xFF0E92),
               "twin_xy": twin_xy(r),
               "bits": {n: bit(r, n)
-                       for n in (22, 23, 97, 98, 99, 100, 101, 102, 132, 133, 134, 135,
+                       for n in (22, 23, 88, 89, 90, 91, 92, 97, 98, 99, 100, 101, 102, 132, 133, 134, 135,
                                  136, 174, 182, 183)},
               "ptr": "%06X" % ((w(r, 0xFFC384) << 16)
                                | w(r, 0xFFC386)),
@@ -6086,6 +6212,13 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         for target in path:
             waited = 0
             while twin_xy(md.ram()) != target:
+                if w(md.ram(), 0xFF00AC) != 0:
+                    # Proximity auto-greeting opened a TALK
+                    # menu mid-walk (Sparta template 309);
+                    # dismiss it and keep walking.
+                    yield from dismiss(tag + "_menu_dismiss")
+                    waited = 0
+                    continue
                 xy = twin_xy(md.ram())
                 if abs(xy[0] - target[0]) + abs(xy[1] - target[1]) != 1:
                     event(tag + "_offpath")
@@ -6449,7 +6582,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         shot("end")
         event("end")
 
-    def battle_drive(tag, timeout=45000):
+    def battle_drive(tag, timeout=45000, return_loc=131):
         # A/B/C pads (Darius pattern) from scene end through
         # the loc-80 battle until the shipped return to loc
         # 131, death, or timeout. Returns True on return.
@@ -6462,7 +6595,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                     shot(tag + "_battle")
                     event(tag + "_battle")
                 seen_battle = True
-            if seen_battle and loc == 131:
+            if seen_battle and loc == return_loc:
                 break
             if "killed in battle" in s(r, 0xFFBB86) or loc == 0:
                 event(tag + "_death")
@@ -6797,6 +6930,163 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         shot("end")
         event("end")
 
+    def guard_talk():
+        # Arena guard template 312: C facing him shows the
+        # rec538/539 greeting text with NO TALK menu
+        # (observed plain 2026-12-22: sel 255, menu 0), so
+        # talk_greeting's menu-index dismissal would walk
+        # the leader away. A-advance the box instead.
+        facing = yield from approach(312, "guard")
+        if facing is None:
+            return False
+        yield from tap("C", 20, 300)
+        shot("guard_greeting")
+        event("guard_greeting")
+        if w(md.ram(), 0xFF00AC) != 0:
+            # Note run: TALK menu is open behind the box
+            # (sel = guard slot); A-advance until the menu
+            # index moves (talk_greeting pattern), then
+            # C-close. Extra A taps re-pick topics.
+            for _ in range(20):
+                cur = int(md.ram()[0xBB72])
+                yield from tap("D", 6, 90)
+                if int(md.ram()[0xBB72]) != cur:
+                    yield from tap("U", 6, 90)
+                    break
+                yield from tap("A", 20, 150)
+            for _ in range(4):
+                if w(md.ram(), 0xFF00AC) == 0:
+                    break
+                yield from tap("C", 20, 150)
+        else:
+            # Plain run: no menu (sel 255); A-dismiss box.
+            for _ in range(3):
+                yield from tap("A", 20, 150)
+        event("guard_dismissed")
+        return True
+
+    def program_sparta():
+        nonlocal chunk, grid
+        for _ in range(240):
+            yield ""
+        shot("entry")
+        event("entry", tiles=True)
+        # King template 307: greeting (generic while bit 92
+        # set; rec537 needs it clear), then Show (index 7,
+        # topic 9): plain no-note generic, --grant-note
+        # rec536 text 632.
+        yield from talk_session(307, [(7, "king_show")], "king")
+        # Arena guard template 312 greeting: plain rec538
+        # text 634 (bit 90 stays clear), note rec539 text
+        # 635 + SET bit 90 (ev90 door tile (17,15)).
+        yield from guard_talk()
+        event("guard_done", tiles=True)
+        if not grant_note:
+            # Control: try to walk to the arena door cell
+            # (17,15) / through it; bit 90 clear tile must
+            # block (BFS nopath or blocked is the evidence),
+            # and the King greeting still sets no bit 183.
+            yield from walk_to((16, 15), "arena_door_attempt")
+            yield from talk_greeting(307, "king_repeat")
+            shot("end")
+            event("end")
+            return
+        # Arena: walk west through the opened door and
+        # engage templates 313/314 (ev91/92 gates) and
+        # 315/316 if present. Hostile contact / C-select
+        # is observed, not assumed: approach each, and if
+        # no battle starts, walk onto its twin's cell
+        # neighbourhood and wait.
+        for tmpl in (313, 314, 315, 316):
+            r = md.ram()
+            if not [c for c in chars(r)
+                    if c["mode"] == 1 and c["id"] == tmpl]:
+                event(f"beast{tmpl}_absent")
+                continue
+            # C-select can scan-hit a neighbouring NPC
+            # (observed: template 308 instead of 314);
+            # dismiss and retry until battle or the
+            # beast's own slot is selected.
+            for attempt in range(10):
+                yield from dismiss(f"beast{tmpl}_pre_dismiss")
+                facing = yield from approach(tmpl,
+                                             f"beast{tmpl}")
+                event(f"beast{tmpl}_approached")
+                if w(md.ram(), 0xFF0E98) == 80:
+                    break
+                yield from tap("C", 20, 300)
+                event(f"beast{tmpl}_c")
+                if w(md.ram(), 0xFF0E98) == 80:
+                    break
+                r = md.ram()
+                mains = [c for c in chars(r)
+                         if c["mode"] == 1 and c["id"] == tmpl]
+                if mains and w(r, 0xFF02A0) == mains[0]["slot"]:
+                    # Selected but no battle yet: A-advance
+                    # the greeting, then wait briefly.
+                    yield from tap("A", 20, 300)
+                    event(f"beast{tmpl}_selected_no_battle")
+                    break
+                yield from dismiss(f"beast{tmpl}_wrong_select")
+                for _ in range(240):
+                    yield ""
+            if w(md.ram(), 0xFF0E98) != 80:
+                # Walk adjacent / into the twin and idle:
+                # hostile proximity may start the battle.
+                r = md.ram()
+                mains = [c for c in chars(r)
+                         if c["mode"] == 1 and c["id"] == tmpl]
+                if mains:
+                    sel = w(r, 0xFF02B4
+                            + 52 * mains[0]["slot"] + 0x14)
+                    twins = [c for c in chars(r)
+                             if c["slot"] == sel]
+                    if twins:
+                        yield from walk_to(twins[0]["xy"],
+                                           f"beast{tmpl}_contact")
+                for _ in range(1200):
+                    if w(md.ram(), 0xFF0E98) == 80:
+                        break
+                    yield ""
+                event(f"beast{tmpl}_contact_done")
+            if w(md.ram(), 0xFF0E98) == 80:
+                if not (yield from battle_drive(
+                        f"beast{tmpl}", return_loc=166)):
+                    shot("end")
+                    event("end")
+                    return
+            else:
+                event(f"beast{tmpl}_no_battle")
+        event("arena_done", tiles=True)
+        # King greeting now: bit 92 clear -> rec537 text
+        # 633, SET bit 183. Repeat: same greeting, bit
+        # stays set.
+        yield from dismiss("arena_done_dismiss")
+        yield from talk_greeting(307, "king_triumph")
+        yield from talk_greeting(307, "king_triumph_repeat")
+        # Hook re-entry via anchor 90 (6000 frames after
+        # bit 183 set at loc 166): 313/314 absent (ev91/92
+        # clear), King greeting again.
+        yield from wait_phase(6, "reentry")
+        for tmpl in (313, 314, 315, 316):
+            facing = yield from approach(tmpl,
+                                         f"beast{tmpl}_after")
+            if facing is None:
+                event(f"beast{tmpl}_after_absent")
+        yield from dismiss("reentry_dismiss")
+        yield from talk_greeting(307, "king_after_reentry")
+        # Hook transition to Moon Priest (6000 frames
+        # after re-entry) carrying genuine bit 183:
+        # Quest rec534 sets bit 101.
+        yield from wait_phase(7, "moon_entry")
+        chunk, grid = 186, 11
+        event("moon_entry_tiles", tiles=True)
+        yield from talk_session(
+            373, [(3, "moon_quest"), (3, "moon_quest_repeat")],
+            "moonpriest")
+        shot("end")
+        event("end")
+
     log, last, entry_at, done_r = [], None, None, None
     seen_texts = []
     gen = None
@@ -6818,6 +7108,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                    else program_medsup() if kind == "medsup"
                    else program_passpickup()
                    if kind == "passpickup"
+                   else program_sparta() if kind == "sparta"
                    else program_flipstone())
         buf = s(r, 0xFFBB86)
         if buf and (not seen_texts or seen_texts[-1] != buf):
@@ -6827,7 +7118,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         st = (phase, buf, idx, w(r, slot), s(r, slot + 10),
               bytes(r[0xC326:0xC326 + 26]).hex(), w(r, 0xFF0E98),
               w(r, 0xFF0E92), twin_xy(r),
-              tuple(bit(r, n) for n in (22, 23, 97, 98, 99, 100, 101, 102, 132, 133,
+              tuple(bit(r, n) for n in (22, 23, 88, 89, 90, 91, 92, 97, 98, 99, 100, 101, 102, 132, 133,
                                         134, 135, 136, 174, 182, 183)),
               (w(r, 0xFFC384) << 16) | w(r, 0xFFC386),
               w(r, 0xFF0110), w(r, 0xFF02A0), int(r[0x02A5]),
@@ -6868,12 +7159,12 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         bm = bytes(r[off:off + 26])
         bitmaps[name] = {"event_bitmap": bm.hex(),
                          "bits": {n: (bm[n >> 3] >> (n & 7)) & 1
-                                  for n in (22, 23, 97, 98, 99, 100, 101, 102, 132, 133, 134, 135,
+                                  for n in (22, 23, 88, 89, 90, 91, 92, 97, 98, 99, 100, 101, 102, 132, 133, 134, 135,
                                   136, 174, 182, 183)}}
     bm = bytes(r[0xC326:0xC326 + 26])
     bitmaps["final"] = {"event_bitmap": bm.hex(),
                         "bits": {n: bit(r, n)
-                                 for n in (22, 23, 97, 98, 99, 100, 101, 102, 132, 133, 134, 135,
+                                 for n in (22, 23, 88, 89, 90, 91, 92, 97, 98, 99, 100, 101, 102, 132, 133, 134, 135,
                                   136, 174, 182, 183)}}
     ring = []
     for i in range(8):
@@ -6893,6 +7184,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
              "grant_pass": grant_pass,
              "clear_bit102": clear_bit102,
              "chain_guard": chain_guard,
+             "grant_note": grant_note,
              "pass1111_count_pre": w(r, 0xFFD904),
              "pass1111_count_post_forge": w(r, 0xFFD906),
              "medsup858_count_pre": w(r, 0xFFD8F8),
@@ -6948,7 +7240,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
              "inv_bitmaps_post_forge": bytes(r[0xD8EC:0xD8EC + 12]).hex(),
              "loc": w(r, 0xFF0E98), "locword": "%04X" % w(r, 0xFF0E92),
              "bits": {n: bit(r, n)
-                      for n in (22, 23, 97, 98, 99, 100, 101, 102, 132, 133, 134, 135,
+                      for n in (22, 23, 88, 89, 90, 91, 92, 97, 98, 99, 100, 101, 102, 132, 133, 134, 135,
                                   136, 174, 182, 183)},
              "cell33_tile": cell_tile(r, 3, 3),
              "twin_xy": twin_xy(r), "chars": chars(r),
@@ -7176,6 +7468,17 @@ def main():
                          "re-entry check, hook-transition to "
                          "anchor 114 with the obtained pass "
                          "(arrival forged, pass genuine)")
+    ap.add_argument("--sparta", action="store_true",
+                    help="normal-play Sparta arena chain at "
+                         "anchor 322 (no case; plain = no-note "
+                         "control, --grant-note = guard bit 90, "
+                         "arena battles, King rec537 sets bit "
+                         "183, chained to Moon Priest rec534 "
+                         "bit 101; see docstring)")
+    ap.add_argument("--grant-note", action="store_true",
+                    help="with --sparta: grant code 1112 note "
+                         "via shipped inv_apply_resource "
+                         "before entry (forged)")
     ap.add_argument("--grant-flip", action="store_true",
                     help="with --lenny-rescue: grant code 900 Flip "
                          "Stone via shipped inv_apply_resource "
@@ -7228,7 +7531,7 @@ def main():
     if a.id_chest or a.lenny_rescue or a.flip_stone or a.fezzik_ring \
             or a.fezzik_walk or a.fezzik_victory or a.sun_gem \
             or a.moon_gem or a.sun_priest or a.moon_priest \
-            or a.medsup or a.pass_pickup:
+            or a.medsup or a.pass_pickup or a.sparta:
         kind = ("idchest" if a.id_chest else
                 "lenny" if a.lenny_rescue else
                 "fezzikring" if a.fezzik_ring else
@@ -7239,7 +7542,8 @@ def main():
                 "sunpriest" if a.sun_priest else
                 "moonpriest" if a.moon_priest else
                    "medsup" if a.medsup else
-                   "passpickup" if a.pass_pickup else "flipstone")
+                   "passpickup" if a.pass_pickup else
+                   "sparta" if a.sparta else "flipstone")
         rom, stem = build_prereq_rom(a.rom, out_dir, kind,
                                      grant_flip=a.grant_flip,
                                      clear_bit23=a.clear_bit23,
@@ -7252,7 +7556,8 @@ def main():
                                      set_bit183=a.set_bit183,
                                      grant_pass=a.grant_pass,
                                      clear_bit102=a.clear_bit102,
-                                     chain_guard=a.chain_guard)
+                                     chain_guard=a.chain_guard,
+                                     grant_note=a.grant_note)
         run_prereq(rom, out_dir, stem, kind, grant_flip=a.grant_flip,
                    clear_bit23=a.clear_bit23,
                    set_bit100=a.set_bit100,
@@ -7263,7 +7568,9 @@ def main():
                    grant_pass=a.grant_pass,
                    clear_bit102=a.clear_bit102,
                    chain_guard=a.chain_guard,
-                   max_frames=180000 if a.fezzik_victory
+                   grant_note=a.grant_note,
+                   max_frames=260000 if a.sparta else
+                   180000 if a.fezzik_victory
                    or a.chain_guard else 90000)
         return
     if a.seal_chest:
