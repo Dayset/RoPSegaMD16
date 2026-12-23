@@ -886,40 +886,6 @@ def bark(m, cu, cv, r):
                                                     pick(noise(u, z // 2, 55) < .3, BLACK, MAROON))
 
 
-def conifer(m, cu, cv, R, H, pine=False):
-    m.fig = int(cu // 16 + cv // 16)
-    n = 5 if pine else 4
-    m.solid(lambda u, v, z: (z >= 0) & (z < 9) & ((u - cu) ** 2 + (v - cv) ** 2 < 5), bark(m, cu, cv, 2), (cu - 3, cu + 3, cv - 3, cv + 3, 0, 9))
-
-    def wide(z):
-        t = (z - 5) / (H - 5)
-        return R * (1 - t) * (.62 + .55 * (1 - t * n % 1)) + .4
-
-    def leaf(u, v, z, f, lit, eu, ev, ez):
-        t = (ez - 5) / (H - 5)
-        s = m.left(eu - cu, ev - cv) / 1.41 / wide(ez)
-        k = noise(u - v + 24, z // 2, 56 + int(cu))
-        c = np.select([s + .9 * (k - .5) > .3, s + .9 * (k - .5) > -.45], [LGREEN, GREEN], DGREEN)
-        if pine:                    # darker, its red trunk showing between the boughs
-            c = np.select([s + .8 * (k - .5) > .45, s + .8 * (k - .5) > -.2], [GREEN, DGREEN], pick(k < .4, BLACK, DGREEN))
-            c = pick((np.abs(s) < .17) & (t * n % 1 > .45), BROWN, c)
-        return pick(t * n % 1 < .16, pick(k < .5, BLACK, DGREEN), c)
-    m.solid(lambda u, v, z: (z >= 5) & (z < H) & ((u - cu) ** 2 + (v - cv) ** 2 < wide(z) ** 2), leaf, (cu - R - 2, cu + R + 2, cv - R - 2, cv + R + 2, 5, H))
-
-
-def grove(m, k, kind):          # three trees, as on the game's cell
-    if kind == "bush":
-        conifer(m, 22, 26, 13, 30)
-    elif kind == "one":
-        conifer(m, 21, 24, 13, 50)
-    elif kind[0] == "pine":
-        for a in (((12, 32, 11, 56), (30, 12, 11, 60), (34, 36, 12, 50)), ((14, 14, 11, 58), (14, 36, 11, 50), (36, 28, 12, 60)))[kind[1]]:
-            conifer(m, *a, pine=True)
-    else:
-        for a in (((12, 32, 11, 44), (32, 11, 11, 46), (34, 35, 12, 54)), ((13, 15, 11, 48), (12, 36, 11, 42), (36, 26, 12, 52)))[kind[1]]:
-            conifer(m, *a)
-
-
 def palm(m, cu, cv, H, R, lean=5):
     m.fig = int(cu // 16 + cv // 16)
     N = 5
@@ -1132,13 +1098,6 @@ def stones(m, k, kind):
         m.solid(lambda u, v, z: (u >= 2) & (u < 46) & (v >= 2) & (v < 46) & (z >= 0) & (z < .4), lambda u, v, z, *_: pick(noise(u // 2, v // 2, 68) * .6 + noise(u, v, 69) * .4 < .22, WHITE, 0), (2, 46, 2, 46, 0, 1), False)
 
 
-def mountain(m, k, kind):
-    crag(m, {"dark": ((22, 21, 27, 60, .3, 7), (36, 33, 17, 38, 1.1, 6), (11, 36, 15, 33, .7, 6), (35, 11, 14, 36, .2, 5)),
-             "tall": ((20, 24, 29, 66, .9, 7), (36, 15, 17, 45, .2, 6), (34, 36, 16, 30, 1.4, 6), (9, 10, 14, 34, .5, 5)),
-             "low": ((15, 18, 22, 46, .1, 6), (34, 22, 20, 52, .8, 7), (22, 37, 17, 34, .4, 6), (39, 39, 12, 24, 1.2, 5)),
-             "small": ((23, 22, 22, 40, .5, 6), (35, 33, 14, 26, 1.0, 5), (11, 33, 12, 22, .2, 6))}[kind], kind in ("dark", "low"))
-
-
 def iceberg(m, k, kind):
     P = ((21, 22, 20, 46, .3, 6), (33, 32, 14, 28, .9, 5), (12, 34, 12, 25, .2, 5)) if kind == "a" else ((26, 20, 19, 42, 1.2, 6), (15, 31, 15, 33, .5, 5), (36, 34, 11, 20, .1, 5))
 
@@ -1179,11 +1138,10 @@ SMALL = {                       # pieces at the game's own height (figures walk 
     0x0C0: (ship, 0), 0x0C1: (ship, 0), 0x11C: (stairs, 0),
 }
 NATURE = {                      # rocks and plants -> (builder, kind)
-    0x054: (grove, ("tree", 0)), 0x055: (grove, ("tree", 1)), 0x056: (grove, ("pine", 0)), 0x057: (grove, ("pine", 1)), 0x059: (grove, "one"), 0x05A: (grove, "bush"),
-    0x058: (palms, "two"), 0x0B5: (palms, "one"), 0x08B: (palms, "pond"), 0x06C: (cacti, "two"), 0x06D: (cacti, "one"), 0x0B2: (big_tree, 0), 0x05B: (dead_tree, 0),
+    0x0B2: (big_tree, 0), 0x05B: (dead_tree, 0),
     0x0B3: (burnt, "wall"), 0x0B4: (burnt, "posts"), 0x07E: (arcade, 0), 0x07F: (arcade, 0), 0x08E: (leaning, 0), 0x08F: (leaning, 0),
-    0x00E: (stones, "big"), 0x00F: (stones, "few"), 0x0C7: (stones, "sand"), 0x040: (stones, "stream"), 0x041: (stones, "stream"), 0x042: (stones, "wet"), 0x043: (stones, "wet"),
-    0x02F: (mountain, "dark"), 0x050: (mountain, "tall"), 0x051: (mountain, "low"), 0x048: (mountain, "small"), 0x0B0: (iceberg, "a"), 0x0B1: (iceberg, "b"),
+    0x040: (stones, "stream"), 0x041: (stones, "stream"),
+    0x0B0: (iceberg, "a"), 0x0B1: (iceberg, "b"),
     0x09B: (head, 0), 0x0AA: (gnome, "dry"), 0x0AB: (gnome, "wet"), 0x0CE: (grave, 0), 0x0BC: (pit, 0), 0x097: (fence, 0), 0x09A: (fence, 0), 0x0AD: (sign, 0),
     0x1EC: (slab, "up"), 0x1ED: (slab, "down"), 0x1E5: (dungeon, 0),
 }

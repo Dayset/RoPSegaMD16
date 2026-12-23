@@ -12620,11 +12620,23 @@ ta_look0:
 	lsl.w	#2,d1
 	andi.w	#3,d2
 	or.w	d2,d1
-	move.w	d1,d0
+	move.w	d1,-(a7)		; the piece: u24 its tile ids, u24 its
+	move.l	(a0),-(a7)		; front ids (address 0: none in front)
+	clr.w	TA_LDB
+	move.l	2(a0),d0
+	andi.l	#$FFFFFF,d0
+	beq.s	.nf
+	bsr.w	ta_map6
+	move.w	4(a7),d1
+	add.w	d1,d1
+	move.w	(a0,d1.w),TA_LDB
+.nf:	move.l	(a7)+,d0
+	lsr.l	#8,d0
+	bsr.w	ta_map6
+	move.w	(a7)+,d0
+	move.w	d0,d1
 	add.w	d0,d0
-	move.w	(a0,d0.w),TA_LDB	; 16 front ids, then 16 u24 tile ids
 	add.w	d1,d0
-	lea	32(a0),a0
 	bra.w	.rd
 .pr:
 	else

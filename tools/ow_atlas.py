@@ -365,7 +365,8 @@ def front_store(fset):
 
 def world_blocks(g0, g1, blank, fid, pid):
     """the 9x world's blocks (ta_look0, X9): a block is 4 x 4 pieces of
-    4 x 4 tiles, a piece 16 u16 front ids and 16 u24 tile ids. One tile
+    4 x 4 tiles, a piece the u24 addresses of its 16 u24 tile ids and of its
+    16 u16 front ids (each stored once). One tile
     id for both phases (fire_ids). -> as pairs_blocks, a block a tuple of
     its 16 pieces"""
     assert (g0 == g1).all() and fid.max() < 1 << 16
@@ -381,7 +382,7 @@ def world_blocks(g0, g1, blank, fid, pid):
     rec = np.concatenate([cut(f).astype(">u2").view(np.uint8).reshape(-1, 32),
                           np.stack([t >> 16, t >> 8 & 255, t & 255], 2).astype(np.uint8).reshape(-1, 48)], 1)
     rec = rec.reshape(BR * 4, BC * 4, 80)
-    return R, C, BR, BC, [None if empty[r, c] else tuple(p.tobytes() for p in rec[4 * r:4 * r + 4, 4 * c:4 * c + 4].reshape(16, 80))
+    return R, C, BR, BC, [None if empty[r, c] else tuple((p[32:].tobytes(), p[:32].tobytes()) for p in rec[4 * r:4 * r + 4, 4 * c:4 * c + 4].reshape(16, 80))
                           for r in range(BR) for c in range(BC)]
 
 
@@ -1013,7 +1014,7 @@ def layout(ow, rooms):
     for hdr, blocks, gi in pending:
         for i, rec in enumerate(blocks):
             if isinstance(rec, tuple):
-                rec = b"".join(struct.pack(">I", put(p)) for p in rec)
+                rec = b"".join(struct.pack(">I", put(b"".join((put(q) if any(q) else 0).to_bytes(3, "big") for q in p))) for p in rec)
             if rec is not None:
                 struct.pack_into(">I", out, hdr + 20 + 4 * i, put(rec))
     print("records end: $%X (%d unique)" % (OFFSET + len(out), len(seen)))
