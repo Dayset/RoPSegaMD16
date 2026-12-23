@@ -26,14 +26,15 @@ from grid_atlas import GridAB  # noqa: E402
 
 DBLUE, MBLUE, DGREEN, LBLUE, GREEN, MAROON, DGREY, LGREEN, GREY, BROWN, LGREY, RED, BLACK, YELLOW, WHITE = range(1, 16)
 B = 48                          # a block: 3 display cells of 16
-E = 24                          # a height level: 3 x 8 px
+E = 24                          # a building level: 3 x 8 px
+LAND = 8                        # a land level: the game's own (buildings keep E)
 PX, UP = 72, 330                # canvas: x -PX..PX-1, y -UP..B+7
 TOPF, VF, UF = 0, 1, 2          # hit faces: top, front (v) and end (u) walls
 
 
 # ---- textures: whole units in, palette index out ---------------------------
 def noise(a, b, s=0):
-    x = (np.asarray(a, np.int64) % 48 * 7919 + np.asarray(b, np.int64) * 104729 + s * 15485863 + 12345) & 0x7FFFFFFF
+    x = (np.asarray(a, np.int64) % 16 * 7919 + np.asarray(b, np.int64) % 16 * 104729 + s * 15485863 + 12345) & 0x7FFFFFFF
     x = (x ^ (x >> 7)) * 48271 & 0x7FFFFFFF
     x = (x ^ (x >> 11)) * 69621 & 0x7FFFFFFF
     return (x >> 8 & 1023) / 1024
@@ -633,18 +634,18 @@ def dome(m, k, kind):           # one dome over four cells: this cell's quarter
 
 def stairs(m, k, _):            # up one level toward v = 0, eight steps
     m.fig = "floor"
-    m.solid(lambda u, v, z: (u >= 0) & (u < B) & (v >= 0) & (v < B) & (z >= 0) & (z < E - 3 * np.floor(v / 6)),
+    m.solid(lambda u, v, z: (u >= 0) & (u < B) & (v >= 0) & (v < B) & (z >= 0) & (z < LAND - 3 * np.floor(v / 6)),
             lambda u, v, z, f, lit, *_: pick(f == TOPF, pick(v % 6 == 5, WHITE, pick(noise(u // 2, v, 19) < .12, GREY, LGREY)), pick(lit, GREY, DGREY)),
-            (0, B, 0, B, 0, E), False)
+            (0, B, 0, B, 0, LAND), False)
     m.fig = "hit"
     wood = lambda a, z, f, lit: pick(lit, BROWN, MAROON)        # noqa: E731
     for side, u in (("u-", 0), ("u+", B - 3)):
         if side in m.joins:
             continue
         for v in (1, 16, 31, 44):
-            box(m, u, u + 3, v, v + 3, 0, E - v // 2 + 13, wood)
-        m.solid(lambda u_, v, z, u=u: (u_ >= u) & (u_ < u + 3) & (v >= 0) & (v < B) & (z >= E + 10 - v / 2) & (z < E + 14 - v / 2),
-                lambda u, v, z, f, lit, *_: pick(f == TOPF, BROWN, pick(lit, BROWN, MAROON)), (u, u + 3, 0, B, 8, E + 14))
+            box(m, u, u + 3, v, v + 3, 0, LAND - v // 6 + 9, wood)
+        m.solid(lambda u_, v, z, u=u: (u_ >= u) & (u_ < u + 3) & (v >= 0) & (v < B) & (z >= LAND + 6 - v / 6) & (z < LAND + 9 - v / 6),
+                lambda u, v, z, f, lit, *_: pick(f == TOPF, BROWN, pick(lit, BROWN, MAROON)), (u, u + 3, 0, B, 0, LAND + 12))
 
 
 def pier(m, k, _):              # the long plank bridge, a level above its water
@@ -654,17 +655,17 @@ def pier(m, k, _):              # the long plank bridge, a level above its water
             lambda u, v, z, *_: pick(noise(u, v, 20) < .15, MBLUE, DBLUE), (0, B, 24, B + 6, 0, 1), False)
     for u in (4, 28):
         for v in (5, 40):
-            box(m, u, u + 3, v, v + 3, 0, E - 1, wood)
-        box(m, u + 1, u + 2, 5, 43, 9, 11, wood)
-    box(m, 0, B, 3, 45, E - 3, E, lambda a, z, f, lit: pick(z == E - 3, BLACK, pick((a % 4 == 0) | ~lit, MAROON, BROWN)), lambda u, v: planks(v, u))
+            box(m, u, u + 3, v, v + 3, 0, LAND - 1, wood)
+        box(m, u + 1, u + 2, 5, 43, 2, 4, wood)
+    box(m, 0, B, 3, 45, LAND - 3, LAND, lambda a, z, f, lit: pick(z == LAND - 3, BLACK, pick((a % 4 == 0) | ~lit, MAROON, BROWN)), lambda u, v: planks(v, u))
     for u in (5, 29):
         for v in (2, 43):
             m.fig = "hit" if v == 2 else "near"
-            box(m, u, u + 3, v, v + 3, E, E + 9, lambda a, z, f, lit: pick(lit, GREY, DGREY), lambda u, v: np.full(u.shape, LGREY))
+            box(m, u, u + 3, v, v + 3, LAND, LAND + 9, lambda a, z, f, lit: pick(lit, GREY, DGREY), lambda u, v: np.full(u.shape, LGREY))
     for v in (3, 44):
         m.fig = "hit" if v == 3 else "near"
-        m.solid(lambda u, v_, z, v=v: (v_ >= v) & (v_ < v + 1) & (u >= 0) & (u < B) & (np.abs(z - E - 5.5 - ((u - 18) % 24 - 12) ** 2 / 48) < .9),
-                lambda u, v, z, *_: np.full(u.shape, MAROON), (0, B, v, v + 1, E + 3, E + 10), False)
+        m.solid(lambda u, v_, z, v=v: (v_ >= v) & (v_ < v + 1) & (u >= 0) & (u < B) & (np.abs(z - LAND - 5.5 - ((u - 18) % 24 - 12) ** 2 / 48) < .9),
+                lambda u, v, z, *_: np.full(u.shape, MAROON), (0, B, v, v + 1, LAND + 3, LAND + 10), False)
 
 
 def bridge(m, k, kind):         # a road bridge over a river: boards, kerbs, end posts
@@ -681,18 +682,18 @@ def bridge(m, k, kind):         # a road bridge over a river: boards, kerbs, end
 
 def arch(m, k, kind):           # the stone bridge, two cells long, a level high in the middle
     out = lambda v: v if kind == "near" else B - v      # noqa: E731
-    h = lambda v: E * (1 - np.clip(out(v) / B, 0, 1) ** 1.3)     # noqa: E731
+    h = lambda v: LAND * (1 - np.clip(out(v) / B, 0, 1) ** 1.3)     # noqa: E731
 
     def under(v, z):            # the opening for the river
         x = out(v)
-        return (x < 34) & (z < 17 * np.sqrt(np.clip(1 - (x / 34) ** 2, 0, 1)))
+        return (x < 34) & (z < 6 * np.sqrt(np.clip(1 - (x / 34) ** 2, 0, 1)))
     m.fig = "floor"
     m.solid(lambda u, v, z: (u >= 3) & (u < 45) & (v >= 0) & (v < B) & (z >= 0) & (z < 1 + h(v)) & ~under(v, z),
-            lambda u, v, z, f, lit, eu, ev, ez: pick((f == TOPF) | (ez > h(ev) - .5) & (f == VF), planks(u, v), stone(v, z, lit)), (3, 45, 0, B, 0, E + 2), False)
+            lambda u, v, z, f, lit, eu, ev, ez: pick((f == TOPF) | (ez > h(ev) - .5) & (f == VF), planks(u, v), stone(v, z, lit)), (3, 45, 0, B, 0, LAND + 2), False)
     for u0 in (0, 43):
         m.fig = "near" if u0 else "hit"
         m.solid(lambda u, v, z, u0=u0: (u >= u0) & (u < u0 + 5) & (v >= 0) & (v < B) & (z >= 0) & (z < 7 + h(v)) & ~under(v, z),
-                lambda u, v, z, f, lit, *_: pick(f == TOPF, pick(v % 12 == 0, DGREY, LGREY), stone(v, z, lit)), (u0, u0 + 5, 0, B, 0, E + 9))
+                lambda u, v, z, f, lit, *_: pick(f == TOPF, pick(v % 12 == 0, DGREY, LGREY), stone(v, z, lit)), (u0, u0 + 5, 0, B, 0, LAND + 9))
     for u0 in (-1, 42):
         m.fig = "near" if u0 > 0 else "hit"
         v0 = B - 6 if kind == "near" else 0
@@ -1071,10 +1072,10 @@ def sign(m, k, _):
 
 
 def slab(m, k, kind):           # grey stone ramps
-    h = (lambda u, v: E * (1 - v / B)) if kind == "up" else (lambda u, v: E * v / B)
+    h = (lambda u, v: LAND * (1 - v / B)) if kind == "up" else (lambda u, v: LAND * v / B)
     m.fig = "floor"
     m.solid(lambda u, v, z: (u >= 0) & (u < B) & (v >= 0) & (v < B) & (z >= 0) & (z < h(u, v)), lambda u, v, z, f, lit, *_: pick(
-        f == TOPF, pick(noise(u, v, 17) < .06, DGREY, GREY), pick(lit, LGREY, DGREY)), (0, B, 0, B, 0, E), False)
+        f == TOPF, pick(noise(u, v, 17) < .06, DGREY, GREY), pick(lit, LGREY, DGREY)), (0, B, 0, B, 0, LAND), False)
 
 
 def dungeon(m, k, _):           # the barred cave mouth, its chains and plank

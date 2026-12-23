@@ -63,7 +63,7 @@ BANK = 0x80000
 NLOC = 175                  # locations 0-174: chunks 77-251
 X2 = os.environ.get("ROP_X2", "0") == "1"     # 4x overworld test (tools/grid_atlas2.py)
 X3 = os.environ.get("ROP_X3", "0") == "1"     # 9x overworld test (tools/x9_land.py)
-SIZE = 0x1000000 if X3 else 0x800000    # 8 MB ROM (the grid data ends near $680000); 16 with the whole 9x world
+SIZE = 0xA00000 if X3 else 0x800000     # 8 MB ROM (the grid data ends near $680000); 10 with the whole 9x world
 HUD = SIZE - 0x10000        # records 16-17: VRAM 1834-2037, lent to the
                             # tile slots and restored from here
 # measured on the live iso picture (overworld, origin (-2992, 88)):
@@ -292,7 +292,7 @@ def render_world(rom, band=32):
     depth = cells[:, 0] + cells[:, 1]
 
     class Low:                          # what lowest() asks of an atlas builder
-        LIFT = 24
+        LIFT = x9_land.LAND
         props = staticmethod(lambda t: (t in x9_land.CUBES or t in (0x049, 0x04A)) << 7)
     tid, fid = [{}, {}], {bytes(128): 0}
     maps, ids = [np.empty((R, C), np.int32) for _ in tid], np.empty((R, C), np.int32)
@@ -363,10 +363,17 @@ def front_store(fset):
     return struct.pack(">I", 68 + len(body)) + head + body + b"".join(masks), order
 
 
+def quads(q, put):
+    """a 4 x 4 piece of u24 tile ids (48 B) or u16 front ids (32 B) -> the u24
+    addresses of its four 2 x 2 quadrants, each stored once (ta_quad)"""
+    a = np.frombuffer(q, np.uint8).reshape(2, 2, 2, 2, len(q) // 16).transpose(0, 2, 1, 3, 4)
+    return b"".join(put(v.tobytes()).to_bytes(3, "big") for v in a.reshape(4, -1))
+
+
 def world_blocks(g0, g1, blank, fid, pid):
-    """the 9x world's blocks (ta_look0, X9): a block is 4 x 4 pieces of
-    4 x 4 tiles, a piece the u24 addresses of its 16 u24 tile ids and of its
-    16 u16 front ids (each stored once). One tile
+    """the 9x world's blocks (ta_look0, X9): a block is 16 u24 addresses of
+    4 x 4 tiles, a piece the u24 addresses of its tile ids and of its front
+    ids (quads(); 0: nothing in front). One tile
     id for both phases (fire_ids). -> as pairs_blocks, a block a tuple of
     its 16 pieces"""
     assert (g0 == g1).all() and fid.max() < 1 << 16
@@ -1002,21 +1009,28 @@ def layout(ow, rooms):
     assert len(out) <= BANK - (OFFSET % BANK), "headers past the first bank"
     seen = {}
 
+    early = [x for _a, fset, _n, _c in stores for x in zip((MBASE + 52, MBASE)[-len(fset):], fset)] if X3 else []
     def put(rec):                   # -> its address (once, never across a bank)
         if rec not in seen:
             out.extend(bytes(len(out) & 1))
             pos = OFFSET + len(out)
-            if pos // BANK != (pos + len(rec) - 1) // BANK:
+            while pos // BANK != (pos + len(rec) - 1) // BANK:
                 out.extend(bytes(BANK - pos % BANK))
+                if early:           # a front store starts this bank: no hole
+                    at, f = early.pop(0)    # left in front of it later
+                    struct.pack_into(">I", out, at, OFFSET + len(out))
+                    out.extend(f + bytes(len(f) & 1))
+                pos = OFFSET + len(out)
             seen[rec] = OFFSET + len(out)
             out.extend(rec)
         return seen[rec]
     for hdr, blocks, gi in pending:
         for i, rec in enumerate(blocks):
             if isinstance(rec, tuple):
-                rec = b"".join(struct.pack(">I", put(b"".join((put(q) if any(q) else 0).to_bytes(3, "big") for q in p))) for p in rec)
+                rec = b"".join((put(b"".join((put(quads(q, put)) if any(q) else 0).to_bytes(3, "big") for q in p))).to_bytes(3, "big") for p in rec)
             if rec is not None:
                 struct.pack_into(">I", out, hdr + 20 + 4 * i, put(rec))
+    assert not early
     print("records end: $%X (%d unique)" % (OFFSET + len(out), len(seen)))
     bases = []
     for allu, fset, (nf, nh), cinfo in stores:
@@ -1030,7 +1044,7 @@ def layout(ow, rooms):
         h = (h[..., 0::2] & 0xF0) | (h[..., 1::2] >> 4)  # 0, 2, 4, 6
         out += h.astype(np.uint8).tobytes()
         out += bytes(-len(out) % 4)
-        for at, f in zip((MBASE + 52, MBASE)[-len(fset):], fset):
+        for at, f in [] if X3 else zip((MBASE + 52, MBASE)[-len(fset):], fset):
             print("fronts: %d KB" % (len(f) >> 10))
             if (OFFSET + len(out)) // BANK != (OFFSET + len(out) + len(f) - 1) // BANK:
                 out += bytes(BANK - (OFFSET + len(out)) % BANK)     # (one bank, read via one slot)
@@ -1092,7 +1106,7 @@ def build(rom: bytes) -> bytes:
     return data
 
 
-FIG = SIZE - 0x100000              # every $E358 image pre-drawn as td_extract
+FIG = 0x960000 if X3 else SIZE - 0x100000   # every $E358 image pre-drawn as td_extract
                             # would (#308): 944 streams x 2 variants x
                             # 16 tiles, column by column, 512 bytes each
 
@@ -1121,6 +1135,9 @@ def figs(rom):
 def build_all(rom):
     data = bytearray(build(rom))
     f = figs(rom)
+    if X3:                      # 10 MB: each 8x8 tile stored once, an image
+        u, i = np.unique(np.frombuffer(f, np.dtype((np.void, 32))), return_inverse=True)
+        f = i.astype(">u2").tobytes() + u.tobytes()     # = 16 u16 numbers
     o = FIG - OFFSET
     assert not any(data[o:o + len(f)]) and FIG + len(f) <= HUD
     data[o:o + len(f)] = f

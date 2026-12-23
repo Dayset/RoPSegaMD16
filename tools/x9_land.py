@@ -26,7 +26,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from grid_atlas import OWN0, GridAB  # noqa: E402
 import x9_models as M  # noqa: E402
-from x9_models import (B, BLACK, BROWN, DBLUE, DGREEN, DGREY, E, GREEN, GREY, LGREEN, LGREY, MAROON, MBLUE,  # noqa: E402
+from x9_models import (B, BLACK, BROWN, DBLUE, DGREEN, DGREY, E, GREEN, GREY, LAND, LGREEN, LGREY, MAROON, MBLUE,  # noqa: E402
                        TOPF, UF, VF, WHITE, Model, box, noise, pick)
 
 W, H = 352, 224
@@ -169,7 +169,7 @@ def slope(F, pic, c):           # the picture of a flat cell laid over a slope
     f = rise(c)
 
     def h(u, v):
-        return .02 + E * np.clip(f(u / B, v / B), 0, 1)
+        return .02 + LAND * np.clip(f(u / B, v / B), 0, 1)
     P = pic
     grass = np.isin(P, (GREEN, LGREEN, DGREEN)).mean() > .5
 
@@ -184,7 +184,7 @@ def slope(F, pic, c):           # the picture of a flat cell laid over a slope
             k = pick(up & (k == GREEN), LGREEN, pick(up & (k == DGREEN), GREEN, k))
             k = pick(off & (k == LGREEN), GREEN, pick(off & (k == GREEN) & (noise(u, v, 45) < .3), DGREEN, k))
         return pick((face == TOPF) | (ez > h(eu, ev) - 1.3), k, earth(np.where(face == VF, u, v), z, lit))    # (no earth in its rim)
-    m.solid(lambda u, v, z: (u >= 0) & (u < B) & (v >= 0) & (v < B) & (z >= 0) & (z < h(u, v)), col, (0, B, 0, B, 0, E + 1), False)
+    m.solid(lambda u, v, z: (u >= 0) & (u < B) & (v >= 0) & (v < B) & (z >= 0) & (z < h(u, v)), col, (0, B, 0, B, 0, LAND + 1), False)
     return m.done()
 
 
@@ -215,9 +215,9 @@ def column(kinds, low):         # a cell's cliff, levels low .. top
     def wall(a, z, f, lit):     # noqa: E306
         c = np.zeros(np.shape(a), int)
         for i, k in enumerate(kinds):
-            c = pick(z // E == i, CLIFFS[k](a, z + E * low, lit), c)
+            c = pick(z // LAND == i, CLIFFS[k](a, z + LAND * low, lit), c)
         return pick((a == 0) & (f == UF) | (a == B - 1) & (f == VF), pick(noise(z, 0, 79) < .7, BLACK, c), c)     # its front corner
-    box(m, 0, B, 0, B, 0, E * len(kinds), wall, line=False)
+    box(m, 0, B, 0, B, 0, LAND * len(kinds), wall, line=False)
     return m.done()
 
 
@@ -342,8 +342,8 @@ class Land:
         if low < g:
             kinds = [TERRAIN.get(s, "earth") for s in self.stack(t)]
             kinds = (kinds + ["earth"] * 9)[:g] if n not in FALLS else ["rock"] * g
-            out.append((E * low, g, ("cliff", tuple(kinds[low:]), low)))
-        put = lambda key, z=g, lv=g: out.append((E * z, lv, key))      # noqa: E731
+            out.append((LAND * low, g, ("cliff", tuple(kinds[low:]), low)))
+        put = lambda key, z=g, lv=g: out.append((LAND * z, lv, key))      # noqa: E731
         c = corners(n, f)
         if n in M.HOUSES:
             put(("field", GRAVEL if n == 0x08A else self.under(x, y, (GRASS, SAND, COBBLE, GRAVEL, DOCK, 0x024, 0x0D5))))
@@ -357,7 +357,7 @@ class Land:
             put(("piece", n, bool(f), 0, self.joins(x, y, g) if n in (0x0F0, 0x0F1, 0x11C) else "", None), g, g + (n in (0x049, 0x04A)))
         elif n in FALLS:
             put(("field", SEA))
-            put(("piece", "cascade", bool(f), E * (h + 1 - g), "", FALLS[n]))
+            put(("piece", "cascade", bool(f), LAND * (h + 1 - g), "", FALLS[n]))
         elif n == FOAM:
             d = []
             for dx, dy in ((-1, 0), (0, -1)):
@@ -396,7 +396,7 @@ class Land:
                 top, d = self.edge_level(x, y, e), self.edge_level(a, b, s)
                 r = self.F.edge(n, bool(f) != fl, True) if d < top else None        # (along the turned edge)
                 if r:
-                    out.append((E * top, d, ("piece", "step", fl, E * (top - d), "", r)))
+                    out.append((LAND * top, d, ("piece", "step", fl, LAND * (top - d), "", r)))
         self._cell[x, y] = out
         return out
 
@@ -483,7 +483,7 @@ class Land:
 
     def view(self, x, y, w=720, h=448, phase=0):
         """the picture around the middle of game cell (x, y)"""
-        z = E * self.base(x, y)
+        z = LAND * self.base(x, y)
         return self.band(56 + B * (x - y) - w // 2, 89 + E * (x + y) + E - z - h // 2, w, h, phase)[0]
 
 

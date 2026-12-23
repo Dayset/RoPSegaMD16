@@ -61,7 +61,8 @@
 X4		equ 1
 XK		equ 3			; 9x: every cell at its own size, 3x3 a cell
 XOFF		equ 16			; (the middle display cell)
-XLIFT		equ 3			; 24 px a level
+XLIFT		equ 1			; cells keep their own heights
+TLV		equ 8			; a land level, px (tools/x9_models.py LAND)
 	else
 	ifd	X4
 XK		equ 2			; 4x: pieces pixel-doubled, 2x2 a cell
@@ -382,8 +383,8 @@ TA_TURN		equ 3		; frames a new facing is held before a step
 TA_N		equ 1182	; tile slots (42 x 28 = 1176 cells: never short): bank 64-272, 401-827, rec 6's 436-873,
 				; records 16-17's 1834-1973 (pad, gauges); 1974-2037:
 				; figure images 8-11 (the leader's other facings)
-	ifd	X9			; (the whole 9x world: a 16 MB ROM)
-TA_HUD		equ $FF0000
+	ifd	X9			; (the whole 9x world: a 10 MB ROM)
+TA_HUD		equ $9F0000
 	else
 TA_HUD		equ $7F0000	; their copy (restored on leaving)
 	endif
@@ -394,7 +395,8 @@ TA_NX		equ TA_ID+4*TA_N	; next slot + 1 in the bucket
 TA_RC		equ TA_NX+2*TA_N	; cells of the loaded window using the slot
 ATL		equ $210000	; tools/ow_atlas.py
 	ifd	X9
-FIGIMG		equ $F00000
+FIGIMG		equ $960000
+FIGTIL		equ FIGIMG+944*2*16*2	; the figure tiles, each once
 	else
 FIGIMG		equ $700000	; tools/ow_atlas.py FIG
 	endif
@@ -4562,7 +4564,12 @@ td_extract:
 	tst.w	d0
 	bpl.s	.pv
 	addq.l	#1,d1
-.pv:	moveq	#9,d0
+.pv:
+	ifd	X9			; its 16 tile numbers (tools/ow_atlas.py)
+	moveq	#5,d0
+	else
+	moveq	#9,d0
+	endif
 	lsl.l	d0,d1
 	addi.l	#FIGIMG,d1
 	move.w	sr,-(a7)
@@ -4573,6 +4580,9 @@ td_extract:
 	bsr.w	tp_img			; staged for next VBlank's start
 	beq.s	.pb
 	move.w	TA_B7,-(a7)
+	ifd	X9
+	bsr.w	td_figput
+	else
 	bsr.w	ta_t7			; a0 = the image
 	bsr.w	td_vwrite
 	lea	VDP_DATA,a1
@@ -4581,6 +4591,7 @@ td_extract:
 	move.l	(a0)+,(a1)
 	endr
 	dbra	d1,.pc
+	endif
 	move.w	(a7)+,d2		; slot 7 back as it was
 	bmi.s	.pb
 	move.w	d2,TA_B7
@@ -6400,9 +6411,9 @@ td_ilift:
 	lea	TD_LFD,a0		; from the lift drawn last, at most 3 px
 	move.w	(a0,d1.w),d1		; at a time (72 px and more: at once)
 	sub.w	d1,d0
-	cmpi.w	#72,d0
+	cmpi.w	#3*TLV,d0
 	bge.s	.ez
-	cmpi.w	#-72,d0
+	cmpi.w	#-3*TLV,d0
 	ble.s	.ez
 	cmpi.w	#3,d0
 	ble.s	.e1
@@ -6480,10 +6491,10 @@ td_ilift:
 	ifd	X9
 	bsr.w	ta_x2
 	bne.s	.l8
-	mulu.w	#24,d2			; the 9x world: 24 px a level, a slope's
+	mulu.w	#TLV,d2			; the 9x world: a level, a slope's
 	lsr.w	#8,d1			; middle half of it
 	andi.w	#1,d1
-	mulu.w	#12,d1
+	mulu.w	#TLV/2,d1
 	add.w	d1,d2
 	addq.w	#8,d2
 	bra.s	.l9
@@ -9756,12 +9767,11 @@ ta_roof:	; d4 = direction -> Z clear if that step climbs onto a building
 .no:	movem.l	(a7)+,d0-d3/a0-a1
 	ori	#4,ccr
 	rts
-ta_tall:	; tile ids of buildings, bit (id & 7) of byte id >> 3 (not the
-	; town walls: their walk is where he stands)
+ta_tall:	; tile ids of buildings and town walls, bit (id & 7) of byte id >> 3
 	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$0C,$80,$00,$00,$00,$00
 	dc.b	$00,$20,$7F,$F3,$FF,$03,$00,$00,$00,$98,$08,$00,$00,$00,$00,$20
 	dc.b	$00,$00,$00,$80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
-	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$1F,$0E,$0F,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$DF,$0E,$0F,$00
 	even
 ta_third:	; d0 = offset (1/256 cell), d1 = mode -> d0 = a third of a cell:
 	; 0 the nearest, 1 the next one past it, 2 the next one at or past
@@ -10165,9 +10175,9 @@ ta_occ:
 	ifd	X9
 	bsr.w	ta_x2
 	bne.s	.k9
-	moveq	#4,d5			; (24 px a level, the nearest)
+	moveq	#TLV/2-8,d5		; (the nearest land level)
 	add.w	d2,d5
-	divu.w	#24,d5
+	divu.w	#TLV,d5
 	bra.s	.k0
 .k9:
 	endif
@@ -10564,7 +10574,7 @@ ta_cellift:	; d2/d3 = cell -> d0 = the figure lift there (as td_ilift)
 	ifd	X9
 	bsr.w	ta_x2
 	bne.s	.l8
-	mulu.w	#24,d2			; the 9x world: 24 px a level, and in the
+	mulu.w	#TLV,d2			; the 9x world: a level, and in the
 	addq.w	#8,d2			; high byte the corners a slope raises
 	lsl.w	#8,d3
 	or.w	d3,d2
@@ -10614,7 +10624,7 @@ ta_surf:	; d0 = a cell's lift, the corners it raises << 8 (ta_cellift) ->
 .d:	btst	#5,d3
 	beq.s	.e
 	eori.w	#255,d1
-.e:	mulu.w	#24,d1
+.e:	mulu.w	#TLV,d1
 	lsr.w	#8,d1
 	add.w	d1,d0
 .o:	movem.l	(a7)+,d1-d3
@@ -12612,8 +12622,10 @@ ta_look0:
 	lsr.w	#2,d0
 	andi.w	#3,d0
 	or.w	d0,d1
-	lsl.w	#2,d1
-	move.l	(a0,d1.w),d0
+	move.w	d1,d0			; (u24 each)
+	add.w	d1,d1
+	add.w	d0,d1
+	bsr.w	ta_u24
 	bsr.w	ta_map6
 	move.w	(a7)+,d1
 	andi.w	#3,d1
@@ -12628,13 +12640,15 @@ ta_look0:
 	beq.s	.nf
 	bsr.w	ta_map6
 	move.w	4(a7),d1
+	bsr.w	ta_quad
 	add.w	d1,d1
 	move.w	(a0,d1.w),TA_LDB
 .nf:	move.l	(a7)+,d0
 	lsr.l	#8,d0
 	bsr.w	ta_map6
-	move.w	(a7)+,d0
-	move.w	d0,d1
+	move.w	(a7)+,d1
+	bsr.w	ta_quad
+	move.w	d1,d0
 	add.w	d0,d0
 	add.w	d1,d0
 	bra.w	.rd
@@ -12736,6 +12750,31 @@ ta_look0:
 	clr.w	TA_LDB			; (nothing in front of anyone)
 	rts
 
+	ifd	X9
+ta_quad:	; a0 = a piece part (4 u24 quadrants), d1 = its tile 0-15
+	moveq	#0,d0			; -> a0 = the quadrant, d1 = the tile
+	move.b	ta_qk(pc,d1.w),d0	; in it 0-3 (tools/ow_atlas.py quads)
+	move.b	ta_qe(pc,d1.w),d1
+	move.w	d1,-(a7)
+	move.w	d0,d1
+	bsr.s	ta_u24
+	bsr.s	ta_map6
+	move.w	(a7)+,d1
+	andi.w	#3,d1
+	rts
+ta_u24:	; d0 = the u24 at a0 + d1 (any address); uses d1
+	adda.w	d1,a0
+	moveq	#0,d0
+	move.b	(a0)+,d0
+	swap	d0
+	move.b	(a0)+,d1
+	lsl.w	#8,d1
+	move.b	(a0),d1
+	move.w	d1,d0
+	rts
+ta_qk:	dc.b	0,0,3,3,0,0,3,3,6,6,9,9,6,6,9,9
+ta_qe:	dc.b	0,1,0,1,2,3,2,3,0,1,0,1,2,3,2,3
+	endif
 ta_map6:	; d0 = ROM address -> a0 = where the CPU sees it (slot 6)
 	cmpi.l	#$300000,d0
 	bcs.s	.d
@@ -13084,6 +13123,31 @@ tp_img:	; d0 = VRAM address, d1 = ROM address of a 512-byte image
 .x:	movem.l	(a7)+,d2/a0		; (flags kept)
 	rts
 
+	ifd	X9
+td_figput:	; the figure image at ROM d1 (16 u16 tile numbers, tools/
+	movem.l	d2-d3,-(a7)		; ow_atlas.py) -> VRAM d0; uses d0-d1/a0-a1
+	bsr.w	td_vwrite
+	bsr.w	ta_t7
+	lea	-32(a7),a7		; (copied: slot 7 moves on to the tiles)
+	movea.l	a7,a1
+	moveq	#8-1,d3
+.cp:	move.l	(a0)+,(a1)+
+	dbra	d3,.cp
+	lea	VDP_DATA,a1
+	moveq	#16-1,d3
+.t:	moveq	#0,d1
+	move.w	(a7)+,d1
+	lsl.l	#5,d1
+	addi.l	#FIGTIL,d1
+	bsr.w	ta_t7
+	rept	8
+	move.l	(a0)+,(a1)
+	endr
+	dbra	d3,.t
+	movem.l	(a7)+,d2-d3
+	rts
+	endif
+
 tp_flush:	; VBlank's start (td_frame_go): the picture staged last frame
 	; (ta_iframe; leader images also from the main loop, ta_pref)
 	bsr.w	tb_q			; (TP is the queue's RAM: only while
@@ -13106,6 +13170,9 @@ tp_flush:	; VBlank's start (td_frame_go): the picture staged last frame
 .im:	move.l	(a2)+,d1
 	move.w	(a2)+,d0
 	addq.w	#2,a2
+	ifd	X9
+	bsr.w	td_figput
+	else
 	bsr.w	ta_t7			; a0 = the image
 	bsr.w	td_vwrite
 	moveq	#16-1,d1
@@ -13113,6 +13180,7 @@ tp_flush:	; VBlank's start (td_frame_go): the picture staged last frame
 	move.l	(a0)+,(a1)
 	endr
 	dbra	d1,.pc
+	endif
 	dbra	d3,.im
 	move.w	(a7)+,d2		; slot 7 back as it was
 	bmi.s	.bad
