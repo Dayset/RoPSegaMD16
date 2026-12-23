@@ -544,14 +544,15 @@ def areas(rom):
     its filler lattice"""
     ab = (GridAB if GRID else AtlasBuilder)(rom)
     if X3:                      # every cell at its own size, 3x3 display cells
-        from xk_world import World      # a game cell (fields repeat, a piece
-        w = World(rom)                  # stands once on its ground, slopes and
+        import x9_models        # a game cell; houses, bridges, roads, rivers
+        w = x9_models.world(rom)        # and falls are 3x3 pieces of their own
         x0, y0, x1, y1 = (int(v) for v in os.environ.get("ROP_X3BOX", "67,78,167,148").split(","))
-        S = w.spread(w.M[y0:y1, x0:x1], 3, edges=True)  # edges by Dayset's rules)
+        S, pieces = x9_models.plan(w, w.M[y0:y1, x0:x1])
+        w.ab.pieces = [(X + 3 * x0, Y + 3 * y0, *p) for X, Y, *p in pieces]
         box = {(3 * x0 + i, 3 * y0 + j): int(S[j, i]) for j in range(S.shape[0]) for i in range(S.shape[1])}
-        ow = render(ab, [(X, Y, box.get((X, Y), 0x1C))  # deep sea past the box, from
-                         for Y in range(-3, 3 * y1 + 3)  # the origin (masks keep
-                         for X in range(-3, 3 * x1 + 3)])  # absolute depths)
+        ow = render(w.ab, [(X, Y, box.get((X, Y), 0x1C))  # deep sea past the box, from
+                           for Y in range(-3, 3 * y1 + 3)  # the origin (masks keep
+                           for X in range(-3, 3 * x1 + 3)])  # absolute depths)
     elif X2:
         from grid_atlas2 import GridAB2
         x0, y0, x1, y1 = (int(v) for v in os.environ.get("ROP_X2BOX", "37,61,197,165").split(","))

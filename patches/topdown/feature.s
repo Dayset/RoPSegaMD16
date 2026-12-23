@@ -9616,8 +9616,8 @@ ta_dxy:	dc.w	0,-1, 1,0, 0,1, -1,0
 
 	ifd	X9
 ta_roof:	; d4 = direction -> Z clear if that step climbs onto a building
-	; drawn 3 times taller (tools/xk_world.py TALL): its roof is not a
-	; place to walk (a door at the same level still is)
+	; drawn 3 times taller (tools/x9_models.py HOUSES): its roof is not a
+	; place to walk (a door is, at any level)
 	movem.l	d0-d3/a0-a1,-(a7)
 	move.w	TA_G0Y,-(a7)
 	move.w	TA_G0X,-(a7)
@@ -9653,6 +9653,21 @@ ta_roof:	; d4 = direction -> Z clear if that step climbs onto a building
 	andi.w	#7,d3
 	cmp.w	d3,d2
 	bls.s	.no
+	move.w	d4,d0			; a door there (its cell is a level up)?
+	add.w	d0,d0			; then it is no roof: he goes in
+	add.w	d0,d0
+	lea	ta_dxy(pc),a0
+	move.w	TA_G0X,d1
+	add.w	(a0,d0.w),d1
+	swap	d1
+	move.w	TA_G0Y,d1
+	add.w	2(a0,d0.w),d1
+	lea	($D1D00).l,a0		; 455 records of 10 bytes, x and y first
+	move.w	#455-1,d0
+.dl:	cmp.l	(a0),d1
+	lea	10(a0),a0
+	dbeq	d0,.dl
+	beq.s	.no
 	movem.l	(a7)+,d0-d3/a0-a1
 	andi	#$FB,ccr
 	rts
@@ -9660,10 +9675,10 @@ ta_roof:	; d4 = direction -> Z clear if that step climbs onto a building
 	ori	#4,ccr
 	rts
 ta_tall:	; tile ids drawn 3 times taller, bit (id & 7) of byte id >> 3
-	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$80,$00,$00,$00,$00
-	dc.b	$00,$20,$7F,$13,$00,$03,$00,$00,$00,$98,$00,$00,$00,$00,$00,$00
-	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
-	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$17,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$0C,$80,$00,$00,$00,$00
+	dc.b	$00,$20,$7F,$F3,$FF,$03,$00,$00,$00,$98,$08,$00,$00,$00,$00,$20
+	dc.b	$00,$00,$00,$80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$DF,$0E,$0F,$00
 	even
 ta_third:	; d0 = offset (1/256 cell), d1 = mode -> d0 = a third of a cell:
 	; 0 the nearest, 1 the next one past it, 2 the next one at or past
