@@ -1,5 +1,28 @@
 # Cutscene: The Final Animation (game completed, 11 rings found)
 
+> **Status (2026-12-23, issue #274 woman28 batch): the
+> spawn-table-28 "Woman" identity is closed, static + live**
+> (`tools/cutscene_probe.py --woman28 [--woman28-control]`,
+> `--woman28-sweep` for the static sweep alone): she is a
+> generic crafts-shop (Vehicle Depot) Woman merchant, not
+> Nexus and not a room-170 occupant. Exactly one of the 462
+> placement templates references spawn 28 — template 443
+> (key `$300B`, placed (5,9), w12 36, time-always, no kind-0
+> gate) — reaching real locations only via branch 2 at
+> anchors 76, 80, 186, 210, 224, 240, 291, 305, 387 (all
+> dest 53, msg 27); anchor 11 itself is a (999,999)
+> placeholder. Live at anchor 76 (forged arrival labelled,
+> real pads inside): template 443 slot 2 / twin slot 3 id 28
+> at (5,9), twin portrait/category word `$4C1C`, TALK
+> greeting "Hello, Sir! Welcome to the Vehicle Depot."
+> (ring picture `$4C`, shop category 15 = crafts), Buy
+> submenu listing Dino crafts. Sibling control anchor 292
+> (branch-2 byte 15) spawns template 440 / spawn 27 instead.
+> Nexus is a different record: spawn 76, template 194 at
+> anchor 195. Still open: overland arrival, an un-forged
+> Darius victory, and case 6's text-637 branch / entry
+> greeting.
+>
 > **Status (2026-12-20, issue #274 fezzik-ring batch): the Ring of
 > Perfection ground-item pickup is now live-proven**
 > (`--fezzik-ring [--set-bit100]`, see `docs/cutscene-fezzik.md` §9):
@@ -940,9 +963,25 @@ byte 2, y = template byte 3, heading = `(word rol 6) & 3`.
   both at (5, 3): the double-Rashiid spawn (O3). The "Woman" name
   came from `$CECF0` spawn-table record 28 (`00 02 4c 1c 09 02`, name
   idx 2) — a different table from the `$CF1C0` placement record 28.
-  No placement of a "Woman" in room 170 was found; whether the
-  spawn-table-28 Woman appears anywhere, and whether she is Nexus, is
-  unproven (open item O6).
+  No "Woman" is placed in room 170. Where she does appear is now
+  closed (2026-12-23, `--woman28`): exactly one of the 462
+  placement templates references spawn 28 — template 443
+  (spawnlist [28], key `$300B` = anchor-key 11 nibble 3, placed
+  (5,9), w12 36, home 60, b18 60, b19 2, w14 `$0201`
+  time-always, no kind-0 event gate, so only the seen-ring can
+  suppress her). Anchor 11 is a (999,999) placeholder; template
+  443 reaches real locations only via branch 2 (byte at
+  `$D1CFC+10*A` == 11): anchors 76, 80, 186, 210, 224, 240,
+  291, 305, 387, all dest 53 / msg 27 with real overworld keys.
+  The world_tick pools (key low10 2/4 = templates 30–35 /
+  36–73) and the 161 location events contain no spawn 28
+  (kind-3 mode-5 spawns carry item codes, not spawn records).
+  Spawn byte +3 = 28 is the crafts merchant category
+  (`docs/logic.md` §3): live at anchor 76 she greets "Hello,
+  Sir! Welcome to the Vehicle Depot." and her Buy submenu
+  lists Dino crafts — a generic Vehicle Depot merchant. Nexus
+  is a different record entirely: spawn 76 (name idx 101
+  "NEXUS", portrait `$28`), template 194 at anchor 195 (5,9).
 
 ### What the "final animation" actually is
 
@@ -990,8 +1029,8 @@ text; play resumes at the Academy.
 |---|---|---|
 | Darius | Spawn-table 105, name idx 145 (`$CECF0` rec 105: `00 91 25 16 01 00`) | Kaos (text 668); final battle |
 | Roakus / Imino / Yoppa / Fezzik | Spawn 101–104, name idx 141–144 | Named in Darius's monologue (texts 669–671) |
-| "Woman" | Spawn-table 28, name idx 2 (`$CECF0` rec 28: `00 02 4c 1c 09 02`) | No placement in room 170 found (the old "room-170 Woman" was placement template 28 = Rashiid at anchor 170/room 29, misread). Whether she appears anywhere, or is Nexus, is unproven |
-| Nexus | Only in texts (56, 1095); no NPC record pinned | "Inside is the divine Nexus himself" (text 56) |
+| "Woman" | Spawn-table 28, name idx 2 (`$CECF0` rec 28: `00 02 4c 1c 09 02`, portrait `$4C`, byte+3 = 28 crafts category) | Generic Vehicle Depot crafts merchant: template 443 (the only template referencing spawn 28) via branch 2 at anchors 76, 80, 186, 210, 224, 240, 291, 305, 387 (dest 53), placed (5,9); live-proven at anchor 76 (`--woman28`, 2026-12-23). Not in room 170 (the old "room-170 Woman" was placement template 28 = Rashiid at anchor 170/room 29, misread), and not Nexus |
+| Nexus | Spawn-table 76, name idx 101 "NEXUS" (`$CECF0` rec 76: `00 65 28 28 08 07`, portrait `$28`); also texts 56, 1095 | Template 194 at anchor 195 (5,9), dest 159 — a different record from spawn 28. "Inside is the divine Nexus himself" (text 56) |
 | Buc (player) | Leader char; ring bits on leader's `+0x2E` | Carries the 11 rings + Holy Seal |
 
 ## Dialog (verbatim from `disasm/text/records_ddbd8.txt`)
@@ -1245,6 +1284,31 @@ control no spawn. See "Obtaining the seal ITEM" above. No
 forged grant remains in the Holy Seal chain; only overland
 arrival is still forged in each link's probe.
 
+**Live-proven (2026-12-23, issue #274, `tools/cutscene_probe.py`
+`--woman28` / `--woman28-control`; forged arrival labelled,
+real pads inside; static sweep rerunnable as
+`--woman28-sweep` and embedded in both logs):** the
+spawn-table-28 Woman identity. Anchor 76 nibble 3 (dest 53,
+entry (8,5), clock 585): template 443 slot 2 (mode 1,
++0x22 attitude 60, +0x24 `$0201`, +0x26 60) with twin slot 3
+(mode 4, id 28) at (5,9), twin +0x16 word `$4C1C` (portrait
+`$4C`, category 28). TALK (frame 4890): greeting "Hello,
+Sir! Welcome to the Vehicle Depot.", message-ring picture
+`$4C`, shop category `$FF02A8` = 15 (crafts), TALK menu 23;
+Buy (index 5, frame 6429) opens submenu 5 listing Dino
+crafts ("You have 1000 gold pieces with which to purchase
+crafts. Dino will cost 19 gold."). No purchase was run; the
+claim is spawn presence + greeting + crafts Buy list.
+Control anchor 292 (same dest 53 / msg 27, branch-2 byte 15):
+templates 440/441 spawn (twins id 27 at placed (8,7), +0x16
+`$381C`, and id 29 at (3,2), `$4E1C`; clock 584 so the
+w14-`$FE00` template 441 also spawns), no template 443;
+same Vehicle Depot greeting (ring picture `$38`), shop
+category 15, Buy submenu opens. Static sweep scope: all 462
+templates, all 455 anchors (branch 1 + branch 2), all 161
+location events, both world_tick pools — see Room 170
+correction above.
+
 **Static-only (verified verbatim against ROM bytes / `rop.s`, not run
 live):** the rec442 fight-arm
 live effect; the event-15 SET live delta (bit already set in
@@ -1399,8 +1463,13 @@ filenames — check generated names after sed.
   greeting/monologue → battle; victory clears bit 144; stepping
   at Y≤20 then plays the `scene_draw` ending (Book of Buc,
   pictures, credits), text 1121, and play resumes at the
-  Academy. Still open: whether the spawn-table-28 "Woman"
-  appears anywhere or is Nexus.
+  Academy. The spawn-table-28 "Woman" clause is CLOSED
+  (2026-12-23, `--woman28`): she is the generic Vehicle Depot
+  crafts merchant of template 443 (branch 2 at anchors 76, 80,
+  186, 210, 224, 240, 291, 305, 387, dest 53, placed (5,9)),
+  live-proven at anchor 76 with the sibling anchor-292
+  control; Nexus is spawn 76 / template 194 at anchor 195.
+  See Room 170 correction and Actors.
 - **O7 — `$015400` region.** The `$15C08` callers at `$0154EC` /
   `$01550C` / `$01553A` are all inside `intro_helper`
   (`$015012`–`$015BB7`); the `$0195BE` caller is in the title region.

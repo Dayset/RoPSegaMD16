@@ -612,6 +612,38 @@ the genuine bit 183: Quest rec534 sets bit 101, retiring
 the --set-bit183 forge. Real pads inside. Writes
 probe_sparta[_unforged][_note].gen/_log.json plus
 entry/king/guard/battle/victory/reentry/moon/end shots.
+
+--woman28 (no case) closes the spawn-table-28 "Woman"
+identity remainder (docs/cutscene-final-animation.md O6).
+Static sweep (woman28_static_sweep below; rerunnable alone
+as --woman28-sweep, and embedded in the live log): spawn
+record 28 ($CECF0+6*28 = 00 02 4c 1c 09 02, name idx 2
+"Woman", portrait $4C, byte+3 = 28 = crafts merchant
+category) is referenced by exactly one of the 462
+placement templates, template 443 (spawnlist [28], key
+$300B = anchor-key 11 nibble 3, placed (5,9), w12 36,
+w14 $0201 time-always, no kind-0 event gate, so only the
+seen-ring can suppress her). Anchor 11 itself is a
+(999,999) placeholder; template 443 reaches real
+locations only via branch 2 (byte at $D1CFC+10*A == 11):
+anchors 76, 80, 186, 210, 224, 240, 291, 305, 387, all
+dest 53 / msg 27 with real overworld keys. The world_tick
+pools (key low10 2/4, templates 30-35 / 36-73) and the
+161 location events (kind-3 mode-5 spawns carry item
+codes, not spawn records) contain no spawn 28. Nexus is
+a different record entirely: spawn 76 (name idx 101
+"NEXUS", portrait $28), placed by template 194 at anchor
+195 (5,9) -- so she is a generic crafts-shop Woman, not
+Nexus and not a room-170 occupant. Live: forged arrival at anchor 76 nibble 3
+(dest 53, chunk 130, entry (8,5)) labelled as usual, then
+real pads -- observe template 443 at (5,9) with twin
+portrait/category word $4C1C, TALK greeting, and the Buy
+submenu. --woman28-control is the sibling-shop control:
+anchor 292 (dest 53, msg 27, branch-2 byte 15) spawns
+template 440 (spawn 27, portrait $38, category 28) at
+(8,7) and no template 443. Writes
+probe_woman28[control].gen/_log.json plus
+entry/greeting/buy/end shots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -5843,6 +5875,140 @@ SPARTA_SECOND = r""".spsecond:
         move.b  #7,$FFD800
 """
 
+def woman28_static_sweep(rom, check_md5=True):
+    """Exhaustive static sweep for spawn-table record 28.
+
+    Decodes the spawn table ($CECF0, 202x6), placement
+    templates ($CF1AC, 462x24), anchors ($D1D00, 455x10,
+    branch-2 byte at $D1CFC+10*A), name table ($CD430,
+    396x16) and location events ($D601E, 161x6) from ROM
+    bytes and asserts the --woman28 pins. Negative claims
+    are scoped to exactly these tables plus the two
+    world_tick pools (template key low10 2 and 4).
+    """
+    import hashlib
+    assert len(rom) == 1048576, len(rom)
+    if check_md5:
+        assert hashlib.md5(rom).hexdigest() == \
+            "30c18fdbe2183f64702ae9f1a45d63f9"
+
+    def w(a):
+        return (rom[a] << 8) | rom[a + 1]
+
+    names = [rom[0xCD430 + 16 * i + 1:0xCD430 + 16 * i + 16]
+             .split(b"\0")[0].decode("ascii", "replace")
+             for i in range(396)]
+    spawns = [(w(0xCECF0 + 6 * i), rom[0xCECF0 + 6 * i + 2],
+               rom[0xCECF0 + 6 * i + 3], rom[0xCECF0 + 6 * i + 4],
+               rom[0xCECF0 + 6 * i + 5]) for i in range(202)]
+    tmpls = []
+    for i in range(462):
+        a = 0xCF1AC + 24 * i
+        words = [w(a + 2 * j) for j in range(12)]
+        tmpls.append(dict(idx=i, spawns=words[:6], w12=words[6],
+                          w14=words[7], home=words[8],
+                          b18=rom[a + 18], b19=rom[a + 19],
+                          key=words[10], anchor=words[10] & 0x3FF,
+                          nibble=words[10] >> 12,
+                          direction=(words[10] >> 10) & 3,
+                          x=rom[a + 22], y=rom[a + 23]))
+    anchors = [dict(idx=i, keyx=w(0xD1D00 + 10 * i),
+                    keyy=w(0xD1D00 + 10 * i + 2),
+                    dest=rom[0xD1D00 + 10 * i + 4],
+                    msg=rom[0xD1D00 + 10 * i + 5],
+                    b2=rom[0xD1CFC + 10 * i]) for i in range(455)]
+    events = []
+    for i in range(161):
+        w0 = w(0xD601E + 6 * i)
+        kind = ((((w0 << 5) | (w0 >> 11)) & 0xFFFF) & 0xF)
+        events.append(dict(idx=i, kind=kind, code=w0 & 0x7FF,
+                           plus2=w(0xD601E + 6 * i + 2)))
+
+    assert spawns[28] == (2, 0x4C, 28, 9, 2), spawns[28]
+    assert names[2] == "Woman" and names[101] == "NEXUS"
+    # Nexus is spawn 76 / template 194 at anchor 195, a
+    # different record from spawn 28 entirely.
+    assert [i for i, s in enumerate(spawns)
+            if names[s[0]] == "NEXUS"] == [76]
+    assert spawns[76] == (101, 0x28, 40, 8, 7)
+    assert [t["idx"] for t in tmpls if 76 in t["spawns"]] == [194]
+    assert (tmpls[194]["anchor"], tmpls[194]["nibble"],
+            tmpls[194]["x"], tmpls[194]["y"]) == (195, 3, 5, 9)
+    refs = [t for t in tmpls if 28 in t["spawns"]]
+    assert [t["idx"] for t in refs] == [443], refs
+    t443 = refs[0]
+    assert t443["spawns"] == [28, 0, 0, 0, 0, 0]
+    assert (t443["key"], t443["anchor"], t443["nibble"],
+            t443["x"], t443["y"], t443["w12"], t443["w14"],
+            t443["home"], t443["b18"], t443["b19"]) == \
+        (0x300B, 11, 3, 5, 9, 36, 0x0201, 60, 60, 2), t443
+    # Branch 1 reaches only placeholder anchor 11; branch 2
+    # (b2 byte == 11) reaches exactly nine real anchors.
+    assert (anchors[11]["keyx"], anchors[11]["keyy"]) == (999, 999)
+    b2 = [a for a in anchors if a["b2"] == 11]
+    assert [a["idx"] for a in b2] == \
+        [76, 80, 186, 210, 224, 240, 291, 305, 387], b2
+    assert all(a["dest"] == 53 and a["msg"] == 27
+               and a["keyx"] != 999 for a in b2)
+    # Gates: no kind-0 event gates template 443 (so the
+    # seen-ring is the only suppressor) and w14 hi byte
+    # $02 is time-always in sys_struct24_read.
+    assert not [e for e in events
+                if e["kind"] == 0 and e["plus2"] == 443]
+    # No other spawn path in the swept tables: world_tick
+    # pools low10 2/4 hold templates 30-35 / 36-73, none
+    # referencing spawn 28; kind-3 location events spawn
+    # mode-5 item codes, and none is at a branch-2 anchor
+    # above with nibble 3.
+    pools = {p: [t["idx"] for t in tmpls if t["anchor"] == p]
+             for p in (2, 4)}
+    assert pools[2] == list(range(30, 36)), pools
+    assert pools[4] == list(range(36, 74)), pools
+    assert not [t for t in tmpls if t["anchor"] in (2, 4)
+                and 28 in t["spawns"]]
+    kind3 = [e for e in events if e["kind"] == 3]
+    assert len(kind3) == 16
+    # Crafts family (spawn byte+3 == 28): spawns 27-30.
+    crafts = {s: [t["idx"] for t in tmpls if s in t["spawns"]]
+              for s in range(202) if spawns[s][2] == 28}
+    assert crafts == {27: [29, 440, 445], 28: [443],
+                      29: [441, 442], 30: [444]}, crafts
+    # Control anchor 292: dest 53 / msg 27, branch-2 byte
+    # 15, so template 440 (spawn 27) and not 443.
+    assert (anchors[292]["dest"], anchors[292]["msg"],
+            anchors[292]["b2"]) == (53, 27, 15)
+    return {
+        "spawn28": {"name_idx": 2, "name": "Woman",
+                    "portrait": 0x4C, "category_b3": 28,
+                    "raw": "00 02 4c 1c 09 02"},
+        "templates_referencing_spawn28": [443],
+        "template443": {k: t443[k] for k in
+                        ("key", "anchor", "nibble", "direction",
+                         "x", "y", "w12", "w14", "home", "b18",
+                         "b19")},
+        "branch1_anchor": 11,
+        "branch1_placeholder": True,
+        "branch2_anchors": [
+            {k: a[k] for k in ("idx", "keyx", "keyy", "dest",
+                               "msg")} for a in b2],
+        "kind0_gate_events": [],
+        "time_gate": "always (w14 $0201)",
+        "seen_ring": "only suppressor (no kind-0 gate)",
+        "world_tick_pools": {"low10_2": pools[2],
+                             "low10_4": pools[4],
+                             "spawn28_in_pools": False},
+        "kind3_location_events": len(kind3),
+        "nexus_name_idx": 101,
+        "spawns_resolving_to_nexus": [76],
+        "nexus_template": 194,
+        "nexus_anchor": 195,
+        "crafts_family_templates": {str(k): v
+                                    for k, v in crafts.items()},
+        "control_anchor292": {"dest": 53, "msg": 27, "b2": 15,
+                              "template440_spawn": 27},
+    }
+
+
 # kind -> (locword, dest, chunk, via locword, via dest, wait test)
 PREREQ_KINDS = {
     # bit 136 = byte 17 of $FFC326 ($FFC337), mask bit 0; contents
@@ -5907,6 +6073,16 @@ PREREQ_KINDS = {
     # re-entry; second transition from phase 6 to the
     # Moon Priest (SPARTA_SECOND).
     "sparta": (0x3142, 166, 243, 0x305A, 68, SPARTA_WAIT),
+    # Spawn-28 Woman: anchor 76 nibble 3 (dest 53, chunk
+    # 130); no hook re-entry (bit 100 never sets, so the
+    # wait test never fires). Control: anchor 292 nibble 3
+    # (same dest/msg, branch-2 byte 15 -> template 440).
+    "woman28": (0x304C, 53, 130, 0x305A, 68,
+                "        btst    #4,$FFC332\n"
+                "        bne.w   .reenter\n"),
+    "woman28control": (0x3124, 53, 130, 0x305A, 68,
+                       "        btst    #4,$FFC332\n"
+                       "        bne.w   .reenter\n"),
 }
 
 
@@ -6099,7 +6275,17 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                             "dir": w(r, base + 0xA),
                             "hp": w(r, base + 0x1C),
                             "plus27": int(r[base - 0xFF0000 + 0x27]),
-                            "sel14": w(r, base + 0x14)})
+                            "sel14": w(r, base + 0x14),
+                            # +0x16 word: mode-4 twin portrait
+                            # (hi) | spawn byte+3 category (lo);
+                            # +0x20/+0x22/+0x24/+0x26: mode-1
+                            # merchant id / attitude / template
+                            # w14 / influence (docs/logic.md s1).
+                            "plus16": "%04X" % w(r, base + 0x16),
+                            "plus20": w(r, base + 0x20),
+                            "plus22": w(r, base + 0x22),
+                            "plus24": "%04X" % w(r, base + 0x24),
+                            "plus26": int(r[base - 0xFF0000 + 0x26])})
         return out
 
     def twin_xy(r):
@@ -6124,6 +6310,9 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                              + 52 * (w(r, 0xFF02B2) % 56) + 0x1A),
               "ff02a2": "%04X" % w(r, 0xFF02A2),
               "ff0112": "%04X" % w(r, 0xFF0112),
+              "clock0e16": w(r, 0xFF0E16),
+              "shop_cat02a8": w(r, 0xFF02A8),
+              "ff02a6": w(r, 0xFF02A6),
               "cell33_tile": cell_tile(r, 3, 3),
               "cell65_tile": cell_tile(r, 6, 5),
               "cell25_tile": cell_tile(r, 2, 5),
@@ -7087,6 +7276,65 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         shot("end")
         event("end")
 
+    def program_woman28():
+        # Anchor 76 (template 443, spawn 28) or control
+        # anchor 292 (template 440, spawn 27): observe the
+        # spawn at entry, TALK greeting, then Buy (TALK
+        # menu index 5, submenu 5) with real pads.
+        template = 440 if kind == "woman28control" else 443
+        for _ in range(240):
+            yield ""
+        shot("entry")
+        event("entry", tiles=True)
+        yield from dismiss("entry_dismissed")
+        if not (yield from talk_greeting(template, "woman")):
+            shot("end")
+            event("end")
+            return
+        # Second session: C-select again, Down to index 5
+        # = Buy, B pick; observe the shop submenu / texts,
+        # then C/A dismiss attempts. Menu-index movement is
+        # the test that greeting boxes are cleared, as in
+        # talk_session.
+        facing = None
+        for _attempt in range(6):
+            facing = yield from approach(template, "woman_buy")
+            if facing is None:
+                break
+            yield from tap("C", 20, 300)
+            if w(md.ram(), 0xFF00AC) != 0:
+                break
+            # C scan missed (the twin wandered): retry, as
+            # talk_greeting does.
+            event("buy_select_missed")
+            yield from dismiss("buy_missed_dismissed")
+            facing = None
+        if facing is not None:
+            shot("buy_greeting")
+            event("buy_greeting")
+            for _attempt in range(12):
+                cur = int(md.ram()[0xBB72])
+                if cur == 5:
+                    break
+                for _ in range((5 - cur) % 11):
+                    yield from tap("D", 6, 90)
+                if int(md.ram()[0xBB72]) == 5:
+                    break
+                yield from tap("A", 20, 150)
+                yield from tap("A", 20, 150)
+            shot("buy_selected")
+            event("buy_selected")
+            yield from tap("B", 20, 300)
+            shot("buy_open")
+            event("buy_open")
+            for _ in range(600):
+                yield ""
+            shot("buy_idle")
+            event("buy_idle")
+            yield from dismiss("buy_dismissed")
+        shot("end")
+        event("end")
+
     log, last, entry_at, done_r = [], None, None, None
     seen_texts = []
     gen = None
@@ -7109,6 +7357,8 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                    else program_passpickup()
                    if kind == "passpickup"
                    else program_sparta() if kind == "sparta"
+                   else program_woman28()
+                   if kind in ("woman28", "woman28control")
                    else program_flipstone())
         buf = s(r, 0xFFBB86)
         if buf and (not seen_texts or seen_texts[-1] != buf):
@@ -7185,6 +7435,10 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
              "clear_bit102": clear_bit102,
              "chain_guard": chain_guard,
              "grant_note": grant_note,
+             "woman28_static_sweep": (
+                 woman28_static_sweep(rom_bytes, check_md5=False)
+                 if kind in ("woman28", "woman28control")
+                 else None),
              "pass1111_count_pre": w(r, 0xFFD904),
              "pass1111_count_post_forge": w(r, 0xFFD906),
              "medsup858_count_pre": w(r, 0xFFD8F8),
@@ -7483,9 +7737,26 @@ def main():
                     help="with --lenny-rescue: grant code 900 Flip "
                          "Stone via shipped inv_apply_resource "
                          "before entry (forged)")
+    ap.add_argument("--woman28", action="store_true",
+                    help="normal-play spawn-table-28 Woman "
+                         "template 443 at anchor 76 (no case; "
+                         "arrival forged, TALK + Buy real pads; "
+                         "see docstring)")
+    ap.add_argument("--woman28-control", action="store_true",
+                    help="sibling-shop control: template 440 "
+                         "spawn 27 at anchor 292, no template "
+                         "443 (see docstring)")
+    ap.add_argument("--woman28-sweep", action="store_true",
+                    help="run only the exhaustive static sweep "
+                         "for spawn 28 and print it as JSON")
     a = ap.parse_args()
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
+    if a.woman28_sweep:
+        print(json.dumps(
+            woman28_static_sweep(Path(a.rom).read_bytes()),
+            indent=2))
+        return
     if a.tutu_greeting or a.tutu_select or a.tutu_walk:
         rom, stem = build_tutu_probe_rom(a.rom, out_dir,
                                          select=a.tutu_select,
@@ -7531,7 +7802,8 @@ def main():
     if a.id_chest or a.lenny_rescue or a.flip_stone or a.fezzik_ring \
             or a.fezzik_walk or a.fezzik_victory or a.sun_gem \
             or a.moon_gem or a.sun_priest or a.moon_priest \
-            or a.medsup or a.pass_pickup or a.sparta:
+            or a.medsup or a.pass_pickup or a.sparta \
+            or a.woman28 or a.woman28_control:
         kind = ("idchest" if a.id_chest else
                 "lenny" if a.lenny_rescue else
                 "fezzikring" if a.fezzik_ring else
@@ -7543,7 +7815,10 @@ def main():
                 "moonpriest" if a.moon_priest else
                    "medsup" if a.medsup else
                    "passpickup" if a.pass_pickup else
-                   "sparta" if a.sparta else "flipstone")
+                   "sparta" if a.sparta else
+                   "woman28" if a.woman28 else
+                   "woman28control" if a.woman28_control
+                   else "flipstone")
         rom, stem = build_prereq_rom(a.rom, out_dir, kind,
                                      grant_flip=a.grant_flip,
                                      clear_bit23=a.clear_bit23,
