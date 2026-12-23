@@ -145,6 +145,9 @@ def slits(c, a, z, lit, top=99, w=5, at=(10, 33)):  # a level's windows
 
 
 # ---- the model -------------------------------------------------------------
+FOLIAGE = "floor"               # leaves and fronds never cover a figure; trunks still do
+
+
 class Model:
     """solids seen along the game's line of sight; the nearest hit wins"""
 
@@ -904,6 +907,7 @@ def conifer(m, cu, cv, R, H, pine=False):
             c = np.select([s + .8 * (k - .5) > .45, s + .8 * (k - .5) > -.2], [GREEN, DGREEN], pick(k < .4, BLACK, DGREEN))
             c = pick((np.abs(s) < .17) & (t * n % 1 > .45), BROWN, c)
         return pick(t * n % 1 < .16, pick(k < .5, BLACK, DGREEN), c)
+    m.fig = FOLIAGE                 # (Dayset: Buc stays in sight among the trees)
     m.solid(lambda u, v, z: (z >= 5) & (z < H) & ((u - cu) ** 2 + (v - cv) ** 2 < wide(z) ** 2), leaf, (cu - R - 2, cu + R + 2, cv - R - 2, cv + R + 2, 5, H))
 
 
@@ -927,6 +931,7 @@ def palm(m, cu, cv, H, R, lean=5):
     for a, b in zip(p, p[1:]):
         rod(m, a, b, 2.1, lambda u, v, z, f, lit, eu, ev, ez, a=a: pick(z % 4 == 0, BLACK, pick(m.left(eu - a[0], ev - a[1]) > -.6, BROWN, MAROON)))
     tu, tv = p[-1][:2]
+    m.fig = FOLIAGE
     for i in range(8):          # its fronds, arching out and down
         an = .35 + i * np.pi / 4
         du, dv = np.cos(an), np.sin(an)
@@ -989,6 +994,7 @@ def big_tree(m, k, _):          # the broad old tree: a level of trunk under a w
     for a, r in (((14, 32), 3), ((34, 33), 3.2), ((33, 14), 3), ((24, 38), 2.6)):
         rod(m, (*a, 0), (24, 24, 13), r, bark(m, 24, 24, 5))
     m.solid(lambda u, v, z: (z >= 0) & (z < H + 14) & ((u - 24) ** 2 + (v - 24) ** 2 < (6 + 4 * np.clip(1 - z / 14, 0, 1)) ** 2), bark(m, 24, 24, 6), (13, 35, 13, 35, 0, H + 14))
+    m.fig = FOLIAGE
     for i, (cu, cv, z, r, h) in enumerate(((24, 24, 18, 20, 9), (10, 33, 13, 12, 8), (35, 12, 14, 12, 8), (36, 30, 11, 12, 8), (24, 38, 11, 12, 8), (13, 14, 17, 12, 8), (21, 22, 24, 11, 7))):
         def leaf(u, v, z_, f, lit, eu, ev, ez, cu=cu, cv=cv, z=z, r=r, h=h):
             s = .55 * m.left(eu - cu, ev - cv) / 1.41 / r + .75 * (ez - H - z) / h
