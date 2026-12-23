@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""New art for the 9x overworld: one 3x3 piece instead of nine small ones.
+"""The 9x overworld's buildings, bridges, falls, rocks and plants as models.
 
-The 9x world (tools/xk_world.py spread) repeats a game cell on its 3x3
-display cells. Plain ground may repeat; a house, wall, bridge, road edge,
-river bank or waterfall may not. Here such a cell is a small 2.5D model,
-48 x 48 ground units (u right-down, v left-down) and z up, 3 times the
-original cell each way, seen exactly as the game sees it:
+The 9x world (tools/x9_land.py) shows a game cell on 3x3 display cells.
+Plain ground may repeat there; anything with a shape may not. Here such a
+cell is a small 2.5D model, 48 x 48 ground units (u right-down, v left-down)
+and z up, 3 times the original cell each way, seen exactly as the game sees
+it:
 
   screen x = u - v,  screen y = (u + v) / 2 - z
 
@@ -14,27 +14,19 @@ no blending, no resampling, so edges are clean 2:1 pixel steps and the
 texture keeps the grain of the original art. Light comes from the left on
 every piece (a mirrored cell is the model turned, not the picture flipped).
 
-Flat cells (roads, rivers, shores) are redrawn instead: the outline between
-their materials is scaled 3 times, then each side is filled with the game's
-own ground cells at normal size.
-
-  python3 tools/x9_models.py sheet out.png          every model, original x3 beside it
-  python3 tools/x9_models.py place X Y out.png      9x place: old rules | models
+  python3 tools/x9_models.py out.png          every model, original x3 beside it
 """
-import collections
 import sys
 from pathlib import Path
 
-import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from grid_atlas import OWN0, GridAB  # noqa: E402
-import xk_world  # noqa: E402
+from grid_atlas import GridAB  # noqa: E402
 
 DBLUE, MBLUE, DGREEN, LBLUE, GREEN, MAROON, DGREY, LGREEN, GREY, BROWN, LGREY, RED, BLACK, YELLOW, WHITE = range(1, 16)
 B = 48                          # a block: 3 display cells of 16
-E = 24                          # a building level: 3 x 8 px
+E = 24                          # a height level: 3 x 8 px
 PX, UP = 72, 330                # canvas: x -PX..PX-1, y -UP..B+7
 TOPF, VF, UF = 0, 1, 2          # hit faces: top, front (v) and end (u) walls
 
@@ -164,14 +156,21 @@ class Model:
         self.C = np.zeros(s, np.uint8)
         self.u, self.v, self.z = np.zeros(s), np.zeros(s), np.zeros(s)
         self.id = np.zeros(s, np.int16)
-        self.lines = {}
-        self.n = 0
+        self.lines, self.n = {}, 0
+        # per solid, for the figures: the display-cell depth it stands at. 2: the
+        # block's middle; "hit": each pixel's own; "near": in front of whoever stands
+        # in its cell; "floor": walked on, never in front of anyone at its level
+        self.figs, self.fig = {}, 2
+
+    def left(self, u, v):       # how far left on the screen a model point is, from the middle
+        return (u - v) * (1 if self.flip else -1)
 
     def solid(self, inside, colour, box, line=True):
         """inside(u, v, z); colour(u, v, z whole units, face, lit, exact u, v, z);
         box = u0, u1, v0, v1, z0, z1. In model axes: a mirrored cell swaps u, v"""
         self.n += 1
         self.lines[self.n] = line
+        self.figs[self.n] = self.fig
         u0, u1, v0, v1, z0, z1 = box
         if self.flip:
             u0, u1, v0, v1 = v0, v1, u0, u1
@@ -213,6 +212,7 @@ class Model:
         x0, y0 = int(u - v) - len(rows[0]) // 2, int((u + v) / 2 - z) - len(rows)
         self.n += 1
         self.lines[self.n] = False
+        self.figs[self.n] = self.fig
         for j, r in enumerate(rows):
             for i, ch in enumerate(r):
                 if ch in colours:
@@ -242,7 +242,16 @@ class Model:
             on = on | (self.X == 0) & (self.Y == 0)     # (an empty piece: one clear pixel)
         r, c = np.flatnonzero(on.any(1)), np.flatnonzero(on.any(0))
         sl = (slice(r[0], r[-1] + 1), slice(c[0], c[-1] + 1))
-        return (np.where(on, C, 0)[sl], cell[sl].astype(np.int16), np.where(self.z > 1.5, 1, 0)[sl].astype(np.uint8),
+        fig, up = cell.copy(), (self.z > 1.5).astype(np.uint8)
+        for n, f in self.figs.items():
+            m = self.id == n
+            if f == "floor":
+                up[m] = 0
+            elif f == "near":
+                fig[m] += self.z[m] > 1.5
+            elif f != "hit":
+                fig[m] = np.where(self.z[m] > 1.5, f, fig[m])
+        return (np.where(on, C, 0)[sl], np.where(on, self.w, 0)[sl].astype(np.int16) + 2, fig[sl].astype(np.int16), up[sl],
                 c[0] - PX, r[0] - UP)
 
 
@@ -428,7 +437,7 @@ def tower(m, k, kind):          # city wall towers
 
 
 def wall_walk(m, k, _):         # the city wall, its walk between two battlements
-    top = E * k + 8 if k else 8
+    top = E * (k + 1)
     band = lambda c, a, z, f, lit: pick((z >= top - 9) & (z < top - 6), pick(lit, DGREY, BLACK), c)         # noqa: E731
     box(m, 0, B, 0, B, 0, top, mat(stone, band), lambda u, v: tiles(u, v, True))
     merlons(m, top, stone, ("v+", "v-"), 10, 6)
@@ -622,62 +631,70 @@ def dome(m, k, kind):           # one dome over four cells: this cell's quarter
             (0, B, 0, B, top + 61, top + 73))
 
 
-def stairs(m, k, _):            # up one game level (8 px: figures walk it) toward v = 0
-    n = 8
-    m.solid(lambda u, v, z: (u >= 0) & (u < B) & (v >= 0) & (v < B) & (z >= 0) & (z < n - np.floor(v / 6)),
-            lambda u, v, z, f, lit, *_: pick(f == TOPF, pick(v % 6 == 5, WHITE, pick(noise(u // 2, v, 19) < .12, GREY, LGREY)), pick(lit, DGREY, BLACK)),
-            (0, B, 0, B, 0, n), False)
+def stairs(m, k, _):            # up one level toward v = 0, eight steps
+    m.fig = "floor"
+    m.solid(lambda u, v, z: (u >= 0) & (u < B) & (v >= 0) & (v < B) & (z >= 0) & (z < E - 3 * np.floor(v / 6)),
+            lambda u, v, z, f, lit, *_: pick(f == TOPF, pick(v % 6 == 5, WHITE, pick(noise(u // 2, v, 19) < .12, GREY, LGREY)), pick(lit, GREY, DGREY)),
+            (0, B, 0, B, 0, E), False)
+    m.fig = "hit"
+    wood = lambda a, z, f, lit: pick(lit, BROWN, MAROON)        # noqa: E731
     for side, u in (("u-", 0), ("u+", B - 3)):
         if side in m.joins:
             continue
         for v in (1, 16, 31, 44):
-            box(m, u, u + 3, v, v + 3, 0, 8 - v // 6 + 13, lambda a, z, f, lit: pick(lit, BROWN, MAROON))
-        m.solid(lambda u_, v, z, u=u: (u_ >= u) & (u_ < u + 3) & (v >= 0) & (v < B) & (z >= 18 - v / 6) & (z < 22 - v / 6),
-                lambda u, v, z, f, lit, *_: pick(f == TOPF, BROWN, pick(lit, BROWN, MAROON)), (u, u + 3, 0, B, 8, 22))
+            box(m, u, u + 3, v, v + 3, 0, E - v // 2 + 13, wood)
+        m.solid(lambda u_, v, z, u=u: (u_ >= u) & (u_ < u + 3) & (v >= 0) & (v < B) & (z >= E + 10 - v / 2) & (z < E + 14 - v / 2),
+                lambda u, v, z, f, lit, *_: pick(f == TOPF, BROWN, pick(lit, BROWN, MAROON)), (u, u + 3, 0, B, 8, E + 14))
 
 
-def pier(m, k, _):              # the long plank bridge (figures stand 8 px up)
-    m.solid(lambda u, v, z: (u >= 0) & (u < B) & (v >= 16) & (v < 44) & (z >= 0) & (z < .5),
-            lambda u, v, z, *_: pick(noise(u, v, 20) < .15, MBLUE, DBLUE), (0, B, 16, 44, 0, 1), False)
+def pier(m, k, _):              # the long plank bridge, a level above its water
+    wood = lambda a, z, f, lit: pick(lit, BROWN, MAROON)        # noqa: E731
+    m.fig = "floor"
+    m.solid(lambda u, v, z: (u >= 0) & (u < B) & (v >= 24) & (v < B + 6) & (z >= 0) & (z < .5),
+            lambda u, v, z, *_: pick(noise(u, v, 20) < .15, MBLUE, DBLUE), (0, B, 24, B + 6, 0, 1), False)
     for u in (4, 28):
-        for v in (12, 33):
-            box(m, u, u + 3, v, v + 3, 0, 7, lambda a, z, f, lit: pick(lit, BROWN, MAROON))
-    box(m, 0, B, 10, 38, 5, 8, lambda a, z, f, lit: pick(z == 5, BLACK, pick((a % 4 == 0) | ~lit, MAROON, BROWN)), lambda u, v: planks(v, u))
+        for v in (5, 40):
+            box(m, u, u + 3, v, v + 3, 0, E - 1, wood)
+        box(m, u + 1, u + 2, 5, 43, 9, 11, wood)
+    box(m, 0, B, 3, 45, E - 3, E, lambda a, z, f, lit: pick(z == E - 3, BLACK, pick((a % 4 == 0) | ~lit, MAROON, BROWN)), lambda u, v: planks(v, u))
     for u in (5, 29):
-        for v in (10, 35):
-            box(m, u, u + 3, v, v + 3, 8, 17, lambda a, z, f, lit: pick(lit, GREY, DGREY), lambda u, v: np.full(u.shape, LGREY))
-    for v in (11, 36):
-        m.solid(lambda u, v_, z, v=v: (v_ >= v) & (v_ < v + 1) & (u >= 0) & (u < B) & (np.abs(z - 13.5 - ((u - 18) % 24 - 12) ** 2 / 48) < .9),
-                lambda u, v, z, *_: np.full(u.shape, MAROON), (0, B, v, v + 1, 11, 18), False)
+        for v in (2, 43):
+            m.fig = "hit" if v == 2 else "near"
+            box(m, u, u + 3, v, v + 3, E, E + 9, lambda a, z, f, lit: pick(lit, GREY, DGREY), lambda u, v: np.full(u.shape, LGREY))
+    for v in (3, 44):
+        m.fig = "hit" if v == 3 else "near"
+        m.solid(lambda u, v_, z, v=v: (v_ >= v) & (v_ < v + 1) & (u >= 0) & (u < B) & (np.abs(z - E - 5.5 - ((u - 18) % 24 - 12) ** 2 / 48) < .9),
+                lambda u, v, z, *_: np.full(u.shape, MAROON), (0, B, v, v + 1, E + 3, E + 10), False)
 
 
 def bridge(m, k, kind):         # a road bridge over a river: boards, kerbs, end posts
-    lo, hi = 9, 39
+    lo, hi = 2, 46              # (Buc's paths are at 8, 24 and 40)
+    m.fig = "floor"
     box(m, 0, B, lo, hi, 0, 2, lambda a, z, f, lit: pick(lit, MAROON, BLACK), lambda u, v: planks(v, u), False)
     for v in (lo, hi - 3):
+        m.fig = "hit" if v == lo else "near"
         box(m, 0, B, v, v + 3, 2, 4, lambda a, z, f, lit: pick(lit, BROWN, MAROON), lambda u, v: pick(u % 12 == 0, MAROON, BROWN))
         for u in (3, 22, 41):
             box(m, u, u + 4, v, v + 3, 2, 11, lambda a, z, f, lit: pick(lit, LGREY, DGREY), lambda u, v: np.full(u.shape, WHITE))
         box(m, 5, 43, v + 1, v + 2, 8, 10, lambda a, z, f, lit: pick(lit, BROWN, MAROON))
 
 
-def arch(m, k, kind):           # the stone bridge, two cells long, its top in the middle
-    H = 9.0
-
-    def h(v):                   # near half falls toward us, far half rises away
-        x = v / B if kind == "near" else 1 - v / B
-        return H * (1 - x * x)
+def arch(m, k, kind):           # the stone bridge, two cells long, a level high in the middle
     out = lambda v: v if kind == "near" else B - v      # noqa: E731
+    h = lambda v: E * (1 - np.clip(out(v) / B, 0, 1) ** 1.3)     # noqa: E731
 
     def under(v, z):            # the opening for the river
         x = out(v)
-        return (x < 30) & (z < 7 * np.sqrt(np.clip(1 - (x / 30) ** 2, 0, 1)))
-    m.solid(lambda u, v, z: (u >= 8) & (u < 40) & (v >= 0) & (v < B) & (z >= 0) & (z < 1 + h(v)) & ~under(v, z),
-            lambda u, v, z, f, lit, *_: pick(f == TOPF, planks(u, v), stone(v, z, lit)), (8, 40, 0, B, 0, 11), False)
-    for u0 in (6, 38):
+        return (x < 34) & (z < 17 * np.sqrt(np.clip(1 - (x / 34) ** 2, 0, 1)))
+    m.fig = "floor"
+    m.solid(lambda u, v, z: (u >= 3) & (u < 45) & (v >= 0) & (v < B) & (z >= 0) & (z < 1 + h(v)) & ~under(v, z),
+            lambda u, v, z, f, lit, eu, ev, ez: pick((f == TOPF) | (ez > h(ev) - .5) & (f == VF), planks(u, v), stone(v, z, lit)), (3, 45, 0, B, 0, E + 2), False)
+    for u0 in (0, 43):
+        m.fig = "near" if u0 else "hit"
         m.solid(lambda u, v, z, u0=u0: (u >= u0) & (u < u0 + 5) & (v >= 0) & (v < B) & (z >= 0) & (z < 7 + h(v)) & ~under(v, z),
-                lambda u, v, z, f, lit, *_: pick(f == TOPF, pick(v % 12 == 0, DGREY, LGREY), stone(v, z, lit)), (u0, u0 + 5, 0, B, 0, 18))
-    for u0 in (5, 37):
+                lambda u, v, z, f, lit, *_: pick(f == TOPF, pick(v % 12 == 0, DGREY, LGREY), stone(v, z, lit)), (u0, u0 + 5, 0, B, 0, E + 9))
+    for u0 in (-1, 42):
+        m.fig = "near" if u0 > 0 else "hit"
         v0 = B - 6 if kind == "near" else 0
         box(m, u0, u0 + 7, v0, v0 + 6, 0, 13, mat(stone), lambda u, v: np.full(u.shape, LGREY))
 
@@ -767,7 +784,7 @@ def cascade(m, k, kind):        # a big fall, k px high: its water covers the fr
         s = pick((z < 7) & (noise(u, z + 2 * m.phase, 35) < .8 - z / 12), WHITE, s)
         return np.select([f == TOPF, f == VF], [c, s], side)
     if q:
-        rock(m, 0, B, 0, q + 6, 0, k + 14)
+        crag(m, ((14, 12, 26, k + 26, .3, 6), (35, 10, 22, k + 16, .8, 6), (24, 24, 20, k + 4, .2, 5)), True, box_=(0, B, 0, q + 6))
     m.solid(lambda u, v, z: (u >= 0) & (u < B) & (v >= q) & (v < B) & (z >= 0) & (z < lip(v)), col, (0, B, q, B, 0, k), False)
 
 
@@ -803,18 +820,343 @@ def mist(m, k, kind):           # foam below a big fall: thick at its foot, thin
                     (u0 - 12, u0 + 12, v0 - 12, v0 + 12, 0, 18), False)
 
 
-def rock(m, u0, u1, v0, v1, z0, z1):
-    bump = lambda u, v: z1 - 7 + 5 * np.sin(u * .33 + v * .21) + 4 * np.sin(u * .17 - v * .4 + 1) \
-        - .02 * (np.clip(np.abs(u - (u0 + u1) / 2) - (u1 - u0) / 3, 0, 99)) ** 2       # noqa: E731
+def crag(m, peaks, dark=False, base=0, box_=(0, B, 0, B)):
+    """rock: many-sided peaks (u, v, foot radius, height, turn, sides), each
+    side one flat grey by where it faces, broken by cracks"""
+    u0, u1, v0, v1 = box_
+    lat = np.array([[noise(i * 7 + 1, j * 5 + 2, 49 + dark) for i in range(12)] for j in range(12)])
+
+    def lump(u, v):             # uneven ground: a lattice 5 units wide, eased between
+        x, y = np.clip(np.asarray(u) / 5 + 1, 0, 10.99), np.clip(np.asarray(v) / 5 + 1, 0, 10.99)
+        i, j = x.astype(int), y.astype(int)
+        x, y = x - i, y - j
+        return (lat[j, i] * (1 - x) + lat[j, i + 1] * x) * (1 - y) + (lat[j + 1, i] * (1 - x) + lat[j + 1, i + 1] * x) * y
+    ramp = np.array([BLACK, DGREY, DGREY, GREY, GREY, LGREY, LGREY, WHITE] if not dark else
+                    [BLACK, BLACK, DGREY, DGREY, DGREY, GREY, GREY, LGREY])
+    P = []
+    for cu, cv, R, H, turn, n in peaks:
+        a = turn + np.arange(n) * 2 * np.pi / n
+        P.append((cu, cv, H, np.cos(a) / R, np.sin(a) / R, [noise(i * 5, int(R * 7 + cu), 50) for i in range(n)]))
+
+    def high(u, v):
+        best, tone = np.full(np.shape(u), -9.0), np.zeros(np.shape(u))
+        for cu, cv, H, nu, nv, ns in P:
+            d = np.stack([(u - cu) * a + (v - cv) * b for a, b in zip(nu, nv)])
+            i = d.argmax(0)
+            h = H * (1 - d.max(0))
+            left = np.array([m.left(a, b) / np.hypot(a, b) for a, b in zip(nu, nv)])   # its side's light
+            t = (.5 + .36 * left + .3 * (np.array(ns) - .5))[i]
+            best, tone = np.where(h > best, h, best), np.where(h > best, t, tone)
+        q = lump(u, v)
+        dl = (q - lump(np.asarray(u) + (1 if m.flip else -1) * 1.5, np.asarray(v) - (1 if m.flip else -1) * 1.5))
+        return best + 16 * (q - .6) * np.clip(best / 14, 0, 1), tone + 1.6 * dl
 
     def col(u, v, z, f, lit, eu, ev, ez):
-        g = bump(eu + 1, ev) - bump(eu, ev) - (bump(eu, ev + 1) - bump(eu, ev))
-        if m.flip:
-            g = -g
-        g = g + (noise(u // 2, v // 2 + z // 3, 29) - .5) * 1.6
-        c = np.select([g > .9, g > 0, g > -.9], [LGREY, GREY, DGREY], BLACK)
-        return pick(f == TOPF, c, pick(noise(np.where(f == VF, u, v) // 3, z // 5, 30) < .3, BLACK, pick(lit, GREY, DGREY)))
-    m.solid(lambda u, v, z: (u >= u0) & (u < u1) & (v >= v0) & (v < v1) & (z >= z0) & (z < bump(u, v)), col, (u0, u1, v0, v1, z0, z1 + 4))
+        h, t = high(eu, ev)
+        t = np.where(f == TOPF, t, np.where(lit, .62, .28))
+        g = noise(u // 2 + 3 * (z // 5), z // 3 + v // 3, 51)
+        t = t + (g - .5) * .3 - .5 * (noise((u + v) // 2, z // 6, 52) < .07)
+        return ramp[np.clip((t * 8).astype(np.int64), 0, 7)]
+    m.solid(lambda u, v, z: (u >= u0) & (u < u1) & (v >= v0) & (v < v1) & (z >= base) & (z < high(u, v)[0]),
+            col, (u0, u1, v0, v1, base, max(p[3] for p in peaks) + 7))
+
+
+def boulder(m, cu, cv, r, h, s=0):
+    m.fig = int(cu // 16 + cv // 16)
+    m.solid(lambda u, v, z: (z >= 0) & (((u - cu) ** 2 + (v - cv) ** 2) / r ** 2 + (z / h) ** 2 < 1),
+            lambda u, v, z, f, lit, eu, ev, ez: np.array([BLACK, DGREY, GREY, LGREY, WHITE])[np.clip(
+                (2.0 + 1.5 * m.left(eu - cu, ev - cv) / r / 1.41 + 1.3 * ez / h - .9 + (noise(u + s, v + z, 53) - .5) * 1.1).astype(np.int64), 0, 4)],
+            (cu - r, cu + r, cv - r, cv + r, 0, h))
+
+
+def rod(m, a, b, r, colour):    # a round bar between two points
+    a, b = np.array(a, float), np.array(b, float)
+    d = b - a
+    L = (d * d).sum()
+
+    def inside(u, v, z):
+        t = np.clip(((u - a[0]) * d[0] + (v - a[1]) * d[1] + (z - a[2]) * d[2]) / L, 0, 1)
+        return (u - a[0] - t * d[0]) ** 2 + (v - a[1] - t * d[1]) ** 2 + (z - a[2] - t * d[2]) ** 2 < r * r
+    lo, hi = np.minimum(a, b) - r - 1, np.maximum(a, b) + r + 1
+    m.solid(inside, colour, (lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
+
+
+def bark(m, cu, cv, r):
+    return lambda u, v, z, f, lit, eu, ev, ez: pick(m.left(eu - cu, ev - cv) > .5 * r * (2 * noise(u + v, z // 3, 54) - 1), BROWN,
+                                                    pick(noise(u, z // 2, 55) < .3, BLACK, MAROON))
+
+
+def conifer(m, cu, cv, R, H, pine=False):
+    m.fig = int(cu // 16 + cv // 16)
+    n = 5 if pine else 4
+    m.solid(lambda u, v, z: (z >= 0) & (z < 9) & ((u - cu) ** 2 + (v - cv) ** 2 < 5), bark(m, cu, cv, 2), (cu - 3, cu + 3, cv - 3, cv + 3, 0, 9))
+
+    def wide(z):
+        t = (z - 5) / (H - 5)
+        return R * (1 - t) * (.62 + .55 * (1 - t * n % 1)) + .4
+
+    def leaf(u, v, z, f, lit, eu, ev, ez):
+        t = (ez - 5) / (H - 5)
+        s = m.left(eu - cu, ev - cv) / 1.41 / wide(ez)
+        k = noise(u - v + 24, z // 2, 56 + int(cu))
+        c = np.select([s + .9 * (k - .5) > .3, s + .9 * (k - .5) > -.45], [LGREEN, GREEN], DGREEN)
+        if pine:                    # darker, its red trunk showing between the boughs
+            c = np.select([s + .8 * (k - .5) > .45, s + .8 * (k - .5) > -.2], [GREEN, DGREEN], pick(k < .4, BLACK, DGREEN))
+            c = pick((np.abs(s) < .17) & (t * n % 1 > .45), BROWN, c)
+        return pick(t * n % 1 < .16, pick(k < .5, BLACK, DGREEN), c)
+    m.solid(lambda u, v, z: (z >= 5) & (z < H) & ((u - cu) ** 2 + (v - cv) ** 2 < wide(z) ** 2), leaf, (cu - R - 2, cu + R + 2, cv - R - 2, cv + R + 2, 5, H))
+
+
+def grove(m, k, kind):          # three trees, as on the game's cell
+    if kind == "bush":
+        conifer(m, 22, 26, 13, 30)
+    elif kind == "one":
+        conifer(m, 21, 24, 13, 50)
+    elif kind[0] == "pine":
+        for a in (((12, 32, 11, 56), (30, 12, 11, 60), (34, 36, 12, 50)), ((14, 14, 11, 58), (14, 36, 11, 50), (36, 28, 12, 60)))[kind[1]]:
+            conifer(m, *a, pine=True)
+    else:
+        for a in (((12, 32, 11, 44), (32, 11, 11, 46), (34, 35, 12, 54)), ((13, 15, 11, 48), (12, 36, 11, 42), (36, 26, 12, 52)))[kind[1]]:
+            conifer(m, *a)
+
+
+def palm(m, cu, cv, H, R, lean=5):
+    m.fig = int(cu // 16 + cv // 16)
+    N = 5
+    p = [(cu + lean * (i / N) ** 2, cv - lean * (i / N) ** 2, H * i / N) for i in range(N + 1)]
+    for a, b in zip(p, p[1:]):
+        rod(m, a, b, 2.1, lambda u, v, z, f, lit, eu, ev, ez, a=a: pick(z % 4 == 0, BLACK, pick(m.left(eu - a[0], ev - a[1]) > -.6, BROWN, MAROON)))
+    tu, tv = p[-1][:2]
+    for i in range(8):          # its fronds, arching out and down
+        an = .35 + i * np.pi / 4
+        du, dv = np.cos(an), np.sin(an)
+        top = lambda t: H + 9 * t - 21 * t * t + 1      # noqa: E731
+        width = lambda t: 4.3 * np.sqrt(np.clip(np.sin(np.pi * np.clip(t * .93 + .05, 0, 1)), 0, 1))     # noqa: E731
+
+        def frond(u, v, z, du=du, dv=dv):
+            t = ((u - tu) * du + (v - tv) * dv) / R
+            q = np.abs((u - tu) * -dv + (v - tv) * du)
+            return (t > 0) & (t < 1) & (q < width(t)) & (np.abs(z - top(t) + q * .45) < 1.3)
+
+        def green(u, v, z, f, lit, eu, ev, ez, du=du, dv=dv):
+            t = ((eu - tu) * du + (ev - tv) * dv) / R
+            q = (eu - tu) * -dv + (ev - tv) * du
+            rib = np.floor((t * R - np.abs(q)) / 2).astype(np.int64)
+            c = pick(m.left(du, dv) + .5 * np.sign(q) > .1, LGREEN, GREEN)
+            return pick(np.abs(q) < .6, DGREEN, pick(rib % 3 == 0, pick(m.left(du, dv) > .5, DGREEN, BLACK), c))
+        m.solid(frond, green, (tu - R - 1, tu + R + 1, tv - R - 1, tv + R + 1, H - 16, H + 5))
+
+
+def palms(m, k, kind):
+    if kind == "two":
+        palm(m, 13, 20, 38, 15)
+        palm(m, 33, 32, 30, 14, -4)
+    elif kind == "pond":
+        m.fig = "floor"
+        m.solid(lambda u, v, z: (z >= 0) & (z < .5) & ((u - 30) ** 2 / 15 ** 2 + (v - 28) ** 2 / 17 ** 2 < 1),
+                lambda u, v, z, f, lit, eu, ev, ez: pick((eu - 30) ** 2 / 15 ** 2 + (ev - 28) ** 2 / 17 ** 2 > .84, WHITE, pick(noise(u, v, 22) < .5, LBLUE, MBLUE)),
+                (14, 46, 10, 46, 0, 1), False)
+        palm(m, 10, 16, 36, 15)
+        palm(m, 13, 38, 28, 13, -4)
+    else:
+        palm(m, 21, 25, 44, 22)
+
+
+def cacti(m, k, kind):
+    def cactus(cu, cv, H, r):
+        m.fig = int(cu // 16 + cv // 16)
+
+        def skin(ca, cb, rr):
+            def c(u, v, z, f, lit, eu, ev, ez):
+                s = m.left(eu - ca, ev - cb) / 1.41 / rr
+                rib = np.floor(s * 3.2 + 9).astype(np.int64)
+                return np.select([(rib % 2 == 0) & (s < .5), s > .35, s > -.25], [pick(noise(rib, z // 3, 57) < .2, WHITE, DGREEN), LGREEN, GREEN], DGREEN)
+            return c
+        rod(m, (cu, cv, 0), (cu, cv, H), r, skin(cu, cv, r))
+        for sg, z0, z1, d in ((1, H * .34, H * .72, r + 5), (-1, H * .46, H * .9, r + 4.5)):
+            a = (cu + sg * d, cv - sg * d)
+            rod(m, (cu, cv, z0), (*a, z0 + 1), r * .62, skin(cu, cv, r))
+            rod(m, (*a, z0), (*a, z1), r * .68, skin(*a, r * .7))
+    if kind == "two":
+        cactus(13, 35, 30, 3.4)
+        cactus(35, 13, 25, 3)
+    else:
+        cactus(23, 25, 42, 4.6)
+
+
+def big_tree(m, k, _):          # the broad old tree: a level of trunk under a wide crown
+    H = E * k
+    for a, r in (((14, 32), 3), ((34, 33), 3.2), ((33, 14), 3), ((24, 38), 2.6)):
+        rod(m, (*a, 0), (24, 24, 13), r, bark(m, 24, 24, 5))
+    m.solid(lambda u, v, z: (z >= 0) & (z < H + 14) & ((u - 24) ** 2 + (v - 24) ** 2 < (6 + 4 * np.clip(1 - z / 14, 0, 1)) ** 2), bark(m, 24, 24, 6), (13, 35, 13, 35, 0, H + 14))
+    for i, (cu, cv, z, r, h) in enumerate(((24, 24, 18, 20, 9), (10, 33, 13, 12, 8), (35, 12, 14, 12, 8), (36, 30, 11, 12, 8), (24, 38, 11, 12, 8), (13, 14, 17, 12, 8), (21, 22, 24, 11, 7))):
+        def leaf(u, v, z_, f, lit, eu, ev, ez, cu=cu, cv=cv, z=z, r=r, h=h):
+            s = .55 * m.left(eu - cu, ev - cv) / 1.41 / r + .75 * (ez - H - z) / h
+            g = noise(u // 2 + z_ // 3, v // 2, 58) * .65 + noise(u, v + z_, 59) * .35
+            c = np.select([s + 1.1 * (g - .5) > .42, s + 1.1 * (g - .5) > -.12, s + 1.1 * (g - .5) > -.5], [LGREEN, GREEN, DGREEN], BLACK)
+            return pick((g < .1) & (s > -.2), pick(g < .05, BROWN, MAROON), c)
+        m.solid(lambda u, v, z_, cu=cu, cv=cv, z=z, r=r, h=h: ((u - cu) ** 2 + (v - cv) ** 2) / r ** 2 + ((z_ - H - z) / h) ** 2 < 1, leaf,
+                (cu - r, cu + r, cv - r, cv + r, H + z - h, H + z + h), i < 2)
+
+
+def dead_tree(m, k, _):         # bare, in the reeds
+    m.fig = 2
+    limb = lambda *a: rod(m, *a, bark(m, 22, 24, 3))     # noqa: E731
+    limb((22, 24, 0), (22, 23, 22), 3)
+    for a, b, r in (((22, 23, 18), (12, 30, 34), 1.7), ((22, 23, 21), (32, 15, 38), 1.7), ((22, 23, 22), (20, 20, 44), 1.5), ((14, 29, 30), (7, 28, 40), 1),
+                    ((16, 27, 27), (13, 36, 36), 1), ((29, 17, 34), (36, 18, 42), 1), ((27, 19, 30), (29, 9, 40), 1), ((21, 21, 34), (27, 23, 46), 1), ((22, 24, 12), (30, 31, 20), 1.2)):
+        limb(a, b, r)
+    reeds(m, ((8, 40), (40, 8), (38, 38), (44, 26), (28, 44), (12, 10), (30, 34), (6, 26), (42, 42), (20, 40)))
+
+
+def reeds(m, at):
+    for i, (u, v) in enumerate(at):
+        m.fig = u // 16 + v // 16
+        h = 7 + (i * 5) % 6
+        m.dot(u, v, 0, ["r" if j < 3 and i % 2 else "g" if (j + i) % 3 else "d" for j in range(h)], {"g": LGREEN, "d": GREEN, "r": BROWN})
+
+
+def burnt(m, k, kind):          # charred posts around a patch of grass
+    pts = [(4, 4), (17, 3), (31, 4), (43, 4), (4, 18), (3, 32), (4, 43), (18, 44), (32, 43), (44, 18), (44, 31), (43, 43)]
+    for i, (u, v) in enumerate(pts):
+        m.fig = u // 16 + v // 16
+        h = (19, 12, 23, 15, 9, 21, 14)[i % 7] - (4 if u > 30 and v > 30 else 0)
+        wood = lambda a, z, f, lit, h=h: pick(z > h - 8, BLACK, pick(lit, BROWN, pick(a % 2 == 0, MAROON, BLACK)))        # noqa: E731
+        box(m, u - 2, u + 3, v - 2, v + 3, 0, h, wood, lambda u, v: np.full(u.shape, BLACK))
+    if kind == "wall":
+        for r in ((2, 5, 0, B), (0, B, 2, 5)):
+            box(m, *r, 0, 7, mat(stone))
+
+
+def arcade(m, k, _):            # old stone arches in the grass
+    for i, v in enumerate((14, 25, 36)):
+        m.fig = 1 + v // 16
+        m.solid(lambda u, v_, z, v=v: (v_ >= v - 3) & (v_ < v + 3) & (u >= 8) & (u < 42) & (z >= 0) & (z < 26) & ((u < 14) | (u >= 36) | (z > 13 + 7 * np.sqrt(np.clip(1 - ((u - 25) / 11) ** 2, 0, 1)))),
+                lambda u, v, z, f, lit, *_: pick(f == TOPF, LGREY, stone(np.where(f == VF, u, v), z, lit)), (8, 42, v - 3, v + 3, 0, 26))
+
+
+def leaning(m, k, _):           # two stone slabs leaning together
+    for s in (-1, 1):
+        m.solid(lambda u, v, z, s=s: (v >= 15) & (v < 33) & (z >= 0) & (z < 26) & (np.abs(u - 24 - s * (14 - z * .55)) < 3),
+                lambda u, v, z, f, lit, *_: pick(f == TOPF, LGREY, stone(np.where(f == VF, u, v), z, lit)), (4, 44, 15, 33, 0, 26))
+
+
+def head(m, k, _):              # the stone face
+    m.fig = 2
+    m.solid(lambda u, v, z: (z >= 0) & (z < 6) & (np.maximum(np.abs(u - 24), np.abs(v - 24)) < 15), lambda u, v, z, f, lit, *_: pick(f == TOPF, GREY, stone(u + v, z, lit)), (8, 40, 8, 40, 0, 6))
+
+    def face(u, v, z):
+        f = v - 24              # it looks toward v+
+        r = 11 + 1.5 * np.sin(z / 7)
+        nose = (np.abs(u - 24) < 2.6) & (f > 0) & (f < 14.5 - .2 * np.abs(z - 30)) & (z > 24) & (z < 40)
+        brow = (np.abs(u - 24) < 10) & (f > 0) & (f < 12.5) & (z > 39) & (z < 44)
+        eye = (np.abs(np.abs(u - 24) - 5.5) < 3) & (f > 6.5) & (z > 34) & (z < 39)
+        mouth = (np.abs(u - 24) < 6) & (f > 8.5) & (z > 16) & (z < 19)
+        return ((u - 24) ** 2 / 100 + f ** 2 / 110 < 1) & (z < 54) & (r > 0) & ~eye & ~mouth | nose | brow
+    m.solid(lambda u, v, z: (z >= 5) & face(u, v, z),
+            lambda u, v, z, f, lit, eu, ev, ez: pick(m.left(eu - 24, ev - 24) + 9 * (noise(u // 2, z // 2, 60) - .5) > 1, LGREY, pick(noise(v, z, 61) < .2, BLACK, pick(m.left(eu - 24, ev - 24) > -9, GREY, DGREY))),
+            (10, 38, 10, 40, 5, 54))
+
+
+def gnome(m, k, kind):          # the red-capped spring keeper among wet stones
+    for a in ((10, 26, 7, 9), (38, 24, 7, 8), (26, 10, 8, 10), (24, 39, 7, 7), (36, 37, 6, 6)):
+        boulder(m, *a)
+    m.fig = 2
+    beard = lambda u, v, z, f, lit, eu, ev, ez: pick(m.left(eu - 24, ev - 24) + 9 * (noise((u - v) // 2, z // 5, 62) - .5) > 0, WHITE, pick(noise(v, z, 63) < .15, GREY, LGREY))      # noqa: E731
+    m.solid(lambda u, v, z: (z >= 0) & (z < 24) & ((u - 24) ** 2 + (v - 24) ** 2 < (15 - z * .3) ** 2), beard, (8, 40, 8, 40, 0, 24))
+    m.solid(lambda u, v, z: (z >= 22) & (z < 34) & ((u - 24) ** 2 + (v - 24) ** 2 < 52),
+            lambda u, v, z, f, lit, eu, ev, ez: pick((np.abs(z - 28) < 2) & (np.abs(np.abs(m.left(eu - 24, ev - 24)) - 4) < 1.6), BLACK, YELLOW), (16, 32, 16, 32, 22, 34))
+    m.solid(lambda u, v, z: (z >= 32) & (((u - 24) ** 2 + (v - 24) ** 2) / 121 + ((z - 32) / 9) ** 2 < 1),     # a broad red cap
+            lambda u, v, z, f, lit, eu, ev, ez: pick(ez < 33, BLACK, pick(m.left(eu - 24, ev - 24) < -7, MAROON, pick(noise(u // 3, v // 3, 64) < .12, WHITE, RED))), (12, 36, 12, 36, 32, 42))
+    if kind == "wet":
+        for i in range(10):
+            a = i * np.pi / 5
+            m.dot(24 + 13 * np.cos(a), 24 + 13 * np.sin(a), 6 + (i * 7 + 5 * m.phase) % 11, ["#", "#"], {"#": WHITE if i % 3 else LBLUE})
+
+
+def grave(m, k, _):
+    m.fig = "floor"
+    m.solid(lambda u, v, z: (z >= 0) & (z < 3) & (np.abs(u - 28) < 13) & (np.abs(v - 24) < 9), lambda u, v, z, f, lit, *_: pick(noise(u // 2, v, 65) < .3, MAROON, pick(f == TOPF, BROWN, MAROON)), (15, 41, 15, 33, 0, 3), False)
+    m.fig = 1
+    m.solid(lambda u, v, z: (u >= 9) & (u < 14) & (np.abs(v - 24) < 10) & (z >= 0) & (z < 14 + np.sqrt(np.clip(100 - (v - 24) ** 2, 0, None))),
+            lambda u, v, z, f, lit, *_: pick(f == UF, pick((np.abs(v - 24) < 6) & (z % 4 == 1) & (z > 6) & (z < 20), BLACK, GREY), pick(lit, LGREY, WHITE)), (9, 14, 14, 34, 0, 24))
+
+
+def pit(m, k, _):
+    m.fig = "floor"
+    m.solid(lambda u, v, z: (u >= 4) & (u < 44) & (v >= 4) & (v < 44) & (z >= 0) & (z < .5), lambda u, v, z, *_: pick((u < 9) | (u >= 39) | (v < 9) | (v >= 39), pick((u + v) % 6 == 0, MAROON, BROWN), pick((u < 13) | (v < 13), MAROON, BLACK)), (4, 44, 4, 44, 0, 1), False)
+
+
+def fence(m, k, _):             # palings along u
+    m.fig = "hit"
+    for u in range(1, B, 6):
+        h = 17 + (u * 7 % 5)
+        box(m, u, u + 4, 22, 25, 0, h, lambda a, z, f, lit: pick(a % 2 == 0, pick(lit, BROWN, MAROON), pick(lit, MAROON, BLACK)))
+    for z in (6, 13):
+        box(m, 0, B, 25, 26, z, z + 2, lambda a, z, f, lit: np.full(np.shape(a), MAROON), line=False)
+
+
+def sign(m, k, _):
+    m.fig = 2
+    post = lambda a, z, f, lit: pick(lit, BROWN, MAROON)        # noqa: E731
+    box(m, 22, 26, 22, 26, 0, 20, post)
+    box(m, 22, 27, 9, 39, 14, 31, lambda a, z, f, lit: pick((f == UF) & (z % 5 == 0) & (a > 13) & (a < 35) & (noise(a // 3, z, 66) < .7), BLACK, pick((z == 14) | (z == 30), MAROON, pick(lit, BROWN, pick(noise(a // 6, z // 3, 67) < .3, MAROON, BROWN)))))
+    boulder(m, 34, 20, 5, 5)
+
+
+def slab(m, k, kind):           # grey stone ramps
+    h = (lambda u, v: E * (1 - v / B)) if kind == "up" else (lambda u, v: E * v / B)
+    m.fig = "floor"
+    m.solid(lambda u, v, z: (u >= 0) & (u < B) & (v >= 0) & (v < B) & (z >= 0) & (z < h(u, v)), lambda u, v, z, f, lit, *_: pick(
+        f == TOPF, pick(noise(u, v, 17) < .06, DGREY, GREY), pick(lit, LGREY, DGREY)), (0, B, 0, B, 0, E), False)
+
+
+def dungeon(m, k, _):           # the barred cave mouth, its chains and plank
+    box(m, 0, B, 0, 20, 0, 40, mat(stone, on(VF, lambda c, a, z, lit: opening(c, a, z, 11, 37, 0, 33, pick(a % 6 == 0, BLACK, DGREY), BLACK, True)),
+                                   on(VF, lambda c, a, z, lit: pick(((a // 5 + z // 4) % 5 == 0) & (z > 34), YELLOW, c))), lambda u, v: np.full(u.shape, LGREY))
+    m.fig = "floor"
+    box(m, 12, 36, 20, B, 0, 2, lambda a, z, f, lit: pick(lit, BROWN, MAROON), lambda u, v: planks(v, u))
+    m.fig = "hit"
+    for u in (12, 35):
+        rod(m, (u, 20, 30), (u, 46, 3), .8, lambda u, v, z, *_: pick(z % 3 == 0, GREY, BLACK))
+
+
+def stones(m, k, kind):
+    for a in {"big": ((20, 20, 11, 13), (36, 33, 5, 5), (18, 38, 5, 4), (38, 14, 3, 3)), "few": ((12, 30, 5, 5), (32, 14, 5, 6), (34, 36, 6, 6), (19, 13, 3, 3)),
+              "sand": ((21, 18, 9, 10), (33, 34, 6, 6), (13, 34, 4, 3)),
+              "wet": ((9, 24, 7, 8), (24, 9, 7, 9), (25, 26, 8, 9), (39, 22, 6, 6), (22, 40, 6, 7), (39, 39, 5, 5), (9, 9, 5, 6), (9, 39, 4, 4), (40, 8, 5, 5)),
+              "stream": ((13, 22, 11, 14), (27, 12, 9, 12), (33, 30, 9, 9), (20, 37, 6, 6))}[kind]:
+        boulder(m, *a)
+    if kind in ("wet", "stream"):       # white water around them
+        m.fig = "floor"
+        m.solid(lambda u, v, z: (u >= 2) & (u < 46) & (v >= 2) & (v < 46) & (z >= 0) & (z < .4), lambda u, v, z, *_: pick(noise(u // 2, v // 2, 68) * .6 + noise(u, v, 69) * .4 < .22, WHITE, 0), (2, 46, 2, 46, 0, 1), False)
+
+
+def mountain(m, k, kind):
+    crag(m, {"dark": ((22, 21, 27, 60, .3, 7), (36, 33, 17, 38, 1.1, 6), (11, 36, 15, 33, .7, 6), (35, 11, 14, 36, .2, 5)),
+             "tall": ((20, 24, 29, 66, .9, 7), (36, 15, 17, 45, .2, 6), (34, 36, 16, 30, 1.4, 6), (9, 10, 14, 34, .5, 5)),
+             "low": ((15, 18, 22, 46, .1, 6), (34, 22, 20, 52, .8, 7), (22, 37, 17, 34, .4, 6), (39, 39, 12, 24, 1.2, 5)),
+             "small": ((23, 22, 22, 40, .5, 6), (35, 33, 14, 26, 1.0, 5), (11, 33, 12, 22, .2, 6))}[kind], kind in ("dark", "low"))
+
+
+def iceberg(m, k, kind):
+    P = ((21, 22, 20, 46, .3, 6), (33, 32, 14, 28, .9, 5), (12, 34, 12, 25, .2, 5)) if kind == "a" else ((26, 20, 19, 42, 1.2, 6), (15, 31, 15, 33, .5, 5), (36, 34, 11, 20, .1, 5))
+
+    def high(u, v):
+        best, tone = np.full(np.shape(u), -9.0), np.zeros(np.shape(u))
+        for cu, cv, R, H, turn, n in P:
+            a = turn + np.arange(n) * 2 * np.pi / n
+            d = np.stack([((u - cu) * np.cos(b) + (v - cv) * np.sin(b)) / R for b in a])
+            h, i = H * (1 - d.max(0)), d.argmax(0)
+            t = np.array([m.left(np.cos(b), np.sin(b)) / 1.41 for b in a])[i]
+            best, tone = np.where(h > best, h, best), np.where(h > best, t, tone)
+        return best, tone
+
+    def ice(u, v, z, f, lit, eu, ev, ez):
+        t = high(eu, ev)[1]
+        n = noise(u, z + v, 70)
+        return pick(ez < 3, LBLUE, pick(t > -.1, pick(n < .05, LBLUE, WHITE), pick(n < .3 - .3 * t, pick(n < .1, MBLUE, LBLUE), WHITE)))
+    m.solid(lambda u, v, z: (u >= 0) & (u < B) & (v >= 0) & (v < B) & (z >= 0) & (z < high(u, v)[0]), ice, (0, B, 0, B, 0, 48), False)
 
 
 HOUSES = {                      # tile id -> (builder, kind)
@@ -836,384 +1178,43 @@ SMALL = {                       # pieces at the game's own height (figures walk 
     0x044: (arch, "near"), 0x045: (arch, "far"), 0x0F0: (fountain, "a"), 0x0F1: (fountain, "b"),
     0x0C0: (ship, 0), 0x0C1: (ship, 0), 0x11C: (stairs, 0),
 }
-WALKED = {0x044, 0x045, 0x046, 0x047, 0x049, 0x04A, 0x088, 0x11C}
-TERRAIN = {0x230, 0x236, 0x237, 0x23C}          # stack layers that are earth, sand or rock, not wall
-
+NATURE = {                      # rocks and plants -> (builder, kind)
+    0x054: (grove, ("tree", 0)), 0x055: (grove, ("tree", 1)), 0x056: (grove, ("pine", 0)), 0x057: (grove, ("pine", 1)), 0x059: (grove, "one"), 0x05A: (grove, "bush"),
+    0x058: (palms, "two"), 0x0B5: (palms, "one"), 0x08B: (palms, "pond"), 0x06C: (cacti, "two"), 0x06D: (cacti, "one"), 0x0B2: (big_tree, 0), 0x05B: (dead_tree, 0),
+    0x0B3: (burnt, "wall"), 0x0B4: (burnt, "posts"), 0x07E: (arcade, 0), 0x07F: (arcade, 0), 0x08E: (leaning, 0), 0x08F: (leaning, 0),
+    0x00E: (stones, "big"), 0x00F: (stones, "few"), 0x0C7: (stones, "sand"), 0x040: (stones, "stream"), 0x041: (stones, "stream"), 0x042: (stones, "wet"), 0x043: (stones, "wet"),
+    0x02F: (mountain, "dark"), 0x050: (mountain, "tall"), 0x051: (mountain, "low"), 0x048: (mountain, "small"), 0x0B0: (iceberg, "a"), 0x0B1: (iceberg, "b"),
+    0x09B: (head, 0), 0x0AA: (gnome, "dry"), 0x0AB: (gnome, "wet"), 0x0CE: (grave, 0), 0x0BC: (pit, 0), 0x097: (fence, 0), 0x09A: (fence, 0), 0x0AD: (sign, 0),
+    0x1EC: (slab, "up"), 0x1ED: (slab, "down"), 0x1E5: (dungeon, 0),
+}
+WATERWORKS = {"cascade": cascade, "step": step_fall, "mist": mist}
 _made = {}
-FILL = {0x010, 0x011, 0x01C, 0x01D, 0x042, 0x043, 0x06C, 0x06D, 0x07E, 0x07F, *range(0x054, 0x05C), *range(0x0B0, 0x0B8)}
-#   open water (never a hill's slope in it), rocks in water; trees, palms and reeds fill their block
-DOCKS = (0x05C, 0x05D, 0x05E)
-SINGLE = {0x09B, 0x0AA, 0x0AB, 0x0CE, 0x08E, 0x08F, 0x0BC}      # one of it, in the middle of its block
-RIVERS = {0x030, 0x032, 0x033, 0x034, 0x036, 0x038, 0x03A, 0x03C, 0x03E, 0x04C, 0x0AE, 0x0AF, 0x1D5}
-FALLS = {0x1DB: "full", 0x1DC: "full", 0x1D7: "spring", 0x1D8: "spring"}
-FOAM = 0x1D9
-# flat cells redrawn at 3x: id -> (cell whose outline it has, mirrored, side that ramps up)
-FLAT = {t: (t, 0, "") for r in ((0x012, 0x01C), (0x01E, 0x024), (0x025, 0x02E), (0x030, 0x037), (0x061, 0x06B), (0x0C3, 0x0C6))
-        for t in range(*r)}
-FLAT.update({t: (t, 0, "") for t in (0x04C, 0x04E, 0x04F, 0x080, 0x081, 0x0C8)})
-FLAT.update({0x082: (0x04E, 1, "u+"), 0x083: (0x04E, 0, "v+"), 0x084: (0x04E, 0, "v-"), 0x085: (0x04E, 1, "u-"),
-             0x086: (0x04E, 1, ""), 0x087: (0x04E, 0, ""), 0x038: (0x030, 0, "u+"), 0x03A: (0x030, 1, "v+"),
-             0x03C: (0x030, 1, "v-"), 0x03E: (0x030, 0, "u-"), 0x0AE: (0x030, 1, ""), 0x0AF: (0x030, 1, ""), 0x1D5: (0x030, 1, "")})
-CLASSES = {                     # material: its colours, the ground cell that fills it
-    "grass": ((3, 5, 8), 0x000), "gravel": ((9, 11), 0x07D), "shallow": ((2, 4), 0x010), "deep": ((1,), 0x01C),
-    "sand": ((14, 15, 11), 0x060), "snow": ((15,), 0x024)}
-LINES = {frozenset(("grass", "shallow")): BLACK, frozenset(("sand", "shallow")): WHITE, frozenset(("snow", "shallow")): BLACK,
-         frozenset(("grass", "gravel")): DGREY}
-
-
-def materials(t):
-    if t in RIVERS or 0x012 <= t <= 0x01B:
-        return "grass", "shallow"
-    if 0x01E <= t <= 0x023:
-        return "shallow", "deep"
-    if 0x025 <= t <= 0x02D:
-        return "snow", "shallow"
-    if 0x061 <= t <= 0x06A:
-        return "sand", "shallow"
-    if 0x0C3 <= t <= 0x0C5:
-        return "sand", "grass"
-    return "grass", "gravel"
-
-
-class Flats:
-    """a flat cell at 3x: the outline is scaled, the texture is not"""
-
-    def __init__(self, ab):
-        self.ab, self._f, self._p = ab, {}, {}
-        self.Y, self.X = np.mgrid[0:B, -B:B]
-        self.on = np.abs(2 * self.X + 1) // 4 <= np.minimum(self.Y, B - 2 - self.Y)
-
-    def fill(self, t):          # 3x3 of a ground cell, cut to the block
-        if t not in self._f:
-            C, (ox, oy) = GridAB.render(self.ab, [(x, y, t) for x in range(-2, 5) for y in range(-2, 5)])
-            self._f[t] = C[88 - oy:88 - oy + B, 56 - B - ox:56 + B - ox]
-        return self._f[t]
-
-    def picture(self, t, flip):
-        key = (t, flip)
-        if key not in self._p:
-            C, (ox, oy) = GridAB.render(self.ab, [(0, 0, t)])
-            a = C[88 - oy:88 - oy + 16, 56 - 16 - ox:56 + 16 - ox]
-            names = materials(t)
-            score = []
-            big = max(names, key=lambda n: np.isin(a, CLASSES[n][0]).sum())
-            known = np.isin(a, sum((CLASSES[n][0] for n in names), ()))
-            for n in names:
-                q = np.isin(a, CLASSES[n][0]).astype(np.float32)
-                if names == ("snow", "shallow") and n == "shallow":     # (the ice has blue specks)
-                    q = cv2.erode(q, np.ones((2, 2)))
-                k = known.astype(np.float32)
-                for _ in range(24):     # carry each side on past the cell's rim
-                    q2, k2 = cv2.blur(q, (3, 3)), cv2.blur(k, (3, 3))
-                    g = (k == 0) & (k2 > 0)
-                    q[g], k[g] = q2[g] / k2[g], 1
-                pad = cv2.copyMakeBorder(q, 8, 8, 8, 8, cv2.BORDER_REPLICATE)
-                pad = cv2.GaussianBlur(pad, (0, 0), 1.0)
-                pad = cv2.resize(pad, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
-                score.append(pad[24:24 + B, 24:24 + 2 * B] + (n == big) * 1e-4)
-            side = np.argmax(np.stack(score), 0)
-            if flip:
-                side = side[:, ::-1]
-            out = np.where(side == 0, self.fill(CLASSES[names[0]][1]), self.fill(CLASSES[names[1]][1]))
-            line = LINES.get(frozenset(names))
-            if line and t in RIVERS:
-                line = DGREY
-            if line:
-                e = np.zeros_like(self.on)
-                for dy, dx in ((1, 0), (0, 1), (0, -1)):
-                    nb = np.roll(side, (dy, dx), (0, 1))
-                    e |= (nb != side) & (side == names.index("shallow" if "shallow" in names else "grass"))
-                e[0] = e[:, 0] = e[:, -1] = False
-                if line == WHITE:       # surf: two more broken rows
-                    e2 = e | np.roll(e, 1, 0)
-                    e = (e2 | np.roll(e2, 2, 0) & (noise(self.X, self.Y, 41) < .5)) & (side == 1)
-                if line == DGREY and "gravel" in names:
-                    e &= noise(self.X, self.Y, 42) < .5
-                out = np.where(e, line, out)
-            self._p[key] = (np.where(self.on, out, 0), np.where(self.on, side == names.index("shallow"), False)
-                            if "shallow" in names else np.zeros_like(self.on))
-        return self._p[key]
-
-    def edge(self, t, flip, far):       # the water's reach along the block's v = 0 / v = 48 edge
-        base, f, _ = FLAT[t]
-        W = self.picture(base, bool(f) != flip)[1]
-        a = [u for u in range(B) if W[min(((u + 45) if far else (u + 3)) // 2, B - 2), B + u - (45 if far else 3)]]
-        return (a[0], a[-1] + 1) if a else None
-
-
-def ground(F, t, flip):         # a flat cell as a piece (a ramp fills its last third)
-    base, f, ramp = FLAT[t]
-    P = F.picture(base, bool(f) != flip)[0]
-    if not ramp:
-        r, c = np.nonzero(P)
-        u, v = np.clip((F.Y * 2 + 1 + F.X) // 2, 0, B - 1), np.clip((F.Y * 2 - F.X) // 2, 0, B - 1)
-        return P, (u // 16 + v // 16).astype(np.int16), np.zeros(P.shape, np.uint8), -B, 0
-    m = Model(flip)
-    # (the picture is already turned: look it up by screen place)
-
-    def h(u, v):
-        c = {"u-": u, "u+": B - u, "v-": v, "v+": B - v}[ramp]
-        return .02 + 8 * np.clip((16 - c) / 16, 0, 1)
-
-    def col(u, v, z, face, lit, eu, ev, ez):
-        su, sv = (ev, eu) if flip else (eu, ev)
-        y, x = np.floor((su + sv) / 2 - .5).astype(int), np.floor(su - sv).astype(int)
-        c = P[np.clip(y, 0, B - 2), np.clip(x + B, 0, 2 * B - 1)]
-        c = pick(c == 0, P[np.clip(y + 1, 0, B - 2), np.clip(x + B, 0, 2 * B - 1)], c)
-        c = pick(c == 0, GREEN, c)
-        up = {"u-": UF, "u+": -1, "v-": VF, "v+": -1}[ramp]
-        return pick((face == TOPF) | (face == up), c, pick(noise(np.where(face == VF, u, v), z, 43) < .4, BLACK, pick(lit, BROWN, MAROON)))
-    m.solid(lambda u, v, z: (u >= 0) & (u < B) & (v >= 0) & (v < B) & (z >= 0) & (z < h(u, v)), col, (0, B, 0, B, 0, 9), False)
-    return m.done()
-
-
-HILLS = {0x002: "RB", 0x003: "LB", 0x006: "B", 0x007: "R", 0x008: "L", 0x00A: "LRB", 0x00B: "TRB", 0x00C: "LTB",
-         0x06E: "RB", 0x06F: "LB", 0x072: "B", 0x073: "R", 0x074: "L", 0x076: "LTB", 0x078: "LRB", 0x079: "TRB"}
-
-
-def hill(F, t, flip):           # a slope by the corners it raises; it climbs in the last third
-    c = HILLS[t]
-    if flip:
-        c = c.translate(str.maketrans("LR", "RL"))
-    q = {k: 8.0 * (k in c) for k in "LTRB"}     # T (0, 0)  R (48, 0)  L (0, 48)  B (48, 48)
-    H = np.zeros((4, 4))                        # [v][u] at 0, 16, 32, 48
-    H[0, 0], H[0, 3], H[3, 0], H[3, 3] = q["T"], q["R"], q["L"], q["B"]
-    H[0, 1:3], H[3, 1:3] = min(q["T"], q["R"]), min(q["L"], q["B"])
-    H[1:3, 0], H[1:3, 3] = min(q["T"], q["L"]), min(q["R"], q["B"])
-
-    def h(u, v):
-        x, y = np.clip(u / 16, 0, 2.999), np.clip(v / 16, 0, 2.999)
-        i, j = x.astype(int), y.astype(int)
-        x, y = x - i, y - j
-        return .02 + (H[j, i] * (1 - x) + H[j, i + 1] * x) * (1 - y) + (H[j + 1, i] * (1 - x) + H[j + 1, i + 1] * x) * y
-    P = F.fill(0x000 if t < 0x10 else 0x060)
-
-    def col(u, v, z, f, lit, eu, ev, ez):
-        c = P[np.clip(np.floor((eu + ev) / 2 - .5).astype(int), 0, B - 1), np.clip(np.floor(eu - ev).astype(int) + B, 0, 2 * B - 1)]
-        up = h(eu, ev + .5) < h(eu, ev) - .1    # climbs away from us on the left: in the light
-        c = pick(up & (c == GREEN), LGREEN, pick(up & (c == DGREEN), GREEN, c))
-        return pick(f == TOPF, c, pick(noise(np.where(f == VF, u, v), z, 43) < .4, BLACK, pick(lit, BROWN, MAROON)))
-    m = Model()
-    m.solid(lambda u, v, z: (u >= 0) & (u < B) & (v >= 0) & (v < B) & (z >= 0) & (z < h(u, v)), col, (0, B, 0, B, 0, 9), False)
-    return m.done()
-
-
-BUILD = {"cascade": cascade, "step": step_fall, "mist": mist}
 
 
 def piece(t, flip=False, k=0, phase=0, joins="", arg=None):
-    """-> index image, display-cell depth 0..4, stands-up flag, x, y of its
-    top-left from the block's top corner"""
+    """-> index image, nearness (u + v of what the pixel hits), the figures' depth,
+    stands-up flag, x, y of its top-left from the block's top corner"""
     key = (t, flip, k, phase, joins, arg)
     if key not in _made:
-        fn, kind = (BUILD[t], arg) if t in BUILD else HOUSES.get(t) or SMALL[t]
+        fn, kind = (WATERWORKS[t], arg) if t in WATERWORKS else HOUSES.get(t) or SMALL.get(t) or NATURE[t]
         m = Model(flip, phase, joins)
         fn(m, k, kind)
         _made[key] = m.done()
     return _made[key]
 
 
-class ModelAB(xk_world.SynthAB):
-    """SynthAB that also paints the 3x3 pieces: self.pieces = [(X, Y of the
-    block's first display cell, lift px, ground level, piece key)]"""
-    pieces = ()
-
-    def images(self, key, phase):
-        if key[0] == "flat":
-            return ground(self.F, key[1], key[2])
-        if key[0] == "hill":
-            return hill(self.F, key[1], key[2])
-        t, flip, k, joins, arg = key
-        return piece(t, flip, k, phase, joins, arg)
-
-    def render(self, cells, phase=0, own=False, dy0=0):
-        C, (ox, oy) = super().render(cells, phase, True, dy0)
-        O, L = self.own, self.lvl
-        Z = O.copy()                            # paint order
-        H, W = C.shape
-        if not hasattr(self, "F"):
-            self.F = Flats(self)
-        for X0, Y0, z, g, key in sorted(self.pieces, key=lambda p: (p[4][0] not in ("flat", "hill"), p[0] + p[1], p[0])):
-            img, cell, up, x, y = self.images(key, phase)
-            x += 16 * (X0 - Y0) + 56 - ox
-            y += 8 * (X0 + Y0) + 88 - oy + dy0 - z
-            h, w = img.shape
-            a, b, c, d = max(0, -y), min(h, H - y), max(0, -x), min(w, W - x)
-            if a >= b or c >= d:
-                continue
-            img, cell, up = img[a:b, c:d], cell[a:b, c:d], up[a:b, c:d]
-            sl = (slice(y + a, y + b), slice(x + c, x + d))
-            dep = X0 + Y0 + cell + OWN0
-            m = (img > 0) & (dep >= Z[sl])
-            if key[0] == "flat":                # (the next cell's grass tips do not lie on it)
-                m |= (img > 0) & (Z[sl] - dep <= 2) & (L[sl] == g)
-            C[sl][m], Z[sl][m] = img[m], dep[m]
-            # for figures: one depth for a whole house, its middle (he walks
-            # up to a door in front of it); on bridges and stairs none is hidden
-            if key[0] in WALKED:
-                O[sl][m], L[sl][m] = dep[m], g + (key[0] in (0x049, 0x04A))
-            elif key[0] in ("flat", "hill"):
-                O[sl][m], L[sl][m] = dep[m], g
-            else:
-                O[sl][m] = np.where(up > 0, X0 + Y0 + 2 + OWN0, dep)[m]
-                L[sl][m] = np.where(up > 0, 15, g)[m]
-        self.own, self.lvl = O, L               # (the fills above draw with this too)
-        return C, (ox, oy)
-
-
-def plan(w, R, k=3):
-    """the 9x cell map of R with ground under every piece -> map, pieces"""
-    S = w.spread(R, k, edges=True)
-    h, wd = R.shape
-    ids, lev, fl = R & 0x1FF, R >> 13, (R >> 12) & 1
-    F = Flats(w.ab)
-    earth = {}
-    inside = lambda y, x: 0 <= y < h and 0 <= x < wd        # noqa: E731
-
-    def layers(t):
-        if t not in earth:
-            n = 0
-            for s, _, _ in w.ab.cells([(0, 0, int(t))])[0][3][:-1]:
-                if s not in TERRAIN:
-                    break
-                n += 1
-            earth[t] = n
-        return earth[t]
-    house = np.isin(ids, list(HOUSES))
-    base = np.zeros_like(lev)
-    seen = np.zeros_like(house)
-    for y0, x0 in zip(*np.nonzero(house)):      # a building stands on the lowest ground
-        if seen[y0, x0]:                        # beside it (its cells keep one level)
-            continue
-        comp, st = [], [(y0, x0)]
-        seen[y0, x0] = True
-        while st:
-            y, x = st.pop()
-            comp.append((y, x))
-            for b, a in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
-                if inside(b, a) and house[b, a] and not seen[b, a]:
-                    seen[b, a] = True
-                    st.append((b, a))
-        gs = [lev[b, a] for y, x in comp for b, a in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1))
-              if inside(b, a) and not house[b, a]]
-        g = min(gs) if gs else 0
-        for y, x in comp:
-            base[y, x] = max(layers(R[y, x]), min(g, lev[y, x]))
-    plain = [f for f in sorted(w.field) if not w.raised(f) and f not in FLAT]
-    dry = [f for f in plain if w.water(f) < .15 and f not in HILLS]
-    wet = [f for f in plain if w.water(f) > .6]
-
-    def under(y, x, among):     # the ground most common around a piece
-        n = collections.Counter(int(ids[b, a]) for b in range(y - 2, y + 3) for a in range(x - 2, x + 3)
-                                if inside(b, a) and int(ids[b, a]) in among
-                                for _ in range(3 if abs(b - y) + abs(a - x) == 1 else 1))
-        return n.most_common(1)[0][0] if n else among[0]
-    out = []
-    kk = np.where(house, lev - base, 0)
-
-    def joins(y, x, fam):
-        s = ""
-        for n, b, a in (("u-", y, x - 1), ("u+", y, x + 1), ("v-", y - 1, x), ("v+", y + 1, x)):
-            if inside(b, a) and int(ids[b, a]) in fam and fam[int(ids[b, a])][0] is fam[int(ids[y, x])][0] \
-                    and lev[b, a] == lev[y, x] and base[b, a] == base[y, x]:
-                s += {"u-": "v-", "u+": "v+", "v-": "u-", "v+": "u+"}[n] if fl[y, x] else n
-        return "".join(sorted(s[i:i + 2] for i in range(0, len(s), 2)))
-    for y in range(h):
-        for x in range(wd):
-            t, L, f = int(ids[y, x]), int(lev[y, x]), bool(fl[y, x])
-            X0, Y0 = k * x, k * y
-            blk = (slice(Y0, Y0 + k), slice(X0, X0 + k))
-            if t in HOUSES:
-                g = int(base[y, x])
-                S[blk] = (0x07D if t == 0x08A else under(y, x, dry)) | g << 13
-                out.append((X0, Y0, 8 * g, g, (t, f, int(kk[y, x]), joins(y, x, HOUSES), None)))
-            elif t in SMALL:
-                S[blk] = under(y, x, dry if t == 0x11C else wet) | L << 13
-                if t in (0x046, 0x047):
-                    S[blk] = L << 13
-                    out.append((X0, Y0, 8 * L, L, ("flat", 0x030, not f)))
-                out.append((X0, Y0, 8 * L, L, (t, f, 0, joins(y, x, SMALL) if t in (0x0F0, 0x0F1, 0x11C) else "", None)))
-            elif t in FLAT:
-                S[blk] = CLASSES[materials(FLAT[t][0])[0]][1] | L << 13
-                if t in RIVERS:
-                    S[blk] = L << 13
-                out.append((X0, Y0, 8 * L, L, ("flat", t, f)))
-            elif t in FALLS:
-                b, a = (y, x + 1) if f else (y + 1, x)
-                D = int(lev[b, a]) if inside(b, a) else 0
-                S[blk] = 0x010 | D << 13
-                out.append((X0, Y0, 8 * D, D, ("cascade", f, 8 * max(1, L + 1 - D), "", FALLS[t])))
-            elif t == FOAM:
-                d = []
-                for dx, dy in ((-1, 0), (0, -1)):
-                    n = next((i for i in range(1, 4) if inside(y + i * dy, x + i * dx) and int(ids[y + i * dy, x + i * dx]) in FALLS), 9)
-                    d.append(n - 1 if n < 9 else 9)
-                S[blk] = 0x010 | L << 13
-                out.append((X0, Y0, 8 * L, L, ("mist", False, 0, "", tuple(d))))
-            elif t in HILLS:
-                S[blk] = (0x000 if t < 0x10 else 0x060) | L << 13
-                out.append((X0, Y0, 8 * L, L, ("hill", t, f)))
-            elif t in (0x05C, 0x05E):           # a quay: planks, its posts on the water side
-                S[blk] = 0x05D | L << 13
-                n = 2 if t == 0x05C else 0
-                S[(Y0 + n, slice(X0, X0 + k)) if f else (slice(Y0, Y0 + k), X0 + n)] = R[y, x]
-            elif t in FILL:
-                S[blk] = R[y, x]
-            elif t in (0x097, 0x09A):           # a fence: one line along its own run
-                S[blk] = L << 13
-                S[(Y0 + 1, slice(X0, X0 + k)) if (t == 0x097) != f else (slice(Y0, Y0 + k), X0 + 1)] = R[y, x]
-            elif t not in DOCKS and np.isin(S[blk] & 0x1FF, DOCKS).any():       # (earth is not a dock)
-                S[blk] = under(y, x, dry) | L << 13
-            elif t in SINGLE:
-                S[blk] = under(y, x, dry + wet) | L << 13
-                S[Y0 + 1, X0 + 1] = R[y, x]
-    tall = house | np.isin(ids, list(SMALL) + list(FALLS))
-    climbs = [v for d in xk_world.SLOPES.values() for v in d.values()]
-    for y in range(h):                          # a wall is not a hill: no slope against it
-        for x in range(wd):
-            if tall[y, x]:
-                continue
-            blk = S[k * y:k * y + k, k * x:k * x + k]
-            for near, sl in ((x and tall[y, x - 1], (slice(None), 0)), (y and tall[y - 1, x], (0, slice(None))),
-                             (x and y and tall[y - 1, x - 1], (0, 0))):
-                if near and int(ids[y, x]) not in climbs and w.repeat(int(R[y, x])):
-                    blk[sl] = blk[1, 1]
-    river = np.isin(ids, list(RIVERS))
-    for y in range(h):                          # a river that steps down falls there
-        for x in range(wd):
-            if not river[y, x]:
-                continue
-            for b, a, f in ((y + 1, x, False), (y, x + 1, True)):
-                if not inside(b, a) or lev[b, a] >= lev[y, x] or not (river[b, a] or w.water(int(R[b, a])) > .3):
-                    continue
-                up = FLAT[int(ids[y, x])][2]
-                if up and up[0] == ("u" if f else "v"):
-                    continue
-                r = F.edge(int(ids[y, x]), bool(fl[y, x]) != f, True)   # (along the turned edge)
-                if r:
-                    out.append((k * x, k * y, 8 * int(lev[y, x]), int(lev[b, a]),
-                                ("step", f, 8 * int(lev[y, x] - lev[b, a]), "", r)))
-    return S, out
-
-
-def world(rom):
-    w = xk_world.World(rom)
-    w.ab.__class__ = ModelAB
-    return w
-
-
 def sheet(rom, out, ids=None, s=2):
-    """original cell x3 | model, with the levels the world uses most"""
+    """original cell x3 | model"""
     from PIL import Image, ImageDraw
     import render_tiles
     pal = np.array(render_tiles.get_palette(rom, 10), np.uint8)[:, :3]
     ab = GridAB(rom)
     ims = []
-    for t in ids or sorted({**HOUSES, **SMALL}):
+    for t in ids or sorted({**HOUSES, **SMALL, **NATURE}):
         a, _ = ab.render([(0, 0, t)])
         r, c = np.flatnonzero((a > 0).any(1)), np.flatnonzero((a > 0).any(0))
         a = a[r[0]:r[-1] + 1, c[0]:c[-1] + 1].repeat(3, 0).repeat(3, 1)
-        p = piece(t, k=1 if t in (0x52, 0x53, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0x1EA, 0x1EB, 0x1E3, 0x1E6, 0x1E7, 0x94, 0x9D) else 0)[0]
+        p = piece(t, k=1 if t in (0x52, 0x53, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0x1EA, 0x1EB, 0x1E3, 0x1E6, 0x1E7, 0x94, 0x9D, 0xB2) else 0)[0]
         im = np.full((118, 236, 3), (70, 40, 80), np.uint8)
         for q, x in ((a, 6), (p, 116)):
             q = q[-114:]
@@ -1230,22 +1231,4 @@ def sheet(rom, out, ids=None, s=2):
 
 
 if __name__ == "__main__":
-    from PIL import Image
-    import render_tiles
-    ROM = (Path(__file__).resolve().parents[1] / "rop-original.gen").read_bytes()
-    if sys.argv[1] == "sheet":
-        sheet(ROM, sys.argv[2])
-    else:
-        PAL = np.array(render_tiles.get_palette(ROM, 10), np.uint8)[:, :3]
-        CX, CY, N = int(sys.argv[2]), int(sys.argv[3]), 16
-        W = world(ROM)
-        x0, y0 = max(CX - N, 0), max(CY - N, 0)
-        R = W.M[y0:CY + N, x0:CX + N]
-        px = []
-        for pieces in (False, True):
-            M, W.ab.pieces = plan(W, R) if pieces else (W.spread(R, 3, edges=True), ())
-            C, (ox, oy) = W.render1(M)
-            q = (3 * (CX - x0) + 1, 3 * (CY - y0) + 1)
-            X, Y = 16 * (q[0] - q[1]) + 56 - ox, 8 * (q[0] + q[1]) + 96 - oy
-            px += [PAL[C[max(Y - 220, 0):Y + 220, max(X - 320, 0):X + 320]], np.zeros((440, 8, 3), np.uint8)]
-        Image.fromarray(np.concatenate(px[:-1], 1)).save(sys.argv[4])
+    sheet((Path(__file__).resolve().parents[1] / "rop-original.gen").read_bytes(), sys.argv[1])

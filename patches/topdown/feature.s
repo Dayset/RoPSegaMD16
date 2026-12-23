@@ -61,7 +61,7 @@
 X4		equ 1
 XK		equ 3			; 9x: every cell at its own size, 3x3 a cell
 XOFF		equ 16			; (the middle display cell)
-XLIFT		equ 1			; cells keep their own heights
+XLIFT		equ 3			; 24 px a level
 	else
 	ifd	X4
 XK		equ 2			; 4x: pieces pixel-doubled, 2x2 a cell
@@ -382,14 +382,22 @@ TA_TURN		equ 3		; frames a new facing is held before a step
 TA_N		equ 1182	; tile slots (42 x 28 = 1176 cells: never short): bank 64-272, 401-827, rec 6's 436-873,
 				; records 16-17's 1834-1973 (pad, gauges); 1974-2037:
 				; figure images 8-11 (the leader's other facings)
+	ifd	X9			; (the whole 9x world: a 16 MB ROM)
+TA_HUD		equ $FF0000
+	else
 TA_HUD		equ $7F0000	; their copy (restored on leaving)
+	endif
 TA_HEAD		equ DECBUF	; 512 words: hash bucket -> slot + 1
 TA_SH		equ DECBUF+7552	; 2048 words: plane cell -> slot + 1, $FFFF blank
 TA_ID		equ TA_SH+4096	; TA_N longs: slot -> tile id, -1 free
 TA_NX		equ TA_ID+4*TA_N	; next slot + 1 in the bucket
 TA_RC		equ TA_NX+2*TA_N	; cells of the loaded window using the slot
 ATL		equ $210000	; tools/ow_atlas.py
+	ifd	X9
+FIGIMG		equ $F00000
+	else
 FIGIMG		equ $700000	; tools/ow_atlas.py FIG
+	endif
 	endif
 TD_END2		equ TD_VDIF+8
 TD_ARN		equ TD_END2	; 1 native view, 2 first arena input pending
@@ -705,7 +713,11 @@ ti_tw0:
 .late:	move.w	d0,TD_LASTFR		; past VBlank: skip (no tearing)
 .upd:
 	ifd	SIZE8M
+	ifd	X9			; (too far for a branch)
+	jsr	(ta_stream).l		; pre-drawn overworld: every frame
+	else
 	bsr.w	ta_stream		; pre-drawn overworld: every frame
+	endif
 	jsr	ta_pfetch		; far call, bsr range exceeded
 	endif
 	tst.w	d7
@@ -4021,6 +4033,9 @@ td_far:
 	add.w	d1,d0
 	asr.w	#1,d0
 	sub.w	TD_IGY,d0
+	ifd	X9
+	sub.w	TD_TLIFT,d0		; (24 px a level: where it shows)
+	endif
 	cmpi.w	#-64,d0
 	blt.s	.far
 	cmpi.w	#264,d0
@@ -6258,7 +6273,26 @@ td_iso_cam:
 	move.w	TD_CFY,d5
 	lea	TD_CMY,a0
 	bsr.s	.ax
-.xy:	moveq	#0,d0			; (unsigned: x past cell 292 is past
+.xy:
+	ifd	X9			; the 9x world: 1/16 display cell, signed
+	bsr.w	ta_x2			; (its far side is past a word of 1/128)
+	bne.s	.xo
+	move.w	TD_CMX,d0
+	ext.l	d0
+	move.w	TD_CMY,d1
+	ext.l	d1
+	move.l	d0,d2
+	sub.l	d1,d0
+	sub.w	#148,d0
+	move.w	d0,TD_IGX
+	add.l	d1,d2
+	asr.l	#1,d2
+	sub.w	#98,d2
+	move.w	d2,TD_IGY
+	bra.s	.cl
+.xo:
+	endif
+	moveq	#0,d0			; (unsigned: x past cell 292 is past
 	move.w	TD_CMX,d0		; 32767 units; as a signed word the
 	moveq	#0,d1			; east of the map jumped 585 cells
 	move.w	TD_CMY,d1		; west, into nothing, #308)
@@ -6279,7 +6313,7 @@ td_iso_cam:
 	sub.w	#98,d0
 	move.w	d0,TD_IGY
 	ifd	SIZE8M
-	bsr.w	ta_clamp
+.cl:	bsr.w	ta_clamp
 	endif
 	movem.l	(a7)+,d2-d5
 	rts
@@ -6321,13 +6355,22 @@ td_iso_glide:	; (the camera follows by itself)
 	rts
 
 td_iso_snap:				; camera on the picture's cell now
+	ifd	X9
+	bsr.w	ta_x2
+	bne.s	.g
+	move.w	TD_ICX,d0
+	move.w	TD_ICY,d1
+	bsr.w	ta_cam9
+	bra.s	.f
+.g:
+	endif
 	move.w	TD_ICX,d0
 	mulu.w	#TI_CU,d0
 	move.w	d0,TD_CMX
 	move.w	TD_ICY,d0
 	mulu.w	#TI_CU,d0
 	move.w	d0,TD_CMY
-	move.w	FRAME,TD_ICFR
+.f:	move.w	FRAME,TD_ICFR
 	rts
 
 ; td_ilift — lift (px) of the target cell of char d7 (slide record a4)
@@ -6339,7 +6382,7 @@ td_ilift:
 	movem.l	d0-d3/a0-a2,-(a7)
 	ifd	SIZE8M
 	bsr.w	ta_isldr		; the leader (controller): his cell's
-	bne.s	.nl			; lift at once, read ahead by ta_lifts
+	bne.w	.nl			; lift at once, read ahead by ta_lifts
 	move.w	d5,d2			; the cell nearest his drawn place
 	addq.w	#8,d2			; (d5/d6): the lift turns at half a
 	asr.w	#4,d2			; step (a refused one stops at 1/8:
@@ -6347,7 +6390,29 @@ td_ilift:
 	addq.w	#8,d3
 	asr.w	#4,d3
 	bsr.w	ta_ltget
-	bmi.s	.nl
+	bmi.w	.nl
+	ifd	X9
+	bsr.w	ta_x2
+	bne.s	.nx9
+	bsr.w	ta_surf
+	move.w	d7,d1
+	add.w	d1,d1
+	lea	TD_LFD,a0		; from the lift drawn last, at most 3 px
+	move.w	(a0,d1.w),d1		; at a time (72 px and more: at once)
+	sub.w	d1,d0
+	cmpi.w	#72,d0
+	bge.s	.ez
+	cmpi.w	#-72,d0
+	ble.s	.ez
+	cmpi.w	#3,d0
+	ble.s	.e1
+	moveq	#3,d0
+.e1:	cmpi.w	#-3,d0
+	bge.s	.ez
+	moveq	#-3,d0
+.ez:	add.w	d1,d0
+.nx9:
+	endif
 	move.w	d0,TD_TLIFT
 	move.w	d7,d1			; (the slide state follows, so the
 	add.w	d1,d1			; lift is right if the controller
@@ -6382,7 +6447,7 @@ td_ilift:
 	movem.l	(a7)+,d6-d7
 	move.w	d2,224(a1)
 	move.w	#$8000,(a1)		; iso reads its own lift again
-	bra.s	.have
+	bra.w	.have
 .iso:	move.w	(a4),d2
 	move.w	2(a4),d3
 	cmp.w	(a1),d2
@@ -6412,13 +6477,25 @@ td_ilift:
 	lsr.w	#7,d0
 	andi.w	#1,d0
 	add.w	d0,d2
+	ifd	X9
+	bsr.w	ta_x2
+	bne.s	.l8
+	mulu.w	#24,d2			; the 9x world: 24 px a level, a slope's
+	lsr.w	#8,d1			; middle half of it
+	andi.w	#1,d1
+	mulu.w	#12,d1
+	add.w	d1,d2
+	addq.w	#8,d2
+	bra.s	.l9
+.l8:
+	endif
 	addq.w	#1,d2			; the game draws its figures 7 px higher
 	mulu.w	#TI_CU/16,d2		; than this formula gave (#300)
 	lsr.w	#8,d1
 	andi.w	#1,d1
 	lsl.w	#2,d1
 	add.w	d1,d2
-	move.w	d2,224(a1)
+.l9:	move.w	d2,224(a1)
 .have:	move.w	d7,d0			; lift = from + (to - from) * el / T
 	add.w	d0,d0			; (d4 = elapsed, from td_slidepos)
 	lea	TD_LFT,a0		; a new slide: from the lift drawn last,
@@ -6490,6 +6567,11 @@ ti_spr_xform:
 	cmpi.w	#360,d2
 	bgt.w	.off
 	sub.w	TD_IGY,d0
+	ifd	X9
+	moveq	#0,d1			; (24 px a level: where it shows)
+	move.b	6(a2),d1
+	sub.w	d1,d0
+	endif
 	cmpi.w	#-64,d0
 	blt.w	.off
 	cmpi.w	#264,d0
@@ -9674,11 +9756,12 @@ ta_roof:	; d4 = direction -> Z clear if that step climbs onto a building
 .no:	movem.l	(a7)+,d0-d3/a0-a1
 	ori	#4,ccr
 	rts
-ta_tall:	; tile ids drawn 3 times taller, bit (id & 7) of byte id >> 3
+ta_tall:	; tile ids of buildings, bit (id & 7) of byte id >> 3 (not the
+	; town walls: their walk is where he stands)
 	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$0C,$80,$00,$00,$00,$00
 	dc.b	$00,$20,$7F,$F3,$FF,$03,$00,$00,$00,$98,$08,$00,$00,$00,$00,$20
 	dc.b	$00,$00,$00,$80,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
-	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$DF,$0E,$0F,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$1F,$0E,$0F,$00
 	even
 ta_third:	; d0 = offset (1/256 cell), d1 = mode -> d0 = a third of a cell:
 	; 0 the nearest, 1 the next one past it, 2 the next one at or past
@@ -10079,6 +10162,15 @@ ta_occ:
 
 .key:	; d0/d1 = place, d2 = lift -> d2 = column, d3 = row of the box over
 	; the figure, d4 = the depth of his nearest cell, d5 = its level
+	ifd	X9
+	bsr.w	ta_x2
+	bne.s	.k9
+	moveq	#4,d5			; (24 px a level, the nearest)
+	add.w	d2,d5
+	divu.w	#24,d5
+	bra.s	.k0
+.k9:
+	endif
 	move.w	d2,d5
 	lsr.w	#3,d5
 	ifd	X4
@@ -10202,6 +10294,12 @@ ta_front:	; TA_LDB = a tile's front id, d5 = its plane row, TV_K = who
 	move.w	TA_LDB,d3
 	beq.s	.o
 	move.l	ATL+710,d0
+	ifd	X9
+	cmpi.w	#1,TA_AR		; (the world's have a store of their own)
+	bne.s	.st
+	move.l	ATL+762,d0
+.st:
+	endif
 	bsr.w	ta_map6
 	movea.l	TA_A,a1			; his depth as the parts have it
 	move.w	TV_K+4,d5
@@ -10432,6 +10530,26 @@ ta_cellift:	; d2/d3 = cell -> d0 = the figure lift there (as td_ilift)
 	addq.w	#4,a7
 	movea.l	d0,a0
 	move.w	(a0),d2			; cell word
+	ifd	X9
+	move.w	d2,d3			; the corners it raises
+	andi.w	#$1FF,d3
+	lsr.w	#1,d3
+	lea	ta_corn(pc),a1
+	move.b	(a1,d3.w),d3
+	btst	#0,d2
+	beq.s	.ev
+	lsr.b	#4,d3
+.ev:	andi.w	#15,d3
+	btst	#12,d2			; mirrored: left and right change places
+	beq.s	.nm
+	move.w	d3,d0
+	andi.w	#6,d0
+	beq.s	.nm
+	cmpi.w	#6,d0
+	beq.s	.nm
+	eori.w	#6,d3
+.nm:
+	endif
 	move.w	d2,d0
 	andi.w	#$1FF,d0
 	add.w	d0,d0
@@ -10443,15 +10561,86 @@ ta_cellift:	; d2/d3 = cell -> d0 = the figure lift there (as td_ilift)
 	lsr.w	#7,d0
 	andi.w	#1,d0
 	add.w	d0,d2
+	ifd	X9
+	bsr.w	ta_x2
+	bne.s	.l8
+	mulu.w	#24,d2			; the 9x world: 24 px a level, and in the
+	addq.w	#8,d2			; high byte the corners a slope raises
+	lsl.w	#8,d3
+	or.w	d3,d2
+	bra.s	.l9
+.l8:
+	endif
 	addq.w	#1,d2
 	mulu.w	#TI_CU/16,d2
 	lsr.w	#8,d1
 	andi.w	#1,d1
 	lsl.w	#2,d1
 	add.w	d1,d2
-	move.w	d2,d0
+.l9:	move.w	d2,d0
 	movem.l	(a7)+,d1-d3/a0-a1
 	rts
+
+	ifd	X9
+ta_surf:	; d0 = a cell's lift, the corners it raises << 8 (ta_cellift) ->
+	; d0 = the lift where the leader stands on it (TA_OX, TA_OY: from its
+	; middle, 1/256 cell)
+	movem.l	d1-d3,-(a7)
+	move.w	d0,d3
+	andi.w	#$FF,d0
+	lsr.w	#8,d3
+	beq.s	.o
+	add.w	d3,d3
+	move.w	.how(pc,d3.w),d3
+	move.w	TA_OX,d1
+	addi.w	#128,d1
+	andi.w	#255,d1
+	move.w	TA_OY,d2
+	addi.w	#128,d2
+	andi.w	#255,d2
+	btst	#0,d3			; x, y from the corner that stands alone
+	beq.s	.a
+	eori.w	#255,d1
+.a:	btst	#1,d3
+	beq.s	.b
+	eori.w	#255,d2
+.b:	btst	#3,d3			; along x only
+	bne.s	.d
+	btst	#4,d3			; along y only
+	bne.s	.c
+	cmp.w	d1,d2			; or the farther of the two
+	bls.s	.d
+.c:	move.w	d2,d1
+.d:	btst	#5,d3
+	beq.s	.e
+	eori.w	#255,d1
+.e:	mulu.w	#24,d1
+	lsr.w	#8,d1
+	add.w	d1,d0
+.o:	movem.l	(a7)+,d1-d3
+	rts
+.how:	; by corners T 1, R 2, L 4, B 8: 1 turn x, 2 turn y, 8 x, 16 y, 32 down
+	dc.w	0,32,33,48,34,40,0,3,35,0,8,2,16,1,0,0
+ta_corn:	; per tile id (4 bits, the even one low): the corners it raises
+	; (python3 tools/x9_land.py corners)
+	dc.b	$00,$CA,$53,$28,$14,$BE,$7D,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$0A,$0C,$03,$05
+	dc.b	$00,$00,$C3,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$CA,$53,$28,$14,$7D,$BE,$00,$00,$00
+	dc.b	$00,$CA,$53,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$03,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	dc.b	$00,$00,$00,$00,$00,$00,$C3,$00,$00,$00,$00,$00,$00,$00,$00,$00
+	even
+	endif
 
 ta_pref:	; main loop (ta_stream): the leader's images for his facing
 	; (standing + 4 walk frames) kept in the figure cache: missing ones
@@ -11159,11 +11348,20 @@ ta_rub:	; Track the controller's figure, else the game camera cell.
 .lx:	move.w	TD_LEADY,d1		; 8000 px away: a black redraw of
 	bpl.s	.ly			; nowhere before the exit)
 	moveq	#0,d1
-.ly:	mulu.w	#TI_CU/16,d0
+.ly:
+	ifd	X9
+	bsr.s	ta_x2
+	beq.s	ta_cam9l
+	endif
+	mulu.w	#TI_CU/16,d0
 	mulu.w	#TI_CU/16,d1
 	bra.s	.set
 .cell:	move.w	TD_CGX,d0
 	move.w	TD_CGY,d1
+	ifd	X9
+	bsr.s	ta_x2
+	beq.s	ta_cam9
+	endif
 	ifd	X4
 	bsr.s	ta_x2
 	bne.s	.c1
@@ -11179,6 +11377,23 @@ ta_rub:	; Track the controller's figure, else the game camera cell.
 .set:	move.w	d0,TD_CMX
 	move.w	d1,TD_CMY
 	rts
+	ifd	X9
+ta_cam9:	; d0/d1 = game cell -> the camera over the middle of its display
+	; cells; ta_cam9l: d0/d1 = the leader's place, 1/16 display cell. Up
+	; with his lift (24 px a level: from a hill he would leave the screen)
+	mulu.w	#16*XK,d0
+	mulu.w	#16*XK,d1
+	add.w	#XOFF,d0
+	add.w	#XOFF,d1
+ta_cam9l:
+	sub.w	TA_BLIFT,d0
+	sub.w	TA_BLIFT,d1
+	addq.w	#8,d0
+	addq.w	#8,d1
+	move.w	d0,TD_CMX
+	move.w	d1,TD_CMY
+	rts
+	endif
 
 ta_pcheck:	; td_frame_go: one cell of the window still ours? (-> d0 = 0;
 	; if not, the window is filled again)
@@ -11357,6 +11572,10 @@ ta_clamp:	; td_iso_cam: the camera stays inside the loaded window
 	move.w	d0,TD_IGY
 	bra.s	.f4
 .f3:	clr.w	TA_FARN
+	ifd	X9
+	move.w	#$8000,TA_L		; the jump holds: a new window there (the
+				; old one pulled the view back, for ever)
+	endif
 .f2:
 	lea	TD_IGX,a0		; shown: eased toward the target, a
 	lea	TA_CX,a1		; 16th of the way a frame in 1/16 px
@@ -11670,7 +11889,11 @@ ta_stream:	; main loop, every frame: the window follows the camera
 	beq.s	.nl
 	bsr.w	ta_lifts
 .nl:	bsr.w	ta_hud			; no HUD words, every frame
+	ifd	X9			; (too far for a branch)
+	jsr	(ta_bar).l			; the bars and their numbers
+	else
 	bsr.w	ta_bar			; the bars and their numbers
+	endif
 	bsr.w	ta_occ			; terrain in front of the leader
 	tst.w	TA_WFF			; the window, often after a change
 	bpl.s	.nw			; (every 8th frame, ta_iframe counts:
@@ -12373,10 +12596,43 @@ ta_look0:
 	lsr.w	#4,d2
 	add.w	d2,d0
 	move.w	(a7)+,d2
+	ifd	X9			; the world has 24,000 blocks
+	andi.l	#$FFFF,d0
+	lsl.l	#2,d0
+	lea	20(a1),a0
+	move.l	(a0,d0.l),d0
+	beq.w	.bl
+	cmpi.w	#1,TA_AR
+	bne.s	.pr
+	move.w	d1,-(a7)		; of 4 x 4 pieces of 4 x 4 tiles (tools/
+	bsr.w	ta_map6			; ow_atlas.py world_blocks): 16 addresses
+	move.w	(a7),d1
+	andi.w	#12,d1
+	move.w	d2,d0
+	lsr.w	#2,d0
+	andi.w	#3,d0
+	or.w	d0,d1
+	lsl.w	#2,d1
+	move.l	(a0,d1.w),d0
+	bsr.w	ta_map6
+	move.w	(a7)+,d1
+	andi.w	#3,d1
+	lsl.w	#2,d1
+	andi.w	#3,d2
+	or.w	d2,d1
+	move.w	d1,d0
+	add.w	d0,d0
+	move.w	(a0,d0.w),TA_LDB	; 16 front ids, then 16 u24 tile ids
+	add.w	d1,d0
+	lea	32(a0),a0
+	bra.w	.rd
+.pr:
+	else
 	lsl.w	#2,d0
 	lea	20(a1),a0
 	move.l	(a0,d0.w),d0
 	beq.w	.bl
+	endif
 	move.w	d1,-(a7)
 	bsr.w	ta_map6
 	move.w	(a7)+,d1		; its pair: u8 at (r & 15) 16 + c & 15

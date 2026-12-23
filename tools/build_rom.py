@@ -108,8 +108,8 @@ from checksum import RT_IMM_ADDR, fix_checksum, fix_runtime_checksum  # noqa: E4
 
 ORIGINAL_MD5 = "30c18fdbe2183f64702ae9f1a45d63f9"
 BASE_SIZE = 0x100000
-SIZES = {"1m": 0x100000, "2m": 0x200000, "8m": 0x800000, "10m": 0xA00000, "12m": 0xC00000}
-BIG = ("8m", "10m", "12m")   # Sega mapper builds (#307)
+SIZES = {"1m": 0x100000, "2m": 0x200000, "8m": 0x800000, "10m": 0xA00000, "12m": 0xC00000, "16m": 0x1000000}
+BIG = ("8m", "10m", "12m", "16m")   # Sega mapper builds (#307)
 CODE2M_START = 0x1F0000   # 2 MB builds: blobs may go here (last 64 KB)
 SECOND_MB_START = 0x100000
 SECOND_MB_FILL = 0xFF
@@ -574,7 +574,7 @@ def build(features, repo: Path, base_override: Path | None = None,
     if size != "1m" and not eeprom and "sram-save" not in features:
         features = ["sram-save"] + requested
     if size not in SIZES:
-        raise BuildError(f"unknown size '{size}' (want 1m, 2m, 8m, 10m or 12m)")
+        raise BuildError(f"unknown size '{size}' (want 1m, 2m, 8m, 10m, 12m or 16m)")
     target_size = SIZES[size]
     repo = Path(repo)
     out_dir = Path(out_dir) if out_dir else repo / "build"
@@ -807,7 +807,7 @@ def main(argv=None) -> int:
                     help="comma-separated feature list")
     ap.add_argument("--base", default=None,
                     help="use this ROM as the base instead of `make build`")
-    ap.add_argument("--size", default="1m", choices=["1m", "2m", "8m", "10m", "12m"],
+    ap.add_argument("--size", default="1m", choices=list(SIZES),
                     help="ROM container size: 1m (default) or 2m "
                     "(1 MB base + a second, 0xFF-filled megabyte "
                     "at $100000-$1FFFFF for tile data)")

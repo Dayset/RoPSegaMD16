@@ -52,8 +52,6 @@ from e358_atlas import (AtlasBuilder, overworld_cells, room_cells,  # noqa: E402
                         EAST, SOUTH)
 from grid_atlas import GridAB, OWN0  # noqa: E402
 
-X2 = os.environ.get("ROP_X2", "0") == "1"     # 4x overworld test (tools/grid_atlas2.py)
-X3 = os.environ.get("ROP_X3", "0") == "1"     # 9x overworld test (tools/xk_world.py spread)
 FIRE = os.environ.get("ROP_FIRE", "1") == "1"   # fire, flags, fountains: the game's 2nd phase on the grid (#330)
 GRID = os.environ.get("ROP_GRID", "1") == "1"   # the 16-px lattice (#320):
 CW = 16 if GRID else 14     # cells 16 px across, 8 down, 8 px a level
@@ -63,7 +61,9 @@ OFFSET = 0x210000            # past the save RAM window
 BS = 16                     # block edge, tiles
 BANK = 0x80000
 NLOC = 175                  # locations 0-174: chunks 77-251
-SIZE = 0x800000             # 8 MB ROM (the grid data ends near $680000)
+X2 = os.environ.get("ROP_X2", "0") == "1"     # 4x overworld test (tools/grid_atlas2.py)
+X3 = os.environ.get("ROP_X3", "0") == "1"     # 9x overworld test (tools/x9_land.py)
+SIZE = 0x1000000 if X3 else 0x800000    # 8 MB ROM (the grid data ends near $680000); 16 with the whole 9x world
 HUD = SIZE - 0x10000        # records 16-17: VRAM 1834-2037, lent to the
                             # tile slots and restored from here
 # measured on the live iso picture (overworld, origin (-2992, 88)):
@@ -97,10 +97,11 @@ def owners(ab, cells, ox0, oy0, w, h):
 DREL = 64                   # a mask's depth byte: depth - atlas row + DREL
 
 
-def lowest(ab, cells, ox, oy, R, C):
+def lowest(ab, cells, ox, oy, R, C, row0=0):
     """-> (R, C, 2 DREL) u8: the lowest level a figure can stand at that
     reaches the tile from a cell of depth - atlas row + DREL < k (255:
-    none); a step's half cell and the overlay's 8-px grid allowed for"""
+    none); a step's half cell and the overlay's 8-px grid allowed for.
+    row0: the atlas row the R x C tiles start at"""
     lift = getattr(ab, "LIFT", 8)
     c = np.array(getattr(ab, "lowest_cells", lambda c: c)(cells), np.int64)
     S, X = c[:, 0] + c[:, 1], c[:, 0] - c[:, 1]
@@ -113,19 +114,20 @@ def lowest(ab, cells, ox, oy, R, C):
         for dc in range(7):
             r, q = r0 + dr, c0 + dc
             k = S - r + DREL + 1
+            r = r - row0
             ok = (r >= 0) & (r < R) & (q >= 0) & (q < C) & (k > 0) & (k < 2 * DREL)
             np.minimum.at(low, (r[ok], q[ok], k[ok]), L[ok])
     return np.minimum.accumulate(low, axis=2)
 
 
-def fronts(own, lvl, low):
+def fronts(own, lvl, low, row0=0):
     """per 8x8 tile of an owner grid (+ OWN0, -1 none) and its levels ->
     (R, C, 64) u16: per pixel (depth - atlas row + DREL) << 4 | level; 0:
     never in front of anyone (nothing painted, or no cell behind it is
     lower)"""
     h, w = own.shape
     r = np.arange(h)[:, None] // 8
-    rel = own.astype(np.int32) - OWN0 - r + DREL
+    rel = own.astype(np.int32) - OWN0 - r - row0 + DREL
     on = own >= 0
     assert rel[on].min() > 0 and rel[on].max() < 2 * DREL
     on &= lvl > low[r, np.arange(w)[None, :] // 8, np.where(on, rel, 0)]
@@ -264,9 +266,66 @@ def render(ab, cells, sky=None):
             (PR, PC) if sky is not None else (2, PW // 8))
 
 
+def render_world(rom, band=32):
+    """the 9x overworld (tools/x9_land.py) as render() gives an area, made
+    in bands of `band` tile rows; its fronts come as (ids, fronts)"""
+    import x9_land
+    land = x9_land.Land(rom)
+    g = land.ab
+    W, H, K = 3 * x9_land.W, 3 * x9_land.H, 3
+    m = 3                               # display cells past an edge (wrapped())
+    x0 = (16 * (-H - m) + 56 - 42) // 8 * 8 + 42    # on the global tile grid
+    y0 = 8 * (-2 * m) + 88 - 24 * 9 - 64
+    y0 = y0 // 8 * 8
+    C = (16 * (W + H + 2 * m) + 96) // 8
+    R = (8 * (W + H + 2 * m) + 88 - y0) // 8 + 2
+    F, fx, fy = lattice(g, 0x1C, 0)
+    pc = PW // 8
+    cells = [(K * (x % x9_land.W + dx * x9_land.W) + i, K * (y % x9_land.H + dy * x9_land.H) + j, land.at(x, y) if t in x9_land.CORNERS or t in x9_land.CUBES
+              or land.base(x, y) == t_ >> 13 else land.base(x, y) << 13)
+             for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+             for y in range(x9_land.H) for x in range(x9_land.W)
+             if -2 < x + dx * x9_land.W <= x9_land.W and -2 < y + dy * x9_land.H <= x9_land.H
+             for t_ in (land.at(x, y),) for t in (t_ & 0x1FF,)
+             for j in range(K) for i in range(K)]
+    cells = np.array(cells, np.int64)
+    depth = cells[:, 0] + cells[:, 1]
+
+    class Low:                          # what lowest() asks of an atlas builder
+        LIFT = 24
+        props = staticmethod(lambda t: (t in x9_land.CUBES or t in (0x049, 0x04A)) << 7)
+    tid, fid = [{}, {}], {bytes(128): 0}
+    maps, ids = [np.empty((R, C), np.int32) for _ in tid], np.empty((R, C), np.int32)
+
+    def number(rows, seen):             # rows of bytes -> their numbers in `seen`
+        u, inv = np.unique(np.ascontiguousarray(rows).view(np.dtype((np.void, rows.shape[1] * rows.itemsize))).ravel(), return_inverse=True)
+        return np.array([seen.setdefault(b.tobytes(), len(seen)) for b in u], np.int64)[inv.ravel()]
+    for r in range(0, R, band):
+        n = min(band, R - r)
+        yy, xx = np.arange(r * 8, (r + n) * 8)[:, None] + y0, np.arange(C * 8)[None, :] + x0
+        F0 = F[(yy - fy) % 16, (xx - fx) % (2 * CW)]
+        for p in (0, 1):
+            px, own, lvl = land.band(x0, y0 + 8 * r, C * 8, n * 8, p)
+            px = np.where(own < 0, F0, px)
+            t = px.reshape(n, 8, C, 8).transpose(0, 2, 1, 3).reshape(-1, 8, 8)
+            maps[p][r:r + n] = number((t[..., 0::2] << 4 | t[..., 1::2]).astype(np.uint8).reshape(-1, 32), tid[p]).reshape(n, C)
+            if p == 0:
+                k = (depth > r - 80) & (depth < r + n + 60)
+                low = lowest(Low, cells[k], x0, y0, n, C, r)
+                ids[r:r + n] = number(fronts(own, lvl, low, r).reshape(-1, 64), fid).reshape(n, C)
+    ys, xs = np.arange(16)[:, None] + y0 - fy, np.arange(PW)[None, :] + x0 - fx
+    pat = F[ys % 16, xs % (2 * CW)].reshape(2, 8, pc, 8).transpose(0, 2, 1, 3)
+    pat = (pat[..., 0::2] << 4 | pat[..., 1::2]).reshape(2 * pc, 32).astype(np.uint8)
+    un = [np.frombuffer(b"".join(d), np.uint8).reshape(-1, 32) for d in tid]
+    print("9x world: %d x %d tiles, %d distinct (+ %d in phase 1), %d fronts" % (C, R, len(un[0]), len(set(tid[1]) - set(tid[0])), len(fid)))
+    return (un[0], maps[0], un[1], maps[1], ((KX0 - x0) // 8, (KY0 - y0) // 8),
+            (ids, np.frombuffer(b"".join(fid), np.uint16).reshape(-1, 64)), (pat, pat), (0, 0), (2, pc))
+
+
 def front_ids(deps):
     """[(R, C, 64)] -> ([id grids], the distinct fronts; id 0: nothing)"""
-    flat = np.concatenate([np.zeros((1, 64), np.uint16)] + [d.reshape(-1, 64) for d in deps])
+    # (a (grid of ids, fronts) pair, render_world's: its fronts, then its grid of what became of them)
+    flat = np.concatenate([np.zeros((1, 64), np.uint16)] + [(d[1] if isinstance(d, tuple) else d).reshape(-1, 64) for d in deps])
     key = flat.view(np.dtype((np.void, 128))).ravel()
     u, first, inv = np.unique(key, return_index=True, return_inverse=True)
     inv = (inv.ravel() - inv.ravel()[0]) % len(u)   # the empty one: 0
@@ -274,8 +333,8 @@ def front_ids(deps):
     uniq[inv[first]] = flat[first]
     out, at = [], 1
     for d in deps:
-        n = len(d.reshape(-1, 64))
-        out.append(inv[at:at + n].reshape(d.shape[:-1]))
+        n = len((d[1] if isinstance(d, tuple) else d).reshape(-1, 64))
+        out.append(inv[at:at + n][d[0]] if isinstance(d, tuple) else inv[at:at + n].reshape(d.shape[:-1]))
         at += n
     return out, uniq
 
@@ -302,6 +361,28 @@ def front_store(fset):
         head += struct.pack(">HHi", i, 0, 68 + at - 4 * n * first)
     assert i == len(order)
     return struct.pack(">I", 68 + len(body)) + head + body + b"".join(masks), order
+
+
+def world_blocks(g0, g1, blank, fid, pid):
+    """the 9x world's blocks (ta_look0, X9): a block is 4 x 4 pieces of
+    4 x 4 tiles, a piece 16 u16 front ids and 16 u24 tile ids. One tile
+    id for both phases (fire_ids). -> as pairs_blocks, a block a tuple of
+    its 16 pieces"""
+    assert (g0 == g1).all() and fid.max() < 1 << 16
+    R, C = g0.shape
+    BR, BC = (R + BS - 1) // BS, (C + BS - 1) // BS
+    pr, pc = pid[0].shape
+    pat = pid[0][np.arange(BR * BS)[:, None] % pr, np.arange(BC * BS)[None, :] % pc]
+    g, f = pat.astype(np.int64), np.zeros_like(pat, np.int64)
+    g[:R, :C], f[:R, :C] = g0, fid
+    empty = ((g == pat) & (f == 0)).reshape(BR, BS, BC, BS).all((1, 3))
+    cut = lambda a: a.reshape(BR * 4, 4, BC * 4, 4).transpose(0, 2, 1, 3).reshape(-1, 16)
+    t = cut(g)
+    rec = np.concatenate([cut(f).astype(">u2").view(np.uint8).reshape(-1, 32),
+                          np.stack([t >> 16, t >> 8 & 255, t & 255], 2).astype(np.uint8).reshape(-1, 48)], 1)
+    rec = rec.reshape(BR * 4, BC * 4, 80)
+    return R, C, BR, BC, [None if empty[r, c] else tuple(p.tobytes() for p in rec[4 * r:4 * r + 4, 4 * c:4 * c + 4].reshape(16, 80))
+                          for r in range(BR) for c in range(BC)]
 
 
 def pairs_blocks(g0, g1, blank, fid, pid):
@@ -544,15 +625,7 @@ def areas(rom):
     its filler lattice"""
     ab = (GridAB if GRID else AtlasBuilder)(rom)
     if X3:                      # every cell at its own size, 3x3 display cells
-        import x9_models        # a game cell; houses, bridges, roads, rivers
-        w = x9_models.world(rom)        # and falls are 3x3 pieces of their own
-        x0, y0, x1, y1 = (int(v) for v in os.environ.get("ROP_X3BOX", "67,78,167,148").split(","))
-        S, pieces = x9_models.plan(w, w.M[y0:y1, x0:x1])
-        w.ab.pieces = [(X + 3 * x0, Y + 3 * y0, *p) for X, Y, *p in pieces]
-        box = {(3 * x0 + i, 3 * y0 + j): int(S[j, i]) for j in range(S.shape[0]) for i in range(S.shape[1])}
-        ow = render(w.ab, [(X, Y, box.get((X, Y), 0x1C))  # deep sea past the box, from
-                           for Y in range(-3, 3 * y1 + 3)  # the origin (masks keep
-                           for X in range(-3, 3 * x1 + 3)])  # absolute depths)
+        ow = render_world(rom)  # block (tools/x9_land.py)
     elif X2:
         from grid_atlas2 import GridAB2
         x0, y0, x1, y1 = (int(v) for v in os.environ.get("ROP_X2BOX", "37,61,197,165").split(","))
@@ -855,9 +928,13 @@ def layout(ow, rooms):
         if FIRE and GRID and SHIMMER and not nf[1] and not gen:
             allu, maps, fire = fire_ids(allu, maps, len(rs))
             nf = (len(allu), 0)
-        fids, fset = front_ids([r[5] for r in rs] + [c[5] for c in calt if c is not None])
-        fset, order = front_store(fset)
-        fids = [np.argsort(order)[f] for f in fids]
+        deps = [r[5] for r in rs] + [c[5] for c in calt if c is not None]
+        fids, fset = [], []             # (the 9x world: a store of its own, a store
+        for part in ((deps[:1], deps[1:]) if X3 else (deps,)):      # is one bank at most)
+            f, u = front_ids(part)
+            u, order = front_store(u)
+            fids += [np.argsort(order)[i] for i in f]
+            fset.append(u)
         cinfo = None
         if COMPOSE:
             nfu, nh = nf
@@ -884,7 +961,7 @@ def layout(ow, rooms):
         stores.append((allu, fset, nf, cinfo))
         fires.append(fire)
         for r, (g0, g1), pid, aid, fid in zip(rs, maps, pats, ids, fids):
-            R, C, BR, BC, blocks = pairs_blocks(g0, g1, blank, fid, pid)
+            R, C, BR, BC, blocks = (world_blocks if X3 and aid == 0 else pairs_blocks)(g0, g1, blank, fid, pid)
             dx, dy = r[4]
             hdr = len(out)
             struct.pack_into(">I", out, 6 + 4 * aid, OFFSET + hdr)
@@ -923,21 +1000,22 @@ def layout(ow, rooms):
                                              len(out) - d))
     assert len(out) <= BANK - (OFFSET % BANK), "headers past the first bank"
     seen = {}
-    for hdr, blocks, gi in pending:
-        for i, rec in enumerate(blocks):
-            if rec is None:
-                continue
-            if rec in seen:
-                struct.pack_into(">I", out, hdr + 20 + 4 * i, seen[rec])
-                continue
-            out += bytes(len(out) & 1)
+
+    def put(rec):                   # -> its address (once, never across a bank)
+        if rec not in seen:
+            out.extend(bytes(len(out) & 1))
             pos = OFFSET + len(out)
             if pos // BANK != (pos + len(rec) - 1) // BANK:
-                out += bytes(BANK - pos % BANK)
-                pos = OFFSET + len(out)
-            struct.pack_into(">I", out, hdr + 20 + 4 * i, pos)
-            seen[rec] = pos
-            out += rec
+                out.extend(bytes(BANK - pos % BANK))
+            seen[rec] = OFFSET + len(out)
+            out.extend(rec)
+        return seen[rec]
+    for hdr, blocks, gi in pending:
+        for i, rec in enumerate(blocks):
+            if isinstance(rec, tuple):
+                rec = b"".join(struct.pack(">I", put(p)) for p in rec)
+            if rec is not None:
+                struct.pack_into(">I", out, hdr + 20 + 4 * i, put(rec))
     print("records end: $%X (%d unique)" % (OFFSET + len(out), len(seen)))
     bases = []
     for allu, fset, (nf, nh), cinfo in stores:
@@ -951,13 +1029,14 @@ def layout(ow, rooms):
         h = (h[..., 0::2] & 0xF0) | (h[..., 1::2] >> 4)  # 0, 2, 4, 6
         out += h.astype(np.uint8).tobytes()
         out += bytes(-len(out) % 4)
-        struct.pack_into(">I", out, MBASE, OFFSET + len(out))
-        print("fronts: %d KB" % (len(fset) >> 10))
-        if (OFFSET + len(out)) // BANK != (OFFSET + len(out) + len(fset) - 1) // BANK:
-            out += bytes(BANK - (OFFSET + len(out)) % BANK)     # (one bank, read via one slot)
-            struct.pack_into(">I", out, MBASE, OFFSET + len(out))
-        assert (OFFSET + len(out)) // BANK == (OFFSET + len(out) + len(fset) - 1) // BANK
-        out += fset
+        for at, f in zip((MBASE + 52, MBASE)[-len(fset):], fset):
+            print("fronts: %d KB" % (len(f) >> 10))
+            if (OFFSET + len(out)) // BANK != (OFFSET + len(out) + len(f) - 1) // BANK:
+                out += bytes(BANK - (OFFSET + len(out)) % BANK)     # (one bank, read via one slot)
+            assert (OFFSET + len(out)) // BANK == (OFFSET + len(out) + len(f) - 1) // BANK
+            struct.pack_into(">I", out, at, OFFSET + len(out))
+            out += f
+            out += bytes(-len(out) % 4)
         struct.pack_into(">I", out, MBASE + 36, SHAL[0] if SHIMMER else nf)
         if cinfo:                       # composites: their base id, the
             cb, olist = cinfo           # overlays' offsets, data
@@ -1012,7 +1091,7 @@ def build(rom: bytes) -> bytes:
     return data
 
 
-FIG = 0x700000              # every $E358 image pre-drawn as td_extract
+FIG = SIZE - 0x100000              # every $E358 image pre-drawn as td_extract
                             # would (#308): 944 streams x 2 variants x
                             # 16 tiles, column by column, 512 bytes each
 
