@@ -10558,7 +10558,12 @@ ta_cellift:	; d2/d3 = cell -> d0 = the figure lift there (as td_ilift)
 	cmpi.w	#6,d0
 	beq.s	.nm
 	eori.w	#6,d3
-.nm:
+.nm:	move.w	d2,d0
+	andi.w	#$1FF,d0
+	cmpi.w	#$11C,d0			; stairs: only the back third climbs
+	bne.s	.ns
+	ori.w	#16,d3
+.ns:
 	endif
 	move.w	d2,d0
 	andi.w	#$1FF,d0
@@ -10595,11 +10600,13 @@ ta_cellift:	; d2/d3 = cell -> d0 = the figure lift there (as td_ilift)
 ta_surf:	; d0 = a cell's lift, the corners it raises << 8 (ta_cellift) ->
 	; d0 = the lift where the leader stands on it (TA_OX, TA_OY: from its
 	; middle, 1/256 cell)
-	movem.l	d1-d3,-(a7)
+	movem.l	d1-d3/a0,-(a7)
 	move.w	d0,d3
 	andi.w	#$FF,d0
 	lsr.w	#8,d3
 	beq.s	.o
+	movea.w	d3,a0			; (+16: stairs, ta_cellift)
+	andi.w	#15,d3
 	add.w	d3,d3
 	move.w	.how(pc,d3.w),d3
 	move.w	TA_OX,d1
@@ -10624,10 +10631,16 @@ ta_surf:	; d0 = a cell's lift, the corners it raises << 8 (ta_cellift) ->
 .d:	btst	#5,d3
 	beq.s	.e
 	eori.w	#255,d1
-.e:	mulu.w	#TLV,d1
+.e:	cmpa.w	#16,a0
+	blt.s	.f
+	mulu.w	#3,d1
+	subi.w	#512,d1
+	bpl.s	.f
+	moveq	#0,d1
+.f:	mulu.w	#TLV,d1
 	lsr.w	#8,d1
 	add.w	d1,d0
-.o:	movem.l	(a7)+,d1-d3
+.o:	movem.l	(a7)+,d1-d3/a0
 	rts
 .how:	; by corners T 1, R 2, L 4, B 8: 1 turn x, 2 turn y, 8 x, 16 y, 32 down
 	dc.w	0,32,33,48,34,40,0,3,35,0,8,2,16,1,0,0

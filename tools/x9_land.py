@@ -39,6 +39,7 @@ FOAM = 0x1D9
 NATIVE = {0x0B6: SEA, 0x0B7: SEA, 0x110: GRASS, 0x111: GRASS}     # reeds, flames: small things, 3 x 3 of the game's own
 # the game's own trees, palms, cacti and rocks, 3 x 3, as before the models (a smaller ROM)
 OLD = (0x054, 0x055, 0x056, 0x057, 0x059, 0x05A, 0x058, 0x0B5, 0x08B, 0x06C, 0x06D, 0x00E, 0x00F, 0x0C7, 0x042, 0x043, 0x02F, 0x048, 0x050, 0x051)
+DROWNED = (0x017, 0x02A, 0x033)  # each on the map once (Dayset: full water there)
 QUAYS = {0x05C: "far", 0x05E: "near"}
 TERRAIN = {0x230: "earth", 0x236: "rock", 0x237: "deep", 0x23B: "rubble", 0x23C: "cobble"}
 CUBES = {0x07A: GRASS, 0x0C6: SAND, 0x04B: SAND, 0x086: GRASS, 0x087: GRASS, 0x0AE: GRASS, 0x0AF: GRASS, 0x1D5: GRASS}    # ground on a level of its own
@@ -336,6 +337,9 @@ class Land:
             return self._cell[x, y]
         t = self.at(x, y)
         n, h, f = t & 0x1FF, t >> 13, t >> 12 & 1
+        if n in DROWNED:                # one-off shores and river bits: open water
+            n = self.under(x, y, (SEA, DEEP))
+            t = t & 0xE000 | n
         g = self.base(x, y)
         out = []
         low = min(g, *(min(self.floor(a, b), self.base(a, b)) for a, b in ((x + 1, y), (x, y + 1))))
@@ -348,13 +352,18 @@ class Land:
         if n in M.HOUSES:
             put(("field", GRAVEL if n == 0x08A else self.under(x, y, (GRASS, SAND, COBBLE, GRAVEL, DOCK, 0x024, 0x0D5))))
             put(("piece", n, bool(f), h - g, self.joins(x, y, g), None))
+        elif n == 0x11C:                # stairs: the game's own on the third that
+            put(("field", self.under(x, y, (COBBLE, GRASS))))   # climbs, cobbles
+            put(("native", t & 0x1FFF, "back"))     # on the other two
+        elif n in (0x0F0, 0x0F1):       # fountains: the game's own, 3 x 3
+            put(("field", COBBLE))
+            put(("native", t & 0x1FFF))
         elif n in M.SMALL:
-            dry = n == 0x11C
             if n in (0x046, 0x047):
                 put(("flat", 0x030, not f))
             else:
-                put(("field", self.under(x, y, (COBBLE, GRASS) if dry else (SEA, DEEP))))
-            put(("piece", n, bool(f), 0, self.joins(x, y, g) if n in (0x0F0, 0x0F1, 0x11C) else "", None), g, g + (n in (0x049, 0x04A)))
+                put(("field", self.under(x, y, (SEA, DEEP))))
+            put(("piece", n, bool(f), 0, "", None), g, g + (n in (0x049, 0x04A)))
         elif n in FALLS:
             put(("field", SEA))
             put(("piece", "cascade", bool(f), LAND * (h + 1 - g), "", FALLS[n]))
@@ -431,7 +440,8 @@ class Land:
             d[i - 1, j] += 4
             r = P, d, fig, up, ix, iy - 1
         elif kind == "native":
-            C, (ox, oy) = self.ab.render([(x, y, key[1]) for x in range(3) for y in range(3)], phase, True)
+            C, (ox, oy) = self.ab.render([(x, y, key[1]) for x in range(3) for y in range(3)
+                                        if len(key) < 3 or not (x if key[1] >> 12 & 1 else y)], phase, True)
             on = (self.ab.own >= 0) & (C > 0)
             a, b = np.flatnonzero(on.any(1)), np.flatnonzero(on.any(0))
             sl = (slice(a[0], a[-1] + 1), slice(b[0], b[-1] + 1))

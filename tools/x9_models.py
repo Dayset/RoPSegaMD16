@@ -632,22 +632,6 @@ def dome(m, k, kind):           # one dome over four cells: this cell's quarter
             (0, B, 0, B, top + 61, top + 73))
 
 
-def stairs(m, k, _):            # up one level toward v = 0, eight steps
-    m.fig = "floor"
-    m.solid(lambda u, v, z: (u >= 0) & (u < B) & (v >= 0) & (v < B) & (z >= 0) & (z < LAND - 3 * np.floor(v / 6)),
-            lambda u, v, z, f, lit, *_: pick(f == TOPF, pick(v % 6 == 5, WHITE, pick(noise(u // 2, v, 19) < .12, GREY, LGREY)), pick(lit, GREY, DGREY)),
-            (0, B, 0, B, 0, LAND), False)
-    m.fig = "hit"
-    wood = lambda a, z, f, lit: pick(lit, BROWN, MAROON)        # noqa: E731
-    for side, u in (("u-", 0), ("u+", B - 3)):
-        if side in m.joins:
-            continue
-        for v in (1, 16, 31, 44):
-            box(m, u, u + 3, v, v + 3, 0, LAND - v // 6 + 9, wood)
-        m.solid(lambda u_, v, z, u=u: (u_ >= u) & (u_ < u + 3) & (v >= 0) & (v < B) & (z >= LAND + 6 - v / 6) & (z < LAND + 9 - v / 6),
-                lambda u, v, z, f, lit, *_: pick(f == TOPF, BROWN, pick(lit, BROWN, MAROON)), (u, u + 3, 0, B, 0, LAND + 12))
-
-
 def pier(m, k, _):              # the long plank bridge, a level above its water
     wood = lambda a, z, f, lit: pick(lit, BROWN, MAROON)        # noqa: E731
     m.fig = "floor"
@@ -698,28 +682,6 @@ def arch(m, k, kind):           # the stone bridge, two cells long, a level high
         m.fig = "near" if u0 > 0 else "hit"
         v0 = B - 6 if kind == "near" else 0
         box(m, u0, u0 + 7, v0, v0 + 6, 0, 13, mat(stone), lambda u, v: np.full(u.shape, LGREY))
-
-
-def fountain(m, k, kind):
-    ph = m.phase ^ (kind == "b")
-    def ground(u, v, z, *_):    # noqa: E306
-        r = np.hypot(u - 24, v - 24).astype(np.int64)
-        return pick(((r + (3 if ph else 0)) % 9 == 0) & (noise(u, v, 21) < .7) & (r < 22), WHITE, pick(noise(u, v, 22) < .5, LBLUE, MBLUE))
-    m.solid(lambda u, v, z: (u >= 0) & (u < B) & (v >= 0) & (v < B) & (z >= 0) & (z < .5), ground, (0, B, 0, B, 0, 1), False)
-    for side, r in (("u-", (0, 4, 0, B)), ("v-", (0, B, 0, 4)), ("u+", (B - 4, B, 0, B)), ("v+", (0, B, B - 4, B))):
-        if side not in m.joins:                 # a stone kerb around the basin
-            box(m, *r, 0, 5, mat(stone), lambda u, v: pick(noise(u, v, 31) < .1, GREY, LGREY))
-    m.solid(lambda u, v, z: ((u - 24) ** 2 + (v - 24) ** 2 < 30) & (z >= 0) & (z < 9), lambda u, v, z, f, lit, *_: pick(f == TOPF, BLACK, pick(lit, LGREY, DGREY)), (17, 31, 17, 31, 0, 9))
-    top = 48 if ph else 42
-    r = lambda z: 1.6 + 4.5 * np.clip((z - top + 18) / 14, 0, 1) * np.sqrt(np.clip((top - z) / 5, 0, 1))     # noqa: E731
-    m.solid(lambda u, v, z: ((u - 24) ** 2 + (v - 24) ** 2 < r(z) ** 2) & (z >= 8) & (z < top),
-            lambda u, v, z, *_: pick(noise(u - v, z + 4 * ph, 23) < .25, LBLUE, WHITE), (16, 32, 16, 32, 8, top), False)
-    for a in range(12):         # drops falling back
-        an = a * np.pi / 6
-        for t in np.arange(.25, 1.0, .125) + (.06 if ph else 0):
-            u, v, z = 24 + 15 * t * np.cos(an), 24 + 15 * t * np.sin(an), top - 6 + 14 * t - 54 * t * t
-            if z > 1:
-                m.dot(u, v, z, ["#"] if a % 2 else ["##"], {"#": WHITE if (a + int(8 * t)) % 3 else LBLUE})
 
 
 def ship(m, k, _):              # a two-master, bow along +u
@@ -1135,8 +1097,8 @@ HOUSES = {                      # tile id -> (builder, kind)
 }
 SMALL = {                       # pieces at the game's own height (figures walk them, or water)
     0x049: (pier, 0), 0x04A: (pier, 0), 0x046: (bridge, 0), 0x047: (bridge, 0), 0x088: (bridge, 0),
-    0x044: (arch, "near"), 0x045: (arch, "far"), 0x0F0: (fountain, "a"), 0x0F1: (fountain, "b"),
-    0x0C0: (ship, 0), 0x0C1: (ship, 0), 0x11C: (stairs, 0),
+    0x044: (arch, "near"), 0x045: (arch, "far"),
+    0x0C0: (ship, 0), 0x0C1: (ship, 0),
 }
 NATURE = {                      # rocks and plants -> (builder, kind)
     0x0B2: (big_tree, 0), 0x05B: (dead_tree, 0),
