@@ -1,0 +1,296 @@
+{
+ "method": "live stable-retro Buc route, original ROM",
+ "frames": 12000,
+ "chars": [
+  {
+   "frame": 11999,
+   "loc": 156,
+   "slot": 1,
+   "type": "0004",
+   "identity": 1,
+   "portrait_byte": "17",
+   "group_byte": "04",
+   "x": 6,
+   "y": 25
+  },
+  {
+   "frame": 11999,
+   "loc": 156,
+   "slot": 2,
+   "type": "0021",
+   "identity": 1,
+   "portrait_byte": "00",
+   "group_byte": "00",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "frame": 11999,
+   "loc": 156,
+   "slot": 3,
+   "type": "0024",
+   "identity": 94,
+   "portrait_byte": "24",
+   "group_byte": "08",
+   "x": 8,
+   "y": 26
+  },
+  {
+   "frame": 5926,
+   "loc": 156,
+   "slot": 4,
+   "type": "00A0",
+   "identity": 2,
+   "portrait_byte": "00",
+   "group_byte": "60",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "frame": 11999,
+   "loc": 156,
+   "slot": 4,
+   "type": "0021",
+   "identity": 6,
+   "portrait_byte": "00",
+   "group_byte": "00",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "frame": 5926,
+   "loc": 156,
+   "slot": 5,
+   "type": "00A0",
+   "identity": 95,
+   "portrait_byte": "2B",
+   "group_byte": "08",
+   "x": 11,
+   "y": 11
+  },
+  {
+   "frame": 11999,
+   "loc": 156,
+   "slot": 5,
+   "type": "0024",
+   "identity": 103,
+   "portrait_byte": "36",
+   "group_byte": "16",
+   "x": 6,
+   "y": 25
+  },
+  {
+   "frame": 5926,
+   "loc": 156,
+   "slot": 6,
+   "type": "00A0",
+   "identity": 96,
+   "portrait_byte": "3D",
+   "group_byte": "1D",
+   "x": 12,
+   "y": 12
+  },
+  {
+   "frame": 11999,
+   "loc": 156,
+   "slot": 6,
+   "type": "0021",
+   "identity": 7,
+   "portrait_byte": "00",
+   "group_byte": "00",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "frame": 11999,
+   "loc": 156,
+   "slot": 7,
+   "type": "0021",
+   "identity": 3,
+   "portrait_byte": "00",
+   "group_byte": "00",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "frame": 11999,
+   "loc": 156,
+   "slot": 8,
+   "type": "0024",
+   "identity": 101,
+   "portrait_byte": "32",
+   "group_byte": "16",
+   "x": 10,
+   "y": 24
+  },
+  {
+   "frame": 11999,
+   "loc": 156,
+   "slot": 9,
+   "type": "0021",
+   "identity": 5,
+   "portrait_byte": "00",
+   "group_byte": "00",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "frame": 11999,
+   "loc": 156,
+   "slot": 10,
+   "type": "0024",
+   "identity": 102,
+   "portrait_byte": "32",
+   "group_byte": "16",
+   "x": 10,
+   "y": 26
+  },
+  {
+   "frame": 11999,
+   "loc": 156,
+   "slot": 12,
+   "type": "0025",
+   "identity": 66,
+   "portrait_byte": "00",
+   "group_byte": "01",
+   "x": 11,
+   "y": 4
+  },
+  {
+   "frame": 11999,
+   "loc": 156,
+   "slot": 13,
+   "type": "0024",
+   "identity": 104,
+   "portrait_byte": "32",
+   "group_byte": "16",
+   "x": 4,
+   "y": 24
+  },
+  {
+   "frame": 11999,
+   "loc": 156,
+   "slot": 14,
+   "type": "0021",
+   "identity": 8,
+   "portrait_byte": "00",
+   "group_byte": "00",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "frame": 11999,
+   "loc": 156,
+   "slot": 15,
+   "type": "0024",
+   "identity": 105,
+   "portrait_byte": "25",
+   "group_byte": "16",
+   "x": 4,
+   "y": 25
+  },
+  {
+   "frame": 3934,
+   "loc": 255,
+   "slot": 1,
+   "type": "0004",
+   "identity": 1,
+   "portrait_byte": "17",
+   "group_byte": "04",
+   "x": 99,
+   "y": 0
+  }
+ ],
+ "messages": [
+  {
+   "frame": 3301,
+   "loc": 255,
+   "current_npc_slot": 255,
+   "topic_byte": 0,
+   "portrait_arg0": "0051",
+   "ring_text": "Sorry! I couldn't restore the game because of media error. Consult your manual. ",
+   "buffer_text": "Sorry! I couldn't restore the game because of media error. Consult your manual. "
+  },
+  {
+   "frame": 3364,
+   "loc": 255,
+   "current_npc_slot": 255,
+   "topic_byte": 0,
+   "portrait_arg0": "0017",
+   "ring_text": "",
+   "buffer_text": "Sorry! I couldn't restore the game because of media error. Consult your manual. "
+  },
+  {
+   "frame": 3856,
+   "loc": 255,
+   "current_npc_slot": 255,
+   "topic_byte": 0,
+   "portrait_arg0": "001D",
+   "ring_text": "The fabled Sorcerer's Academy. ",
+   "buffer_text": "The fabled Sorcerer's Academy. "
+  },
+  {
+   "frame": 3935,
+   "loc": 156,
+   "current_npc_slot": 255,
+   "topic_byte": 0,
+   "portrait_arg0": "001D",
+   "ring_text": "The fabled Sorcerer's Academy. ",
+   "buffer_text": "The fabled Sorcerer's Academy. "
+  },
+  {
+   "frame": 3943,
+   "loc": 156,
+   "current_npc_slot": 255,
+   "topic_byte": 0,
+   "portrait_arg0": "001D",
+   "ring_text": "",
+   "buffer_text": "The fabled Sorcerer's Academy. "
+  },
+  {
+   "frame": 5251,
+   "loc": 156,
+   "current_npc_slot": 2,
+   "topic_byte": 0,
+   "portrait_arg0": "001D",
+   "ring_text": "",
+   "buffer_text": "The fabled Sorcerer's Academy. "
+  },
+  {
+   "frame": 5270,
+   "loc": 156,
+   "current_npc_slot": 2,
+   "topic_byte": 0,
+   "portrait_arg0": "0024",
+   "ring_text": "Buc -- you got my note. I hope the other students come as promptly.  ",
+   "buffer_text": "Buc -- you got my note. I hope the other students come as promptly.  "
+  },
+  {
+   "frame": 5271,
+   "loc": 156,
+   "current_npc_slot": 2,
+   "topic_byte": 0,
+   "portrait_arg0": "0024",
+   "ring_text": "Let's go to the practice room. I'd like to demonstrate the first Sorcerer's spell: STUN. ",
+   "buffer_text": "Let's go to the practice room. I'd like to demonstrate the first Sorcerer's spell: STUN. "
+  },
+  {
+   "frame": 6776,
+   "loc": 156,
+   "current_npc_slot": 2,
+   "topic_byte": 0,
+   "portrait_arg0": "0024",
+   "ring_text": "I see we are all here, even Darius and Fezzik. Thank you for joining us, gentlemen. ",
+   "buffer_text": "Today's topic is STUN. It takes very little energy to cast, anoining us, gentlemen. "
+  },
+  {
+   "frame": 6777,
+   "loc": 156,
+   "current_npc_slot": 2,
+   "topic_byte": 0,
+   "portrait_arg0": "0024",
+   "ring_text": "Today's topic is STUN. It takes very little energy to cast, and does little damage. As you gain experience, it will become your spell of last resort. ",
+   "buffer_text": "Today's topic is STUN. It takes very little energy to cast, and does little damage. As you gain experience, it will become your spell of last resort. "
+  }
+ ]
+}
