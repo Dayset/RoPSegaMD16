@@ -1,5 +1,19 @@
 # Route to Mind — solved statically (session #10)
 
+**Correction (2026-12-24, `--overland195`):** the
+passability model used below is movement mode 1 (Dino),
+not on-foot. The party on foot is mode 0 (class 8 passes;
+quadrant classes 25-28 pass only toward their open
+quadrant), and directed BFS from start (111,125) / spawn
+(109,130) reaches only 359 cells on foot -- the 334-step
+southern loop and the 9,068-cell component are Dino-mode
+figures, not a foot route. The sole mode-1 exit west is
+choke cell (97,121) class 27, whose west step mode 0
+refuses (live-blocked 2026-12-24). The driven 24-step
+Mind-gate route below stands as driven; its BFS counts
+are mode-1 model counts. See
+`docs/cutscene-yoppa-ring-of-will.md` §9.
+
 **Correction (session #10, live):** the town at the end of the
 southern loop below is a *different* east-coast city, not Mind.
 Mind is the town immediately NE of spawn (§11.1), and it was
@@ -9,8 +23,8 @@ route to the east-coast cluster. (Correction, 2026-11-10: the
 session-#10 record first wrote 21 steps; the reconciliation at
 the end of this file shows 24 as driven, 18 BFS-minimal.)
 
-The east band is walled at ground level; the only foot route from
-spawn to the east-coast town cluster ($D1D00 point
+The east band is walled at ground level; the only mode-1 (Dino)
+route from spawn to the east-coast town cluster ($D1D00 point
 cluster at (162–178, 105–117)) is a long **southern loop**: west
 around the lake, south down the west side, east along the deep-south
 corridor, then north up the x≈120 and x≈155/x≈164 corridors into the
