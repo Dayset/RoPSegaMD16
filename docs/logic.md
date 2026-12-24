@@ -939,7 +939,11 @@ water = base_water(mode) + terrain_water(type, mode)
   mode 0, base (3,1)** — live, see the fall-through correction above.
 * **Travel-mode names and the four vessels (pinned 2026-11-11,
   static):** mode 0 foot, 1 Dino, 2 Boat, 3 Ship, 4 Dragon, 5
-  event-grant vessel, 6 unknown (high byte 1, no setter found), 7
+  event-grant vessel, 6 in-location twin (high byte 1;
+  live 2026-12-23: leader twin `+0x06 = $0106`, NPC twin
+  `$011B` at anchor 164 -- type-4 twins carry it, which is
+  why interior walking passes class 1/9 but not 31-33
+  without the combat bit, `docs/cutscene-fezzik.md` §9), 7
   high-byte-3 / spawn-type-6 'Tinini' (transient NPC travel). The four
   travel modes are identified by the cost table (Dino is the only (3,1)
   vessel besides foot; Boat is the only mode paying the deep-water

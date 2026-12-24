@@ -644,6 +644,32 @@ template 440 (spawn 27, portrait $38, category 28) at
 (8,7) and no template 443. Writes
 probe_woman28[control].gen/_log.json plus
 entry/greeting/buy/end shots.
+
+--sun-platform (no case) closes the Sun temple lava-platform
+walk remainder (docs/cutscene-fezzik.md section 9): how is
+the ev97/98 chest platform at anchor 164 nibble 1 (dest 107,
+chunk 184, chest cell (5,5)) reached in normal play, given
+--sun-gem forged the leader twin position (5,6)? Static
+sweep (sunplatform_static_sweep below; rerunnable alone as
+--sun-platform-sweep, and embedded in the live log): all
+455 anchors (only 164 dest 107 and 158 dest 110 enter the
+dest 105-110 stack), song entries, chunks 182-187 grids
+and stair tiles 282/283, all 161 location events keyed to
+anchors 164/158, placement templates at anchor 164, the
+$5EDC4 terrain classes and $1D73E handler addresses for
+classes 31-34, and the USE-dispatch movement arms
+(statues/bridge/FlipSt/GateSt all gated on
+ram_location_mode == 1, overworld only). Live: forged
+arrival at anchor 164 nibble 1 labelled as usual, Sun Key
+778 granted via shipped inv_apply_resource before entry
+with --grant-key (labelled; the genuine priest chain is
+--sun-priest), NO position forge, real pads only: walk
+the floor ring to all four platform sides, hold into the
+platform and B facing the chest from each side, then
+B-activate the stair tile 283 at (9,9) down to dest 106
+and the tile 282 at (9,9) there back up to dest 107.
+Writes probe_sunplatform[_key].gen/_log.json plus
+entry/south/east/west/north/stair_down/stair_up/end shots.
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -5875,6 +5901,210 @@ SPARTA_SECOND = r""".spsecond:
         move.b  #7,$FFD800
 """
 
+def sunplatform_static_sweep(rom, check_md5=True):
+    """Exhaustive static sweep for the Sun temple platform.
+
+    Decodes anchors ($D1D00, 455x10), song entries ($D63E4,
+    175x4), chunks 182-187 ($43850 $DD5C archive, 11x11),
+    location events ($D601E, 161x6), placement templates
+    ($CF1AC, 462x24), terrain properties ($5EDC4, 512
+    words), the class-handler table ($1D73E, 35 word
+    offsets from $1D794) and the goods USE table ($2E828,
+    21 word offsets from $2E864) from ROM bytes and asserts
+    the --sun-platform pins. Negative claims are scoped to
+    exactly these tables plus the handler/USE code bytes
+    asserted below.
+    """
+    import hashlib, struct
+    assert len(rom) == 1048576, len(rom)
+    if check_md5:
+        assert hashlib.md5(rom).hexdigest() == \
+            "30c18fdbe2183f64702ae9f1a45d63f9"
+    sys.path.insert(0, str(REPO / "tools"))
+    from extract_text import dd5c_decompress
+
+    def w(a):
+        return (rom[a] << 8) | rom[a + 1]
+
+    def s16(a):
+        v = w(a)
+        return v - 0x10000 if v >= 0x8000 else v
+
+    # Anchors entering the dest 105-110 temple stack: only
+    # the Sun (164 -> dest 107) and Moon (158 -> dest 110)
+    # entrances. No anchor lands on dest 105/106/108/109,
+    # so those floors are stair-only and their song entries
+    # are never used as party placement.
+    stack_anchors = [(i, w(0xD1D00 + 10 * i),
+                      w(0xD1D00 + 10 * i + 2),
+                      rom[0xD1D00 + 10 * i + 4])
+                     for i in range(455)
+                     if 105 <= rom[0xD1D00 + 10 * i + 4] <= 110]
+    assert stack_anchors == [(158, 258, 152, 110),
+                             (164, 268, 154, 107)], stack_anchors
+    song = {d: list(rom[0xD63E4 + 4 * d:0xD63E4 + 4 * d + 4])
+            for d in range(105, 111)}
+    assert song == {105: [5, 5, 0, 11], 106: [5, 5, 0, 11],
+                    107: [1, 4, 1, 11], 108: [5, 5, 0, 11],
+                    109: [5, 5, 0, 11], 110: [1, 4, 1, 11]}, song
+
+    props = [w(0x5EDC4 + 2 * t) for t in range(512)]
+
+    def terrain(t):
+        return (props[t & 0x1FF] >> 10) & 0x3F
+
+    assert {t: terrain(t) for t in (263, 264, 272, 273, 282,
+                                    283, 287)} == \
+        {263: 32, 264: 32, 272: 33, 273: 33, 282: 34,
+         283: 34, 287: 9}
+
+    chunks = {}
+    for dest in range(105, 111):
+        chunk = dest + 77
+        off, size, _typ = struct.unpack_from(
+            ">IIH", rom, 0x43850 + 10 * chunk)
+        data, _ = dd5c_decompress(rom, 0x44228 + off)
+        assert len(data) == size == 242, (chunk, size)
+        words = struct.unpack(">121H", data)
+        grid = [[words[y * 11 + x] & 0x1FF for x in range(11)]
+                for y in range(11)]
+        stairs = [(x, y, grid[y][x]) for y in range(11)
+                  for x in range(11) if grid[y][x] in (282, 283)]
+        c33 = [(x, y) for y in range(11) for x in range(11)
+               if terrain(grid[y][x]) == 33]
+        chunks[dest] = {"chunk": chunk, "grid": grid,
+                        "stairs": stairs, "class33": c33}
+    # Stair graph (282 = dest+1, 283 = dest-1, B-activated
+    # in world_step_tile $02AB0A, landing cell = the
+    # player's own cell): {105,106,107} and {108,109,110}
+    # are disconnected; no stair lands on the platform.
+    assert {d: chunks[d]["stairs"] for d in chunks} == {
+        105: [(1, 1, 282)],
+        106: [(1, 1, 283), (9, 9, 282)],
+        107: [(9, 9, 283)],
+        108: [(1, 1, 282)],
+        109: [(1, 1, 283), (9, 9, 282)],
+        110: [(9, 9, 283)]}
+    grid = chunks[107]["grid"]
+    # Platform: the solid 5x5 class-33 block x/y 3..7 plus
+    # seven scattered class-33 cells; every other cell is
+    # class-9 floor except the class-34 stair at (9,9).
+    platform = [(x, y) for y in range(3, 8) for x in range(3, 8)]
+    assert all(terrain(grid[y][x]) == 33 for x, y in platform)
+    assert chunks[107]["class33"] == sorted(
+        platform + [(1, 1), (5, 1), (9, 1), (1, 5), (9, 5),
+                    (1, 9), (5, 9)],
+        key=lambda c: (c[1], c[0]))
+    assert all(terrain(grid[y][x]) == 9
+               for y in range(11) for x in range(11)
+               if (x, y) not in chunks[107]["class33"]
+               and (x, y) != (9, 9))
+    assert grid[5][5] == 273 and grid[9][9] == 283
+    # Nearest floor-ring cell to the chest (5,5) is 3 cells
+    # away on every side; B acts on the facing cell only
+    # (world_step_tile $02A562), so no B from the ring can
+    # reach the chest.
+    ring = [(x, y) for y in range(11) for x in range(11)
+            if terrain(grid[y][x]) == 9]
+    assert min(abs(x - 5) + abs(y - 5) for x, y in ring) == 3
+
+    # Location events keyed to the temple anchors: only
+    # ev97 (kind 2 locked chest, anchor 164 nibble 1 (5,5))
+    # and ev101 (Moon pool pickup). No kind-1 door paint,
+    # no sensor/tile-change event for chunk 184. ev98 is
+    # the kind-4 contents record linked from ev97 (w1=97).
+    events = []
+    for i in range(161):
+        w0 = w(0xD601E + 6 * i)
+        w1 = w(0xD601E + 6 * i + 2)
+        kind = ((((w0 << 5) | (w0 >> 11)) & 0xFFFF) & 0xF)
+        events.append((i, kind, w0 & 0x7FF, w1,
+                       rom[0xD601E + 6 * i + 4],
+                       rom[0xD601E + 6 * i + 5]))
+    assert [e for e in events if (e[3] & 0x3FF) == 164] == \
+        [(97, 2, 110, 0x10A4, 5, 5)]
+    assert [e for e in events if (e[3] & 0x3FF) == 158] == \
+        [(101, 6, 860, 0x309E, 5, 5)]
+    assert events[98] == (98, 4, 859, 97, 1, 0), events[98]
+
+    # Placement templates at anchor 164: nibble 1 has only
+    # template 365 (Woman, spawn 183) at floor cell (5,2);
+    # nothing spawns on the platform.
+    tmpls = []
+    for i in range(462):
+        a = 0xCF1AC + 24 * i
+        key = w(a + 20)
+        if (key & 0x3FF) == 164:
+            tmpls.append((i, key >> 12, rom[a + 22],
+                          rom[a + 23]))
+    assert tmpls == [(362, 3, 1, 3), (363, 2, 2, 5),
+                     (364, 2, 7, 3), (365, 1, 5, 2),
+                     (366, 2, 5, 9)], tmpls
+
+    # Terrain-class handlers (move_cost_calc $1C892 dispatch
+    # $1D784 via $1D73E): classes 31/32/33 pass only travel
+    # mode 7, or mode 6 with $FF010E bit 0 (combat) set;
+    # class 34 passes only mode 7. Handler heads asserted
+    # by address and first bytes (clr.w -$a(a6); cmpi.w #7).
+    handlers = {c: 0x1D794 + s16(0x1D73E + 2 * c)
+                for c in (31, 32, 33, 34)}
+    assert handlers == {31: 0x1D68E, 32: 0x1D6C0,
+                        33: 0x1D6F2, 34: 0x1D722}, handlers
+    for c in (31, 32, 33, 34):
+        a = handlers[c]
+        assert rom[a:a + 10].hex() == \
+            "426efff60c6e0007ffe4", (c, rom[a:a + 10].hex())
+    # Mode 6 is the interior leader-twin travel mode
+    # (+0x06 high byte 1; live-logged by --sun-platform);
+    # mode 7 (+0x06 high byte 3, spawn-type-6 transient)
+    # and combat bit 0 (set only on battle entry at
+    # $035AA2, cleared $00D292/$036658) are not available
+    # to the party walking a location. Dragon/Boat/Ship/
+    # Dino (modes 4/2/3/1) also fail the class-33 handler,
+    # and vessels are released on location entry anyway.
+
+    # USE dispatch (sys_dispatch_action_2dcce $02DCCE):
+    # goods minors 22/23 (DragSt/BoatSt statues) and 24
+    # (BrigSt bridge) land on $02E4B4/$02E64A, minors 4
+    # (FlipSt) and 11 (GateSt) on $02E116/$02E1B0; every
+    # one heads with cmpi.w #1,ram_location_mode
+    # (0c79 0001 00ff00ae) -- overworld only, refused
+    # in-location. Items USE arms are minors 6/7/15/29
+    # only (Map/Sxtnt overworld, Finger anchor 188,
+    # H Seal anchor 392; $02E00A subtract chain).
+    goods = {m: 0x2E864 + s16(0x2E828 + 2 * (m - 4))
+             for m in (4, 11, 22, 23, 24)}
+    assert goods == {4: 0x2E116, 11: 0x2E1B0, 22: 0x2E4B4,
+                     23: 0x2E4B4, 24: 0x2E64A}, goods
+    for m, a in goods.items():
+        assert rom[a:a + 8].hex() == "0c79000100ff00ae", \
+            (m, rom[a:a + 8].hex())
+    # Stair B-arm bytes: cmp.w #$11a / #$11b at $02AB14/
+    # $02AB24, delta +1 for 282 at $02AB3C.
+    assert rom[0x2AB14:0x2AB18].hex() == "b07c011a"
+    assert rom[0x2AB24:0x2AB28].hex() == "b07c011b"
+    assert rom[0x2AB3C:0x2AB42].hex() == "3d7c0001fff4"
+
+    return {
+        "stack_anchors": [list(a) for a in stack_anchors],
+        "song_entries": {str(d): song[d] for d in song},
+        "stairs": {str(d): [list(s) for s in chunks[d]["stairs"]]
+                   for d in chunks},
+        "chunk184_class33_cells": len(chunks[107]["class33"]),
+        "platform_block": "x3-7,y3-7 solid class 33",
+        "chest_cell_tile": grid[5][5],
+        "nearest_floor_distance_to_chest": 3,
+        "events_anchor164": [[97, 2, 110, "10A4", 5, 5]],
+        "events_anchor158": [[101, 6, 860, "309E", 5, 5]],
+        "templates_anchor164": [list(t) for t in tmpls],
+        "class_handlers": {str(c): "%06X" % handlers[c]
+                           for c in handlers},
+        "use_movement_arms": {str(m): "%06X" % goods[m]
+                              for m in goods},
+        "use_gate": "ram_location_mode==1 (overworld only)",
+    }
+
+
 def woman28_static_sweep(rom, check_md5=True):
     """Exhaustive static sweep for spawn-table record 28.
 
@@ -6046,6 +6276,12 @@ PREREQ_KINDS = {
     "sungem": (0x10A4, 107, 184, 0x305A, 68,
                "        btst    #2,$FFC332\n"
                "        beq.w   .reenter\n"),
+    # Sun platform walk: same arrival as sungem but NO
+    # position forge; bit 98 stays set (chest never opens
+    # from the floor ring), so no hook re-entry.
+    "sunplatform": (0x10A4, 107, 184, 0x305A, 68,
+                    "        btst    #2,$FFC332\n"
+                    "        beq.w   .reenter\n"),
     # bit 101 = byte 12 ($FFC332), mask bit 5; the tile
     # pickup clears it -> re-enter via anchor 90.
     "moongem": (0x309E, 110, 187, 0x305A, 68,
@@ -6281,6 +6517,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                             # +0x20/+0x22/+0x24/+0x26: mode-1
                             # merchant id / attitude / template
                             # w14 / influence (docs/logic.md s1).
+                            "plus06": "%04X" % w(r, base + 6),
                             "plus16": "%04X" % w(r, base + 0x16),
                             "plus20": w(r, base + 0x20),
                             "plus22": w(r, base + 0x22),
@@ -6311,6 +6548,16 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
               "ff02a2": "%04X" % w(r, 0xFF02A2),
               "ff0112": "%04X" % w(r, 0xFF0112),
               "clock0e16": w(r, 0xFF0E16),
+              "combat_flags010e": "%04X" % w(r, 0xFF010E),
+              "location_mode00ae": w(r, 0xFF00AE),
+              "hazard013e": w(r, 0xFF013E),
+              "leader_plus06": "%04X" % w(
+                  r, 0xFF02B4 + 52 * (w(r, 0xFF02B2) % 56) + 6),
+              "twin_plus06": "%04X" % w(
+                  r, 0xFF02B4 + 52 * (
+                      w(r, 0xFF02B4
+                        + 52 * (w(r, 0xFF02B2) % 56) + 0x14) % 56)
+                  + 6),
               "shop_cat02a8": w(r, 0xFF02A8),
               "ff02a6": w(r, 0xFF02A6),
               "cell33_tile": cell_tile(r, 3, 3),
@@ -6902,6 +7149,57 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
         shot("end")
         event("end")
 
+    def program_sunplatform():
+        nonlocal chunk
+        for _ in range(240):
+            yield ""
+        shot("entry")
+        event("entry", tiles=True)
+        yield from dismiss("entry_dismissed")
+        # All four platform sides from the floor ring, no
+        # position forge: hold into the class-33 platform
+        # (must stay on the ring cell), then B facing the
+        # chest 3 cells away (must grant nothing; bits
+        # 97/98 stay 0/1). North goal (5,2) is template
+        # 365's spawn; fall back to (6,2) if she holds it.
+        for side, goal, facing in (("south", (5, 8), "U"),
+                                   ("east", (8, 5), "L"),
+                                   ("west", (2, 5), "R"),
+                                   ("north", (5, 2), "D")):
+            if side == "north" and bfs(
+                    md.ram(), twin_xy(md.ram()), {goal}) is None:
+                goal = (6, 2)
+            yield from walk_to(goal, side + "_walk")
+            yield from face(facing)
+            for _ in range(480):
+                yield facing
+            for _ in range(60):
+                yield ""
+            shot(side)
+            event(side + "_hold")
+            yield from tap("B", 20, 240)
+            shot(side + "_b")
+            event(side + "_b")
+            yield from dismiss(side + "_dismissed")
+        # Stair loop: B facing tile 283 at (9,9) from (9,8)
+        # transitions dest 107 -> 106 (player cell kept);
+        # B facing tile 282 at (9,9) there returns to 107.
+        yield from walk_to((9, 8), "stair_walk")
+        yield from face("D")
+        yield from tap("B", 20, 300)
+        chunk = 183
+        shot("stair_down")
+        event("stair_down", tiles=True)
+        yield from dismiss("stair_down_dismissed")
+        yield from face("D")
+        yield from tap("B", 20, 300)
+        chunk = 184
+        shot("stair_up")
+        event("stair_up", tiles=True)
+        yield from dismiss("stair_up_dismissed")
+        shot("end")
+        event("end")
+
     def program_moongem():
         for _ in range(240):
             yield ""
@@ -7350,6 +7648,8 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                    program_fezzikvictory()
                    if kind == "fezzikvictory" else
                    program_sungem() if kind == "sungem" else
+                   program_sunplatform()
+                   if kind == "sunplatform" else
                    program_moongem() if kind == "moongem" else
                    program_sunpriest() if kind == "sunpriest" else
                    program_moonpriest() if kind == "moonpriest"
@@ -7439,6 +7739,10 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
                  woman28_static_sweep(rom_bytes, check_md5=False)
                  if kind in ("woman28", "woman28control")
                  else None),
+             "sunplatform_static_sweep": (
+                 sunplatform_static_sweep(rom_bytes,
+                                          check_md5=False)
+                 if kind == "sunplatform" else None),
              "pass1111_count_pre": w(r, 0xFFD904),
              "pass1111_count_post_forge": w(r, 0xFFD906),
              "medsup858_count_pre": w(r, 0xFFD8F8),
@@ -7662,7 +7966,8 @@ def main():
                          "control, --grant-key = conditional "
                          "grant of code 859; see docstring)")
     ap.add_argument("--grant-key", action="store_true",
-                    help="with --sun-gem: grant code 778 chest "
+                    help="with --sun-gem/--sun-platform: grant "
+                         "code 778 chest "
                          "key via shipped inv_apply_resource "
                          "before entry (forged)")
     ap.add_argument("--moon-gem", action="store_true",
@@ -7746,12 +8051,27 @@ def main():
                     help="sibling-shop control: template 440 "
                          "spawn 27 at anchor 292, no template "
                          "443 (see docstring)")
+    ap.add_argument("--sun-platform", action="store_true",
+                    help="normal-play Sun temple lava-platform "
+                         "walk attempts at anchor 164 nibble 1 "
+                         "(no case; plain = no key, --grant-key "
+                         "= labelled Sun Key 778; no position "
+                         "forge; see docstring)")
+    ap.add_argument("--sun-platform-sweep", action="store_true",
+                    help="run only the exhaustive static sweep "
+                         "for the Sun platform and print it "
+                         "as JSON")
     ap.add_argument("--woman28-sweep", action="store_true",
                     help="run only the exhaustive static sweep "
                          "for spawn 28 and print it as JSON")
     a = ap.parse_args()
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
+    if a.sun_platform_sweep:
+        print(json.dumps(
+            sunplatform_static_sweep(Path(a.rom).read_bytes()),
+            indent=2))
+        return
     if a.woman28_sweep:
         print(json.dumps(
             woman28_static_sweep(Path(a.rom).read_bytes()),
@@ -7802,6 +8122,7 @@ def main():
     if a.id_chest or a.lenny_rescue or a.flip_stone or a.fezzik_ring \
             or a.fezzik_walk or a.fezzik_victory or a.sun_gem \
             or a.moon_gem or a.sun_priest or a.moon_priest \
+            or a.sun_platform \
             or a.medsup or a.pass_pickup or a.sparta \
             or a.woman28 or a.woman28_control:
         kind = ("idchest" if a.id_chest else
@@ -7810,6 +8131,7 @@ def main():
                 "fezzikwalk" if a.fezzik_walk else
                 "fezzikvictory" if a.fezzik_victory else
                 "sungem" if a.sun_gem else
+                "sunplatform" if a.sun_platform else
                 "moongem" if a.moon_gem else
                 "sunpriest" if a.sun_priest else
                 "moonpriest" if a.moon_priest else

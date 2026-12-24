@@ -58,8 +58,13 @@ and the event call that does *not* grant the Ring.
   nibble 3 (5,5) in the pool of foam, gated by bit 101
   from the Moon Priest after the Sparta arena chain.
   Both **live-proven 2026-12-21** (§9), with the Sun
-  chest position forged (lava platform impassable in the
-  rig) and the key/bit-101 prerequisites forged. The
+  chest position forged and the key/bit-101 prerequisites
+  forged. The forged position is now explained
+  (**2026-12-23**, §9): the Sun lava platform is
+  unreachable in normal play as shipped — no entry, stair,
+  event, movement mode, item or spell reaches it — so the
+  Sun gem chest cannot be opened without a position
+  forge; that remainder is closed as a design quirk. The
   priest dialogue chains that supply those prerequisites
   are also **live-proven 2026-12-21** (§9): Sun Priest
   Quest + Show of MedSup gives the Sun Key; Moon Priest
@@ -617,8 +622,9 @@ three: 621 (sun gem), 630 (Moon gem), 637 (both, §4).
   nibble 1→0, loc 107→106), so the leader twin position
   (5,6) facing north is additionally forged after
   entry/re-entry, labelled. How the platform is walked
-  onto in normal play is not observed here and remains
-  open; the chest grant itself runs shipped.
+  onto in normal play was not observed here; it is
+  answered below (**2026-12-23**): it cannot be, as
+  shipped. The chest grant itself runs shipped.
 - **Moon gem (860): a gated tile pickup in the Moon
   temple pool.** Event **101** (`335c309e0505`, kind 6
   tile pickup, code **860**, init **CLEAR**, key anchor
@@ -1002,11 +1008,107 @@ prerequisite, on the static reading.
   (rec534, bit 101 set), `--flip-stone` (bit 23
   cleared), `--fezzik-walk` plain (lacks-a-gem).
 
+**Sun temple lava platform — unreachable as shipped,
+closed 2026-12-23 (`tools/cutscene_probe.py
+--sun-platform [--grant-key]`, static sweep
+`--sun-platform-sweep` embedded in the live log; forged
+arrival labelled, key forged in the `--grant-key` run,
+no position forge, real pads inside).** Plain verdict:
+there is no normal-play route onto the platform, so the
+ev97/98 Sun gem chest cannot be opened in the shipped
+game; the `--sun-gem` position forge is the only way the
+grant has been run. Exhaustive static sweep, scoped to
+the tables named:
+
+- **Geometry.** Chunk 184 (dest 107) is class-9 floor
+  (tile 287) everywhere except 32 class-33 cells (tiles
+  272/273, `$5EDC4` props `$8701`/`$857E`): the solid
+  5×5 platform block x/y 3–7 holding the chest cell
+  (5,5) (tile 273 under the ev97 paint 263), seven
+  scattered cells (1,1)/(5,1)/(9,1)/(1,5)/(9,5)/(1,9)/
+  (5,9), and the class-34 stair tile 283 at (9,9). The
+  nearest floor cell to the chest is 3 cells away on
+  every side, and B acts on the facing cell only
+  (`world_step_tile` `$02A562`), so no B from the ring
+  reaches the chest.
+- **Entries.** Of all 455 `$D1D00` anchors, only 164
+  (key (268,154), dest 107, song entry (1,4)) and 158
+  (key (258,152), dest 110, entry (1,4)) enter the dest
+  105–110 temple stack; no anchor lands on dest
+  105/106/108/109, so those floors' song entries (all
+  (5,5)) are never party placement. Stairs are
+  B-activated (`world_step_tile` `$02AB0A`: tile 282 =
+  dest+1, 283 = dest−1, player cell kept): dest 105
+  stair (1,1) up, 106 (1,1) down/(9,9) up, 107 (9,9)
+  down, 108 (1,1) up, 109 (1,1) down/(9,9) up, 110
+  (9,9) down. The stack is two disconnected halves
+  {105,106,107} and {108,109,110} — the Sun Priest
+  floor (108) is reached from the Moon entrance, not
+  from the Sun platform floor — and no stair lands on
+  or beside the platform.
+- **Events/templates.** The only `$D601E` event keyed to
+  anchor 164 is ev97 itself (kind 2, nibble 1, (5,5));
+  ev98 is its kind-4 contents link. No kind-1 door
+  paint, sensor or tile-change event exists for chunk
+  184, and dest 107's hazard case `$FF013E` is 0 (only
+  dest 158/160/170/172/174 dispatch). Placement
+  templates at anchor 164 are 362–366; nibble 1 has only
+  template 365 (Woman) at floor cell (5,2). Nothing
+  spawns on the platform.
+- **Movement modes.** `move_cost_calc` (`$1C892`)
+  dispatch `$1D784` via `$1D73E`: the class-33 handler
+  `$1D6F2` (likewise 31 `$1D68E`, 32 `$1D6C0`) passes
+  only travel mode 7, or mode 6 with `$FF010E` bit 0
+  set; class 34 (`$1D722`) passes only mode 7. The
+  interior leader twin is mode 6 (live: twin `+0x06 =
+  $0106`, high byte 1; Woman twin `$011B`), and bit 0
+  is combat-only — set at battle entry (`$035AA2`,
+  after the transition to loc 80) and cleared on the
+  battle return (`$036658`), so chunk-184 walking
+  always has it clear. Foot/Dino/Boat/Ship/Dragon
+  (modes 0–4) all fail the handler, and vessels are
+  released on location entry regardless. Mode 5
+  (dispatch skipped, free pass) and mode 7 are
+  `+0x06` high bytes 2/3, which no leader setter
+  produces (boarding copies a vessel's 1–4; mode-5
+  ground items cannot be boarded).
+- **Items/spells.** USE dispatch
+  `sys_dispatch_action_2dcce` (`$02DCCE`): the movement
+  goods — FlipSt (minor 4, `$02E116`), GateSt (11,
+  `$02E1B0`), DragSt/BoatSt statues (22/23, `$02E4B4`),
+  BrigSt bridge (24, `$02E64A`) — all head with
+  `cmpi.w #1,ram_location_mode`, overworld only and
+  refused in-location; the bridge additionally needs a
+  facing stream tile `$30`/`$31`. Items USE arms are
+  minors 6/7/15/29 only (Map/Sxtnt overworld, Finger at
+  anchor 188, H Seal at anchor 392). No world-cast
+  spell path exists (`docs/spells.md` §6.8).
+- **Live, plain and `--grant-key`** (key count 0→1
+  forged, labelled; inv bitmap `00040100…`): entry
+  (1,4) loc 107 locword `$10A4`, twin `+0x06 $0106`,
+  `$FF010E $0000`, `ram_location_mode` 2, hazard 0,
+  chest tile 263, bits 97/98 = 0/1. Holding into the
+  platform 480 frames from south (5,8), east (8,5),
+  west (2,5) and north (5,2) never moves the twin;
+  B facing the chest from each side shows *"There is
+  nothing of interest there."* and grants nothing in
+  both runs (gem count 0, bits 97/98 stay 0/1, tile
+  stays 263). Stair loop with real pads: B facing 283
+  at (9,9) from (9,8) → loc 106 locword `$00A4`, twin
+  still (9,8), chunk 183 grid live; B facing 282 at
+  (9,9) → back to loc 107. Screenshot: the chest sits
+  on a raised lava block ringed by floor — as shipped
+  it is scenery, not a reachable chest.
+- Regressions re-run green: `--sun-gem` plain (locked,
+  bits 97/98 = 0/1) and `--grant-key` (grant, gem count
+  1 after re-entry), `--moon-gem --set-bit101` (grant,
+  bit 101 cleared), `--woman28-sweep`.
+
 Not live-proven: an un-forged battle victory (the
-controls lose), walking onto the Sun temple lava
-platform in normal play (the chest position is forged
-in the rig, see above), and walking to anchor 405
-overland (nor to anchors 298/114/322).
+controls lose) and walking to anchor 405 overland (nor
+to anchors 298/114/322). The Sun platform walk is
+closed above as unreachable as shipped, not merely
+unobserved.
 
 ## 10. Open items
 
