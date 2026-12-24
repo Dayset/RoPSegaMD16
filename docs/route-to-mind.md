@@ -12,7 +12,12 @@ choke cell (97,121) class 27, whose west step mode 0
 refuses (live-blocked 2026-12-24). The driven 24-step
 Mind-gate route below stands as driven; its BFS counts
 are mode-1 model counts. See
-`docs/cutscene-yoppa-ring-of-will.md` §9.
+`docs/cutscene-yoppa-ring-of-will.md` §9. Vessel note
+(2026-12-24, `--vessel`): fixed Mind merchants sell no
+vessel/stone, but roaming-pool template 31 can be met in
+the foot component and sells DragSt for 986 inside its
+B-entered terrain chunk; statue USE is event-bit-0 gated
+until the Thalmus-death script ($1A1D8).
 
 **Correction (session #10, live):** the town at the end of the
 southern loop below is a *different* east-coast city, not Mind.

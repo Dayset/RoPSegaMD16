@@ -768,6 +768,65 @@ Regression 2026-12-24: case 5 plain, `--yoppa-walk` plain
 and `--set-event-bit 139`, `--keef-walk` plain all re-run
 as before.
 
+**Vessel-mode arrival, obtainment + gate closed 2026-12-24**
+(`--vessel` + `--vessel-sweep`). Plain verdict: a vessel
+*can* be obtained from game start, but cannot be *used*
+until the story clears event bit 0 -- the anti-sequence-
+break gate is real, and anchor 405 cannot be entered by
+B+direction at all. Static: all-mode components from
+(111,125) are foot 359 / Dino 9,068 / Boat 1 / Ship 1 /
+Dragon 78,848 (Boat/Ship cannot move from the start
+cell). Shop Buy lists are the template w14 offset/count
+window (`shop_merchant_setup` $02A454): crafts template
+440 sells Ship+Boat (anchors 75/106/211/239/292/333/388),
+442 Boat only (81/153/223/304), 443 Dino only
+(76/80/186/210/224/240/291/305/387), 441/445 count 0
+cannot sell, 444 Dragon-only has no real anchor; no
+selling crafts anchor is foot-reachable. The only
+DragSt/BoatSt/BrigSt sellers in the ROM are roaming-pool
+template 31 (placeholder anchor 2, w14 $1603, w12 32)
+and template 396 at anchor 348 (243,139), whose
+approaches are unreachable by foot/Dino/Boat/Ship from
+start; Mind store templates 17/446 windows (0,3)/(0,2)
+exclude stones. Template 31 prices (m20=32 doubles,
+attitude 52): DragSt 986, BoatSt 631, BrigSt 336.
+Statue USE ($02E4B4) requires overworld + event bit 0
+clear (bne $02E4D2); bit 0 starts set, the Academy intro
+does not clear it (live), and the clearer is the
+Thalmus-death script record $1A1D8 (op -11, bit 0).
+Dragon static approaches from start: 195 E (53,84)
+class 9 dist 99, 249 S (152,20) class 9 dist 146, 308 E
+(244,180) class 9 dist 188, 391 S (331,92) class 18
+dist 253, 392 E (13,184) class 9 dist 157, 401 E
+(8,192) class 6 dist 170 (dismount S (7,193) class 5,
+then foot to E), 405 S (329,185) class 18 dist 278 --
+but anchor 405 key class 19 never satisfies B+direction
+entry (facing-cell class 16 or dir+12, $0267CA), so
+shipped B-entry to 405 is impossible; its arrival must
+use another mechanism (script transition), not the
+overland B-entry the other anchors use. Live plain ROM,
+real pads, no forge: chase roaming template 31 to
+adjacency at (104,128)/(103,128), B-enter its terrain
+chunk loc 17, TALK merchant twin, Buy list
+DragSt 986 / BoatSt 631 / BrigSt 336, buy DragSt
+(gold 1000->14, goods byte 22 = 1), CAMP out to
+(104,128), Academy intro (bit 0 still set), USE DragSt
+refused "You can't use that now.", statue kept.
+Live gateforge (labelled, only the $02E4D2 bne NOPed,
+checksums refixed; DragSt bought in-run as above): USE
+summons Dragon type-2 at (117,112) +0x06=4, goods 22
+consumed, B+U boards (leader +0x06=4, pos (117,112)),
+fly mode-4 BFS (92 steps static) to (53,84) HP 20->12
+(supplies loss; Dragon cost 38/38 -- a 249-length flight
+starves solo Buc, live-observed "You die of hunger and
+thirst"), C dismounts, B+L enters anchor 195 loc 159
+locword $30C3 saved (53,84) twin (15,1). Scoped
+remainder: un-forged story progression through the
+Thalmus-death bit-0 clear (then the same DragSt/Dragon
+chain is shipped play), live Dragon arrival at
+249/308/391/392/401 (static only; supplies/gold chain
+needed), anchor 405 entry mechanism, un-forged victory.
+
 **Static-only** (verified verbatim against ROM bytes / `rop.s`,
 not run live): the Cathedral name identification (§8, scoped
 there); vessel-mode arrival at anchors 195/308/401; winning
@@ -777,7 +836,13 @@ forge).
 
 ## 10. Open items
 
-- Vessel-mode arrival at anchors 195/308/401 (in-room
+- Vessel obtainment/gate closed 2026-12-24 (`--vessel`,
+  §9): DragSt buyable plain-ROM from roaming template 31
+  for 986, USE gated on bit 0 (clearer $1A1D8 Thalmus-
+  death script); gate-forged Dragon flight enters anchor
+  195 live; 249/308/391/392/401 Dragon-static only;
+  anchor 405 B-entry impossible (key class 19). Original
+  item: vessel-mode arrival at anchors 195/308/401 (in-room
   walks, C-select, TALK cursor to Show, greeting, script,
   battle transition, sensor puzzle and leaf grant are
   live-proven; arrivals were forged transitions). On-foot

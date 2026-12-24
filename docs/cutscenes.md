@@ -215,7 +215,7 @@ verbatim, but never run. Nothing here claims live proof it does not have.
   2026-12-16** (text 502 picture `$2C` = 44, case 4 same dispatch;
   plain op-15 jail abort and conditional bit-174 completion at
   the real location); Fiver's removal on re-entry live-proven.
-  Remainder: vessel-mode arrival at anchors 249/391 (in-room
+  Remainder: vessel obtainment/gate closed 2026-12-24 (`--vessel`: DragSt 986 from roaming template 31 plain-ROM, USE bit-0 gated, clearer $1A1D8; gate-forged Dragon enters 195; 405 B-entry impossible class 19); live Dragon arrival 249/391 (in-room
   walk, C-select, TALK cursor and tile cell all live-proven
   2026-12-16; on-foot arrival closed impossible 2026-12-24,
   `--overland195`).
@@ -231,8 +231,9 @@ verbatim, but never run. Nothing here claims live proof it does not have.
   (event 141 type-6 tile grant at (17,17) behind the 8-sensor
   puzzle, count 0→1, bit 141 cleared, repeat grants nothing;
   see Yoppa doc §8/§9).
-  Remainder: vessel-mode arrival (anchors 195/308/401;
-  on-foot closed impossible 2026-12-24, `--overland195`).
+  Remainder: live Dragon arrival 308/401 + story bit-0
+  progression (vessel obtainment/gate closed 2026-12-24,
+  `--vessel`; on-foot closed impossible, `--overland195`).
   Sensor
   reset **live-proven 2026-12-18** (`--leaf-reset`, PR #402):
   sensors persist on leaving while chunk 251 stays in the
@@ -272,7 +273,7 @@ verbatim, but never run. Nothing here claims live proof it does not have.
   guard rec539 bit-90 door, beasts 313-316, King
   rec537 sets bit 183, chained to Moon Priest rec534
   bit 101; see Fezzik doc §9).
-  Remainder: vessel-mode arrival, un-forged victory (Sun
+  Remainder: live Dragon arrival + story bit-0 progression, un-forged victory (Sun
   lava-platform walk closed 2026-12-23; on-foot arrival
   closed impossible 2026-12-24, `--overland195`).
 - **Case 7:** fight trigger **live-proven 2026-12-18** in room 170
