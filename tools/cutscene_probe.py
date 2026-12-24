@@ -670,6 +670,47 @@ B-activate the stair tile 283 at (9,9) down to dest 106
 and the tile 282 at (9,9) there back up to dest 107.
 Writes probe_sunplatform[_key].gen/_log.json plus
 entry/south/east/west/north/stair_down/stair_up/end shots.
+
+--overland195 (no case) closes the on-foot half of the
+overland-arrival remainder (docs/cutscene-yoppa-ring-of-will.md
+section 9) and live-pins shipped anchor entry. Static sweep
+(overland_static_sweep below; rerunnable alone as
+--overland-sweep, embedded in the live log): overworld chunks
+0-76 (352x224), terrain props $5EDC4 + bit-12 remap $1A5C0,
+class handlers $1D73E, anchors $D1D00. Correction pinned
+there: the party on foot is movement mode 0, not mode 1;
+tools/passability.py's long-standing model is the mode-1
+(Dino) rules. Mode 0 passes classes 5,6,7,8,9,17,18,19 and
+>=35, class 10 E/W only, 11 N/S only, and the quadrant
+classes 25-28 only toward their open quadrant (25: W/N,
+26: W/S, 27: E/S, 28: E/N); slope |dH| allowance <4
+(<5 classes 10/11, <10 class 17). Directed BFS from the
+live start cell (111,125) and spawn (109,130) reaches only
+359 cells on foot; no approach cell of remainder anchors
+195/249/308/391/392/401/405 is in that component, while
+mode 1 (Dino) reaches 9,068 cells and anchor 195's east
+approach (53,84) in 99 steps from (111,125) -- but none of
+the other remainder approaches. The sole mode-1 exit west
+is choke cell (97,121) class 27, whose west step mode 0
+refuses. Live, plain original ROM, no hook and no forge of
+any kind (three fresh emulator subprocesses, real pads
+only, closed-loop mode-0 BFS walks from (111,125) after
+the Buc route prefix): choke run walks to (98,121) and
+holds West 3,000 frames -- position never leaves (98,121)
+before a roaming beast kills solo Buc; academy run walks
+to (117,113), faces West + B, enters anchor 30 / dest 156
+with locword $301E, saved approach cell (117,113) and msg
+29; shop run walks to (124,112), faces West + B, enters
+anchor 33 / dest 53 with locword $3021, saved (124,112),
+msg 27, then TALKs template 445's twin at (5,9) and picks
+Buy: "I'm sorry, I don't have anything to sell." with shop
+category $FF02A8 = $7530 sentinel -- the Mind Vehicle
+Depot merchant (template 445, w14 $FE00 so twin +0x25 = 0)
+cannot sell a Dino/Boat as shipped, so vessel travel must
+be obtained elsewhere. Entry therefore matches the forged
+probes' nibble-3 convention ($3000|anchor) exactly.
+Writes probe_overland195_log.json plus choke/academy/shop
+shots; no probe ROM (the original ROM is run as-is).
 """
 import argparse, json, os, subprocess, sys
 from pathlib import Path
@@ -6105,6 +6146,482 @@ def sunplatform_static_sweep(rom, check_md5=True):
     }
 
 
+def overland_static_sweep(rom, check_md5=True):
+    """Exhaustive static sweep for on-foot overland arrival.
+
+    Decodes overworld chunks 0-76 ($43850 $DD5C archive,
+    11x7 chunks of 32x32 = 352x224), terrain props $5EDC4,
+    bit-12 remap $1A5C0, class-handler table $1D73E and
+    anchors $D1D00 from ROM bytes and asserts the
+    --overland195 pins. Negative claims are scoped to
+    movement modes 0 (foot) and 1 (Dino) under the handler
+    rules asserted below; boat/ship/dragon modes 2/3/4 are
+    not modelled here.
+    """
+    import hashlib, struct
+    from collections import deque
+    assert len(rom) == 1048576, len(rom)
+    if check_md5:
+        assert hashlib.md5(rom).hexdigest() == \
+            "30c18fdbe2183f64702ae9f1a45d63f9"
+    sys.path.insert(0, str(REPO / "tools"))
+    from extract_text import dd5c_decompress
+
+    def w(a):
+        return (rom[a] << 8) | rom[a + 1]
+
+    def s16(a):
+        v = w(a)
+        return v - 0x10000 if v >= 0x8000 else v
+
+    world = [[0] * 352 for _ in range(224)]
+    for cy in range(7):
+        for cx in range(11):
+            chunk = cy * 11 + cx
+            off, size, _typ = struct.unpack_from(
+                ">IIH", rom, 0x43850 + 10 * chunk)
+            data, _ = dd5c_decompress(rom, 0x44228 + off)
+            assert len(data) == size == 2048, (chunk, size)
+            words = struct.unpack(">1024H", data)
+            for r in range(32):
+                for c in range(32):
+                    world[cy * 32 + r][cx * 32 + c] = \
+                        words[r * 32 + c]
+    props = [w(0x5EDC4 + 2 * t) for t in range(512)]
+    remap = [w(0x1A5C0 + 2 * t) for t in range(64)]
+
+    def cell(x, y):
+        t = world[y][x]
+        pr = props[t & 0x1FF]
+        cls = (pr >> 10) & 0x3F
+        if t & 0x1000:
+            cls = remap[cls] & 0x3F
+        h = 2 * (((t >> 13) & 7) + ((pr >> 7) & 1)) \
+            + ((pr >> 8) & 1)
+        return t, pr, cls, h
+
+    # Handler addresses for the classes the mode rules turn
+    # on (dispatch $01D784 via $1D73E, offsets rel $1D794).
+    handlers = {c: 0x1D794 + s16(0x1D73E + 2 * c)
+                for c in (8, 10, 11, 17, 25, 26, 27, 28)}
+    assert handlers == {8: 0x1D0F4, 10: 0x1D16A, 11: 0x1D1DC,
+                        17: 0x1D2BC, 25: 0x1D4CA, 26: 0x1D52E,
+                        27: 0x1D592, 28: 0x1D5F6}, handlers
+
+    def class_ok(cls, dx, dy, mode):
+        # Mode 1 (Dino): the long-standing passability.py
+        # model. Mode 0 (foot): class 8 passes, quadrant
+        # classes 25-28 pass only toward their open
+        # quadrant. Both: 10 E/W, 11 N/S, >=35 always.
+        if mode == 1:
+            if cls in (5, 6, 7, 9, 17, 18, 19, 25, 26, 27,
+                       28) or cls >= 35:
+                return True
+        else:
+            if cls in (5, 6, 7, 8, 9, 17, 18, 19) \
+                    or cls >= 35:
+                return True
+            if cls == 25:
+                return dx <= 0 and dy <= 0
+            if cls == 26:
+                return dx <= 0 and dy >= 0
+            if cls == 27:
+                return dx >= 0 and dy >= 0
+            if cls == 28:
+                return dx >= 0 and dy <= 0
+        if cls == 10:
+            return dy == 0
+        if cls == 11:
+            return dx == 0
+        return False
+
+    def edge(x, y, dx, dy, mode, blocked=frozenset()):
+        nx, ny = x + dx, y + dy
+        if not (0 <= nx < 352 and 0 <= ny < 224) \
+                or (nx, ny) in blocked:
+            return False
+        _t2, p2, c2, h2 = cell(nx, ny)
+        if not class_ok(c2, dx, dy, mode):
+            return False
+        _t1, p1, _c1, h1 = cell(x, y)
+        d = abs(h1 - h2)
+        if (p1 >> 8) & 1 and (p2 >> 8) & 1:
+            d -= 1
+        thresh = 5 if c2 in (10, 11) else 10 if c2 == 17 \
+            else 4
+        return d < thresh
+
+    def bfs(src, mode, blocked=frozenset()):
+        dist = {src: 0}
+        dq = deque([src])
+        while dq:
+            x, y = dq.popleft()
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                n = (x + dx, y + dy)
+                if n not in dist and edge(x, y, dx, dy, mode,
+                                          blocked):
+                    dist[n] = dist[(x, y)] + 1
+                    dq.append(n)
+        return dist
+
+    d0 = bfs((111, 125), 0)
+    d0s = bfs((109, 130), 0)
+    d1 = bfs((111, 125), 1)
+    d1s = bfs((109, 130), 1)
+    assert len(d0) == len(d0s) == 359, (len(d0), len(d0s))
+    assert set(d0) == set(d0s)
+    assert len(d1) == len(d1s) == 9068, (len(d1), len(d1s))
+    assert (min(x for x, y in d0), max(x for x, y in d0),
+            min(y for x, y in d0), max(y for x, y in d0)) \
+        == (97, 127, 105, 134)
+    assert d0[(117, 113)] == 18 and d0[(124, 112)] == 26
+    assert d0[(98, 121)] == 17 and (97, 121) not in d0
+    assert d1[(53, 84)] == 99 and d1[(52, 83)] == 101
+    assert d1s[(53, 84)] == 102
+    # Choke: (97,121) class 27 is the sole mode-1 connection
+    # west; removing it strands the party in 304 cells, and
+    # the mode-0 west step into it is refused (dx<0).
+    assert cell(98, 121)[2] == 25 and cell(97, 121)[2] == 27
+    assert cell(96, 121)[2] == 19 and cell(97, 122)[2] == 1
+    assert not edge(98, 121, -1, 0, 0)
+    assert edge(98, 121, -1, 0, 1)
+    d1x = bfs((111, 125), 1, blocked={(97, 121)})
+    assert len(d1x) == 304 and (53, 84) not in d1x
+
+    anchors = {}
+    for a in (30, 33, 195, 249, 308, 391, 392, 401, 405):
+        x, y = w(0xD1D00 + 10 * a), w(0xD1D00 + 10 * a + 2)
+        apps = {}
+        for dx, dy, name in ((0, -1, "N"), (1, 0, "E"),
+                             (0, 1, "S"), (-1, 0, "W")):
+            ax, ay = x + dx, y + dy
+            apps[name] = {"cell": [ax, ay],
+                          "class": cell(ax, ay)[2],
+                          "foot": (ax, ay) in d0,
+                          "dino_dist": d1.get((ax, ay))}
+        anchors[a] = {"key": [x, y],
+                      "dest": rom[0xD1D00 + 10 * a + 4],
+                      "msg": rom[0xD1D00 + 10 * a + 5],
+                      "class": cell(x, y)[2],
+                      "approaches": apps}
+    assert anchors[30]["key"] == [116, 113] \
+        and anchors[30]["dest"] == 156 \
+        and anchors[30]["msg"] == 29 \
+        and anchors[30]["class"] == 15
+    assert anchors[33]["key"] == [123, 112] \
+        and anchors[33]["dest"] == 53 \
+        and anchors[33]["msg"] == 27 \
+        and anchors[33]["class"] == 15
+    assert anchors[195]["key"] == [52, 84] \
+        and anchors[195]["dest"] == 159 \
+        and anchors[195]["msg"] == 25 \
+        and anchors[195]["class"] == 16
+    # No remainder anchor is foot-reachable; only 195 is
+    # Dino-reachable from the start component.
+    for a in (195, 249, 308, 391, 392, 401, 405):
+        assert not any(v["foot"] for v in
+                       anchors[a]["approaches"].values()), a
+    for a in (249, 308, 391, 392, 401, 405):
+        assert all(v["dino_dist"] is None for v in
+                   anchors[a]["approaches"].values()), a
+    assert anchors[195]["approaches"]["E"]["dino_dist"] == 99
+    # Mind Vehicle Depot merchant: anchor 33 branch-2 byte
+    # 13 -> template 445 (spawn 27, key $300D, placed
+    # (5,9)); w14 $FE00 leaves twin +0x25 = 0, so the
+    # shopkeeper test (+0x17 code match and +0x25 > 0,
+    # $02A454) never registers a category for her.
+    assert rom[0xD1CFC + 10 * 33] == 13
+    t445 = [w(0xCF1AC + 24 * 445 + 2 * j) for j in range(12)]
+    assert t445[0] == 0x1B and t445[7] == 0xFE00 \
+        and t445[10] == 0x300D and t445[11] == 0x509, t445
+    t443 = [w(0xCF1AC + 24 * 443 + 2 * j) for j in range(12)]
+    assert t443[7] == 0x0201, t443
+
+    return {
+        "foot_reachable_from_111_125": len(d0),
+        "foot_reachable_from_spawn_109_130": len(d0s),
+        "foot_bbox": [97, 127, 105, 134],
+        "dino_reachable_from_111_125": len(d1),
+        "dino_dist_111_125_to_53_84": d1[(53, 84)],
+        "dino_dist_spawn_to_53_84": d1s[(53, 84)],
+        "choke_cell": [97, 121], "choke_class": 27,
+        "dino_reachable_without_choke": len(d1x),
+        "handlers": {str(c): "%06X" % handlers[c]
+                     for c in handlers},
+        "anchors": {str(a): anchors[a] for a in anchors},
+        "template445_w14": "FE00",
+        "template443_w14": "0201",
+    }
+
+
+def run_overland195(rom_path, out_dir, variant=None):
+    """Plain-ROM overland probe; see module docstring.
+
+    With variant None, re-invokes itself once per variant
+    (stable-retro allows one emulator per process) and
+    merges the three logs. No probe ROM, no hook, no
+    forge: the original ROM runs as-is.
+    """
+    if variant is None:
+        merged = {"static_sweep": overland_static_sweep(
+            Path(rom_path).read_bytes()), "runs": {}}
+        for v in ("choke", "academy", "shop"):
+            subprocess.run(
+                [sys.executable, str(Path(__file__).resolve()),
+                 "--overland195", "--overland-variant", v,
+                 "--rom", str(rom_path), "--out", str(out_dir)],
+                check=True)
+            merged["runs"][v] = json.loads(
+                (out_dir / f"probe_overland195_{v}_log.json")
+                .read_text())
+        out = out_dir / "probe_overland195_log.json"
+        out.write_text(json.dumps(merged, indent=2))
+        print(json.dumps(merged, indent=2))
+        print("wrote", out)
+        return merged
+
+    sys.path.insert(0, str(REPO / "tools"))
+    os.chdir(REPO)
+    from md_run import MD, parse_route
+    import passability as P
+    from collections import deque
+
+    def w(r, a):
+        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+
+    def s(r, a, maxlen=210):
+        out, prev0 = [], False
+        for i in range(maxlen):
+            c = int(r[a - 0xFF0000 + i])
+            if c == 0:
+                if prev0:
+                    break
+                prev0 = True
+                out.append("|")
+                continue
+            prev0 = False
+            out.append(chr(c) if 32 <= c < 127 else "\\x%02x" % c)
+        return "".join(out).rstrip("|")
+
+    def leader_state(r):
+        lead = w(r, 0xFF02B2)
+        lb = 0xFF02B4 + 52 * lead
+        twin = w(r, lb + 0x14)
+        tb = 0xFF02B4 + 52 * twin if twin < 56 else lb
+        return (lead, lb, twin, tb,
+                (w(r, lb + 0xC), w(r, lb + 0xE)),
+                (w(r, tb + 0xC), w(r, tb + 0xE)))
+
+    def snapshot(md, frame):
+        r = md.ram()
+        lead, lb, twin, tb, pos, txy = leader_state(r)
+        return {"frame": frame, "loc": w(r, 0xFF0E98),
+                "locword": "%04X" % w(r, 0xFF0E92),
+                "pos": list(pos), "twinxy": list(txy),
+                "leader_mode6": "%04X" % w(r, lb + 6),
+                "hp": w(r, tb + 0x1C),
+                "gold": w(r, lb + 0x2A),
+                "saved": [w(r, 0xFF0E9A), w(r, 0xFF0E9C)],
+                "shop_category": "%04X" % w(r, 0xFF02A8),
+                "msg": s(r, 0xFFBB86)}
+
+    def bfs_path(src, goal):
+        prev = {src: None}
+        dq = deque([src])
+        while dq:
+            x, y = dq.popleft()
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                n = (x + dx, y + dy)
+                if n not in prev and P.edge_ok(x, y, dx, dy,
+                                               mode=0):
+                    prev[n] = (x, y)
+                    dq.append(n)
+        assert goal in prev, (src, goal)
+        path, cur = [], goal
+        while cur:
+            path.append(cur)
+            cur = prev[cur]
+        return path[::-1]
+
+    md = MD(str(rom_path))
+    pads = []
+    for n, pad in parse_route("tools/playtest_route_buc_orig.txt"):
+        pads += [pad] * n
+    frame = 0
+    while frame < 4000:
+        r = md.ram()
+        lead, lb, twin, tb, pos, txy = leader_state(r)
+        if w(r, 0xFF00AE) == 1 and pos[0] != 0 and frame > 3200:
+            break
+        md.step(pads[frame] if frame < len(pads) else "")
+        frame += 1
+    last, stable = None, 0
+    for _ in range(900):
+        r = md.ram()
+        pos = leader_state(r)[4]
+        stable = stable + 1 if pos == last else 0
+        last = pos
+        if stable >= 60:
+            break
+        md.step("")
+        frame += 1
+    log = {"variant": variant, "start": snapshot(md, frame),
+           "loc_changes": []}
+    assert tuple(log["start"]["pos"]) == (111, 125), log["start"]
+
+    dirs = {(0, -1): "U", (1, 0): "R", (0, 1): "D",
+            (-1, 0): "L"}
+
+    def walk_to(goal, target_loc=None, face="L",
+                max_frames=60000):
+        nonlocal frame
+        r = md.ram()
+        path = bfs_path(leader_state(r)[4], goal)
+        step_i, battles, inbattle = 0, 0, False
+        start_frame = frame
+        while frame - start_frame < max_frames:
+            r = md.ram()
+            pos = leader_state(r)[4]
+            loc = w(r, 0xFF0E98)
+            if not log["loc_changes"] \
+                    or log["loc_changes"][-1][1] != loc:
+                log["loc_changes"].append([frame, loc,
+                                           list(pos)])
+            if target_loc is not None and loc == target_loc:
+                break
+            if target_loc is None and pos == goal \
+                    and loc == 0xFFFF \
+                    and step_i >= len(path) - 1:
+                break
+            if loc in (8, 80):
+                if loc == 80 and not inbattle:
+                    battles += 1
+                    inbattle = True
+                md.step("ABC"[(frame // 40) % 3]
+                        if frame % 40 < 20 else "")
+                frame += 1
+                continue
+            inbattle = False
+            if loc != 0xFFFF:
+                md.step("CA"[(frame // 40) % 2]
+                        if frame % 40 < 20 else "")
+                frame += 1
+                continue
+            if step_i < len(path) - 1 \
+                    and pos == path[step_i + 1]:
+                step_i += 1
+                continue
+            if step_i >= len(path) - 1:
+                phase = frame % 200
+                md.step(face if phase < 40 else
+                        "B" if phase < 70 else "")
+                frame += 1
+                continue
+            if pos != path[step_i]:
+                path = bfs_path(pos, goal)
+                step_i = 0
+                continue
+            dx = path[step_i + 1][0] - pos[0]
+            dy = path[step_i + 1][1] - pos[1]
+            md.step(dirs[(dx, dy)])
+            frame += 1
+        snap = snapshot(md, frame)
+        snap["battles"] = battles
+        snap["walk_frames"] = frame - start_frame
+        return snap
+
+    def shot(name):
+        from PIL import Image
+        Image.fromarray(md.screen()).save(
+            out_dir / f"probe_overland195_{name}.png")
+
+    def tap(pad, n=20, idle=200):
+        nonlocal frame
+        for _ in range(n):
+            md.step(pad)
+            frame += 1
+        for _ in range(idle):
+            md.step("")
+            frame += 1
+        return snapshot(md, frame)
+
+    if variant == "choke":
+        log["arrive_choke_east"] = walk_to((98, 121))
+        shot("choke")
+        first_contact = None
+        positions = []
+        for i in range(3000):
+            md.step("L")
+            frame += 1
+            r = md.ram()
+            pos = leader_state(r)[4]
+            if pos != (98, 121):
+                positions.append([frame, list(pos)])
+            if first_contact is None \
+                    and w(r, 0xFF0E98) != 0xFFFF:
+                first_contact = snapshot(md, frame)
+        log["hold_west_3000"] = snapshot(md, frame)
+        log["first_contact"] = first_contact
+        log["positions_off_choke_east"] = positions[:20]
+        shot("choke_end")
+    elif variant == "academy":
+        log["enter"] = walk_to((117, 113), target_loc=156)
+        for _ in range(300):
+            md.step("")
+            frame += 1
+        log["settle"] = snapshot(md, frame)
+        shot("academy")
+    elif variant == "shop":
+        log["enter"] = walk_to((124, 112), target_loc=53)
+        for _ in range(300):
+            md.step("")
+            frame += 1
+        log["settle"] = snapshot(md, frame)
+        r = md.ram()
+        chars = []
+        for i in range(6):
+            b = 0xFF02B4 + 52 * i
+            chars.append({
+                "slot": i, "mode": w(r, b) & 0xF,
+                "id": w(r, b + 2),
+                "xy": [w(r, b + 0xC), w(r, b + 0xE)],
+                "plus16": "%04X" % w(r, b + 0x16),
+                "plus25": int(r[b - 0xFF0000 + 0x25])})
+        log["chars_at_entry"] = chars
+        shot("shop_entry")
+        # Twin (8,5) -> (5,7), face south, C talk, A dismiss,
+        # Down x5 to Buy (menu index 5), B pick.
+        def twinpos():
+            return leader_state(md.ram())[5]
+
+        def hold_until(pad, axis, val, maxf=2000):
+            nonlocal frame
+            for _ in range(maxf):
+                if twinpos()[axis] == val:
+                    break
+                md.step(pad)
+                frame += 1
+            for _ in range(30):
+                md.step("")
+                frame += 1
+        hold_until("D", 1, 7)
+        hold_until("L", 0, 5)
+        log["face_south"] = tap("D", 20, 60)
+        log["talk"] = tap("C", 20, 300)
+        log["talk_dismiss"] = tap("A", 20, 200)
+        for _ in range(8):
+            if int(md.ram()[0xBB72]) == 5:
+                break
+            tap("D", 6, 90)
+        log["buy"] = tap("B", 20, 400)
+        shot("shop_buy")
+    out = out_dir / f"probe_overland195_{variant}_log.json"
+    out.write_text(json.dumps(log, indent=2))
+    print(json.dumps(log, indent=2))
+    print("wrote", out)
+    return log
+
+
 def woman28_static_sweep(rom, check_md5=True):
     """Exhaustive static sweep for spawn-table record 28.
 
@@ -8064,6 +8581,18 @@ def main():
     ap.add_argument("--woman28-sweep", action="store_true",
                     help="run only the exhaustive static sweep "
                          "for spawn 28 and print it as JSON")
+    ap.add_argument("--overland195", action="store_true",
+                    help="plain-ROM on-foot overland probe: "
+                         "choke hold + Academy/shop anchor "
+                         "entry + Mind depot Buy (no case; "
+                         "see module docstring)")
+    ap.add_argument("--overland-sweep", action="store_true",
+                    help="run only the exhaustive static sweep "
+                         "for overland arrival and print it "
+                         "as JSON")
+    ap.add_argument("--overland-variant", default=None,
+                    choices=["choke", "academy", "shop"],
+                    help="internal: single --overland195 run")
     a = ap.parse_args()
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -8076,6 +8605,15 @@ def main():
         print(json.dumps(
             woman28_static_sweep(Path(a.rom).read_bytes()),
             indent=2))
+        return
+    if a.overland_sweep:
+        print(json.dumps(
+            overland_static_sweep(Path(a.rom).read_bytes()),
+            indent=2))
+        return
+    if a.overland195:
+        run_overland195(a.rom, out_dir,
+                        variant=a.overland_variant)
         return
     if a.tutu_greeting or a.tutu_select or a.tutu_walk:
         rom, stem = build_tutu_probe_rom(a.rom, out_dir,

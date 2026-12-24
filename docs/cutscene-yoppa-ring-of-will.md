@@ -709,18 +709,83 @@ loc 156 (armed 3937, pointer `$1A4E8`), `--keef-walk` plain
 run as before — the tool extension did not break the earlier
 modes.
 
+**Overland arrival, on-foot half closed 2026-12-24**
+(`--overland195` + `--overland-sweep`, plain original ROM,
+no hook, no forge of any kind). Decision: anchor 195 was
+picked as the shortest honest overland target, but static
+analysis showed no remainder anchor is reachable on foot
+from game start at all, so the batch closed that half
+exhaustively instead of faking an arrival. Correction
+pinned: the party on foot is movement mode 0, not mode 1;
+`tools/passability.py`'s long-standing model is the mode-1
+(Dino) rules (now labelled as such, with mode-0 rules
+added). Mode 0 passes classes 5,6,7,8,9,17,18,19 and >=35,
+class 10 E/W only, 11 N/S only, quadrant classes 25-28
+only toward their open quadrant (25: W/N, 26: W/S, 27: E/S,
+28: E/N; handlers $01D4CA/$01D52E/$01D592/$01D5F6); slope
+|dH| allowance <4 (<5 classes 10/11, <10 class 17).
+Directed BFS over chunks 0-76 from live start (111,125)
+and spawn (109,130) reaches only **359 cells** on foot
+(bbox x97-127, y105-134); no approach cell of anchors
+195/249/308/391/392/401/405 is in that component. Mode 1
+(Dino) reaches 9,068 cells and anchor 195's east approach
+(53,84) in 99 steps from (111,125) (102 from spawn), but
+none of the other remainder approaches. The sole mode-1
+exit west is choke cell (97,121) class 27 (removing it
+strands 304 cells); its west step is refused in mode 0.
+Live, real pads only, three fresh runs from (111,125)
+(leader +6 = 0, HP 20, gold 1000): choke run walks the
+17-step mode-0 BFS path to (98,121) (frame 3897) and holds
+West 3,000 frames -- position never leaves (98,121);
+first contact loc 8 at frame 4591, solo Buc killed in
+battle loc 80, HP 0, "You have been killed in battle."
+Academy run walks 18 steps to (117,113), faces West + B:
+anchor 30 / dest 156 entered frame 3899, locword **$301E**
+(= $3000|30), saved approach cell (117,113), msg 29 "The
+fabled Sorcerer's Academy.", twin (29,16). Shop run walks
+26 steps to (124,112), faces West + B: anchor 33 / dest 53
+entered frame 4092, locword **$3021**, saved (124,112),
+msg 27 "A vehicle master.", twin (8,5), template 445 slot
+2 / twin slot 3 id 27 at (5,9) portrait/category $381C,
+twin +0x25 = 0; TALK greeting "Hello, Sir! Welcome to the
+Vehicle Depot.", Buy (menu index 5) answers "I'm sorry, I
+don't have anything to sell." with shop category $FF02A8 =
+$7530 sentinel -- template 445 w14 $FE00 means the Mind
+Vehicle Depot merchant never registers as a shopkeeper
+(+0x25 > 0 test at $02A454; sibling template 443 w14
+$0201 does), so no Dino/Boat can be bought in Mind as
+shipped. Shipped entry (B facing the anchor cell, entry
+handler $0265BE, locword always $3000|anchor, approach
+cell saved to $FF0E9A/$FF0E9C, msg byte enqueued) matches
+the forged probes' nibble-3 convention exactly; forged
+probes that used nibbles 1/2 (e.g. Keef 308, Fezzik 405)
+used a word shipped overland entry would not produce.
+Scoped remainder: vessel-mode arrival (Dino to 195 is
+99 steps statically, but the Dino must be obtained
+outside Mind; anchors 249/308/391/392/401/405 are not
+even Dino-reachable from start) and un-forged victory.
+Regression 2026-12-24: case 5 plain, `--yoppa-walk` plain
+and `--set-event-bit 139`, `--keef-walk` plain all re-run
+as before.
+
 **Static-only** (verified verbatim against ROM bytes / `rop.s`,
 not run live): the Cathedral name identification (§8, scoped
-there); walking to anchors 195/308/401 overland; winning the
-Yoppa battle with an un-forged party (the victory/grant path
-itself is live-proven above under the labelled stat forge).
+there); vessel-mode arrival at anchors 195/308/401; winning
+the Yoppa battle with an un-forged party (the victory/grant
+path itself is live-proven above under the labelled stat
+forge).
 
 ## 10. Open items
 
-- Walking to anchors 195/308/401 overland (in-room walks,
-  C-select, TALK cursor to Show, greeting, script, battle
-  transition, sensor puzzle and leaf grant are live-proven;
-  arrivals were forged transitions). The full chain is now
+- Vessel-mode arrival at anchors 195/308/401 (in-room
+  walks, C-select, TALK cursor to Show, greeting, script,
+  battle transition, sensor puzzle and leaf grant are
+  live-proven; arrivals were forged transitions). On-foot
+  arrival is closed as impossible from game start
+  2026-12-24 (§9, `--overland195`): 359-cell foot
+  component, class-27 choke at (97,121) live-blocked,
+  shipped B-entry live-pinned at anchors 30/33, Mind
+  Vehicle Depot merchant cannot sell as shipped. The full chain is now
   live-proven end to end in pieces: leaf at anchor 401 (§8/§9)
   → Keef TALK → Show, leaf taken, bit 139 set → Yoppa at
   anchor 195 → battle victory, ring code 640 (forged-stat).
