@@ -3,21 +3,33 @@
 record i + 96. Fields: topic, identity, group, partner/state,
 attitude range, command words. Identity is spawn-table index up to 201, template index above.
 Live probe docs/dialogue-dispatch-probe.json captures Academy char
-identities 94 and 101 to 105, matching spawn records."""
-import csv, json, re
+identities 94 and 101 to 105, matching spawn records. A generic spawn
+identity that appears as a level variant in the spawn_list of named
+placements resolves to that single named candidate, or to a candidate
+list at lower confidence when several named placements match. Self
+identification in the line is checked on every row and overrides a
+table or candidate label, for example Quill at record 247."""
+import ast, csv, json, re
 from collections import Counter, defaultdict
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GENERIC = {"Man", "Woman", "Nobody", "Buc"}
 TOPICS = {8:"Bribe",9:"TALK Show",10:"first selection greeting",12:"repeat selection greeting",22:"TALK Job",23:"TALK Class",24:"TALK City",25:"TALK Quest",47:"ANSWER Yes",48:"ANSWER No",50:"conversation chain or leave dispatch",51:"generic fallback dispatch"}
 MANUAL = {i:("Thalmus","named","high","Academy cutscene, speaker picture $24") for i in range(221,227)}
+MANUAL.update({i:("Quill","named","high","self identification at record 247, same identity 114 conversation chain 247 to 253") for i in range(247,254)})
 MANUAL.update({1140:("Thalmus","named","high","signed note, Master Thalmus lecture hall"),244:("Lenny","named","high","jail rescue, line self names Lenny"),245:("narrator/system","system","high","stage direction"),664:("Lenny","named","high","treasury favour, saved old Lenny's life")})
 SELF_ID = re.compile(r"\b(?:I am|I'm|my name is|this is) ([A-Z][a-z]+(?: [A-Z][a-z]+)?)\b")
 ROLE = [("merchant",re.compile(r"\b(I sell|we sell|for sale|buy from|trade goods)\b",re.I)),("priest",re.compile(r"\b(confess|confessional|forgiven|blessing|temple|cathedral|priest)\b",re.I)),("guard",re.compile(r"\b(Halt!|who goes there|jail|prisoner|guard)\b",re.I))]
 SYSTEM = re.compile(r"^(An |A |The |You |YOU |<|\[)",re.I)
 def rendered(p):
     for line in p.read_text(errors="replace").splitlines():
-        if line.startswith("# rendered:"): return line.split(":",1)[1].strip().strip("'\"")
+        if line.startswith("# rendered:"):
+            # The rendered field is a Python string literal. Parse it
+            # exactly; stripping quote characters damages lines that
+            # contain escaped apostrophes or a leading quote.
+            value=ast.literal_eval(line.split(":",1)[1].strip())
+            if not isinstance(value,str): raise ValueError(f"{p}: rendered field is not a string literal")
+            return value
     return ""
 def s8(v): return v-256 if v>=128 else v
 def command(w):
@@ -56,7 +68,7 @@ def main():
             cond=[f"current conversation NPC identity {ident}" if current else f"target identity {ident}" if ident else "any target identity"]
             if group: cond.append(f"dialogue group {group}")
             if partner>=0xFA:
-                cond.append({0xFA:f"event flag bit {group} clear",0xFB:f"event flag bit {group} set",0xFC:f"event flag bit {group+0xA1} clear",0xFD:f"event flag bit {group+0xA1} set",0xFE:f"leader has item or code {e['event_first']['word']&0xFFF}",0xFF:f"leader lacks item or code {e['event_first']['word']&0xFFF}"}[partner])
+                cond.append({0xFA:f"event flag bit {group} clear",0xFB:f"event flag bit {group} set",0xFC:f"event flag bit {group+0xA1} clear",0xFD:f"event flag bit {group+0xA1} set",0xFE:f"leader has item or code {e['event_second']['word']&0xFFF}",0xFF:f"leader lacks item or code {e['event_second']['word']&0xFFF}"}[partner])
             elif partner: cond.append(f"partner key {partner}")
             cond.append("attitude any" if (e["raw_w3"]&0xFF)==0x6F else f"attitude {s8(e['raw_w3']&0xFF)} to {s8(e['raw_w3']>>8)}")
             cond += ["first command "+command(e["event_first"]["word"]),"second command "+command(e["event_second"]["word"])]
@@ -68,7 +80,16 @@ def main():
                 if len(cand)>8: template+=f"; plus {len(cand)-8} more placements"
                 location="anchors "+",".join(sorted({r["anchor"] for r in cand},key=int)[:12]) if cand else "placement not in npc-by-location table"
                 if name and name not in GENERIC: speaker,sclass,conf,evidence=name,"named","high",f"identity {ident} spawn-table name, live probe identity semantics"
-                elif name: speaker,sclass,conf,evidence=f"generic {name} NPC identity {ident}","role","high",f"identity {ident} spawn-table generic name, placement anchors pin instances"
+                elif name:
+                    named_candidates=sorted({r["name"] for r in cand if r["name"] not in GENERIC})
+                    generic_placements=sum(1 for r in cand if r["name"] in GENERIC)
+                    if len(named_candidates)==1:
+                        speaker,sclass,conf=named_candidates[0],"named","medium"
+                        evidence=f"identity {ident} generic {name} level variant in spawn_list of named placement {named_candidates[0]}, {len(cand)} placement(s) match, {generic_placements} of them generic"
+                    elif named_candidates:
+                        speaker,sclass,conf="candidate speakers: "+", ".join(named_candidates),"named","low"
+                        evidence=f"identity {ident} generic {name} level variant in spawn_list of named placements {', '.join(named_candidates)}, {len(cand)} placement(s) match, {generic_placements} of them generic, speaker not pinned to one candidate"
+                    else: speaker,sclass,conf,evidence=f"generic {name} NPC identity {ident}","role","high",f"identity {ident} spawn-table generic name, placement anchors pin instances"
                 else: speaker,sclass,conf,evidence="unresolved NPC identity "+str(ident),"unresolved","low","identity outside spawn and template tables"
             else:
                 template,location="generic talked NPC, identity key 0","wherever the talked NPC stands"
@@ -93,8 +114,15 @@ def main():
             template="direct record, no NPC conversation entry"
             conditions,evidence="caller state selects this fixed record","record bank 1101 to 1183, descriptive, document or system text pattern"
         if rec in MANUAL: speaker,sclass,conf,evidence=MANUAL[rec]
-        elif sclass=="unresolved" and (m:=SELF_ID.search(text)):
-            speaker,sclass,conf=m.group(1),"named","medium"; evidence+="; self identification in line"
+        # Self identification is checked on every row, not only on
+        # unresolved rows: record 247 resolves by spawn_list candidate
+        # to Darius, but the line itself says "I am Quill".
+        if (m:=SELF_ID.search(text)):
+            if m.group(1)==speaker: evidence+="; self identification in line corroborates speaker"
+            elif rec in MANUAL: evidence+=f"; self identification in line names {m.group(1)}, manual label kept"
+            else:
+                evidence=f"self identification in line names {m.group(1)}, supersedes table label {speaker}; "+evidence
+                speaker,sclass,conf=m.group(1),"named","high"
         elif speaker.startswith("generic"):
             for role,pat in ROLE:
                 if pat.search(text): speaker=f"generic {role}"; evidence+=f"; role keywords suggest {role}"; break
@@ -105,7 +133,7 @@ def main():
         w=csv.DictWriter(f,fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
     classes=Counter(r["speaker_class"] for r in rows)
     complete=sum(all(r[k] and "not pinned" not in r[k] for k in ("speaker","trigger","location","topic","conditions")) for r in rows)
-    lines=["# Dialogue speaker and condition map","","Generated by tools/dialogue_speakers.py. Every record has a speaker","or explicit unresolved speaker class, trigger, location candidates,","topic, state conditions, portrait and evidence. Named speakers are","resolved by spawn identity, generic names stay role labels.","",f"Records: {len(rows)}. Named: {classes['named']}. Role: {classes['role']}.",f"System: {classes['system']}. Unresolved: {classes['unresolved']}.",f"Conditions labelled for all {len(rows)} records. Fully pinned speaker,",f"trigger, location, topic and conditions: {complete}.","","## Method","","Conversation entry i at $D3102 selects text record i + 96. Topic is","word+0, identity key word+2, dialogue group byte+4, partner or state","condition byte+5, attitude range byte+7 to byte+6, command words","word+10 first and word+8 second. Identity candidates join to","docs/npc-by-location.csv by spawn record. Identity up to 201 is","spawn-table index, above 201 template index. Live probe captured","Academy identities 94 and 101 to 105 in char +0x02. Portraits from spawn record byte +2 and cutscene docs.","","## Remaining blockers","","Generic spawn names remain role labels with placement anchors.","Direct bank records are system or document text unless signed.","Exact caller for each direct record remains a code trace task.","","Full map: docs/dialogue-speakers.csv"]
+    lines=["# Dialogue speaker and condition map","","Generated by tools/dialogue_speakers.py. Every record has a speaker","or explicit unresolved speaker class, trigger, location candidates,","topic, state conditions, portrait and evidence. Named speakers are","resolved by spawn identity. A generic spawn identity used as a level","variant in the spawn_list of named placements resolves to the single","named candidate at medium confidence, or to a candidate list at low","confidence when several named placements match. Self identification","in the line is checked on every row and overrides a candidate label.","Rendered text is parsed as an exact string literal.","",f"Records: {len(rows)}. Named: {classes['named']}. Role: {classes['role']}.",f"System: {classes['system']}. Unresolved: {classes['unresolved']}.",f"Conditions labelled for all {len(rows)} records. Fully pinned speaker,",f"trigger, location, topic and conditions: {complete}.","","## Method","","Conversation entry i at $D3102 selects text record i + 96. Topic is","word+0, identity key word+2, dialogue group byte+4, partner or state","condition byte+5, attitude range byte+7 to byte+6, command words","word+10 first and word+8 second. Identity candidates join to","docs/npc-by-location.csv by spawn record. Identity up to 201 is","spawn-table index, above 201 template index. Live probe captured","Academy identities 94 and 101 to 105 in char +0x02. Portraits from spawn record byte +2 and cutscene docs.","","## Remaining blockers","","Generic spawn names with no named spawn_list candidate remain role","labels with placement anchors. Candidate list rows are not pinned to","one named placement, and single candidate rows can also match generic","placements, as their evidence column states.","Direct bank records are system or document text unless signed.","Exact caller for each direct record remains a code trace task.","","Full map: docs/dialogue-speakers.csv"]
     (ROOT/"docs/dialogue-speakers.md").write_text("\n".join(lines)+"\n")
     print(len(rows),dict(classes),"complete",complete)
 if __name__=="__main__": main()
