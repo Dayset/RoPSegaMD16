@@ -988,7 +988,7 @@ water = base_water(mode) + terrain_water(type, mode)
   re-spawn) but not across a location transition. The `+2` spawn offsets
   are the shop path's: the vessel appears two cells east (Ship/Boat) or
   south (Dino/Dragon) of the store anchor, while the statue path spawns
-  in an adjacent walkable cell. **Dino consequence (corrected 2026-12-11):** a Dino is buyable for 20 gold from any crafts merchant, so the Dino forage path (text 1105, `$02175E` to `$02182E`) and the Dino A-press live trace are reachable in normal play with no harness or patched ROM. The Dragon template 75
+  in an adjacent walkable cell. **Dino consequence (corrected 2026-12-11):** a Dino is buyable for 20 gold only from template 443 crafts merchants (w14 window $0201; 440 sells Ship+Boat, 442 Boat, 441/445 cannot sell, 444 Dragon has no anchor -- `--vessel-sweep` 2026-12-24; the only stone sellers are roaming template 31 and template 396 at anchor 348, and statue USE is bit-0 gated, clearer $1A1D8), so the Dino forage path (text 1105, `$02175E` to `$02182E`) and the Dino A-press live trace are reachable in normal play with no harness or patched ROM. The Dragon template 75
   (location 57) is NOT itself a mountable Dragon — template spawns
   pass `$e`=`$FFFF` → `+0x06`=0; no template uses 'Dino'/'Ship'/'Boat'.
   **Spawn mode and travel mode are different numberspaces:** spawn mode

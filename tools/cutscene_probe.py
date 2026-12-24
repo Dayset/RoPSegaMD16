@@ -711,7 +711,41 @@ be obtained elsewhere. Entry therefore matches the forged
 probes' nibble-3 convention ($3000|anchor) exactly.
 Writes probe_overland195_log.json plus choke/academy/shop
 shots; no probe ROM (the original ROM is run as-is).
+
+--vessel (no case) closes the vessel-mode half of the
+overland-arrival remainder as far as shipped play allows
+(docs/cutscene-yoppa-ring-of-will.md section 9). Static
+sweep (vessel_static_sweep; --vessel-sweep): all-mode
+components from (111,125) foot 359 / Dino 9,068 / Boat 1
+/ Ship 1 / Dragon 78,848; shop Buy list is the template
+w14 offset/count window, so crafts 440 Ship+Boat, 442
+Boat, 443 Dino sell at branch-2 anchors (none foot-
+reachable), 441/445 count 0 cannot sell, 444 Dragon has
+no anchor; the only stone (DragSt/BoatSt/BrigSt) sellers
+are roaming-pool template 31 (anchor 2, w14 $1603) and
+template 396 at anchor 348 (not foot/Dino-reachable);
+Mind store windows 17/446 exclude stones. Template 31
+prices at m20=32, attitude 52: DragSt 986, BoatSt 631,
+BrigSt 336. Statue USE is gated on event bit 0 clear
+($02E4B4, bne $02E4D2); bit 0 starts set, the Academy
+intro does not clear it, and the clearer is the
+Thalmus-death script record $1A1D8. Dragon approaches
+to remainder anchors 195/249/308/391/392/401 are
+statically reachable with dismountable entry approaches;
+anchor 405 key class 19 can never satisfy B+direction
+entry (class 16 or dir+12 at $0267CA). Live plain ROM:
+chase template 31 to adjacency, B-enter its
+terrain chunk, TALK the merchant twin, buy DragSt
+1000->14 gold, CAMP out, Academy intro, USE DragSt
+refused ("You can't use that now."), statue kept.
+Live gateforge (labelled: only the $02E4D2 bne NOPed,
+checksums refixed; DragSt still bought in-run): USE
+summons Dragon type-2 at (117,112), board (mode 4),
+fly to (53,84), dismount, B-enter anchor 195 loc 159
+locword $30C3. Writes probe_vessel_log.json plus
+buy/goods/use/board/approach/dismount/entry shots.
 """
+
 import argparse, json, os, subprocess, sys
 from pathlib import Path
 
@@ -6622,6 +6656,725 @@ def run_overland195(rom_path, out_dir, variant=None):
     return log
 
 
+def vessel_static_sweep(rom, check_md5=True):
+    """Exhaustive static sweep for vessel-mode arrival.
+
+    All-mode (0 foot, 1 Dino, 2 Boat, 3 Ship, 4 Dragon)
+    passability from the $1D73E handler table, shop
+    w14-window sellability for every goods/crafts
+    template, stone sellers, roaming pool, statue gate
+    and remainder-anchor approaches. Negative claims
+    scoped to the handler rules asserted here.
+    """
+    import hashlib, struct
+    from collections import deque
+    assert len(rom) == 1048576
+    if check_md5:
+        assert hashlib.md5(rom).hexdigest() == \
+            "30c18fdbe2183f64702ae9f1a45d63f9"
+    sys.path.insert(0, str(REPO / "tools"))
+    from extract_text import dd5c_decompress
+
+    def w(a):
+        return (rom[a] << 8) | rom[a + 1]
+
+    def s16(a):
+        v = w(a)
+        return v - 0x10000 if v >= 0x8000 else v
+
+    world = [[0] * 352 for _ in range(224)]
+    for cy in range(7):
+        for cx in range(11):
+            off, size, _t = struct.unpack_from(
+                ">IIH", rom, 0x43850 + 10 * (cy * 11 + cx))
+            data, _ = dd5c_decompress(rom, 0x44228 + off)
+            assert len(data) == size == 2048
+            words = struct.unpack(">1024H", data)
+            for r in range(32):
+                for c in range(32):
+                    world[cy * 32 + r][cx * 32 + c] = \
+                        words[r * 32 + c]
+    props = [w(0x5EDC4 + 2 * t) for t in range(512)]
+    remap = [w(0x1A5C0 + 2 * t) for t in range(64)]
+
+    def cell(x, y):
+        t = world[y][x]
+        pr = props[t & 0x1FF]
+        cls = (pr >> 10) & 0x3F
+        if t & 0x1000:
+            cls = remap[cls] & 0x3F
+        h = 2 * (((t >> 13) & 7) + ((pr >> 7) & 1)) \
+            + ((pr >> 8) & 1)
+        return t, pr, cls, h
+
+    handlers = {c: 0x1D794 + s16(0x1D73E + 2 * c)
+                for c in range(35)}
+    assert handlers[0] == 0x1CF82 and handlers[29] == 0x1D65A
+    assert handlers[12] == 0x1D24E and handlers[16] == 0x1D2AE
+
+    def class_ok(cls, dx, dy, mode):
+        if mode == 4:
+            return cls != 29
+        if mode == 0:
+            if cls in (5, 6, 7, 8, 9, 17, 18, 19) or cls >= 35:
+                return True
+            if cls == 25:
+                return dx <= 0 and dy <= 0
+            if cls == 26:
+                return dx <= 0 and dy >= 0
+            if cls == 27:
+                return dx >= 0 and dy >= 0
+            if cls == 28:
+                return dx >= 0 and dy <= 0
+        elif mode == 1:
+            if cls in (5, 6, 7, 9, 17, 18, 19, 25, 26, 27,
+                       28) or cls >= 35:
+                return True
+        elif mode == 2:
+            if cls in (0, 1, 17, 20) or cls >= 35:
+                return True
+            if cls == 2:
+                return dx == 0
+            if cls == 3:
+                return dy == 0
+            if cls in (21, 25):
+                return dx >= 0 and dy >= 0
+            if cls in (22, 26):
+                return dx >= 0 and dy <= 0
+            if cls in (23, 27):
+                return dx <= 0 and dy <= 0
+            if cls in (24, 28):
+                return dx <= 0 and dy >= 0
+            return False
+        elif mode == 3:
+            return cls in (0, 20) or cls >= 35
+        if cls == 10:
+            return dy == 0
+        if cls == 11:
+            return dx == 0
+        return False
+
+    def edges(x, y, mode):
+        out = []
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if not (0 <= nx < 352 and 0 <= ny < 224):
+                continue
+            c2 = cell(nx, ny)[2]
+            if mode == 2 and c2 in (10, 11):
+                if (c2 == 10 and dy != 0) or \
+                        (c2 == 11 and dx != 0):
+                    mx, my = nx + dx, ny + dy
+                    if 0 <= mx < 352 and 0 <= my < 224 and \
+                            class_ok(cell(mx, my)[2], dx, dy, 2):
+                        out.append(((mx, my), 2))
+                continue
+            if not class_ok(c2, dx, dy, mode):
+                continue
+            if mode != 4:
+                _t1, p1, _c1, h1 = cell(x, y)
+                _t2, p2, _c2, h2 = cell(nx, ny)
+                d = abs(h1 - h2)
+                if (p1 >> 8) & 1 and (p2 >> 8) & 1:
+                    d -= 1
+                thresh = 5 if c2 in (10, 11) else \
+                    10 if c2 == 17 and mode == 0 else 4
+                if d >= thresh:
+                    continue
+            out.append(((nx, ny), 1))
+        return out
+
+    def bfs(src, mode):
+        import heapq
+        dist = {src: 0}
+        pq = [(0, src)]
+        while pq:
+            d, (x, y) = heapq.heappop(pq)
+            if d != dist[(x, y)]:
+                continue
+            for n, c in edges(x, y, mode):
+                nd = d + c
+                if n not in dist or nd < dist[n]:
+                    dist[n] = nd
+                    heapq.heappush(pq, (nd, n))
+        return dist
+
+    comps = {m: bfs((111, 125), m) for m in range(5)}
+    sizes = {m: len(comps[m]) for m in range(5)}
+    assert sizes == {0: 359, 1: 9068, 2: 1, 3: 1, 4: 78848}, sizes
+
+    anchors = []
+    for a in range(455):
+        base = 0xD1D00 + 10 * a
+        anchors.append({"idx": a, "key": [w(base), w(base + 2)],
+                        "dest": rom[base + 4],
+                        "msg": rom[base + 5],
+                        "b2": rom[0xD1CFC + 10 * a]})
+    tmpls = []
+    for i in range(462):
+        base = 0xCF1AC + 24 * i
+        words = [w(base + 2 * j) for j in range(12)]
+        tmpls.append({"idx": i, "spawns": words[:6],
+                      "w12": words[6], "w14": words[7],
+                      "anchor": words[10] & 0x3FF,
+                      "nibble": words[10] >> 12})
+    spawns = [(w(0xCECF0 + 6 * i), rom[0xCECF0 + 6 * i + 2],
+               rom[0xCECF0 + 6 * i + 3])
+              for i in range(202)]
+
+    def window(t):
+        return (t["w14"] >> 8, t["w14"] & 0xFF)
+
+    # Crafts templates 440-445 (spawn +3 = 27..30 ->
+    # category 15); branch-2 anchors are those whose b2
+    # equals the template key low10.
+    crafts = {}
+    for i in range(440, 446):
+        t = tmpls[i]
+        off, cnt = window(t)
+        real = [a["idx"] for a in anchors
+                if a["b2"] == t["anchor"] and a["idx"] > 29]
+        crafts[i] = {"spawn3": spawns[t["spawns"][0]][2],
+                     "w14": "%04X" % t["w14"],
+                     "window": [off, cnt],
+                     "items": ["Ship", "Boat", "Dino",
+                               "Dragon"][off:off + cnt],
+                     "anchors": real}
+    assert crafts[440]["items"] == ["Ship", "Boat"]
+    assert crafts[441]["items"] == [] and \
+        crafts[445]["items"] == []
+    assert crafts[442]["items"] == ["Boat"]
+    assert crafts[443]["items"] == ["Dino"]
+    assert crafts[444]["items"] == ["Dragon"] and \
+        crafts[444]["anchors"] == []
+    assert crafts[445]["anchors"] == [33]
+    # No selling crafts anchor is foot-reachable.
+    for i in (440, 442, 443):
+        for a in crafts[i]["anchors"]:
+            kx, ky = anchors[a]["key"]
+            assert not any((kx + dx, ky + dy) in comps[0]
+                           for dx, dy in ((0, -1), (1, 0),
+                                          (0, 1), (-1, 0))), (i, a)
+
+    # Stone sellers: goods window covering idx 22-24.
+    stone = []
+    for t in tmpls:
+        if not t["spawns"][0] or t["spawns"][0] >= 202:
+            continue
+        if spawns[t["spawns"][0]][2] != 27:
+            continue
+        off, cnt = window(t)
+        if off <= 22 and off + cnt >= 25:
+            stone.append(t["idx"])
+    assert stone == [31, 396], stone
+    assert tmpls[31]["anchor"] == 2 and \
+        tmpls[31]["w14"] == 0x1603 and tmpls[31]["w12"] == 32
+    assert tmpls[396]["anchor"] == 348
+    kx, ky = anchors[348]["key"]
+    assert (kx, ky) == (243, 139)
+    assert not any((kx + dx, ky + dy) in comps[m]
+                   for m in (0, 1, 2, 3)
+                   for dx, dy in ((0, -1), (1, 0), (0, 1),
+                                  (-1, 0)))
+    # Mind general store windows exclude stones.
+    assert window(tmpls[17]) == (0, 3)
+    assert window(tmpls[446]) == (0, 2)
+    # Roaming pool templates 30-35 on placeholder anchor 2.
+    assert all(tmpls[i]["anchor"] == 2 for i in range(30, 36))
+    # Prices: raw 101/80/50 -> scaled 500/320/170, m20=32
+    # doubles, attitude 52 -> 986/631/336.
+    def price(raw):
+        v = (raw - 16) * 5 if 20 < raw <= 100 else \
+            (raw - 96) * 100 if raw > 100 else raw
+        v *= 2
+        return v - ((52 - 50) * v) // 140
+    assert (price(101), price(80), price(50)) == (986, 631, 336)
+    # Statue gate bytes: bne at $02E4D2 after bitmap test.
+    assert rom[0x2E4D2:0x2E4D6].hex() == "6600011e"
+    # Thalmus-death script clears bit 0 at $1A1D8.
+    assert rom[0x1A1D8:0x1A1E0].hex() == "f500000000000000"
+
+    rem = {}
+    for a in (195, 249, 308, 391, 392, 401, 405):
+        kx, ky = anchors[a]["key"]
+        apps = {}
+        for name, dx, dy in (("N", 0, -1), ("E", 1, 0),
+                             ("S", 0, 1), ("W", -1, 0)):
+            apps[name] = {
+                "cell": [kx + dx, ky + dy],
+                "class": cell(kx + dx, ky + dy)[2],
+                "dragon_dist": comps[4].get((kx + dx, ky + dy)),
+                "dino_dist": comps[1].get((kx + dx, ky + dy)),
+                "foot": (kx + dx, ky + dy) in comps[0]}
+        rem[a] = {"key": [kx, ky], "dest": anchors[a]["dest"],
+                  "msg": anchors[a]["msg"],
+                  "class": cell(kx, ky)[2], "approaches": apps}
+    assert rem[195]["approaches"]["E"]["dragon_dist"] == 99
+    assert rem[249]["approaches"]["S"]["dragon_dist"] == 146
+    assert rem[308]["approaches"]["E"]["dragon_dist"] == 188
+    assert rem[391]["approaches"]["S"]["dragon_dist"] == 253
+    assert rem[392]["approaches"]["E"]["dragon_dist"] == 157
+    assert rem[401]["approaches"]["E"]["dragon_dist"] == 170
+    assert rem[401]["approaches"]["S"]["class"] == 5
+    # 405 key class 19: B+dir entry needs class 16 or
+    # dir+12 (12-15) at $0267CA, so shipped entry via
+    # B+direction is impossible; approach is Dragon-
+    # reachable but the anchor cannot be entered that way.
+    assert rem[405]["class"] == 19
+    assert rem[405]["approaches"]["S"]["dragon_dist"] == 278
+    assert bfs((117, 112), 4)[(53, 84)] == 92
+
+    return {"component_sizes_from_111_125": sizes,
+            "crafts": {str(k): v for k, v in crafts.items()},
+            "stone_sellers": stone,
+            "template31_w14": "1603",
+            "prices_drag_boat_brig": [986, 631, 336],
+            "remainders": {str(k): v for k, v in rem.items()},
+            "dragon_117_112_to_53_84": 92}
+
+
+def run_vessel(rom_path, out_dir, variant=None):
+    """Vessel-arrival probe; see module docstring.
+
+    Variants: plain (original ROM: chase roaming
+    template 31, buy DragSt, Academy intro, USE control
+    refused by bit-0 gate) and gateforge (labelled ROM
+    patch NOPing only the statue-gate bne at $02E4D2,
+    checksums refixed; same pads, then summon/board/
+    fly/dismount/enter anchor 195). No other forge.
+    """
+    if variant is None:
+        merged = {"static_sweep": vessel_static_sweep(
+            Path(rom_path).read_bytes()), "runs": {}}
+        for v in ("plain", "gateforge"):
+            subprocess.run(
+                [sys.executable, str(Path(__file__).resolve()),
+                 "--vessel", "--vessel-variant", v,
+                 "--rom", str(rom_path), "--out", str(out_dir)],
+                check=True)
+            merged["runs"][v] = json.loads(
+                (out_dir / f"probe_vessel_{v}_log.json")
+                .read_text())
+        out = out_dir / "probe_vessel_log.json"
+        out.write_text(json.dumps(merged, indent=1))
+        print(out)
+        return
+    sys.path.insert(0, str(REPO / "tools"))
+    from md_run import MD, parse_route, save_png
+    import passability as P
+    from collections import deque
+    rom = rom_path
+    if variant == "gateforge":
+        data = bytearray(Path(rom_path).read_bytes())
+        assert data[0x2E4D2:0x2E4D6].hex() == "6600011e"
+        data[0x2E4D2:0x2E4D6] = bytes.fromhex("4e714e71")
+        raw = out_dir / "probe_vessel_gateforge_raw.gen"
+        raw.write_bytes(bytes(data))
+        rom = str(out_dir / "probe_vessel_gateforge.gen")
+        subprocess.run([sys.executable,
+                        str(REPO / "tools/checksum.py"),
+                        "fix-all", str(raw), rom], check=True,
+                       capture_output=True)
+    md = MD(rom)
+    log = {"variant": variant, "forge": (
+        "statue-gate bne $02E4D2 NOPed only"
+        if variant == "gateforge" else "none"),
+        "snaps": []}
+    frame = [0]
+
+    def w(r, a):
+        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+
+    def leader(r):
+        lead = w(r, 0xFF02B2)
+        lb = 0xFF02B4 + 52 * lead
+        twin = w(r, lb + 0x14)
+        tb = 0xFF02B4 + 52 * twin if twin < 56 else lb
+        return lb, tb, (w(r, lb + 0xC), w(r, lb + 0xE)), \
+            (w(r, tb + 0xC), w(r, tb + 0xE))
+
+    def snap(label):
+        r = md.ram()
+        lb, tb, pos, txy = leader(r)
+        d = {"label": label, "frame": frame[0],
+             "loc": w(r, 0xFF0E98),
+             "locword": "%04X" % w(r, 0xFF0E92),
+             "pos": list(pos), "twinxy": list(txy),
+             "mode6": "%04X" % w(r, lb + 6),
+             "hp": w(r, tb + 0x1C), "gold": w(r, lb + 0x2A),
+             "saved": [w(r, 0xFF0E9A), w(r, 0xFF0E9C)],
+             "shopcat": "%04X" % w(r, 0xFF02A8),
+             "menu_idx": int(r[0xBB72]),
+             "bit0": int(r[0xC326]) & 1,
+             "goods22": int(r[0xC34A + 22])}
+        log["snaps"].append(d)
+        print(json.dumps(d))
+        return d
+
+    def shot(name):
+        save_png(md.screen(),
+                 str(out_dir / f"probe_vessel_{variant}_{name}.png"))
+
+    def tap(pad, n=20, idle=200, label=""):
+        for _ in range(n):
+            md.step(pad)
+            frame[0] += 1
+        for _ in range(idle):
+            md.step("")
+            frame[0] += 1
+        return snap(label or ("tap " + pad))
+
+    pads = []
+    for n, pad in parse_route(
+            str(REPO / "tools/playtest_route_buc_orig.txt")):
+        pads += [pad] * n
+    while frame[0] < 4000:
+        r = md.ram()
+        if w(r, 0xFF00AE) == 1 and leader(r)[2][0] and \
+                frame[0] > 3200:
+            break
+        md.step(pads[frame[0]] if frame[0] < len(pads) else "")
+        frame[0] += 1
+    last, stable = None, 0
+    for _ in range(900):
+        pos = leader(md.ram())[2]
+        stable = stable + 1 if pos == last else 0
+        last = pos
+        if stable >= 60:
+            break
+        md.step("")
+        frame[0] += 1
+    for _ in range(120):
+        md.step("")
+        frame[0] += 1
+    snap("start")
+    dirs = {(0, -1): "U", (1, 0): "R", (0, 1): "D",
+            (-1, 0): "L"}
+
+    def path(src, goal):
+        prev = {src: None}
+        dq = deque([src])
+        while dq:
+            x, y = dq.popleft()
+            for dx, dy in dirs:
+                n = (x + dx, y + dy)
+                if n not in prev and P.edge_ok(
+                        x, y, dx, dy, mode=0):
+                    prev[n] = (x, y)
+                    dq.append(n)
+        if goal not in prev:
+            raise KeyError(goal)
+        p, cur = [], goal
+        while cur:
+            p.append(cur)
+            cur = prev[cur]
+        return p[::-1]
+
+    foot = set(path((111, 125), (111, 125)))
+    dq = deque([(111, 125)])
+    foot = {(111, 125)}
+    while dq:
+        x, y = dq.popleft()
+        for dx, dy in dirs:
+            n = (x + dx, y + dy)
+            if n not in foot and P.edge_ok(x, y, dx, dy, mode=0):
+                foot.add(n)
+                dq.append(n)
+    assert len(foot) == 359
+
+    def parties():
+        r = md.ram()
+        out = []
+        for i in range(2, 24):
+            b = 0xFF02B4 + 52 * i
+            if w(r, b) & 0xF == 1 and w(r, b + 2):
+                att = w(r, b + 0x22)
+                if att >= 32768:
+                    att -= 65536
+                out.append((w(r, b + 2),
+                            (w(r, b + 0xC), w(r, b + 0xE)), att))
+        return out
+
+    # Chase roaming template 31 into adjacency.
+    result = "timeout"
+    for _k in range(90000):
+        r = md.ram()
+        pos = leader(r)[2]
+        loc = w(r, 0xFF0E98)
+        f = None
+        for tid, xy, att in parties():
+            if tid == 31:
+                f = xy
+        if loc not in (0xFFFF, 27):
+            result = f"loc{loc}@{frame[0]}"
+            break
+        pad = ""
+        if f and (f in foot or any(
+                (f[0] + dx, f[1] + dy) in foot for dx, dy in dirs)):
+            if abs(pos[0] - f[0]) + abs(pos[1] - f[1]) <= 1:
+                result = f"adjacent@{frame[0]} pos{pos} tmpl{f}"
+                break
+            best = None
+            for c in [f] + [(f[0] + dx, f[1] + dy)
+                            for dx, dy in dirs]:
+                try:
+                    q = path(pos, c)
+                except Exception:
+                    continue
+                if best is None or len(q) < len(best):
+                    best = q
+            if best and len(best) > 1:
+                pad = dirs[(best[1][0] - pos[0],
+                            best[1][1] - pos[1])]
+        else:
+            threats = [xy for tid, xy, att in parties()
+                       if (att < 0 or tid == 43) and
+                       abs(pos[0] - xy[0]) +
+                       abs(pos[1] - xy[1]) <= 5]
+            if threats:
+                best = None
+                for c in foot:
+                    if abs(c[0] - pos[0]) + \
+                            abs(c[1] - pos[1]) > 6:
+                        continue
+                    score = min(abs(c[0] - t[0]) +
+                                abs(c[1] - t[1])
+                                for t in threats)
+                    if best is None or score > best[0]:
+                        best = (score, c)
+                if best and best[1] != pos:
+                    try:
+                        q = path(pos, best[1])
+                        if len(q) > 1:
+                            pad = dirs[(q[1][0] - pos[0],
+                                        q[1][1] - pos[1])]
+                    except Exception:
+                        pass
+        md.step(pad)
+        frame[0] += 1
+    log["chase"] = result
+    snap("chase end")
+    assert result.startswith("adjacent@"), result
+    tap("BL", 40, 600, "enter chunk")
+    tap("U", 6, 30, "face north")
+    tap("C", 20, 600, "talk merchant")
+    tap("A", 20, 300, "dismiss")
+    for kk in range(8):
+        if int(md.ram()[0xBB72]) == 5:
+            break
+        tap("D", 6, 120, f"down{kk}")
+    tap("B", 20, 600, "buy list")
+    shot("buy_list")
+    d = tap("B", 20, 600, "buy DragSt")
+    shot("bought")
+    assert d["gold"] == 14 and d["goods22"] == 1, d
+    for btn in ("A", "A", "C", "S", "C"):
+        tap(btn, 20, 400, "back " + btn)
+    tap("S", 20, 600, "menu")
+    for kk in range(5):
+        tap("D", 6, 120, f"campdown{kk}")
+    d = tap("B", 20, 900, "camp exit")
+    assert d["loc"] == 0xFFFF and d["pos"] == [104, 128], d
+
+    def walk_to(goal, maxf=60000):
+        start = frame[0]
+        while frame[0] - start < maxf:
+            r = md.ram()
+            pos = leader(r)[2]
+            loc = w(r, 0xFF0E98)
+            if pos == goal and loc == 0xFFFF:
+                break
+            if loc != 0xFFFF:
+                md.step("CA"[(frame[0] // 40) % 2]
+                        if frame[0] % 40 < 20 else "")
+                frame[0] += 1
+                continue
+            threats = [xy for tid, xy, att in parties()
+                       if (att < 0 or tid == 43) and
+                       abs(pos[0] - xy[0]) +
+                       abs(pos[1] - xy[1]) <= 2]
+            stepped = False
+            if threats and pos != goal:
+                best = None
+                for c in foot:
+                    if abs(c[0] - pos[0]) + \
+                            abs(c[1] - pos[1]) > 4:
+                        continue
+                    score = min(abs(c[0] - t[0]) +
+                                abs(c[1] - t[1])
+                                for t in threats)
+                    if best is None or score > best[0]:
+                        best = (score, c)
+                if best and best[1] != pos:
+                    try:
+                        q = path(pos, best[1])
+                        if len(q) > 1:
+                            md.step(dirs[(q[1][0] - pos[0],
+                                          q[1][1] - pos[1])])
+                            frame[0] += 1
+                            stepped = True
+                    except Exception:
+                        pass
+            if stepped:
+                continue
+            q = path(pos, goal)
+            if len(q) < 2:
+                break
+            md.step(dirs[(q[1][0] - pos[0], q[1][1] - pos[1])])
+            frame[0] += 1
+        return snap(f"walk_to {goal}")
+
+    def walk_twin(goal, maxf=30000):
+        start = frame[0]
+        best, bestf = None, frame[0]
+        while frame[0] - start < maxf:
+            r = md.ram()
+            xy = leader(r)[3]
+            if xy == goal:
+                break
+            dist = abs(xy[0] - goal[0]) + abs(xy[1] - goal[1])
+            if best is None or dist < best:
+                best, bestf = dist, frame[0]
+            if frame[0] - bestf > 1500:
+                break
+            if w(r, 0xFF0110) != 0:
+                pad = "A" if frame[0] % 60 < 20 else ""
+            elif xy[0] != goal[0]:
+                pad = "R" if goal[0] > xy[0] else "L"
+            else:
+                pad = "D" if goal[1] > xy[1] else "U"
+            md.step(pad)
+            frame[0] += 1
+        return snap(f"walk_twin {goal}")
+
+    walk_to((117, 113))
+    tap("L", 6, 30, "face academy")
+    d = tap("B", 20, 900, "enter academy")
+    assert d["loc"] == 156 and d["locword"] == "301E", d
+    for wp in [(24, 16), (24, 8), (23, 7), (7, 7), (7, 11),
+               (9, 12), (9, 16)]:
+        walk_twin(wp)
+    tap("D", 6, 30, "face thalmus")
+    tap("C", 20, 900, "talk thalmus")
+    for kk in range(12):
+        tap("A", 20, 400, f"intro dismiss{kk}")
+    d = snap("after intro")
+    assert d["loc"] == 0xFFFF and d["bit0"] == 1, d
+    tap("S", 20, 600, "menu")
+    tap("B", 20, 600, "inven")
+    tap("B", 20, 600, "goods")
+    tap("D", 6, 180, "goods down0")
+    tap("D", 6, 180, "goods down1")
+    shot("goods")
+    d = tap("B", 20, 900, "use DragSt")
+    shot("use_dragst")
+    if variant == "plain":
+        assert d["goods22"] == 1 and d["mode6"] == "0000", d
+        log["verdict"] = ("DragSt bought plain-ROM for 986; "
+                          "USE refused, bit0 gate set, "
+                          "statue kept")
+    else:
+        assert d["goods22"] == 0, d
+        r = md.ram()
+        dragons = []
+        for i in range(24):
+            b = 0xFF02B4 + 52 * i
+            if w(r, b) & 0xF == 2 and w(r, b + 6) == 4:
+                dragons.append([i, w(r, b + 0xC),
+                                w(r, b + 0xE)])
+        log["dragons"] = dragons
+        assert dragons and dragons[0][1:] == [117, 112], dragons
+        d = tap("BU", 40, 600, "board dragon")
+        shot("board")
+        assert d["mode6"] == "0004" and d["pos"] == [117, 112], d
+        # Fly mode-4 BFS to anchor 195 east approach.
+        sweep = vessel_static_sweep(
+            Path(rom_path).read_bytes(), check_md5=False)
+        log["static_sweep"] = sweep
+        # Recompute dragon distances via sweep geometry:
+        # greedy descent on Manhattan with class-29 avoid
+        # is replaced by exact BFS in the sweep; here use
+        # closed-loop descent on a fresh BFS.
+        dist = _vessel_dragon_dist(rom_path, (53, 84))
+        steps = 0
+        while leader(md.ram())[2] != (53, 84) and steps < 900:
+            pos = leader(md.ram())[2]
+            cands = sorted(
+                (dist.get((pos[0] + dx, pos[1] + dy), 9999),
+                 dirs[(dx, dy)]) for dx, dy in dirs
+                if (pos[0] + dx, pos[1] + dy) in dist)
+            for _ in range(60):
+                md.step(cands[0][1])
+                frame[0] += 1
+                if leader(md.ram())[2] != pos:
+                    break
+            steps += 1
+            assert w(md.ram(), 0xFF0E98) == 0xFFFF
+        log["fly_steps"] = steps
+        d = snap("195 approach")
+        shot("195_approach")
+        assert d["pos"] == [53, 84] and d["mode6"] == "0004", d
+        d = tap("C", 20, 600, "dismount")
+        shot("195_dismount")
+        assert d["mode6"] == "0000", d
+        d = tap("BL", 40, 900, "enter195")
+        shot("195_in")
+        assert d["loc"] == 159 and d["locword"] == "30C3" and \
+            d["saved"] == [53, 84], d
+        log["verdict"] = ("gate-forged summon/board/fly/"
+                          "dismount/enter anchor 195 "
+                          "loc 159; DragSt itself bought "
+                          "plain-ROM in-run")
+    out = out_dir / f"probe_vessel_{variant}_log.json"
+    out.write_text(json.dumps(log, indent=1))
+    print(out)
+
+
+def _vessel_dragon_dist(rom_path, target):
+    """Mode-4 BFS distances to target (probe helper)."""
+    import struct
+    rom = Path(rom_path).read_bytes()
+    sys.path.insert(0, str(REPO / "tools"))
+    from extract_text import dd5c_decompress
+
+    def w(a):
+        return (rom[a] << 8) | rom[a + 1]
+
+    world = [[0] * 352 for _ in range(224)]
+    for cy in range(7):
+        for cx in range(11):
+            off, size, _t = struct.unpack_from(
+                ">IIH", rom, 0x43850 + 10 * (cy * 11 + cx))
+            data, _ = dd5c_decompress(rom, 0x44228 + off)
+            words = struct.unpack(">1024H", data)
+            for r in range(32):
+                for c in range(32):
+                    world[cy * 32 + r][cx * 32 + c] = \
+                        words[r * 32 + c]
+    props = [w(0x5EDC4 + 2 * t) for t in range(512)]
+    remap = [w(0x1A5C0 + 2 * t) for t in range(64)]
+
+    def cls(x, y):
+        t = world[y][x]
+        c = (props[t & 0x1FF] >> 10) & 0x3F
+        if t & 0x1000:
+            c = remap[c] & 0x3F
+        return c
+
+    from collections import deque
+    dist = {target: 0}
+    dq = deque([target])
+    while dq:
+        x, y = dq.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            n = (x + dx, y + dy)
+            if 0 <= n[0] < 352 and 0 <= n[1] < 224 and \
+                    n not in dist and cls(*n) != 29:
+                dist[n] = dist[(x, y)] + 1
+                dq.append(n)
+    return dist
+
+
 def woman28_static_sweep(rom, check_md5=True):
     """Exhaustive static sweep for spawn-table record 28.
 
@@ -8593,6 +9346,19 @@ def main():
     ap.add_argument("--overland-variant", default=None,
                     choices=["choke", "academy", "shop"],
                     help="internal: single --overland195 run")
+    ap.add_argument("--vessel", action="store_true",
+                    help="vessel-arrival probe: plain DragSt "
+                         "purchase + bit-0 gate control, and "
+                         "labelled gateforge Dragon flight "
+                         "to anchor 195 (no case; see "
+                         "docstring)")
+    ap.add_argument("--vessel-sweep", action="store_true",
+                    help="run only the exhaustive static sweep "
+                         "for vessel arrival and print it "
+                         "as JSON")
+    ap.add_argument("--vessel-variant", default=None,
+                    choices=["plain", "gateforge"],
+                    help="internal: single --vessel run")
     a = ap.parse_args()
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -8614,6 +9380,14 @@ def main():
     if a.overland195:
         run_overland195(a.rom, out_dir,
                         variant=a.overland_variant)
+        return
+    if a.vessel_sweep:
+        print(json.dumps(
+            vessel_static_sweep(Path(a.rom).read_bytes()),
+            indent=2))
+        return
+    if a.vessel:
+        run_vessel(a.rom, out_dir, variant=a.vessel_variant)
         return
     if a.tutu_greeting or a.tutu_select or a.tutu_walk:
         rom, stem = build_tutu_probe_rom(a.rom, out_dir,
