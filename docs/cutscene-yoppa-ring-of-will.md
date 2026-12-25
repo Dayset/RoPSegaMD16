@@ -821,11 +821,63 @@ fly mode-4 BFS (92 steps static) to (53,84) HP 20->12
 starves solo Buc, live-observed "You die of hunger and
 thirst"), C dismounts, B+L enters anchor 195 loc 159
 locword $30C3 saved (53,84) twin (15,1). Scoped
-remainder: un-forged story progression through the
-Thalmus-death bit-0 clear (then the same DragSt/Dragon
-chain is shipped play), live Dragon arrival at
-249/308/391/392/401 (static only; supplies/gold chain
-needed), anchor 405 entry mechanism, un-forged victory.
+remainder then: un-forged story progression through
+the Thalmus-death bit-0 clear (closed below), live
+Dragon arrival at 249/308/391/392/401 (static only;
+supplies/gold chain needed), anchor 405 entry
+mechanism, un-forged victory.
+
+**Bit-0 story progression closed 2026-12-24**
+(`--bit0-story` + `--bit0-sweep`). Plain verdict: the
+whole opening story is shipped play inside the 359-cell
+foot component, and after it DragSt USE summons/boards
+the Dragon with no forge at all. Correction: no menu
+option yields case 0 vs case 1 -- both are topic-10
+greeting chains. Exactly 8 dialogue records ($D3102,
+12 B each, text = rec+96) arm a cutscene case via w8
+nibble 4 (rec104 case 1, rec113 case 0, 365/401/406/
+468/540/570 cases 2-7). Chain, static: rec103 (Thalmus
+identity 94, b5 $FC = bit 161 clear, scorer $0333FA)
+SETs bit 161 (w10 $C100) and chains rec104 case 1
+(STUN lesson, script $1A228, 25 XP); Ak Thul at Temple
+anchor 43 (key (120,107) dest 52) rec604-606 (b5 $FF =
+not holding paper 1094) SETs bits 161/162, grants
+paper; rec106 (b5 $FD = bit 162 set, scorer $033430)
+CLEARs 162, chains rec107 SET bit 163 -> 108-110
+(texts 202-206: key/chest/Map, hermit, Eye); $D601E
+ev9 Sorc Key 768 ground item Academy (4,3), ev11/12
+chest/Map 838 at (7,3), ev7 Algoro (template 20)
+spawn gate, ev8 kind-5 battle reward So Eye 848 for
+template 20 (hermit anchor 46 key (118,119) dest 66;
+rec98 topic-38 bit-163 arm CLEARs 163 + battle-ends,
+shipped trigger live is TALK -> Fight index 10);
+rec111 (b5 $FE = holding Eye 848) chains rec112
+(grant CLUE code 65) -> rec113 case 0 (SET bit 164,
+script $19F90; tail $1A1D0 op-9 stage (164,122),
+$1A1D8 op-11 clear bit 0, bits 1-5 clear, bit 6 set,
+op-0 65 XP). Live plain ROM, real pads, no forge, one
+continuous run (frames in probe_bit0story_log.json):
+buy DragSt 986 (gold 1000->14, goods22=1), USE control
+refused "You can't use that now." (bit 0 set, statue
+kept), case 1 (bit 161 set, XP 25, bit 0 still set),
+Ak Thul (bit 162 set, papers 4100000000), assignment
+(162 clear, 163 set, texts 202/204/206 in buffer),
+Sorc Key (keys 0100) + chest Map (items bit 6), Algoro
+TALK -> Fight victory (HP 20->12, gold 14->49, XP
+25->40, Eye items bit 16, bits 7/8 clear), Eye return
+(texts 207-209, bit 164 set, script $00019F90), case 0
+dialog 210-219 in buffer, dispersal overworld
+(164,122) bits 0-5 clear / 6 set (bitmap byte0
+$3F->$40, byte20 $0B->$1B incl. bit 164), USE DragSt
+un-forged: goods22 consumed, Dragon type-2 mode-4 at
+(164,123), B+D boards (leader +0x06=4). Scoped
+remainder: live Dragon arrival at 249/308/391/392/401
+(static only; supplies/gold chain needed -- the
+gate-forged 195 flight above is the only live Dragon
+arrival, now repeatable un-forged in principle),
+anchor 405 entry mechanism, un-forged victory,
+topic-38 caller origin (Fight route live-proven;
+rec98 static).
 
 **Static-only** (verified verbatim against ROM bytes / `rop.s`,
 not run live): the Cathedral name identification (§8, scoped
@@ -841,7 +893,12 @@ forge).
   for 986, USE gated on bit 0 (clearer $1A1D8 Thalmus-
   death script); gate-forged Dragon flight enters anchor
   195 live; 249/308/391/392/401 Dragon-static only;
-  anchor 405 B-entry impossible (key class 19). Original
+  anchor 405 B-entry impossible (key class 19). Bit-0
+  story progression closed 2026-12-24 (`--bit0-story`,
+  §9): full opening chain plain-ROM in one run through
+  case 0 (bits 0-5 clear, 6 set, dispersal (164,122)),
+  DragSt USE un-forged summon + board; live Dragon
+  arrival beyond 195 and anchor-405 entry remain open. Original
   item: vessel-mode arrival at anchors 195/308/401 (in-room
   walks, C-select, TALK cursor to Show, greeting, script,
   battle transition, sensor puzzle and leaf grant are

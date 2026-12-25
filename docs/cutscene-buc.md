@@ -14,8 +14,10 @@ and the exact mechanism that keeps the students safe.
   Pointer `$FFC384`, engine `sys_event_run` (`$02D56A`).
 - **Location:** 156 (`$FF0E98`), chunk 233, a 32x32 room. The party leader
   stands on the overworld at (117,113); the scene plays in the room.
-- **Entry:** TALK to Thalmus, pick the menu option that yields case 1 in
-  `menu_select_screen` (`$02D3DC`).
+- **Entry:** first TALK to Thalmus: greeting rec103
+  (b5 $FC = bit 161 clear) SETs bit 161 and chains
+  rec104, whose w8 $4001 arms case 1. No menu option
+  is involved (corrected 2026-12-24, `--bit0-story`).
 - **The "spell":** Thalmus does **not** cast a spell record. Four times he
   takes an animated cast pose (op-13, `w6=16`) and fires a mode-6 projectile
   west (op-4, SFX 3). The projectiles travel 1 cell per world tick along row
@@ -36,9 +38,14 @@ pointers; case 1 is `$1A228` (dispatch table `$02D480`, base `$02D4A4`). The
 only in-game caller is `$02A188`, inside `npc_attitude_positive` (`$0298D2`):
 it pushes a local `-$6(a6) & 0xFFF` as the case — the local is the out-param
 of a `$32D4C` text/menu call, i.e. the player's TALK-dialog menu choice.
-So the entry is: **TALK to Thalmus, pick the menu option that yields case
-1**. (Which option text that is needs the `$32D4C` menu-table trace for
-Thalmus; open item.)
+Correction (2026-12-24, `--bit0-story`): the local is
+the winning dialogue record's w8, not a menu choice.
+Case 1 is rec104 (topic-50 chain record, w8 $4001,
+w10 $3008 song 8, text 200), chained from greeting
+rec103 (topic 10, identity 94, b5 $FC = bit 161
+clear, w10 $C100 SETs bit 161, text 199). Live plain:
+first Academy TALK arms script $1A228, ends XP 25,
+bit 161 set, bit 0 still set.
 
 After loading the pointer, `menu_select_screen` clears `$FF00AC` and
 `$FFA7FA`, sets `$FFB08A=$FF`, `$FF009C=$FFFF`, `$FF0110=$FFFF` (dialog
@@ -422,8 +429,8 @@ and `$FF0110` clear are live-observed, the +25 XP was not read back).
 - The exact `song_play_direct(8)` caller at ignition (candidates:
   `npc_attitude_positive` x4, `world_step_tile`, `xp_grant`,
   `sys_dispatch_action_2dcce` x2).
-- Which TALK-menu option text yields case 1 (needs the `$32D4C`
-  menu-table trace for Thalmus).
+- ~~Which TALK-menu option text yields case 1~~ —
+  answered 2026-12-24: none; greeting chain rec103/104.
 - Meaning of op-6 record 226's speaker `b3=36`.
 - Char 4's `+0x14` = 10 instead of 5 (Yoppa's slot) — unexplained.
 - When Maldavin/El Gripa/Beenie were freed before the scene spawns.

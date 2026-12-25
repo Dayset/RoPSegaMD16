@@ -744,6 +744,31 @@ summons Dragon type-2 at (117,112), board (mode 4),
 fly to (53,84), dismount, B-enter anchor 195 loc 159
 locword $30C3. Writes probe_vessel_log.json plus
 buy/goods/use/board/approach/dismount/entry shots.
+
+--bit0-story (no case) closes the un-forged story
+progression through the Thalmus-death bit-0 clear
+(docs/cutscene-yoppa-ring-of-will.md section 9).
+Static sweep (bit0_static_sweep; --bit0-sweep): no
+menu option yields case 0/1 -- both are topic-10
+greeting chains. Rec103 (b5 FC, bit161 clear) SETs
+bit161 and chains rec104 case 1 (STUN lesson);
+Ak Thul rec604-606 SETs bits161/162 and grants
+paper 1094; rec106 (b5 FD, bit162 set) CLEARs 162,
+chains 107 SET bit163 -> 108-110 (key/chest/Map,
+hermit Algoro, Eye); $D601E ev8 is the kind-5
+battle reward So Eye 848 for template 20 (ev7
+spawn gate, ev9 Sorc Key 768 at Academy (4,3),
+ev11/12 chest/Map 838 at (7,3)); rec111 (b5 FE,
+holding Eye 848) chains 112 (CLUE code 65) ->
+113 case 0 (SET bit164). Anchors 30/43/46 are all
+in the 359-cell foot component. Live plain ROM,
+real pads, no forge, one continuous run: buy
+DragSt 986, USE control refused (bit 0 set), case
+1, Ak Thul, assignment + key + Map, Algoro TALK
+-> Fight victory (Eye), case 0 (bits 0-5 clear,
+6 set, dispersal to overworld (164,122)), USE
+DragSt un-forged: Dragon summon + board mode 4.
+Writes probe_bit0story_log.json plus shots.
 """
 
 import argparse, json, os, subprocess, sys
@@ -815,7 +840,7 @@ def run_probe(case, probe_rom, out_dir, max_frames=24000, suffix="", freeze=None
         pads += [pad] * n
 
     def w(r, a):
-        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+        return int(r[a - 0xFF0000]) << 8 | int(r[a - 0xFF0000 + 1])
 
     def s(r, a, maxlen=210):
         # &P paragraph breaks are single NULs; double NUL ends the text.
@@ -1096,7 +1121,7 @@ def run_fiver_probe(probe_rom, out_dir, max_frames=24000, city=False):
         pads += [pad] * n
 
     def w(r, a):
-        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+        return int(r[a - 0xFF0000]) << 8 | int(r[a - 0xFF0000 + 1])
 
     def s(r, a, maxlen=210):
         out, prev0 = [], False
@@ -1459,7 +1484,7 @@ def run_tutu_probe(probe_rom, out_dir, stem, max_frames=30000, walk=False):
         pads += [pad] * n
 
     def w(r, a):
-        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+        return int(r[a - 0xFF0000]) << 8 | int(r[a - 0xFF0000 + 1])
 
     def s(r, a, maxlen=210):
         out, prev0 = [], False
@@ -1692,7 +1717,7 @@ def run_fiver_walk(probe_rom, out_dir, stem, max_frames=24000):
             + ["B"] * 20 + [""] * 900)
 
     def w(r, a):
-        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+        return int(r[a - 0xFF0000]) << 8 | int(r[a - 0xFF0000 + 1])
 
     def s(r, a, maxlen=210):
         out, prev0 = [], False
@@ -2116,7 +2141,7 @@ def run_yoppa_walk(probe_rom, out_dir, stem, max_frames=30000,
         pads += [pad] * n
 
     def w(r, a):
-        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+        return int(r[a - 0xFF0000]) << 8 | int(r[a - 0xFF0000 + 1])
 
     def s(r, a, maxlen=210):
         out, prev0 = [], False
@@ -2544,7 +2569,7 @@ def run_keef_walk(probe_rom, out_dir, stem, max_frames=30000):
             + (["A"] * 20 + [""] * 40) * 20)
 
     def w(r, a):
-        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+        return int(r[a - 0xFF0000]) << 8 | int(r[a - 0xFF0000 + 1])
 
     def s(r, a, maxlen=210):
         out, prev0 = [], False
@@ -2896,7 +2921,7 @@ def run_leaf_walk(probe_rom, out_dir, stem, max_frames=120000):
         pads += [pad] * n
 
     def w(r, a):
-        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+        return int(r[a - 0xFF0000]) << 8 | int(r[a - 0xFF0000 + 1])
 
     def s(r, a, maxlen=210):
         out, prev0 = [], False
@@ -3330,7 +3355,7 @@ def run_leaf_reset(probe_roms, out_dir, stem, max_frames=60000):
         pads += [pad] * n
 
     def w(r, a):
-        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+        return int(r[a - 0xFF0000]) << 8 | int(r[a - 0xFF0000 + 1])
 
     def l(r, a):
         return (w(r, a) << 16) | w(r, a + 2)
@@ -3953,7 +3978,7 @@ def run_darius_walk(probe_rom, out_dir, stem, max_frames=60000,
         pads += [pad] * n
 
     def w(r, a):
-        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+        return int(r[a - 0xFF0000]) << 8 | int(r[a - 0xFF0000 + 1])
 
     def s(r, a, maxlen=210):
         out, prev0 = [], False
@@ -4509,7 +4534,7 @@ def run_seal_use(probe_rom, out_dir, stem, max_frames=60000,
         pads += [pad] * n
 
     def w(r, a):
-        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+        return int(r[a - 0xFF0000]) << 8 | int(r[a - 0xFF0000 + 1])
 
     def s(r, a, maxlen=210):
         out, prev0 = [], False
@@ -4961,7 +4986,7 @@ def run_seal_chest(probe_rom, out_dir, stem, max_frames=90000,
         pads += [pad] * n
 
     def w(r, a):
-        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+        return int(r[a - 0xFF0000]) << 8 | int(r[a - 0xFF0000 + 1])
 
     def s(r, a, maxlen=210):
         out, prev0 = [], False
@@ -6421,7 +6446,7 @@ def run_overland195(rom_path, out_dir, variant=None):
     from collections import deque
 
     def w(r, a):
-        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+        return int(r[a - 0xFF0000]) << 8 | int(r[a - 0xFF0000 + 1])
 
     def s(r, a, maxlen=210):
         out, prev0 = [], False
@@ -6983,7 +7008,7 @@ def run_vessel(rom_path, out_dir, variant=None):
     frame = [0]
 
     def w(r, a):
-        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+        return int(r[a - 0xFF0000]) << 8 | int(r[a - 0xFF0000 + 1])
 
     def leader(r):
         lead = w(r, 0xFF02B2)
@@ -7329,6 +7354,701 @@ def run_vessel(rom_path, out_dir, variant=None):
     out.write_text(json.dumps(log, indent=1))
     print(out)
 
+
+def bit0_static_sweep(rom, check_md5=True):
+    """Static sweep for un-forged bit-0 story progression.
+
+    Pins the dialogue chain that arms menu_select_screen
+    cases 1 and 0, the $D601E events behind the key/chest/
+    Eye, and the three anchors, all inside the 359-cell
+    foot component. No menu option yields case 0/1: both
+    are topic-10 greeting chains (records 103->104 and
+    111->112->113), gated by bits 161/162/163 and the
+    So Eye item 848 respectively.
+    """
+    import hashlib, struct
+    if check_md5:
+        assert hashlib.md5(rom).hexdigest() == \
+            "30c18fdbe2183f64702ae9f1a45d63f9"
+    def w(a):
+        return struct.unpack(">H", rom[a:a + 2])[0]
+    def rec(i):
+        r = rom[0xD3102 + 12 * i:0xD3102 + 12 * i + 12]
+        return {"topic": r[1], "id": w(0xD3102 + 12 * i + 2),
+                "b4": r[4], "b5": "%02X" % r[5],
+                "w8": "%04X" % w(0xD3102 + 12 * i + 8),
+                "w10": "%04X" % w(0xD3102 + 12 * i + 10),
+                "text": i + 96}
+    # Exactly 8 dialogue records arm a cutscene case
+    # (w8 nibble 4); case 1 = rec104, case 0 = rec113,
+    # both topic 50 chain records for identity 94
+    # (Thalmus), reached only by chaining, never by a
+    # menu pick (no caller passes topic 50).
+    cases = {}
+    for i in range(1005):
+        w8 = w(0xD3102 + 12 * i + 8)
+        if w8 >> 12 == 4:
+            cases[w8 & 0xFFF] = i
+    assert cases == {0: 113, 1: 104, 2: 365, 3: 401,
+                     4: 406, 5: 468, 6: 540, 7: 570}, cases
+    chain = {i: rec(i) for i in
+             (94, 95, 96, 97, 98, 99, 103, 104, 105, 106,
+              107, 108, 109, 110, 111, 112, 113,
+              604, 605, 606)}
+    # STUN lesson: greeting rec103 (b5 FC = bit161 clear,
+    # scorer $0333FA) SETs bit161 (w10 C100, operand
+    # 256-95) and chains (w8 0068) to rec104 case 1.
+    assert chain[103] == {"topic": 10, "id": 94, "b4": 0,
+                          "b5": "FC", "w8": "0068",
+                          "w10": "C100", "text": 199}
+    assert chain[104]["w8"] == "4001" \
+        and chain[104]["w10"] == "3008"
+    # Ak Thul (identity 2069-2048=21): greeting rec604
+    # (b5 FF = NOT holding paper 1094) chains 605 (SET
+    # bit161) -> 606 (SET bit162, grant paper 1094).
+    assert chain[604]["topic"] == 10 \
+        and chain[604]["id"] == 2069 \
+        and chain[604]["b5"] == "FF" \
+        and chain[604]["w8"] == "F446" \
+        and chain[604]["w10"] == "025D"
+    assert chain[605]["w10"] == "C100" \
+        and chain[606]["w8"] == "C101" \
+        and chain[606]["w10"] == "6446"
+    # Assignment: greeting rec106 (b5 FD = bit162 set,
+    # scorer $033430) CLEARs bit162 (w10 D101), chains
+    # 107 (SET bit163) -> 108 -> 109 -> 110 (texts
+    # 202-206: key/chest/Map, hermit, Eye).
+    assert chain[106]["b5"] == "FD" and chain[106]["b4"] == 1 \
+        and chain[106]["w8"] == "006B" \
+        and chain[106]["w10"] == "D101"
+    assert chain[107]["w10"] == "C102" \
+        and chain[108]["w10"] == "006D" \
+        and chain[109]["w10"] == "006E"
+    # Hermit Algoro (identity 97): greeting rec94
+    # attitude-5; rec98 (topic 38, b5 FD bit163 set)
+    # CLEARs bit163 and battle-ends -- the shipped
+    # fight trigger is TALK -> Fight, victory reward
+    # is $D601E ev8 below.
+    assert chain[94]["id"] == 97 \
+        and chain[94]["w10"] == "B005"
+    assert chain[98]["topic"] == 38 \
+        and chain[98]["b5"] == "FD" \
+        and chain[98]["b4"] == 2 \
+        and chain[98]["w8"] == "D102" \
+        and chain[98]["w10"] == "3001"
+    # Death scene: greeting rec111 (b5 FE = holding
+    # item 848 So Eye) chains 112 (grant CLUE code 65,
+    # w10 6041) -> 113 case 0 (SET bit164, w10 C103).
+    assert chain[111]["b5"] == "FE" \
+        and chain[111]["w8"] == "F350" \
+        and chain[111]["w10"] == "0070"
+    assert chain[112]["w8"] == "0071" \
+        and chain[112]["w10"] == "6041"
+    assert chain[113]["w8"] == "4000" \
+        and chain[113]["w10"] == "C103"
+    # $D601E events: ev7 Algoro spawn gate (template
+    # 20), ev8 kind-5 battle reward So Eye 848 for
+    # template 20, ev9 Sorc Key 768 ground item at
+    # anchor 30 (4,3), ev11 chest (code 100) at (7,3),
+    # ev12 chest contents Map 838.
+    def ev(i):
+        r = rom[0xD601E + 6 * i:0xD601E + 6 * i + 6]
+        return r.hex(), w(0xD601E + 6 * i) & 0x7FF, \
+            w(0xD601E + 6 * i + 2), w(0xD601E + 6 * i + 4)
+    assert ev(7) == ("800000140000", 0, 20, 0)
+    assert ev(8) == ("ab5000140100", 848, 20, 0x100)
+    assert ev(9) == ("9b00301e0403", 768, 0x301E, 0x403)
+    assert ev(11) == ("1064301e0703", 100, 0x301E, 0x703)
+    assert ev(12) == ("a346000b0100", 838, 11, 0x100)
+    # Anchors 30 Academy / 43 Temple / 46 hermit shack,
+    # all with foot-component approaches (vessel sweep
+    # geometry): keys/dests/msgs verbatim.
+    anchors = {}
+    for a in (30, 43, 46):
+        anchors[a] = {"key": [w(0xD1D00 + 10 * a),
+                              w(0xD1D00 + 10 * a + 2)],
+                      "dest": rom[0xD1D00 + 10 * a + 4],
+                      "msg": rom[0xD1D00 + 10 * a + 5]}
+    assert anchors == {30: {"key": [116, 113], "dest": 156,
+                            "msg": 29},
+                       43: {"key": [120, 107], "dest": 52,
+                            "msg": 25},
+                       46: {"key": [118, 119], "dest": 66,
+                            "msg": 26}}, anchors
+    # Case-0 script tail: op-9 stage (164,122), op-11
+    # clear bits 0-5 / set bit 6, op-0 grant 65 XP.
+    tail = [rom[a:a + 8].hex()
+            for a in range(0x1A1D0, 0x1A228, 8)]
+    assert tail[1] == "f500000000000000"  # $1A1D8 bit0
+    assert tail[3] == "f500000100060000"  # bit6 set
+    assert tail[-1] == "0000000000000041"
+    # Statue USE gate bytes (vessel batch): bne at
+    # $02E4D2 is the bit-0 test's branch.
+    assert rom[0x2E4D2:0x2E4D6].hex() == "6600011e"
+    return {"cases": {str(k): v for k, v in cases.items()},
+            "chain": {str(k): v for k, v in chain.items()},
+            "events": {str(i): ev(i)[0]
+                       for i in (7, 8, 9, 11, 12)},
+            "anchors": {str(k): v
+                        for k, v in anchors.items()},
+            "case0_tail": tail}
+
+
+def run_bit0_story(rom_path, out_dir):
+    """Un-forged story progression to the bit-0 clear.
+
+    Plain original ROM, real pads only, no hook, no
+    forge of any kind, one continuous run: buy DragSt
+    from roaming template 31 (986), USE control refused
+    (bit 0 set), Academy STUN lesson (case 1), Temple
+    Ak Thul (bit 162), Academy assignment (bit 163) +
+    Sorc Key + chest Map, hermit Algoro TALK -> Fight
+    victory (So Eye 848), Academy return (CLUE grant,
+    case 0 Thalmus death, bits 0-5 clear / 6 set,
+    dispersal to (164,122) loc 15), CAMP to overworld,
+    USE DragSt with NO gate forge: summon + board.
+    Writes probe_bit0story_log.json plus shots.
+    """
+    sys.path.insert(0, str(REPO / "tools"))
+    from md_run import MD, parse_route, save_png
+    import passability as P
+    from collections import deque
+    md = MD(rom_path)
+    log = {"forge": "none", "snaps": [], "messages": []}
+    frame = [0]
+    lastbuf = [""]
+
+    def w(r, a):
+        return int(r[a - 0xFF0000]) << 8 | \
+            int(r[a - 0xFF0000 + 1])
+
+    def s(r, a):
+        b = bytes(r[a - 0xFF0000:a - 0xFF0000 + 220])
+        return b.split(b"\0")[0].decode("latin1")
+
+    def leader(r):
+        lead = w(r, 0xFF02B2)
+        lb = 0xFF02B4 + 52 * lead
+        twin = w(r, lb + 0x14)
+        tb = 0xFF02B4 + 52 * twin if twin < 56 else lb
+        return lb, tb, (w(r, lb + 0xC), w(r, lb + 0xE)), \
+            (w(r, tb + 0xC), w(r, tb + 0xE))
+
+    def bit(r, n):
+        return (int(r[0xC326 + n // 8]) >> (n % 8)) & 1
+
+    def snap(label):
+        r = md.ram()
+        lb, tb, pos, txy = leader(r)
+        d = {"label": label, "frame": frame[0],
+             "loc": w(r, 0xFF0E98),
+             "locword": "%04X" % w(r, 0xFF0E92),
+             "pos": list(pos), "twinxy": list(txy),
+             "mode6": "%04X" % w(r, lb + 6),
+             "hp": w(r, tb + 0x1C), "gold": w(r, lb + 0x2A),
+             "xp": w(r, tb + 0x1A),
+             "bits": {str(n): bit(r, n) for n in
+                      list(range(9)) + [161, 162, 163, 164]},
+             "bitmap": bytes(r[0xC326:0xC326 + 26]).hex(),
+             "script": "%04X%04X" % (w(r, 0xFFC384),
+                                     w(r, 0xFFC386)),
+             "lock": "%04X" % w(r, 0xFF0110),
+             "menu_idx": int(r[0xBB72]),
+             "menuopen": "%04X" % w(r, 0xFF00AC),
+             "target": int(r[0x2A0]),
+             "goods22": int(r[0xC34A + 22]),
+             "keys": bytes(r[0xC33E:0xC340]).hex(),
+             "items": bytes(r[0xC340:0xC345]).hex(),
+             "papers": bytes(r[0xC345:0xC34A]).hex(),
+             "buf": s(r, 0xFFBB86)}
+        log["snaps"].append(d)
+        print(json.dumps(d))
+        return d
+
+    def step(pad=""):
+        md.step(pad)
+        frame[0] += 1
+        b = s(md.ram(), 0xFFBB86)
+        if b and b != lastbuf[0]:
+            lastbuf[0] = b
+            log["messages"].append(
+                {"frame": frame[0], "text": b.strip()})
+
+    def tap(pad, n=20, idle=200, label=""):
+        for _ in range(n):
+            step(pad)
+        for _ in range(idle):
+            step("")
+        return snap(label or ("tap " + pad))
+
+    def shot(name):
+        save_png(md.screen(),
+                 str(out_dir / f"probe_bit0story_{name}.png"))
+
+    pads = []
+    for n, pad in parse_route(
+            str(REPO / "tools/playtest_route_buc_orig.txt")):
+        pads += [pad] * n
+    while frame[0] < 4000:
+        r = md.ram()
+        if w(r, 0xFF00AE) == 1 and leader(r)[2][0] and \
+                frame[0] > 3200:
+            break
+        step(pads[frame[0]] if frame[0] < len(pads) else "")
+    last, stable = None, 0
+    for _ in range(900):
+        pos = leader(md.ram())[2]
+        stable = stable + 1 if pos == last else 0
+        last = pos
+        if stable >= 60:
+            break
+        step("")
+    for _ in range(120):
+        step("")
+    d = snap("start")
+    assert d["bits"]["0"] == 1 and d["gold"] == 1000, d
+    dirs = {(0, -1): "U", (1, 0): "R", (0, 1): "D",
+            (-1, 0): "L"}
+
+    def path(src, goal):
+        prev = {src: None}
+        dq = deque([src])
+        while dq:
+            x, y = dq.popleft()
+            for dx, dy in dirs:
+                n = (x + dx, y + dy)
+                if n not in prev and P.edge_ok(
+                        x, y, dx, dy, mode=0):
+                    prev[n] = (x, y)
+                    dq.append(n)
+        if goal not in prev:
+            raise KeyError(goal)
+        p, cur = [], goal
+        while cur:
+            p.append(cur)
+            cur = prev[cur]
+        return p[::-1]
+
+    foot = {(111, 125)}
+    dq = deque([(111, 125)])
+    while dq:
+        x, y = dq.popleft()
+        for dx, dy in dirs:
+            n = (x + dx, y + dy)
+            if n not in foot and P.edge_ok(
+                    x, y, dx, dy, mode=0):
+                foot.add(n)
+                dq.append(n)
+    assert len(foot) == 359
+
+    def parties():
+        r = md.ram()
+        out = []
+        for i in range(2, 24):
+            b = 0xFF02B4 + 52 * i
+            if w(r, b) & 0xF == 1 and w(r, b + 2):
+                att = w(r, b + 0x22)
+                if att >= 32768:
+                    att -= 65536
+                out.append((w(r, b + 2),
+                            (w(r, b + 0xC), w(r, b + 0xE)),
+                            att))
+        return out
+
+    def walk_to(goal, maxf=90000):
+        start = frame[0]
+        stuck_pos, stuck_f = None, frame[0]
+        while frame[0] - start < maxf:
+            r = md.ram()
+            pos = leader(r)[2]
+            loc = w(r, 0xFF0E98)
+            if pos == goal and loc == 0xFFFF:
+                break
+            if loc != 0xFFFF:
+                # Roaming battle / tax menu: B picks
+                # STUN / answers, A advances.
+                step("BA"[(frame[0] // 40) % 2]
+                     if frame[0] % 40 < 20 else "")
+                continue
+            threats = [xy for tid, xy, att in parties()
+                       if (att < 0 or tid == 43) and
+                       abs(pos[0] - xy[0]) +
+                       abs(pos[1] - xy[1]) <= 2]
+            stepped = False
+            if threats and pos != goal:
+                best = None
+                for c in foot:
+                    if abs(c[0] - pos[0]) + \
+                            abs(c[1] - pos[1]) > 4:
+                        continue
+                    score = min(
+                        abs(c[0] - t[0]) + abs(c[1] - t[1])
+                        for t in threats)
+                    if best is None or score > best[0]:
+                        best = (score, c)
+                if best and best[1] != pos:
+                    try:
+                        q = path(pos, best[1])
+                        if len(q) > 1:
+                            step(dirs[(q[1][0] - pos[0],
+                                       q[1][1] - pos[1])])
+                            stepped = True
+                    except Exception:
+                        pass
+            if stepped:
+                continue
+            if pos != stuck_pos:
+                stuck_pos, stuck_f = pos, frame[0]
+            if frame[0] - stuck_f > 400:
+                # Blocked (roaming party on the next
+                # cell): sidestep in a rotating
+                # direction until free.
+                step("RDLU"[(frame[0] // 60) % 4])
+                continue
+            if frame[0] % 2000 == 0:
+                snap(f"walk {goal} tick")
+            try:
+                q = path(pos, goal)
+            except KeyError:
+                snap(f"walk {goal} FAIL pos={pos}")
+                raise
+            if len(q) < 2:
+                break
+            step(dirs[(q[1][0] - pos[0],
+                       q[1][1] - pos[1])])
+        return snap(f"walk_to {goal}")
+
+    def walk_twin(goal, maxf=30000):
+        start = frame[0]
+        best, bestf = None, frame[0]
+        while frame[0] - start < maxf:
+            r = md.ram()
+            xy = leader(r)[3]
+            if xy == goal:
+                break
+            dist = abs(xy[0] - goal[0]) + \
+                abs(xy[1] - goal[1])
+            if best is None or dist < best:
+                best, bestf = dist, frame[0]
+            if frame[0] - bestf > 1500:
+                break
+            if w(r, 0xFF0110) != 0:
+                pad = "A" if frame[0] % 60 < 20 else ""
+            elif xy[0] != goal[0]:
+                pad = "R" if goal[0] > xy[0] else "L"
+            else:
+                pad = "D" if goal[1] > xy[1] else "U"
+            step(pad)
+        return snap(f"walk_twin {goal}")
+
+    def dismiss(na, label):
+        # A = MORE advances queued messages, then
+        # C = QUIT closes the TALK menu.
+        for kk in range(na):
+            tap("A", 20, 300, f"{label} more{kk}")
+        tap("C", 20, 300, label + " quit")
+        return snap(label)
+
+    def camp(label="camp"):
+        tap("S", 20, 600, label + " menu")
+        for kk in range(5):
+            tap("D", 6, 120, f"{label} down{kk}")
+        return tap("B", 20, 900, label + " exit")
+
+    # 1. Chase roaming template 31, buy DragSt.
+    result = "timeout"
+    for _k in range(90000):
+        r = md.ram()
+        pos = leader(r)[2]
+        loc = w(r, 0xFF0E98)
+        f = None
+        for tid, xy, att in parties():
+            if tid == 31:
+                f = xy
+        if loc not in (0xFFFF, 27):
+            result = f"loc{loc}@{frame[0]}"
+            break
+        pad = ""
+        if f and (f in foot or any(
+                (f[0] + dx, f[1] + dy) in foot
+                for dx, dy in dirs)):
+            if abs(pos[0] - f[0]) + \
+                    abs(pos[1] - f[1]) <= 1:
+                result = f"adjacent@{frame[0]}"
+                break
+            best = None
+            for c in [f] + [(f[0] + dx, f[1] + dy)
+                            for dx, dy in dirs]:
+                try:
+                    q = path(pos, c)
+                except Exception:
+                    continue
+                if best is None or len(q) < len(best):
+                    best = q
+            if best and len(best) > 1:
+                pad = dirs[(best[1][0] - pos[0],
+                            best[1][1] - pos[1])]
+        else:
+            threats = [xy for tid, xy, att in parties()
+                       if (att < 0 or tid == 43) and
+                       abs(pos[0] - xy[0]) +
+                       abs(pos[1] - xy[1]) <= 5]
+            if threats:
+                best = None
+                for c in foot:
+                    if abs(c[0] - pos[0]) + \
+                            abs(c[1] - pos[1]) > 6:
+                        continue
+                    score = min(
+                        abs(c[0] - t[0]) + abs(c[1] - t[1])
+                        for t in threats)
+                    if best is None or score > best[0]:
+                        best = (score, c)
+                if best and best[1] != pos:
+                    try:
+                        q = path(pos, best[1])
+                        if len(q) > 1:
+                            pad = dirs[(q[1][0] - pos[0],
+                                        q[1][1] - pos[1])]
+                    except Exception:
+                        pass
+        step(pad)
+    log["chase"] = result
+    snap("chase end")
+    assert result.startswith("adjacent@"), result
+    tap("BL", 40, 600, "enter chunk")
+    tap("U", 6, 30, "face merchant")
+    tap("C", 20, 600, "talk merchant")
+    tap("A", 20, 300, "merchant dismiss")
+    for kk in range(8):
+        if int(md.ram()[0xBB72]) == 5:
+            break
+        tap("D", 6, 120, f"buy down{kk}")
+    tap("B", 20, 600, "buy list")
+    d = tap("B", 20, 600, "buy DragSt")
+    shot("bought")
+    assert d["gold"] == 14 and d["goods22"] == 1, d
+    for btn in ("A", "A", "C", "S", "C"):
+        tap(btn, 20, 400, "back " + btn)
+    d = camp("camp merchant")
+    assert d["loc"] == 0xFFFF, d
+
+    def use_dragst(label):
+        tap("S", 20, 250, label + " menu")
+        tap("B", 20, 250, label + " inven")
+        tap("B", 20, 250, label + " goods")
+        tap("D", 6, 90, label + " down0")
+        tap("D", 6, 90, label + " down1")
+        shot(label)
+        return tap("B", 20, 400, label + " use")
+
+    # 2. Plain control: USE refused while bit 0 set.
+    d = use_dragst("use_before")
+    shot("use_before")
+    assert d["bits"]["0"] == 1 and d["goods22"] == 1 \
+        and d["mode6"] == "0000", d
+    assert "can't use" in d["buf"], d
+    for btn in ("C", "C", "C"):
+        tap(btn, 20, 120, "use back " + btn)
+
+    def academy_talk(tag):
+        walk_to((117, 113))
+        tap("L", 6, 30, "face academy " + tag)
+        d = tap("B", 20, 900, "enter academy " + tag)
+        assert d["loc"] == 156 \
+            and d["locword"] == "301E", d
+        for wp in [(24, 16), (24, 8), (23, 7), (7, 7),
+                   (7, 11), (9, 12)]:
+            walk_twin(wp)
+        tap("D", 6, 30, "face thalmus " + tag)
+        return tap("C", 20, 900, "talk thalmus " + tag)
+
+    # 3. STUN lesson (case 1).
+    d = academy_talk("case1")
+    assert d["script"] == "0001A228" \
+        and d["bits"]["161"] == 1 \
+        and d["bits"]["0"] == 1, d
+    shot("case1")
+    for kk in range(14):
+        d = tap("A", 20, 400, f"case1 more{kk}")
+        if d["loc"] == 0xFFFF and d["lock"] == "0000" \
+                and kk > 5:
+            break
+    d = snap("after case1")
+    assert d["loc"] == 0xFFFF and d["xp"] == 25 \
+        and d["bits"]["0"] == 1, d
+
+    # 4. Temple: Ak Thul sets bit 162, grants paper.
+    walk_to((120, 108))
+    tap("U", 6, 30, "face temple")
+    d = tap("B", 20, 900, "enter temple")
+    assert d["loc"] == 52 and d["locword"] == "302B", d
+    walk_twin((5, 5))
+    tap("U", 6, 30, "face ak thul")
+    d = tap("C", 20, 900, "talk ak thul")
+    assert d["bits"]["162"] == 1, d
+    shot("akthul")
+    dismiss(3, "ak done")
+    # Exit by the door, not CAMP: camping to dusk
+    # puts a night beast on the temple approach and
+    # solo Buc loses that battle in the plain run.
+    walk_twin((5, 9))
+    tap("D", 40, 300, "temple door south")
+    d = tap("B", 20, 600, "temple door exit")
+    if d["loc"] != 0xFFFF:
+        d = camp("camp temple")
+    assert d["loc"] == 0xFFFF, d
+
+    # 5. Assignment (bit 163), key, chest Map.
+    d = academy_talk("assign")
+    assert d["bits"]["162"] == 0 \
+        and d["bits"]["163"] == 1, d
+    shot("assign")
+    dismiss(6, "assign done")
+    for wp in [(7, 7), (7, 4), (5, 3)]:
+        walk_twin(wp)
+    tap("L", 6, 60, "face key")
+    d = tap("B", 20, 600, "pick sorc key")
+    assert d["keys"] == "0100", d
+    walk_twin((6, 3))
+    tap("R", 6, 60, "face chest")
+    d = tap("B", 20, 600, "open chest")
+    shot("chest")
+    # Map = items bit 6 (code 838, minor 6).
+    assert int(d["items"][0:2], 16) & 0x40, d
+    dismiss(2, "chest done")
+    d = camp("camp academy")
+    assert d["loc"] == 0xFFFF, d
+
+    # 6. Hermit Algoro: TALK -> Fight, victory, Eye.
+    walk_to((118, 120))
+    tap("U", 6, 30, "face shack")
+    d = tap("B", 20, 900, "enter hermit")
+    assert d["loc"] == 66 and d["locword"] == "302E", d
+    tap("U", 2, 30, "face algoro")
+    d = tap("C", 20, 900, "talk algoro")
+    assert "HATE Sorcerers" in d["buf"], d
+    shot("algoro")
+    for kk in range(10):
+        tap("D", 6, 120, f"talk down{kk}")
+    d = snap("fight index")
+    assert d["menu_idx"] == 10, d
+    tap("B", 20, 900, "pick fight")
+    for kk in range(40):
+        d = tap("B", 20, 900, f"battle{kk}")
+        if d["loc"] != 80:
+            break
+    d = snap("after battle")
+    shot("battle")
+    # So Eye = items bit 16; ev7 spawn gate cleared.
+    assert d["loc"] == 66 and d["bits"]["7"] == 0, d
+    assert int(d["items"][4:6], 16) & 0x01, d
+    assert d["hp"] > 0, d
+    # Door exit again: CAMP to dusk at HP ~14 loses
+    # to the night beast on the Academy leg.
+    walk_twin((5, 10))
+    tap("D", 40, 300, "hermit door south")
+    d = tap("B", 20, 600, "hermit door exit")
+    if d["loc"] != 0xFFFF:
+        d = camp("camp hermit")
+    assert d["loc"] == 0xFFFF, d
+
+    # 7. Return: CLUE + case 0, bit-0 clear, dispersal.
+    pre = snap("pre case0")
+    d = academy_talk("eye")
+    assert d["script"] == "00019F90" \
+        and d["bits"]["164"] == 1 \
+        and d["bits"]["0"] == 1, d
+    shot("case0")
+    for kk in range(24):
+        d = tap("A", 20, 200, f"case0 more{kk}")
+        if d["pos"] == [164, 122] \
+                and d["bits"]["0"] == 0 \
+                and d["loc"] in (15, 0xFFFF):
+            break
+    d = snap("after case0")
+    shot("dispersal")
+    # Dispersal lands loc 15 (164,122); a roaming
+    # beast/tax encounter may already be open (loc 80
+    # battle or ANSWER menu) by the time the script
+    # lock clears.
+    assert d["pos"] == [164, 122] \
+        and d["loc"] in (15, 80, 0xFFFF), d
+    if d["loc"] == 80:
+        for kk in range(40):
+            d = tap("B", 20, 900, f"dispersal battle{kk}")
+            if d["loc"] != 80:
+                break
+        assert d["hp"] > 0, d
+    assert [d["bits"][str(n)] for n in range(7)] == \
+        [0, 0, 0, 0, 0, 0, 1], d
+    log["bitmap_diff"] = {
+        "pre_case0_talk": pre["bitmap"],
+        "after_case0": d["bitmap"]}
+    # Tax ANSWER menu at the dispersal cell: C quits.
+    for btn in ("C", "C", "A", "C"):
+        tap(btn, 20, 400, "tax back " + btn)
+        if w(md.ram(), 0xFF00AC) == 0:
+            break
+    if w(md.ram(), 0xFF0E98) != 0xFFFF:
+        d = camp("camp dispersal")
+    else:
+        d = snap("dispersal overworld")
+    assert d["loc"] == 0xFFFF and d["pos"] == [164, 122], d
+
+    # 8. USE DragSt, no forge: summon + board.
+    d = use_dragst("use_after")
+    shot("use_after")
+    assert d["bits"]["0"] == 0 and d["goods22"] == 0, d
+    r = md.ram()
+    dragons = []
+    for i in range(24):
+        b = 0xFF02B4 + 52 * i
+        if w(r, b) & 0xF == 2 and w(r, b + 6) == 4:
+            dragons.append([i, w(r, b + 0xC),
+                            w(r, b + 0xE)])
+    log["dragons"] = dragons
+    assert dragons, dragons
+    for btn in ("C", "C", "C"):
+        tap(btn, 20, 120, "summon back " + btn)
+    pos = leader(md.ram())[2]
+    dx = dragons[0][1] - pos[0]
+    dy = dragons[0][2] - pos[1]
+    pad = dirs.get((dx, dy))
+    if pad is None:
+        # Walk adjacent first (closed loop, foot BFS
+        # may not cover the dispersal component; use
+        # greedy steps toward the dragon).
+        for _ in range(40):
+            pos = leader(md.ram())[2]
+            dx = dragons[0][1] - pos[0]
+            dy = dragons[0][2] - pos[1]
+            if abs(dx) + abs(dy) <= 1:
+                break
+            step("R" if dx > 0 else "L" if dx < 0
+                 else "D" if dy > 0 else "U")
+            for _ in range(50):
+                step("")
+        pos = leader(md.ram())[2]
+        pad = dirs[(dragons[0][1] - pos[0],
+                    dragons[0][2] - pos[1])]
+    d = tap("B" + pad, 40, 600, "board dragon")
+    shot("board")
+    assert d["mode6"] == "0004", d
+    log["verdict"] = (
+        "plain-ROM continuous run: DragSt bought 986, "
+        "USE refused (bit 0 set), case 1 STUN lesson, "
+        "Ak Thul bit 162, assignment bit 163 + key + "
+        "Map, Algoro victory So Eye, case 0 Thalmus "
+        "death bits 0-5 clear/6 set, dispersal "
+        "(164,122) overworld, USE DragSt un-forged "
+        "summon + board (mode 4)")
+    log["static_sweep"] = bit0_static_sweep(
+        Path(rom_path).read_bytes())
+    out = out_dir / "probe_bit0story_log.json"
+    out.write_text(json.dumps(log, indent=1))
+    print(out)
+    print(log["verdict"])
 
 def _vessel_dragon_dist(rom_path, target):
     """Mode-4 BFS distances to target (probe helper)."""
@@ -7738,7 +8458,7 @@ def run_prereq(probe_rom, out_dir, stem, kind, grant_flip=False,
     walk_terrain = {1, 5, 6, 7, 9, 17, 18, 19, 25, 26, 27, 28}
 
     def w(r, a):
-        return int((r[a - 0xFF0000] << 8) | r[a - 0xFF0000 + 1])
+        return int(r[a - 0xFF0000]) << 8 | int(r[a - 0xFF0000 + 1])
 
     def s(r, a, maxlen=210):
         out, prev0 = [], False
@@ -9359,6 +10079,15 @@ def main():
     ap.add_argument("--vessel-variant", default=None,
                     choices=["plain", "gateforge"],
                     help="internal: single --vessel run")
+    ap.add_argument("--bit0-story", action="store_true",
+                    help="un-forged story progression "
+                         "through Thalmus-death bit-0 "
+                         "clear + DragSt USE (no case; "
+                         "see docstring)")
+    ap.add_argument("--bit0-sweep", action="store_true",
+                    help="run only the static sweep for "
+                         "bit-0 story progression and "
+                         "print it as JSON")
     a = ap.parse_args()
     out_dir = Path(a.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -9388,6 +10117,14 @@ def main():
         return
     if a.vessel:
         run_vessel(a.rom, out_dir, variant=a.vessel_variant)
+        return
+    if a.bit0_sweep:
+        print(json.dumps(
+            bit0_static_sweep(Path(a.rom).read_bytes()),
+            indent=2))
+        return
+    if a.bit0_story:
+        run_bit0_story(a.rom, out_dir)
         return
     if a.tutu_greeting or a.tutu_select or a.tutu_walk:
         rom, stem = build_tutu_probe_rom(a.rom, out_dir,

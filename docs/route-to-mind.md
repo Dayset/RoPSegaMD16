@@ -17,7 +17,12 @@ are mode-1 model counts. See
 vessel/stone, but roaming-pool template 31 can be met in
 the foot component and sells DragSt for 986 inside its
 B-entered terrain chunk; statue USE is event-bit-0 gated
-until the Thalmus-death script ($1A1D8).
+until the Thalmus-death script ($1A1D8). Bit-0 note
+(2026-12-24, `--bit0-story`): the full opening story
+(Academy anchor 30, Temple anchor 43, hermit anchor 46,
+all in the 359-cell foot component) clears bit 0 in
+shipped play; dispersal lands overworld (164,122) and
+DragSt USE summons/boards the Dragon un-forged.
 
 **Correction (session #10, live):** the town at the end of the
 southern loop below is a *different* east-coast city, not Mind.
