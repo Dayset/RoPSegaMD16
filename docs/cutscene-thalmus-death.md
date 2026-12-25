@@ -17,8 +17,11 @@ kill, and the dispersal.
   Pointer `$FFC384`, engine `sys_event_run` (`$02D56A`).
 - **Location:** 156 (`$FF0E98`), chunk 233, a 32x32 room. The party leader
   stands on the overworld at (117,113); the scene plays in the room.
-- **Entry:** TALK to Thalmus, pick the menu option that yields case 0 in
-  `menu_select_screen` (`$02D3DC`).
+- **Entry:** TALK to Thalmus while holding the So Eye
+  (item 848): greeting rec111 (b5 $FE) chains rec112
+  (CLUE grant) -> rec113, whose w8 $4000 arms case 0.
+  No menu option is involved (corrected 2026-12-24,
+  `--bit0-story`; see §1).
 - **The "spell":** Darius does **not** cast a spell record. Twice he takes
   an animated cast pose (op-13, `w6=16`) and fires a mode-6 projectile
   south (op-4, SFX 3) down column 8, straight at Thalmus at (8,27). The
@@ -42,10 +45,26 @@ pointers; case 0 is `$19F90` (dispatch table `$02D480`, base `$02D4A4`). The
 only in-game caller is `$02A188`, inside `npc_attitude_positive` (`$0298D2`):
 it pushes a local `-$6(a6) & 0xFFF` as the case — the local is the out-param
 of a `$32D4C` text/menu call, i.e. the player's TALK-dialog menu choice.
-So the entry is: **TALK to Thalmus, pick the menu option that yields case
-0**. (Which option text that is needs the `$32D4C` menu-table trace for
-Thalmus; open item. Case 1, the STUN lesson, is the other option on the
-same NPC — see `docs/cutscene-buc.md`.)
+Correction (2026-12-24, `--bit0-story` + `--bit0-sweep`):
+the local is not a menu choice. It is the winning
+dialogue record's w8, dispatched by
+`npc_attitude_positive` arm 4 ($02A17C): exactly 8
+records in the $D3102 table have w8 nibble 4 (cases
+0-7), and case 0 is rec113, a topic-50 chain record
+reached only by chaining. The shipped entry chain is
+rec111 (topic-10 greeting, identity 94, b5 $FE =
+leader holds item 848 So Eye, text 207) -> rec112
+(w10 $6041 grants CLUE code 65, text 208) -> rec113
+(w8 $4000 case 0, w10 $C103 SETs bit 164, text 209).
+Prerequisites (all live-proven plain in one run):
+case 1 STUN lesson (rec103/104, bit 161), Ak Thul
+rec604-606 (bit 162, paper 1094), assignment
+rec106-110 (bit 163), Algoro victory ($D601E ev8
+kind-5 reward So Eye 848). Live end state: dispersal
+overworld (164,122), bits 0-5 clear / 6 set, 65 XP;
+DragSt USE then summons/boards un-forged. Case 1 is
+the bit-161-clear greeting chain on the same NPC —
+see `docs/cutscene-buc.md`.
 
 After loading the pointer, `menu_select_screen` clears `$FF00AC` and
 `$FFA7FA`, sets `$FFB08A=$FF`, `$FF009C=$FFFF`, `$FF0110=$FFFF` (dialog
@@ -510,10 +529,13 @@ mismatch); the exact `+0x14` rewrite source (`$CF1AC` table copy in
 
 ## 11. Open items
 
-- Which TALK-menu option text yields case 0 vs case 1 (needs the
-  `$32D4C` menu-table trace for Thalmus).
-- The post-scene transition trigger (automatic vs input-driven) and
-  the identity of location 15 / the place at (164,122).
+- ~~Which TALK-menu option text yields case 0 vs case 1~~
+  — answered 2026-12-24: no menu option; greeting chains
+  rec103/104 (case 1) and rec111-113 (case 0), §1.
+- The identity of location 15 / the place at (164,122)
+  (post-scene transition live-observed plain 2026-12-24:
+  dispersal to overworld (164,122) after dialog advance;
+  a tax/beast encounter can open there).
 - When Beenie's slot 6 was freed before the id-7 template spawn
   (`$1A0B8`) — the template occupies slot 6 by `$1A130`, but no
   record in between is pinned as the freeing one (same open item as
