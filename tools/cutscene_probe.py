@@ -769,6 +769,28 @@ DragSt 986, USE control refused (bit 0 set), case
 6 set, dispersal to overworld (164,122)), USE
 DragSt un-forged: Dragon summon + board mode 4.
 Writes probe_bit0story_log.json plus shots.
+
+--dragon249 (no case) extends the --bit0-story run to a
+live un-forged Dragon arrival at a remainder anchor
+(docs/cutscene-yoppa-ring-of-will.md section 9). Static
+sweep (dragon_arrival_static_sweep; --dragon-sweep):
+Dragon BFS from the dispersal cell (164,122) to the
+249/308/391/392 approaches is 114/138/197/213 steps at
+38/38 food/water per step. Funding is gem arbitrage,
+not Bribe on template 31: $2EA92's muls.w+ext.l at
+$02EB68 truncates (att-50)*v to int16, so attitude 100
+would make DragSt cost 1110, not 643. Instead Bribe
+the Mind shopkeeper at anchor 44 (template 17, m20=2,
+halving slot 2; 10 gold, attitude -> 100), buy 8 Gems
+at 64, sell them to roaming template 31 (m20=32,
+doubling slot 2) at 395 each, buy DragSt at 986
+(attitude 52), and stock food/water at anchor 44.
+Live plain ROM, real pads, no forge: bit-0 story
+through Algoro, gem arbitrage, DragSt + USE-refused
+control, supplies, case 0, USE un-forged, fly to the
+anchor approach, dismount, B-enter. --dragon-target
+selects 249 (default) / 308 / 391 / 392.
+Writes probe_dragon<target>_log.json plus shots.
 """
 
 import argparse, json, os, subprocess, sys
@@ -5056,7 +5078,7 @@ def run_seal_chest(probe_rom, out_dir, stem, max_frames=90000,
                                                 (w(r, 0xFF02B2) % 56)
                                                 + 0x14))],
                 "flags02a2": "%04X" % w(r, 0xFF02A2),
-                "buf": s(r, 0xFFBB86)}
+             "buf": s(r, 0xFFBB86)}
 
     events = []
 
@@ -7029,6 +7051,7 @@ def run_vessel(rom_path, out_dir, variant=None):
              "hp": w(r, tb + 0x1C), "gold": w(r, lb + 0x2A),
              "saved": [w(r, 0xFF0E9A), w(r, 0xFF0E9C)],
              "shopcat": "%04X" % w(r, 0xFF02A8),
+             "shopoff": w(r, 0xFF02AA),
              "menu_idx": int(r[0xBB72]),
              "bit0": int(r[0xC326]) & 1,
              "goods22": int(r[0xC34A + 22])}
@@ -7077,14 +7100,19 @@ def run_vessel(rom_path, out_dir, variant=None):
             (-1, 0): "L"}
 
     def path(src, goal):
+        # Avoid the Doggon tax-post cell south of the
+        # Academy: stepping on it opens the 150-gold
+        # ANSWER menu, which C does not quit.
+        avoid = {(117, 120)} - {goal, src}
         prev = {src: None}
         dq = deque([src])
         while dq:
             x, y = dq.popleft()
             for dx, dy in dirs:
                 n = (x + dx, y + dy)
-                if n not in prev and P.edge_ok(
-                        x, y, dx, dy, mode=0):
+                if n not in prev and n not in avoid \
+                        and P.edge_ok(
+                            x, y, dx, dy, mode=0):
                     prev[n] = (x, y)
                     dq.append(n)
         if goal not in prev:
@@ -7494,7 +7522,7 @@ def bit0_static_sweep(rom, check_md5=True):
             "case0_tail": tail}
 
 
-def run_bit0_story(rom_path, out_dir):
+def run_bit0_story(rom_path, out_dir, dragon_target=None):
     """Un-forged story progression to the bit-0 clear.
 
     Plain original ROM, real pads only, no hook, no
@@ -7557,9 +7585,29 @@ def run_bit0_story(rom_path, out_dir):
              "menuopen": "%04X" % w(r, 0xFF00AC),
              "target": int(r[0x2A0]),
              "goods22": int(r[0xC34A + 22]),
+             "goods2": int(r[0xC34A + 2]),
+             "clock": w(r, 0xFF0E16),
+            "food": w(r, 0xFFC364), "water": w(r, 0xFFC366),
+             "merchant": w(r, 0xFF02A0),
+             "m20": (w(r, 0xFF02B4 + 52 * w(r, 0xFF02A0)
+                       + 0x20) if w(r, 0xFF02A0) < 56
+                     else None),
+             "attitude": ((lambda v: v - 65536
+                           if v >= 32768 else v)(
+                 w(r, 0xFF02B4 + 52 * w(r, 0xFF02A0)
+                   + 0x22)) if w(r, 0xFF02A0) < 56
+                 else None),
              "keys": bytes(r[0xC33E:0xC340]).hex(),
              "items": bytes(r[0xC340:0xC345]).hex(),
              "papers": bytes(r[0xC345:0xC34A]).hex(),
+             "shopcat": "%04X" % w(r, 0xFF02A8),
+             "shopoff": w(r, 0xFF02AA),
+             "saved": [w(r, 0xFF0E9A), w(r, 0xFF0E9C)],
+             "persist_att": bytes(r[0xC0:0xC0 + 72]).hex(),
+             "mstruct": (bytes(r[0x2B4 + 52 * w(r, 0xFF02A0):
+                                  0x2B4 + 52 * w(r, 0xFF02A0)
+                                  + 52]).hex()
+                         if w(r, 0xFF02A0) < 56 else None),
              "buf": s(r, 0xFFBB86)}
         log["snaps"].append(d)
         print(json.dumps(d))
@@ -7610,15 +7658,21 @@ def run_bit0_story(rom_path, out_dir):
     dirs = {(0, -1): "U", (1, 0): "R", (0, 1): "D",
             (-1, 0): "L"}
 
-    def path(src, goal):
+    def path(src, goal, extra_avoid=()):
+        # Avoid the Doggon tax-post cell south of the
+        # Academy: stepping on it opens the 150-gold
+        # ANSWER menu, which C does not quit.
+        avoid = ({(117, 120)} | set(extra_avoid)) \
+            - {goal, src}
         prev = {src: None}
         dq = deque([src])
         while dq:
             x, y = dq.popleft()
             for dx, dy in dirs:
                 n = (x + dx, y + dy)
-                if n not in prev and P.edge_ok(
-                        x, y, dx, dy, mode=0):
+                if n not in prev and n not in avoid \
+                        and P.edge_ok(
+                            x, y, dx, dy, mode=0):
                     prev[n] = (x, y)
                     dq.append(n)
         if goal not in prev:
@@ -7655,21 +7709,46 @@ def run_bit0_story(rom_path, out_dir):
                             att))
         return out
 
-    def walk_to(goal, maxf=90000):
+    def walk_to(goal, maxf=90000, extra_avoid=()):
         start = frame[0]
         stuck_pos, stuck_f = None, frame[0]
+        loc_since = None
         while frame[0] - start < maxf:
             r = md.ram()
-            pos = leader(r)[2]
+            lb, tb, pos, _txy = leader(r)
+            assert w(r, tb + 0x1C) > 0, \
+                ("died walking", goal, frame[0])
             loc = w(r, 0xFF0E98)
             if pos == goal and loc == 0xFFFF:
                 break
             if loc != 0xFFFF:
-                # Roaming battle / tax menu: B picks
-                # STUN / answers, A advances.
-                step("BA"[(frame[0] // 40) % 2]
-                     if frame[0] % 40 < 20 else "")
+                if loc_since is None:
+                    loc_since = frame[0]
+                if loc == 80:
+                    # Battle: B picks STUN/attack.
+                    step("B" if frame[0] % 60 < 20
+                         else "")
+                elif frame[0] - loc_since > 600:
+                    # Roaming-party chunk: quit talk,
+                    # walk the twin to the south door
+                    # and exit the chunk.
+                    tap("A", 20, 300,
+                        f"walk {goal} chunk more")
+                    tap("C", 20, 300,
+                        f"walk {goal} chunk quit")
+                    walk_twin((5, 9))
+                    tap("D", 40, 300,
+                        f"walk {goal} chunk door")
+                    tap("B", 20, 600,
+                        f"walk {goal} chunk exit")
+                    loc_since = frame[0]
+                else:
+                    # Tax post / roaming-party chunk:
+                    # C quits the talk/answer menu.
+                    step("C" if frame[0] % 60 < 20
+                         else "")
                 continue
+            loc_since = None
             threats = [xy for tid, xy, att in parties()
                        if (att < 0 or tid == 43) and
                        abs(pos[0] - xy[0]) +
@@ -7708,12 +7787,20 @@ def run_bit0_story(rom_path, out_dir):
             if frame[0] % 2000 == 0:
                 snap(f"walk {goal} tick")
             try:
-                q = path(pos, goal)
+                q = path(pos, goal, extra_avoid)
             except KeyError:
                 snap(f"walk {goal} FAIL pos={pos}")
                 raise
             if len(q) < 2:
                 break
+            if q[1] in [xy for tid, xy, att
+                        in parties()]:
+                # Roaming party (e.g. Doggon tax post)
+                # on the next cell: stepping into it
+                # enters its chunk/tax menu. Wait for
+                # it to move on instead.
+                step("")
+                continue
             step(dirs[(q[1][0] - pos[0],
                        q[1][1] - pos[1])])
         return snap(f"walk_to {goal}")
@@ -7749,91 +7836,154 @@ def run_bit0_story(rom_path, out_dir):
         tap("C", 20, 300, label + " quit")
         return snap(label)
 
+    dream_pending = [False]
+
     def camp(label="camp"):
         tap("S", 20, 600, label + " menu")
         for kk in range(5):
             tap("D", 6, 120, f"{label} down{kk}")
-        return tap("B", 20, 900, label + " exit")
-
-    # 1. Chase roaming template 31, buy DragSt.
-    result = "timeout"
-    for _k in range(90000):
-        r = md.ram()
-        pos = leader(r)[2]
-        loc = w(r, 0xFF0E98)
-        f = None
-        for tid, xy, att in parties():
-            if tid == 31:
-                f = xy
-        if loc not in (0xFFFF, 27):
-            result = f"loc{loc}@{frame[0]}"
-            break
-        pad = ""
-        if f and (f in foot or any(
-                (f[0] + dx, f[1] + dy) in foot
-                for dx, dy in dirs)):
-            if abs(pos[0] - f[0]) + \
-                    abs(pos[1] - f[1]) <= 1:
-                result = f"adjacent@{frame[0]}"
+        d = tap("B", 20, 900, label + " exit")
+        # CAMP queues a Nexus dream message ($FFBE46)
+        # blocking movement/menus until A/MORE; the
+        # next walk/menu dismisses it exactly once
+        # (A otherwise engages auto-walk).
+        dream_pending[0] = True
+        for kk in range(40):
+            if d["loc"] != 80:
                 break
-            best = None
-            for c in [f] + [(f[0] + dx, f[1] + dy)
-                            for dx, dy in dirs]:
-                try:
-                    q = path(pos, c)
-                except Exception:
-                    continue
-                if best is None or len(q) < len(best):
-                    best = q
-            if best and len(best) > 1:
-                pad = dirs[(best[1][0] - pos[0],
-                            best[1][1] - pos[1])]
-        else:
-            threats = [xy for tid, xy, att in parties()
-                       if (att < 0 or tid == 43) and
-                       abs(pos[0] - xy[0]) +
-                       abs(pos[1] - xy[1]) <= 5]
-            if threats:
-                best = None
-                for c in foot:
-                    if abs(c[0] - pos[0]) + \
-                            abs(c[1] - pos[1]) > 6:
-                        continue
-                    score = min(
-                        abs(c[0] - t[0]) + abs(c[1] - t[1])
-                        for t in threats)
-                    if best is None or score > best[0]:
-                        best = (score, c)
-                if best and best[1] != pos:
-                    try:
-                        q = path(pos, best[1])
-                        if len(q) > 1:
-                            pad = dirs[(q[1][0] - pos[0],
-                                        q[1][1] - pos[1])]
-                    except Exception:
-                        pass
-        step(pad)
-    log["chase"] = result
-    snap("chase end")
-    assert result.startswith("adjacent@"), result
-    tap("BL", 40, 600, "enter chunk")
-    tap("U", 6, 30, "face merchant")
-    tap("C", 20, 600, "talk merchant")
-    tap("A", 20, 300, "merchant dismiss")
-    for kk in range(8):
-        if int(md.ram()[0xBB72]) == 5:
-            break
-        tap("D", 6, 120, f"buy down{kk}")
-    tap("B", 20, 600, "buy list")
-    d = tap("B", 20, 600, "buy DragSt")
-    shot("bought")
-    assert d["gold"] == 14 and d["goods22"] == 1, d
-    for btn in ("A", "A", "C", "S", "C"):
-        tap(btn, 20, 400, "back " + btn)
-    d = camp("camp merchant")
-    assert d["loc"] == 0xFFFF, d
+            d = tap("B", 20, 600, f"{label} battle{kk}")
+        return d
+
+    def dismiss_dream(tag):
+        if dream_pending[0]:
+            dream_pending[0] = False
+            d = tap("A", 20, 300, tag + " dream")
+            # CAMP to dusk can drop straight into a
+            # roaming battle on the dream dismiss;
+            # fight it out with B before continuing.
+            for kk in range(60):
+                if d["loc"] != 80:
+                    break
+                d = tap("B", 20, 600,
+                        f"{tag} dream battle{kk}")
+
+
+    def goto_menu(idx, tag):
+        for kk in range(24):
+            cur = int(md.ram()[0xBB72])
+            if cur == idx:
+                return snap(f"{tag} at {idx}")
+            tap("D" if cur < idx else "U", 6, 120,
+                f"{tag} move{kk}")
+        raise AssertionError((tag, idx,
+                              int(md.ram()[0xBB72])))
+
+    def find_char(template):
+        r = md.ram()
+        inside = w(r, 0xFF0E98) != 0xFFFF
+        best = (None, None)
+        for i in range(56):
+            b = 0xFF02B4 + 52 * i
+            if w(r, b + 2) == template:
+                xy = (w(r, b + 0xC), w(r, b + 0xE))
+                if inside and xy[0] < 32 and xy[1] < 32 \
+                        and xy != (0, 0):
+                    return i, xy
+                if best[0] is None:
+                    best = (i, xy)
+        return best
+
+    def talk_template(template, tag):
+        slot, xy = find_char(template)
+        assert slot is not None, (tag, template)
+        cur = leader(md.ram())[3]
+        cands = sorted(
+            [(xy[0] + dx, xy[1] + dy) for dx, dy in dirs],
+            key=lambda c: abs(c[0] - cur[0])
+            + abs(c[1] - cur[1]))
+        for c in cands:
+            walk_twin(c)
+            if leader(md.ram())[3] == c:
+                break
+        pos = leader(md.ram())[3]
+        slot, xy = find_char(template)
+        dxy = (xy[0] - pos[0], xy[1] - pos[1])
+        if dxy not in dirs:
+            r = md.ram()
+            chars = [(i, w(r, 0xFF02B4 + 52 * i + 2),
+                      w(r, 0xFF02B4 + 52 * i + 0xC),
+                      w(r, 0xFF02B4 + 52 * i + 0xE))
+                     for i in range(56)
+                     if w(r, 0xFF02B4 + 52 * i + 2)]
+            raise AssertionError((tag, pos, xy, chars))
+        tap(dirs[dxy], 6, 60, tag + " face")
+        d = tap("C", 20, 900, tag + " talk")
+        tap("A", 20, 300, tag + " dismiss")
+        return d
+
+    def bribe_twice(tag):
+        for n in range(2):
+            goto_menu(8, f"{tag} bribe{n} menu")
+            d = tap("B", 20, 900, f"{tag} bribe{n}")
+            shot(f"{tag}_bribe{n}")
+            tap("A", 20, 300, f"{tag} bribe{n} dismiss")
+        return snap(tag + " bribed")
+
+    def buy_gems():
+        # Gem trade funds the flight. Bribe
+        # Bribe on template 31 itself is
+        # counterproductive: attitude 100 makes
+        # DragSt cost 1110 (the $2EA92 muls.w+ext.l
+        # at $02EB68 truncates (att-50)*v to int16;
+        # see dragon_arrival_static_sweep). Instead
+        # Bribe the Mind shopkeeper at anchor 44
+        # (template 17, m20=2 halving slot 2), buy
+        # Gems there and sell them to template 31
+        # (m20=32 doubling slot 2).
+        walk_to((121, 111))
+        tap("D", 6, 30, "face shop35")
+        d = tap("B", 20, 900, "enter shop35")
+        assert d["loc"] == 48 and d["locword"] == "302C", d
+        d = talk_template(31, "shop35")
+        assert d["m20"] == 2, d
+        if d["attitude"] < 100:
+            goto_menu(8, "shop35 bribe menu")
+            d = tap("B", 20, 600, "shop35 bribe")
+            tap("A", 20, 300, "shop35 bribe dismiss")
+            d = snap("shop35 after bribe")
+        assert d["attitude"] == 100, d
+        log["shop35_bribe"] = {"gold": d["gold"],
+                               "attitude": d["attitude"],
+                               "m20": d["m20"]}
+        goto_menu(5, "shop35 buy menu")
+        tap("B", 20, 600, "shop35 buy list")
+        shot("shop35_buy_list")
+        tap("D", 6, 300, "shop35 gems down1")
+        tap("D", 6, 300, "shop35 gems down2")
+        shot("shop35_gems")
+        for n in range(8):
+            d = tap("B", 20, 300, f"buy gem{n}")
+        shot("shop35_gems_bought")
+        assert d["goods2"] == 8, d
+        log["gems_bought"] = {"gold": d["gold"],
+                              "goods2": d["goods2"]}
+        for btn in ("C", "C"):
+            tap(btn, 20, 300, "shop35 back " + btn)
+        # Wait inside until night (clock 100-500),
+        # then CAMP sets clock 540 = dawn: exiting
+        # Mind at dusk meets sorcerer hunters/tax
+        # parties that kill solo Buc.
+        for _ in range(45000):
+            if 100 <= w(md.ram(), 0xFF0E16) <= 500:
+                break
+            step("")
+        snap("shop44 night wait done")
+        d = camp("camp shop35")
+        assert d["loc"] == 0xFFFF, d
+        dismiss_dream("shop44 exit")
 
     def use_dragst(label):
+        dismiss_dream(label)
         tap("S", 20, 250, label + " menu")
         tap("B", 20, 250, label + " inven")
         tap("B", 20, 250, label + " goods")
@@ -7842,14 +7992,252 @@ def run_bit0_story(rom_path, out_dir):
         shot(label)
         return tap("B", 20, 400, label + " use")
 
-    # 2. Plain control: USE refused while bit 0 set.
-    d = use_dragst("use_before")
-    shot("use_before")
-    assert d["bits"]["0"] == 1 and d["goods22"] == 1 \
-        and d["mode6"] == "0000", d
-    assert "can't use" in d["buf"], d
-    for btn in ("C", "C", "C"):
-        tap(btn, 20, 120, "use back " + btn)
+
+    def chase_sell_buy():
+        # 1. Chase roaming template 31, buy DragSt.
+        result = "timeout"
+        chase_stuck = [None, frame[0]]
+        for _k in range(90000):
+            if _k % 20000 == 0:
+                d = snap(f"chase tick {_k}")
+                shot(f"chase_tick_{_k}")
+                log.setdefault("chase_ticks", []).append(
+                    {"k": _k, "pos": d["pos"],
+                     "parties": parties()})
+            r = md.ram()
+            pos = leader(r)[2]
+            loc = w(r, 0xFF0E98)
+            f = None
+            for tid, xy, att in parties():
+                if tid == 31:
+                    f = xy
+            if loc == 80:
+                tap("B", 20, 600, "chase battle")
+                continue
+            if loc in (17, 27, 30):
+                # Roaming-party chunk (tax/beggar):
+                # quit talk and exit south door.
+                tap("A", 20, 300, "chase chunk more")
+                tap("C", 20, 300, "chase chunk quit")
+                walk_twin((5, 9))
+                tap("D", 40, 300, "chase chunk door")
+                tap("B", 20, 600, "chase chunk exit")
+                continue
+            if loc != 0xFFFF:
+                result = f"loc{loc}@{frame[0]}"
+                break
+            pad = ""
+            if f and not (f in foot or any(
+                    (f[0] + dx, f[1] + dy) in foot
+                    for dx, dy in dirs)):
+                # Merchant roamed out of the foot
+                # component: head for its home cell.
+                try:
+                    q = path(pos, (104, 128))
+                    if len(q) > 1:
+                        pad = dirs[(q[1][0] - pos[0],
+                                    q[1][1] - pos[1])]
+                except Exception:
+                    pass
+            if f and (f in foot or any(
+                    (f[0] + dx, f[1] + dy) in foot
+                    for dx, dy in dirs)):
+                if abs(pos[0] - f[0]) + \
+                        abs(pos[1] - f[1]) <= 1 and not (
+                        dragon_target is not None
+                        and 100 <= pos[0] <= 130
+                        and 100 <= pos[1] <= 120):
+                    result = f"adjacent@{frame[0]}"
+                    break
+                best = None
+                goals = [(104, 128)] if (
+                    dragon_target is not None
+                    and 100 <= pos[0] <= 130
+                    and 100 <= pos[1] <= 120) else \
+                    [f] + [(f[0] + dx, f[1] + dy)
+                           for dx, dy in dirs]
+                for c in goals:
+                    try:
+                        q = path(pos, c)
+                    except Exception:
+                        continue
+                    if best is None or len(q) < len(best):
+                        best = q
+                if best and len(best) > 1:
+                    pad = dirs[(best[1][0] - pos[0],
+                                best[1][1] - pos[1])]
+            else:
+                threats = [xy for tid, xy, att in parties()
+                           if (att < 0 or tid == 43) and
+                           abs(pos[0] - xy[0]) +
+                           abs(pos[1] - xy[1]) <= 5]
+                if threats:
+                    best = None
+                    for c in foot:
+                        if abs(c[0] - pos[0]) + \
+                                abs(c[1] - pos[1]) > 6:
+                            continue
+                        score = min(
+                            abs(c[0] - t[0]) + abs(c[1] - t[1])
+                            for t in threats)
+                        if best is None or score > best[0]:
+                            best = (score, c)
+                    if best and best[1] != pos:
+                        try:
+                            q = path(pos, best[1])
+                            if len(q) > 1:
+                                pad = dirs[(q[1][0] - pos[0],
+                                            q[1][1] - pos[1])]
+                        except Exception:
+                            pass
+            if pos != chase_stuck[0]:
+                chase_stuck = [pos, frame[0]]
+            elif frame[0] - chase_stuck[1] > 400:
+                pass
+            step(pad)
+        log["chase"] = result
+        snap("chase end")
+        assert result.startswith("adjacent@"), result
+        # Merchant may be met anywhere it roamed
+        # to, not only at (103,128): enter its
+        # chunk facing it, then talk generically.
+        # (The old bit0-only BL+U entry assumed the
+        # merchant west of the party at its home
+        # cell; the refactored chase meets it
+        # elsewhere, e.g. (101,126).)
+        pos = leader(md.ram())[2]
+        if w(md.ram(), 0xFF0E98) != 17:
+            # Nearest template-31 party (the chase
+            # loop takes the last one; parties()
+            # order is slot order, so re-pick by
+            # distance). Step toward an adjacent
+            # foot cell, re-reading the merchant
+            # each step -- never walk_to the
+            # merchant's own cell, which may be
+            # outside the foot component.
+            dxy = None
+            for _try in range(4000):
+                pos = leader(md.ram())[2]
+                cand = [xy for tid, xy, att
+                        in parties() if tid == 31]
+                assert cand, pos
+                mxy = min(cand, key=lambda xy:
+                          abs(xy[0] - pos[0])
+                          + abs(xy[1] - pos[1]))
+                dxy = (mxy[0] - pos[0],
+                       mxy[1] - pos[1])
+                if dxy in dirs:
+                    break
+                best = None
+                for c in [mxy] + [
+                        (mxy[0] + dx, mxy[1] + dy)
+                        for dx, dy in dirs]:
+                    if c not in foot:
+                        continue
+                    try:
+                        q = path(pos, c)
+                    except Exception:
+                        continue
+                    if best is None or \
+                            len(q) < len(best):
+                        best = q
+                if best and len(best) > 1:
+                    step(dirs[(best[1][0] - pos[0],
+                               best[1][1] - pos[1])])
+                else:
+                    step("")
+            assert dxy in dirs, (pos, mxy)
+            d = tap("B" + dirs[dxy], 40, 600,
+                    "enter chunk")
+            # Terrain chunk loc varies with the
+            # cell the merchant roamed to (15/17
+            # near its home, 27 observed at
+            # (105,124)); the m20==32 assert after
+            # TALK pins it as template 31's chunk.
+            assert d["loc"] not in (0xFFFF, 80), d
+        shot("merchant_chunk")
+        r = md.ram()
+        d = tap("C", 20, 900, "talk merchant")
+        for kk in range(20):
+            if d["loc"] != 80:
+                break
+            d = tap("B", 20, 600,
+                    f"merchant battle{kk}")
+        tap("A", 20, 300, "merchant dismiss")
+        d = snap("merchant talked")
+        assert d["m20"] == 32, d
+        log["merchant31"] = {
+            "loc": d["loc"], "attitude": d["attitude"],
+            "m20": d["m20"], "gold": d["gold"]}
+
+
+        if dragon_target is not None:
+            # Sell the 8 Gems (TALK index 6): template 31
+            # m20=32 doubles slot 2, sell = price/2.
+            goto_menu(6, "sell menu")
+            tap("B", 20, 600, "sell list")
+            tap("D", 6, 300, "sell down0")
+            tap("D", 6, 300, "sell down1")
+            shot("sell_list")
+            for n in range(8):
+                d = tap("B", 20, 300, f"sell gem{n}")
+                shot(f"sell_gem{n}")
+            log["gems_sold"] = {"gold": d["gold"],
+                                "goods2": d["goods2"]}
+            assert d["goods2"] == 0, d
+            tap("C", 20, 300, "sell back")
+        goto_menu(5, "buy menu")
+        tap("B", 20, 600, "buy list")
+        shot("buy_list")
+        d = tap("B", 20, 600, "buy DragSt")
+        shot("bought")
+        if dragon_target is not None:
+            assert d["goods22"] == 1 and d["gold"] > 500, d
+            log["dragst"] = {"gold_after": d["gold"]}
+        else:
+            assert d["gold"] == 14 and d["goods22"] == 1, d
+        for btn in ("A", "A", "C", "S", "C"):
+            tap(btn, 20, 400, "back " + btn)
+        if dragon_target is not None:
+            # Exit by the south door in daylight:
+            # CAMP from this chunk (dusk or dawn)
+            # drops solo Buc into a roaming beast
+            # battle with no flee option, which he
+            # loses (live-observed both ways).
+            walk_twin((5, 9))
+            tap("D", 40, 300, "merchant door south")
+            d = tap("B", 20, 600, "merchant door exit")
+            if d["loc"] != 0xFFFF:
+                d = camp("camp merchant")
+        else:
+            # Door exit proper (the dragon sequence
+            # above re-enters and camps, which is
+            # timing-proven there; camping here at
+            # this earlier clock meets a beast).
+            walk_twin((5, 9))
+            d = snap("merchant door")
+            if d["loc"] != 0xFFFF:
+                d = tap("D", 40, 300,
+                        "merchant door south")
+                if d["loc"] != 0xFFFF:
+                    d = tap("B", 20, 600,
+                            "merchant door exit")
+            if d["loc"] != 0xFFFF:
+                d = camp("camp merchant")
+        assert d["loc"] == 0xFFFF, d
+
+        # 2. Plain control: USE refused while bit 0 set.
+        d = use_dragst("use_before")
+        shot("use_before")
+        assert d["bits"]["0"] == 1 and d["goods22"] == 1 \
+            and d["mode6"] == "0000", d
+        assert "can't use" in d["buf"], d
+        for btn in ("C", "C", "C"):
+            tap(btn, 20, 120, "use back " + btn)
+
+
+    if dragon_target is None:
+        chase_sell_buy()
 
     def academy_talk(tag):
         walk_to((117, 113))
@@ -7896,6 +8284,10 @@ def run_bit0_story(rom_path, out_dir):
     tap("D", 40, 300, "temple door south")
     d = tap("B", 20, 600, "temple door exit")
     if d["loc"] != 0xFFFF:
+        for _ in range(6000):
+            if 100 <= w(md.ram(), 0xFF0E16) <= 500:
+                break
+            step("")
         d = camp("camp temple")
     assert d["loc"] == 0xFFFF, d
 
@@ -7917,10 +8309,25 @@ def run_bit0_story(rom_path, out_dir):
     # Map = items bit 6 (code 838, minor 6).
     assert int(d["items"][0:2], 16) & 0x40, d
     dismiss(2, "chest done")
+    for _ in range(6000):
+        if 600 <= w(md.ram(), 0xFF0E16) <= 2000:
+            break
+        step("")
     d = camp("camp academy")
     assert d["loc"] == 0xFFFF, d
 
     # 6. Hermit Algoro: TALK -> Fight, victory, Eye.
+    # Wait for roaming parties (Doggon tax post) to
+    # clear the hermit approach before walking it.
+    for _wait in range(400):
+        near = [(tid, xy) for tid, xy, att in parties()
+                if abs(xy[0] - 118) + abs(xy[1] - 120)
+                <= 6]
+        if not near:
+            break
+        for _ in range(60):
+            step("")
+    snap("hermit approach clear")
     walk_to((118, 120))
     tap("U", 6, 30, "face shack")
     d = tap("B", 20, 900, "enter hermit")
@@ -7950,8 +8357,53 @@ def run_bit0_story(rom_path, out_dir):
     tap("D", 40, 300, "hermit door south")
     d = tap("B", 20, 600, "hermit door exit")
     if d["loc"] != 0xFFFF:
+        for _ in range(3000):
+            step("")
         d = camp("camp hermit")
     assert d["loc"] == 0xFFFF, d
+
+    if dragon_target is not None:
+        # Gem arbitrage, then stock supplies at the
+        # Mind shop for the flight: 38/38 per step.
+        buy_gems()
+        chase_sell_buy()
+        walk_to((121, 111))
+        tap("D", 6, 30, "face shop44 supplies")
+        d = tap("B", 20, 900, "enter shop44 supplies")
+        assert d["loc"] == 48 and d["locword"] == "302C", d
+        talk_template(31, "supplies")
+        goto_menu(5, "supplies buy menu")
+        tap("B", 20, 600, "supplies buy list")
+        shot("supplies_buy_list")
+        need = {249: 4332, 308: 5244, 391: 7486,
+                392: 8094}[dragon_target] + 800
+        d = snap("supplies before")
+        food_units = max(0, (need - d["food"] + 99) // 100)
+        water_units = max(0, (need - d["water"] + 99) // 100)
+        for n in range(food_units):
+            d = tap("B", 20, 150, f"buy food{n}")
+        tap("D", 6, 300, "supplies water down")
+        for n in range(water_units):
+            d = tap("B", 20, 150, f"buy water{n}")
+        shot("supplies_bought")
+        log["supplies"] = {"need_each": need,
+                           "food_units": food_units,
+                           "water_units": water_units,
+                           "gold": d["gold"],
+                           "food": d["food"],
+                           "water": d["water"]}
+        assert d["food"] >= need and d["water"] >= need, d
+        for btn in ("C", "C"):
+            tap(btn, 20, 300, "supplies back " + btn)
+        for wp in [(8, 7), (8, 9)]:
+            walk_twin(wp)
+        tap("D", 40, 300, "supplies door south")
+        d = tap("B", 20, 600, "supplies door exit")
+        if d["loc"] != 0xFFFF:
+            d = camp("camp supplies")
+            for kk in range(3):
+                tap("A", 20, 300, f"dream2 dismiss{kk}")
+        assert d["loc"] == 0xFFFF, d
 
     # 7. Return: CLUE + case 0, bit-0 clear, dispersal.
     pre = snap("pre case0")
@@ -8035,6 +8487,147 @@ def run_bit0_story(rom_path, out_dir):
     d = tap("B" + pad, 40, 600, "board dragon")
     shot("board")
     assert d["mode6"] == "0004", d
+    if dragon_target is not None:
+        targets = {249: ((152, 20), "U", 69),
+                   308: ((244, 180), "L", 104),
+                   391: ((331, 92), "U", 122),
+                   392: ((13, 184), "L", 170)}
+        approach, enter_dir, dest = targets[dragon_target]
+        dist = _vessel_dragon_dist(rom_path, approach)
+        log["flight"] = {"target": dragon_target,
+                         "approach": list(approach),
+                         "bfs_steps": dist[leader(
+                             md.ram())[2]],
+                         "trace": []}
+        steps = 0
+        prev_dir = None
+        while leader(md.ram())[2] != approach \
+                and steps < 400:
+            pos = leader(md.ram())[2]
+            if steps % 10 == 0:
+                d = snap(f"fly {steps}")
+                log["flight"]["trace"].append(
+                    {"step": steps, "pos": d["pos"],
+                     "hp": d["hp"], "food": d["food"],
+                     "water": d["water"],
+                     "gold": d["gold"]})
+                assert d["hp"] > 0, d
+            cands = sorted(
+                (dist.get((pos[0] + dx, pos[1] + dy),
+                          9999), dirs[(dx, dy)])
+                for dx, dy in dirs
+                if (pos[0] + dx, pos[1] + dy) in dist)
+            if prev_dir is not None \
+                    and cands[0][1] != prev_dir:
+                # Brake on turns: dragon momentum
+                # carries it a cell past the turn
+                # (live at 391: east leg overshot
+                # x=331 and oscillated 330<->332 at
+                # y=123, burning all supplies).
+                last, stable = None, 0
+                for _ in range(600):
+                    step("")
+                    p = leader(md.ram())[2]
+                    stable = stable + 1 \
+                        if p == last else 0
+                    last = p
+                    if stable >= 60:
+                        break
+                prev_dir = None
+                continue
+            prev_dir = cands[0][1]
+            # Hold until the intended cell is reached,
+            # not merely until pos changes: momentum
+            # drift perpendicular to the held direction
+            # otherwise counts as the step and the
+            # greedy loop oscillates (live at 391,
+            # (330..332,123) holding U).
+            want = [n for n, dd in
+                    (((pos[0] + dx, pos[1] + dy),
+                      dirs[(dx, dy)]) for dx, dy in dirs)
+                    if dd == cands[0][1]][0]
+            for _ in range(90):
+                step(cands[0][1])
+                if leader(md.ram())[2] == want:
+                    break
+            steps += 1
+            r = md.ram()
+            if w(r, 0xFF0E98) != 0xFFFF:
+                d = snap("flight interrupted")
+                raise AssertionError(d)
+        log["flight"]["steps"] = steps
+        d = snap("approach")
+        shot("approach")
+        assert d["pos"] == list(approach) \
+            and d["mode6"] == "0004" and d["hp"] > 0, d
+        log["flight"]["arrival"] = {
+            "hp": d["hp"], "food": d["food"],
+            "water": d["water"], "gold": d["gold"]}
+        # C dismounts only on terrain 5/9/18 (or tile
+        # $24). The dragon's last flight step carries
+        # it one cell past the approach onto the
+        # anchor key cell (live at 249: (152,20)->
+        # (152,19) class 12), where dismount is
+        # refused, and holding a direction to
+        # reposition overshoots by one cell each
+        # way. So: settle, C; if refused, retreat
+        # one cell away from the key, settle, C
+        # again (249 retreat (152,21) is class 9),
+        # then walk on foot back to the approach.
+        retreat = {"U": "D", "L": "R"}[enter_dir]
+
+        def settle(tag):
+            last, stable = None, 0
+            for _ in range(900):
+                step("")
+                p = leader(md.ram())[2]
+                stable = stable + 1 if p == last else 0
+                last = p
+                if stable >= 90:
+                    break
+            return snap(tag)
+
+        d = settle("dismount settle")
+        for attempt in range(12):
+            if d["mode6"] == "0000":
+                break
+            d = tap("C", 20, 600, f"dismount{attempt}")
+            if d["mode6"] == "0000":
+                break
+            pos = leader(md.ram())[2]
+            for _ in range(60):
+                step(retreat)
+                if leader(md.ram())[2] != pos:
+                    break
+            d = settle(f"dismount retreat{attempt}")
+        assert d["mode6"] == "0000", d
+        log["flight"]["dismount_pos"] = d["pos"]
+        if d["pos"] != list(approach):
+            d = walk_to(approach)
+        assert d["pos"] == list(approach) \
+            and d["mode6"] == "0000", d
+        d = tap("B" + enter_dir, 40, 900, "enter anchor")
+        shot("entered")
+        assert d["loc"] == dest and d["locword"] == \
+            "%04X" % (0x3000 | dragon_target) and \
+            d["saved"] == list(approach), d
+        log["verdict"] = (
+            "plain-ROM continuous run: bit-0 story "
+            "through Algoro, Bribe Mind shopkeeper "
+            "anchor 44 (10 gold, attitude to 100), "
+            "buy 8 Gems, sell to template 31, DragSt "
+            "986, supplies at anchor 44, case 0, USE "
+            "un-forged, Dragon "
+            f"flight {steps} steps to {approach}, "
+            f"dismount, B-enter anchor {dragon_target} "
+            f"loc {dest}; no forge")
+        log["static_sweep"] = dragon_arrival_static_sweep(
+            Path(rom_path).read_bytes())
+        out = out_dir / f"probe_dragon{dragon_target}_log.json"
+        out.write_text(json.dumps(log, indent=1))
+        print(out)
+        print(log["verdict"])
+        return
     log["verdict"] = (
         "plain-ROM continuous run: DragSt bought 986, "
         "USE refused (bit 0 set), case 1 STUN lesson, "
@@ -8093,6 +8686,116 @@ def _vessel_dragon_dist(rom_path, target):
                 dist[n] = dist[(x, y)] + 1
                 dq.append(n)
     return dist
+
+
+def dragon_arrival_static_sweep(rom, check_md5=True):
+    """Static sweep for live Dragon arrival (--dragon249).
+
+    Dragon BFS from the case-0 dispersal cell (164,122)
+    to each remainder anchor's entry approach, the
+    38/38-per-step supplies cost, and the gem-
+    arbitrage price chain that funds DragSt plus
+    supplies. Bribe (dialogue entry 20, +10 word
+    $1032 = type 1 delta +50, 10 gold) is used on
+    the Mind shopkeeper, NOT template 31: $2EA92
+    computes (att-50)*v with muls.w then ext.l
+    ($02EB64-$02EB6C), truncating the product to
+    int16 before divs #140, so DragSt (raw 101,
+    v=1000 after m20=32 doubling) costs 986 at
+    attitude 52 but 1110 at attitude 100
+    (50*1000=50000 -> int16 -15536 -> -110).
+    Gems (slot 2, raw 56): buy 64 at m20=2 /
+    attitude 100 (halving slot 2), sell 395 to
+    template 31 at attitude 52 (price 790 with
+    doubling slot 2, sell = price/2). Mind
+    food/water sellers (templates 15/16/17,
+    m20=2, window (0,3) at anchors 34/35/44)
+    charge 8/6 per +100 unit at attitude 100.
+    """
+    import hashlib, math
+    assert len(rom) == 1048576
+    if check_md5:
+        assert hashlib.md5(rom).hexdigest() == \
+            "30c18fdbe2183f64702ae9f1a45d63f9"
+
+    def w(a):
+        return (rom[a] << 8) | rom[a + 1]
+
+    def price(raw, m20, att, slot):
+        v = (raw - 16) * 5 if 20 < raw <= 100 else \
+            (raw - 96) * 100 if raw > 100 else raw
+        if m20 == 32:
+            v *= 2
+        # muls.w + ext.l ($02EB68): product is
+        # truncated to int16 before the divs.
+        prod = ((att - 50) * v + 32768) % 65536 - 32768
+        v -= math.trunc(prod / 140)
+        v = max(2, min(9000, v))
+        tbl = w(0x1B298 + 2 * m20)
+        if tbl >> 8 == slot:
+            v = max(2, min(9000, v // 2))
+        if tbl & 0xFF == slot:
+            v = max(2, min(9000, v * 2))
+        return v
+
+    # Bribe entry 20: topic 8, +10 word type 1 +50.
+    base = 0xD3102 + 12 * 20
+    assert w(base) == 8 and w(base + 10) == 0x1032
+    # Template 31: m20 32, stone window (22,3).
+    t31 = 0xCF1AC + 24 * 31
+    assert w(t31 + 12) == 32 and w(t31 + 14) == 0x1603
+    assert price(101, 32, 52, 22) == 986
+    assert price(101, 32, 100, 22) == 1110
+    # Gems slot 2 raw 56 (record 188): buy/sell chain.
+    assert w(0xD6768 + 188 * 4 + 2) == 56
+    assert price(56, 2, 100, 2) == 64
+    assert price(56, 32, 52, 2) == 790
+    # Mind supplies sellers + prices at attitude 100.
+    sellers = {}
+    for i in (15, 16, 17):
+        b = 0xCF1AC + 24 * i
+        assert w(b + 12) == 2 and w(b + 14) == 0x0003
+        sellers[i] = w(b + 20) & 0x3FF
+    assert sellers == {15: 34, 16: 35, 17: 44}, sellers
+    assert price(12, 2, 100, 0) == 8   # food +100
+    assert price(8, 2, 100, 1) == 6    # water +100
+    # Dragon cost base (38,38) bytes at $01C8C6 area:
+    # mode-4 base is pinned in docs/logic.md 3.7; the
+    # live flight trace measures the deduction.
+    targets = {}
+    for a, app in ((249, (152, 20)), (308, (244, 180)),
+                   (391, (331, 92)), (392, (13, 184)),
+                   (401, (8, 192)), (405, (329, 185))):
+        ab = 0xD1D00 + 10 * a
+        dist = _vessel_dragon_dist(
+            str(REPO / "rop-original.gen"), app)
+        steps = dist[(164, 122)]
+        targets[a] = {
+            "key": [w(ab), w(ab + 2)],
+            "dest": rom[ab + 4], "msg": rom[ab + 5],
+            "approach": list(app),
+            "steps_from_dispersal": steps,
+            "supplies_each": steps * 38}
+    assert targets[249]["steps_from_dispersal"] == 114
+    assert targets[308]["steps_from_dispersal"] == 138
+    assert targets[391]["steps_from_dispersal"] == 197
+    assert targets[392]["steps_from_dispersal"] == 213
+    assert targets[249]["dest"] == 69
+    assert targets[308]["dest"] == 104
+    assert targets[391]["dest"] == 122
+    assert targets[392]["dest"] == 170
+    return {"bribe_entry": 20, "bribe_delta": 50,
+            "bribe_cost": 10,
+            "dragst_price_att52": 986,
+            "dragst_price_att100": 1110,
+            "gem_buy_mind_att100": 64,
+            "gem_sell_template31_att52": 395,
+            "mind_supplies_sellers": sellers,
+            "food_price_att100": 8,
+            "water_price_att100": 6,
+            "dragon_cost_per_step": [38, 38],
+            "targets": {str(k): v
+                        for k, v in targets.items()}}
 
 
 def woman28_static_sweep(rom, check_md5=True):
@@ -10084,6 +10787,18 @@ def main():
                          "through Thalmus-death bit-0 "
                          "clear + DragSt USE (no case; "
                          "see docstring)")
+    ap.add_argument("--dragon249", action="store_true",
+                    help="un-forged Dragon arrival at a "
+                         "remainder anchor after the "
+                         "bit-0 story (no case; see "
+                         "docstring)")
+    ap.add_argument("--dragon-target", type=int,
+                    default=249, choices=[249, 308, 391, 392],
+                    help="anchor for --dragon249")
+    ap.add_argument("--dragon-sweep", action="store_true",
+                    help="run only the static sweep for "
+                         "Dragon arrival and print it "
+                         "as JSON")
     ap.add_argument("--bit0-sweep", action="store_true",
                     help="run only the static sweep for "
                          "bit-0 story progression and "
@@ -10122,6 +10837,15 @@ def main():
         print(json.dumps(
             bit0_static_sweep(Path(a.rom).read_bytes()),
             indent=2))
+        return
+    if a.dragon_sweep:
+        print(json.dumps(
+            dragon_arrival_static_sweep(
+                Path(a.rom).read_bytes()), indent=2))
+        return
+    if a.dragon249:
+        run_bit0_story(a.rom, out_dir,
+                       dragon_target=a.dragon_target)
         return
     if a.bit0_story:
         run_bit0_story(a.rom, out_dir)

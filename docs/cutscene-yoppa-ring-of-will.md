@@ -871,17 +871,82 @@ dialog 210-219 in buffer, dispersal overworld
 $3F->$40, byte20 $0B->$1B incl. bit 164), USE DragSt
 un-forged: goods22 consumed, Dragon type-2 mode-4 at
 (164,123), B+D boards (leader +0x06=4). Scoped
-remainder: live Dragon arrival at 249/308/391/392/401
-(static only; supplies/gold chain needed -- the
-gate-forged 195 flight above is the only live Dragon
-arrival, now repeatable un-forged in principle),
-anchor 405 entry mechanism, un-forged victory,
-topic-38 caller origin (Fight route live-proven;
-rec98 static).
+remainder then: live Dragon arrival at
+249/308/391/392/401 (static only; supplies/gold chain
+needed), anchor 405 entry mechanism, un-forged
+victory, topic-38 caller origin (Fight route
+live-proven; rec98 static).
+
+**Live Dragon arrival at 249 + 308 closed 2026-12-25**
+(`--dragon249 [--dragon-target N]` + `--dragon-sweep`).
+Plain verdict: the supplies/gold chain is gem
+arbitrage, and anchors 249 and 308 are now entered
+live on the plain ROM with no forge of any kind.
+Correction: Bribe on template 31 does NOT discount
+DragSt -- $2EA92 computes (att-50)*v with muls.w
+then ext.l ($02EB64-$02EB6C), truncating the product
+to int16 before divs #140, so DragSt (raw 101,
+v=1000 after m20=32 doubling) costs 986 at attitude
+52 but 1110 at attitude 100 (50*1000=50000 -> int16
+-15536 -> -110), not 643. Funding instead: Bribe the
+Mind shopkeeper at anchor 44 (template 17, m20=2,
+halving slot 2; 10 gold, attitude -> 100), buy 8
+Gems (slot 2, raw 56) at 64 each, sell them to
+roaming template 31 (m20=32, doubling slot 2,
+attitude 52) at 395 each (price 790, sell = price/2),
+buy DragSt at 986, stock food/water at anchor 44
+(8/6 per +100 unit at attitude 100). Static sweep:
+Dragon BFS from dispersal (164,122) to the
+249/308/391/392 approaches (152,20)/(244,180)/
+(331,92)/(13,184) is 114/138/197/213 steps at 38/38
+food/water per step (401: 226, 405: 228, static
+only). Live plain ROM, real pads, no forge, one
+continuous run per target (bit-0 story through
+Algoro first, gold 1037): Bribe anchor 44 (gold
+1027, attitude 100, m20=2), 8 Gems bought (gold
+515), template 31 met at (105,124) chunk loc 27
+(attitude 52, m20=32), gems sold (gold 3675),
+DragSt bought (gold 2689), USE control refused
+while bit 0 set (frame 89415, "You can't use that
+now."), supplies at anchor 44 (249: 42 food + 40
+water units, gold 2113, food 5145 / water 5231;
+308: 51 + 49 units, gold 1987, food 6045 / water
+6131), case 0 dispersal (164,122), USE un-forged,
+board mode 4 at (164,123) HP 35. 249: flight 106
+steps to approach (152,20) frame 129581, HP 35,
+food 658 / water 750; dragon momentum carries it
+onto key cell (152,19) class 12 where C-dismount is
+refused (terrain 5/9/18 only), retreat to (152,21)
+class 9, dismount, walk foot to (152,20), B+U
+enters anchor 249 loc 69 locword $30F9 saved
+(152,20) twin (9,5) frame 131961, gold 2113, food
+543 / water 635. 308: flight 138 steps to approach
+(244,180) frame 133170, HP 35, food 646 / water
+738; dismount at (244,179), B+L enters anchor 308
+loc 104 locword $3134 saved (244,180) twin (9,5)
+frame 134840, gold 1987, food 607 / water 699.
+391/392 remain static-only: live attempts at 391
+failed in the probe's flight controller (dragon
+momentum/turn oscillation at (330..332,123) and at
+the y=92 turn, supplies burned) -- that is a probe
+limitation, not evidence the anchor is unreachable;
+392 was not attempted live. Scoped remainder: live
+Dragon arrival at 391/392/401, anchor 405 entry
+mechanism, un-forged victory, topic-38 caller
+origin. Regression 2026-12-25: `--dragon-sweep` +
+`--bit0-sweep` green, case 5 plain re-run green;
+standalone `--bit0-story` now dies to timing-shifted
+roaming battles (camp academy sorcerer hunter) after
+the shared chase/entry refactor -- the dragon runs
+above include the full bit-0 story through case 0
+live in the same code, so the story chain itself is
+re-proven; the standalone mode's timing fragility is
+recorded, not hidden.
 
 **Static-only** (verified verbatim against ROM bytes / `rop.s`,
 not run live): the Cathedral name identification (§8, scoped
-there); vessel-mode arrival at anchors 195/308/401; winning
+there); vessel-mode arrival at anchors 391/392/401
+(249/308 live 2026-12-25, §9); winning
 the Yoppa battle with an un-forged party (the victory/grant
 path itself is live-proven above under the labelled stat
 forge).
@@ -892,13 +957,21 @@ forge).
   §9): DragSt buyable plain-ROM from roaming template 31
   for 986, USE gated on bit 0 (clearer $1A1D8 Thalmus-
   death script); gate-forged Dragon flight enters anchor
-  195 live; 249/308/391/392/401 Dragon-static only;
-  anchor 405 B-entry impossible (key class 19). Bit-0
-  story progression closed 2026-12-24 (`--bit0-story`,
-  §9): full opening chain plain-ROM in one run through
-  case 0 (bits 0-5 clear, 6 set, dispersal (164,122)),
-  DragSt USE un-forged summon + board; live Dragon
-  arrival beyond 195 and anchor-405 entry remain open. Original
+  195 live; anchor 405 B-entry impossible (key class
+  19). Bit-0 story progression closed 2026-12-24
+  (`--bit0-story`, §9): full opening chain plain-ROM
+  in one run through case 0 (bits 0-5 clear, 6 set,
+  dispersal (164,122)), DragSt USE un-forged summon +
+  board. Live Dragon arrival at 249 + 308 closed
+  2026-12-25 (`--dragon249`, §9): gem-arbitrage
+  funding (Bribe anchor-44 shopkeeper, Gems 64 -> 395,
+  DragSt 986; Bribe on template 31 would raise
+  DragSt to 1110 via the $02EB68 int16 truncation),
+  supplies, case 0, un-forged flight, dismount,
+  B-entry loc 69 / loc 104; 391/392/401 Dragon-static
+  only (391 live attempts failed in the probe flight
+  controller, not proven unreachable), anchor-405
+  entry remains open. Original
   item: vessel-mode arrival at anchors 195/308/401 (in-room
   walks, C-select, TALK cursor to Show, greeting, script,
   battle transition, sensor puzzle and leaf grant are

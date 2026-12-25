@@ -580,6 +580,14 @@ Notes:
   the harness; re-run green.
 - Merchant `+0x22` reads as **attitude (0–100)**: 100 → ~0.64×, 0 →
   ~1.36× (because `m22 = att−50`, `price = v − m22·v/140`).
+  **Overflow caveat (2026-12-25):** the product is computed
+  `muls.w` then `ext.l` (`$02EB64`–`$02EB6C`), truncating
+  `m22·v` to int16 before the `divs #140`. For large `v` the
+  discount inverts: DragSt (`v=1000` after m20=32 doubling)
+  costs 986 at attitude 52 but 1110 at attitude 100
+  (50·1000=50000 → int16 −15536 → −110), so Bribing the
+  DragSt seller raises its price (live chain in
+  `docs/cutscene-yoppa-ring-of-will.md` §9, `--dragon249`).
 - Merchant `+0x20 == 32` is a merchant-type check; `$FF0E92 & 0x3FF`
   is the **current location code** (masked to 10 bits) — location 367 is
   the doubling location (see §3.5: the guide's sell prices imply the
