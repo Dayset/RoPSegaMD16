@@ -943,10 +943,77 @@ live in the same code, so the story chain itself is
 re-proven; the standalone mode's timing fragility is
 recorded, not hidden.
 
+**Live Dragon arrival at 391 + 392 + 401 closed
+2026-12-26** (`--dragon249 --dragon-target
+391|392|401` + `--dragon-sweep`). Plain verdict:
+all three remainder anchors are now entered live on
+the plain ROM with no forge, and the 391 failure
+above was parity, not momentum. Correction: the
+Dragon moves exactly **2 cells per world tick**
+(cell changes in pairs ~20-26 frames apart, no
+glide on release -- measured live from the boarding
+cell (164,123): release at (324,123) after a
+160-cell east leg stops dead, food burn exactly
+160x38), so only same-parity cells as the boarding
+cell are reachable mounted. Anchor 391's turn
+column x=331 and approach row y=92 are both
+opposite parity to boarding (164,123), so the old
+greedy controller oscillated 330<->332 at y=123
+until supplies ran out (reproduced 2026-12-26:
+died of hunger at (336,123), step 290, food/water
+1/1). Fix (probe tool only): fly cardinal legs to
+a parity-matched dismountable cell near the
+approach (`_dragon_dismount_cell`: terrain 5/9/18,
+shortest foot walk, then shortest flight; static
+sweep pins the cells), C-dismount, walk the last
+cells on foot (stride 1), B-enter. Static: BFS
+from dispersal to the 391/392/401 approaches
+(331,92)/(13,184)/(8,192) is 197/213/226 steps;
+dismount cells (330,91)/(12,185)/(8,193), flight
+198/214/226 cells, foot 2/2/1 (401's approach
+(8,192) is class 6, not dismountable; (8,193) is
+class 5). Live plain ROM, real pads, no forge, one
+continuous run per target (same gem-arbitrage +
+supplies chain as 249/308, buffer raised to +1200
+for these targets): 391 supplies 78 food + 75
+water units (gold 1615, food 8745 / water 8731),
+board (164,123) HP 35, legs R166 to (330,123) +
+U32 to dismount (330,91) frame 142751 food
+1104 / water 1096, foot 2 to (331,92), B+U enters
+anchor 391 loc 122 locword $3187 saved (331,92)
+frame 144347, gold 1615, food 1094 / water 1086.
+392 supplies 84 + 81 units (gold 1531, food
+9345 / water 9331), legs D62 to (164,185) + L152
+to dismount (12,185) frame 145064 food
+1096 / water 1088, foot 2 to (13,184), B+L enters
+anchor 392 loc 170 locword $3188 saved (13,184)
+frame 146688, gold 1531, food 1094 / water 1086.
+401 supplies 89 + 86 units (gold 1461, food
+9845 / water 9831), legs D70 to (164,193) + L156
+to dismount (8,193) frame 146856 food
+1140 / water 1132, foot 1 to (8,192), B+L enters
+anchor 401 loc 174 locword $3191 saved (8,192)
+twin (1,1) frame 148427, gold 1461, food
+1137 / water 1131. Scoped remainder: anchor 405
+entry mechanism, un-forged victory, topic-38
+caller origin. Regression 2026-12-26:
+`--dragon-sweep` + `--bit0-sweep` green, case 5
+plain re-run green, 249 re-proven live with the
+new controller (legs L12 + U102, 114 cells to
+dismount (152,21), foot 1, B+U loc 69 locword
+$30F9 saved (152,20) frame 131195, gold 2113,
+food 695 / water 787 -- the 2026-12-25 run's
+"momentum carries it onto the key cell" was the
+same stride-2 parity effect); standalone
+`--bit0-story` still dies to timing-shifted
+roaming battles (2026-12-26: camp temple battle,
+HP 0 at frame 41163) -- recorded, not hidden; the
+four dragon runs above re-prove the full story
+chain live in the same code.
+
 **Static-only** (verified verbatim against ROM bytes / `rop.s`,
 not run live): the Cathedral name identification (§8, scoped
-there); vessel-mode arrival at anchors 391/392/401
-(249/308 live 2026-12-25, §9); winning
+there); winning
 the Yoppa battle with an un-forged party (the victory/grant
 path itself is live-proven above under the labelled stat
 forge).
@@ -968,10 +1035,18 @@ forge).
   DragSt 986; Bribe on template 31 would raise
   DragSt to 1110 via the $02EB68 int16 truncation),
   supplies, case 0, un-forged flight, dismount,
-  B-entry loc 69 / loc 104; 391/392/401 Dragon-static
-  only (391 live attempts failed in the probe flight
-  controller, not proven unreachable), anchor-405
-  entry remains open. Original
+  B-entry loc 69 / loc 104. Live Dragon arrival at
+  391 + 392 + 401 closed 2026-12-26
+  (`--dragon249 --dragon-target 391|392|401`, §9):
+  Dragon stride is exactly 2 cells/tick (parity, not
+  momentum -- the 2026-12-25 391 oscillation was the
+  greedy controller chasing opposite-parity x=331),
+  stride-aware leg flight to parity-matched
+  dismount cells (330,91)/(12,185)/(8,193), foot
+  2/2/1, B-entry loc 122 / 170 / 174 locwords
+  $3187 / $3188 / $3191; 249 re-proven with the new
+  controller. Anchor-405 entry remains open.
+  Original
   item: vessel-mode arrival at anchors 195/308/401 (in-room
   walks, C-select, TALK cursor to Show, greeting, script,
   battle transition, sensor puzzle and leaf grant are

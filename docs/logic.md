@@ -1042,6 +1042,14 @@ water = base_water(mode) + terrain_water(type, mode)
   0 (2 for Ship→Boat), `+0x08` := 4 (0 for Ship→Boat). Terrain checks
   live on dismount: Dragon needs terrain 5/9/18 or tile `$24`; Ship
   needs a neighbouring road tile (Dino dismount condition not pinned).
+  **Dragon stride (live 2026-12-26, `--dragon249`):** mounted Dragon
+  movement is exactly 2 cells per world tick (cell changes in pairs
+  ~20-26 frames apart, no glide on input release), so only
+  same-parity cells as the boarding cell are reachable mounted;
+  arrival at opposite-parity approaches (e.g. anchor 391 (331,92)
+  from boarding (164,123)) requires dismounting at a parity-matched
+  terrain-5/9/18 cell and walking the last cells on foot (stride 1).
+  Food/water burn is 38/38 per cell moved, stride included.
   Mode-5 grants are type-5 chars; the board scan accepts only type-1/2
   chars, so a mode-5 char can never be boarded and the leader never
   acquires `$200+E` by boarding. `combat_turn_run` L022B68 adjacency:
