@@ -773,7 +773,8 @@ as before.
 *can* be obtained from game start, but cannot be *used*
 until the story clears event bit 0 -- the anti-sequence-
 break gate is real, and anchor 405 cannot be entered by
-B+direction at all. Static: all-mode components from
+B+direction at all (corrected 2026-12-26: it is a
+stand-on entry, see the 405 entry below). Static: all-mode components from
 (111,125) are foot 359 / Dino 9,068 / Boat 1 / Ship 1 /
 Dragon 78,848 (Boat/Ship cannot move from the start
 cell). Shop Buy lists are the template w14 offset/count
@@ -800,11 +801,13 @@ class 9 dist 99, 249 S (152,20) class 9 dist 146, 308 E
 dist 253, 392 E (13,184) class 9 dist 157, 401 E
 (8,192) class 6 dist 170 (dismount S (7,193) class 5,
 then foot to E), 405 S (329,185) class 18 dist 278 --
-but anchor 405 key class 19 never satisfies B+direction
-entry (facing-cell class 16 or dir+12, $0267CA), so
-shipped B-entry to 405 is impossible; its arrival must
-use another mechanism (script transition), not the
-overland B-entry the other anchors use. Live plain ROM,
+but anchor 405 key class 19 never satisfies B-facing
+entry (facing-cell class 16 or dir+12, $0267CA).
+Correction 2026-12-26: shipped B-entry to 405 is
+not impossible and needs no script transition --
+it is a stand-on entry via the handler's dir-4
+recursion (see the 405 entry below); this batch
+scoped only B facing the key. Live plain ROM,
 real pads, no forge: chase roaming template 31 to
 adjacency at (104,128)/(103,128), B-enter its terrain
 chunk loc 17, TALK merchant twin, Buy list
@@ -1011,6 +1014,63 @@ HP 0 at frame 41163) -- recorded, not hidden; the
 four dragon runs above re-prove the full story
 chain live in the same code.
 
+**Anchor 405 stand-on entry closed 2026-12-26**
+(`--dragon249 --dragon-target 405` +
+`--anchor405-sweep`). Plain verdict: anchor 405 is
+entered by standing ON its key cell and pressing
+B; no teleport, event, script or vessel mechanism
+is involved, and the 2026-12-24 "shipped B-entry
+to 405 is impossible" claim is corrected -- it
+scoped only B facing the key. Static: the B
+handler `sys_struct52_flag_test` ($0265BE) looks
+up an anchor at the facing cell
+(`world_location_lookup` $026B08 scans all 455
+$D1D00 records, exact key match, index or 0) and
+enters it if the facing class is 16 or dir+12
+($0267CA) -- or if dir == 4 and an anchor exists
+at the target cell ($0267F4 `cmpi.w #4,dir` /
+`tst.w d6`, class test bypassed). When the facing
+test fails and no entity stands on the facing
+cell, the handler recurses with dir 4
+($0268F6-$026906), and `world_get_step_delta(4)`
+is (0,0) ($01E076, dir >= 4 arm), so the recursion
+targets the leader's own cell. Mode must be 0 or
+2 ($026800); locword $3000|anchor, transition(1,
+dest, -1), msg enqueued. Anchor 405 key (329,184)
+is class 19 (foot-passable from S/W), neighbours
+N/E class 1, S/W class 18, so every facing
+direction fails the facing test and falls through
+to the stand-on recursion. Sweep classification
+of all 455 anchors by key class: 398 facing-class
+(16 or 12-15), 23 stand-on-only (foot-passable
+key; 405 and 403 class 19, the rest msg 16/33
+class 6/8/9/17/18), 4 impassable-key (398/452
+class 0, 453/454 class 1), 30 placeholder keys
+(999,999) -- stand-on is a designed entry family,
+not a 405 quirk. Anchor 405 is the only dest-131
+anchor; the only location event naming anchor 405
+is ev100 (Ring ground item). Live plain ROM, real
+pads, no forge, one continuous run (same
+gem-arbitrage + supplies chain, 89 food + 86 water
+units, gold 1461, food 9845 / water 9831): board
+(164,123) HP 35, legs D62 to (164,185) + R164 to
+dismount (328,185) frame 146985 food 1140 / water
+1132, foot east to (329,185); facing control B+U
+toward the key does NOT enter 405 (terrain chunk
+loc 22 instead, frame 147740; CAMP back out to
+(329,185)); step north onto key (329,184), face
+north, B enters anchor 405 loc 131 locword $3195
+saved (329,184) twin (4,1) frame 151208, gold
+1461, food 1026 / water 1021. Fezzik (template
+342) was not spawned on this entry (clock 113
+after the CAMP control; spawn is time-gated and
+was live-proven under forged arrival 2026-12-20)
+-- recorded, not claimed. Scoped remainder:
+un-forged victory, topic-38 caller origin.
+Regression 2026-12-26: `--anchor405-sweep` +
+`--dragon-sweep` + `--bit0-sweep` +
+`--vessel-sweep` green, case 5 plain re-run green.
+
 **Static-only** (verified verbatim against ROM bytes / `rop.s`,
 not run live): the Cathedral name identification (§8, scoped
 there); winning
@@ -1024,8 +1084,8 @@ forge).
   §9): DragSt buyable plain-ROM from roaming template 31
   for 986, USE gated on bit 0 (clearer $1A1D8 Thalmus-
   death script); gate-forged Dragon flight enters anchor
-  195 live; anchor 405 B-entry impossible (key class
-  19). Bit-0 story progression closed 2026-12-24
+  195 live; anchor 405 B-facing impossible (key class
+  19; stand-on entry closed 2026-12-26, §9). Bit-0 story progression closed 2026-12-24
   (`--bit0-story`, §9): full opening chain plain-ROM
   in one run through case 0 (bits 0-5 clear, 6 set,
   dispersal (164,122)), DragSt USE un-forged summon +
@@ -1045,7 +1105,15 @@ forge).
   dismount cells (330,91)/(12,185)/(8,193), foot
   2/2/1, B-entry loc 122 / 170 / 174 locwords
   $3187 / $3188 / $3191; 249 re-proven with the new
-  controller. Anchor-405 entry remains open.
+  controller. Anchor-405 stand-on entry closed
+  2026-12-26 (`--dragon-target 405` +
+  `--anchor405-sweep`, §9): B facing the class-19
+  key fails, B standing on it enters via the dir-4
+  recursion ($0267F4/$026906, step-delta(4)=(0,0));
+  live loc 131 locword $3195 saved (329,184),
+  facing control loc 22 not 405. 23 of 455 anchors
+  are stand-on-only. Remainder: un-forged victory,
+  topic-38 caller origin.
   Original
   item: vessel-mode arrival at anchors 195/308/401 (in-room
   walks, C-select, TALK cursor to Show, greeting, script,

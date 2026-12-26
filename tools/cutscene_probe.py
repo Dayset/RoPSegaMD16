@@ -790,7 +790,22 @@ Live plain ROM, real pads, no forge: bit-0 story
 through Algoro, gem arbitrage, DragSt + USE-refused
 control, supplies, case 0, USE un-forged, fly to the
 anchor approach, dismount, B-enter. --dragon-target
-selects 249 (default) / 308 / 391 / 392 / 401.
+selects 249 (default) / 308 / 391 / 392 / 401 / 405.
+Anchor 405 (2026-12-26) is a stand-on entry, not a
+facing entry: its key (329,184) is class 19, so
+B facing it fails the class-16/dir+12 test at
+$0267CA, but sys_struct52_flag_test then recurses
+with dir 4 ($026906), world_get_step_delta(4) is
+(0,0) ($01E076), and the dir-4 arm at $0267F4
+bypasses the class test when world_location_lookup
+finds an anchor at the leader's own cell. The 405
+run therefore B-faces the key from (329,185) as a
+negative control (no entry), steps onto the key,
+and B-enters standing on it (loc 131, locword
+$3195, saved (329,184)); --anchor405-sweep pins
+the handler bytes and classifies all 455 anchors
+(398 facing-class, 23 stand-on-only incl. 405,
+4 impassable-key, 30 placeholder (999,999)).
 Flight controller (2026-12-26): the Dragon moves
 exactly 2 cells per world tick (no glide on
 release), so only same-parity cells as the boarding
@@ -6974,10 +6989,11 @@ def vessel_static_sweep(rom, check_md5=True):
     assert rem[392]["approaches"]["E"]["dragon_dist"] == 157
     assert rem[401]["approaches"]["E"]["dragon_dist"] == 170
     assert rem[401]["approaches"]["S"]["class"] == 5
-    # 405 key class 19: B+dir entry needs class 16 or
-    # dir+12 (12-15) at $0267CA, so shipped entry via
-    # B+direction is impossible; approach is Dragon-
-    # reachable but the anchor cannot be entered that way.
+    # 405 key class 19: B facing the key fails the
+    # class-16/dir+12 test at $0267CA, but entry is
+    # stand-on via the dir-4 recursion at $026906
+    # (see anchor405_static_sweep); the south approach
+    # cell is Dragon-reachable regardless.
     assert rem[405]["class"] == 19
     assert rem[405]["approaches"]["S"]["dragon_dist"] == 278
     assert bfs((117, 112), 4)[(53, 84)] == 92
@@ -8387,7 +8403,8 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None):
         tap("B", 20, 600, "supplies buy list")
         shot("supplies_buy_list")
         need = {249: 4332, 308: 5244, 391: 7486,
-                392: 8094, 401: 8588}[dragon_target] + \
+                392: 8094, 401: 8588,
+                405: 8588}[dragon_target] + \
             (800 if dragon_target in (249, 308)
              else 1200)
         d = snap("supplies before")
@@ -8505,7 +8522,8 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None):
                    308: ((244, 180), "L", 104),
                    391: ((331, 92), "U", 122),
                    392: ((13, 184), "L", 170),
-                   401: ((8, 192), "L", 174)}
+                   401: ((8, 192), "L", 174),
+                   405: ((329, 184), "U", 131)}
         approach, enter_dir, dest = targets[dragon_target]
         board = leader(md.ram())[2]
         dist = _vessel_dragon_dist(rom_path, approach)
@@ -8593,11 +8611,61 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None):
         assert d["mode6"] == "0000" \
             and d["pos"] == list(dismount), d
         log["flight"]["dismount_pos"] = d["pos"]
-        if d["pos"] != list(approach):
-            d = walk_to(approach)
-        assert d["pos"] == list(approach) \
-            and d["mode6"] == "0000", d
-        d = tap("B" + enter_dir, 40, 900, "enter anchor")
+        if dragon_target == 405:
+            # Stand-on entry (see docstring): facing
+            # the class-19 key from the south approach
+            # must NOT enter (negative control); then
+            # step onto the key and B-enter standing
+            # on it via the dir-4 recursion.
+            d = walk_to((329, 185))
+            # B+U facing the key: the facing test
+            # fails and the dir-4 recursion finds no
+            # anchor at (329,185), so no entry. (A
+            # plain face tap steps onto the key --
+            # live-observed 2026-12-26 -- so the
+            # control presses B with the direction;
+            # the held U may still step onto the key
+            # afterwards, which is fine: entry must
+            # not happen until B is pressed standing
+            # on it.)
+            r = md.ram()
+            near = []
+            for i in range(56):
+                b = 0xFF02B4 + 52 * i
+                if w(r, b + 0xC) > 300:
+                    near.append([i, w(r, b), w(r, b + 2),
+                                 w(r, b + 6),
+                                 w(r, b + 0xC),
+                                 w(r, b + 0xE)])
+            log["flight"]["near_key_chars"] = near
+            d = tap("BU", 6, 120, "405 facing control")
+            shot("facing_control")
+            # Facing B must not enter anchor 405. It
+            # may enter the terrain chunk instead
+            # (entity arm, loc 22 live-observed
+            # 2026-12-26); CAMP back out if so.
+            assert d["loc"] != 131 and \
+                d["pos"] in ([329, 185], [329, 184]), d
+            log["flight"]["facing_control"] = {
+                "pos": d["pos"], "loc": d["loc"],
+                "frame": d["frame"]}
+            if d["loc"] != 0xFFFF:
+                d = camp("camp 405 control")
+                dismiss_dream("405 control")
+                assert d["loc"] == 0xFFFF, d
+            if d["pos"] != list(approach):
+                d = walk_to(approach)
+            assert d["pos"] == list(approach) \
+                and d["mode6"] == "0000", d
+            tap("U", 6, 30, "405 face north on key")
+            d = tap("B", 20, 900, "enter anchor 405")
+        else:
+            if d["pos"] != list(approach):
+                d = walk_to(approach)
+            assert d["pos"] == list(approach) \
+                and d["mode6"] == "0000", d
+            d = tap("B" + enter_dir, 40, 900,
+                    "enter anchor")
         shot("entered")
         assert d["loc"] == dest and d["locword"] == \
             "%04X" % (0x3000 | dragon_target) and \
@@ -8607,6 +8675,24 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None):
             "saved": d["saved"], "frame": d["frame"],
             "hp": d["hp"], "food": d["food"],
             "water": d["water"], "gold": d["gold"]}
+        if dragon_target == 405:
+            # Trap-room occupants on un-forged entry.
+            # Fezzik (template 342) spawn is not
+            # asserted: entry lands at clock 113
+            # after the CAMP control and his spawn
+            # is time-gated (live-proven under forged
+            # arrival 2026-12-20); record, don't claim.
+            r = md.ram()
+            chars = []
+            for i in range(56):
+                b = 0xFF02B4 + 52 * i
+                if w(r, b + 2):
+                    chars.append(
+                        [i, w(r, b + 2),
+                         w(r, b + 0xC), w(r, b + 0xE)])
+            log["flight"]["inside_chars"] = chars
+            log["flight"]["fezzik_spawned"] = \
+                any(c[1] == 342 for c in chars)
         log["verdict"] = (
             "plain-ROM continuous run: bit-0 story "
             "through Algoro, Bribe Mind shopkeeper "
@@ -8620,6 +8706,10 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None):
             f"loc {dest}; no forge")
         log["static_sweep"] = dragon_arrival_static_sweep(
             Path(rom_path).read_bytes())
+        if dragon_target == 405:
+            log["anchor405_sweep"] = \
+                anchor405_static_sweep(
+                    Path(rom_path).read_bytes())
         out = out_dir / f"probe_dragon{dragon_target}_log.json"
         out.write_text(json.dumps(log, indent=1))
         print(out)
@@ -8739,6 +8829,144 @@ def _dragon_dismount_cell(approach, board):
     return cands[0][2], cands[0][0]
 
 
+def anchor405_static_sweep(rom, check_md5=True):
+    """Static sweep for anchor-405 stand-on entry.
+
+    Plain verdict: anchor 405 is entered by standing
+    ON its key cell (329,184) and pressing B, not by
+    facing it. sys_struct52_flag_test ($0265BE, the
+    B handler) computes the facing cell, looks up an
+    anchor there (world_location_lookup $026B08 scans
+    all 455 $D1D00 records for an exact key match,
+    returns the index or 0), and enters it only if
+    the facing class is 16 or dir+12 ($0267CA) --
+    or if dir == 4 and an anchor exists at the
+    target cell ($0267F4: cmpi.w #4,dir / tst.w d6).
+    When the facing test fails and no entity stands
+    on the facing cell, the handler recurses with
+    dir 4 ($0268F6-$026906), and
+    world_get_step_delta(4) is (0,0) ($01E076, dir
+    >= 4 arm), so the recursion targets the leader's
+    own cell with the class test bypassed. Mode must
+    be 0 or 2 ($026800); locword is $3000|anchor
+    ($026822), transition(1, dest, -1), msg byte
+    enqueued. Anchor 405's key is class 19
+    (foot-passable), neighbours N/E class 1, S/W
+    class 18, so every facing direction fails the
+    facing test and falls through to the stand-on
+    recursion. This corrects the 2026-12-24 claim
+    that shipped B-entry to 405 is impossible: that
+    scoped only B facing the key.
+
+    Classification of all 455 anchors by key class:
+    398 facing-class (16 or 12-15), 23 stand-on-only
+    (foot-passable key, incl. 405 and 403 class 19),
+    4 impassable-key (398/452 class 0, 453/454
+    class 1), 30 placeholder keys (999,999).
+    Anchor 405 is the only anchor with dest 131, and
+    the only location event naming anchor 405 is
+    ev100 (the Ring ground item); no teleport/event
+    entry is needed or present in those tables.
+    """
+    import hashlib, struct
+    assert len(rom) == 1048576
+    if check_md5:
+        assert hashlib.md5(rom).hexdigest() == \
+            "30c18fdbe2183f64702ae9f1a45d63f9"
+
+    def w(a):
+        return (rom[a] << 8) | rom[a + 1]
+
+    # Handler byte pins (verbatim ROM).
+    # $0267CA: facing class == 16 or == dir+12, else
+    # dir==4 with anchor present bypasses.
+    assert rom[0x267CA:0x26800].hex() == (
+        "41eefff23010ed58c07c003fb07c00106724"
+        "41eefff23010ed58c07c003f322e000ad27c"
+        "000cb041670c0c6e0004000a667a4a466776")
+    # $0268F0: no entity + dir != 4 -> recurse dir 4.
+    assert rom[0x268F0:0x26914].hex() == (
+        "ba7cffff661e0c6e0004000a67163f3c0004"
+        "3f2e00084ebafcb6584f4cdf18f04e5e4e75")
+    # $01E076: step delta (0,0) for dir >= 4.
+    assert rom[0x1E076:0x1E084].hex() == \
+        "206e000a4250206e000a42680002"
+    assert rom[0x1E08E:0x1E0A4].hex() == (
+        "b0bc0000000464e0e380303b00ec4efb0000"
+        "4e5e4e75")
+    # $026B08: lookup scans 455 records ($1C7).
+    assert b"\xb8\x7c\x01\xc7" in rom[0x26B08:0x26B58]
+    # $026800: mode 0/2, locword $3000|anchor, dest
+    # byte at $D1D04+10*anchor, msg at $D1D05+10*.
+    assert rom[0x26822:0x2682A].hex() == "02500fff00503000"
+
+    sys.path.insert(0, str(REPO / "tools"))
+    import passability as P
+    anchors = []
+    for i in range(455):
+        ab = 0xD1D00 + 10 * i
+        anchors.append((i, w(ab), w(ab + 2),
+                        rom[ab + 4], rom[ab + 5]))
+    assert anchors[405] == (405, 329, 184, 131, 16)
+    assert [a[0] for a in anchors if a[3] == 131] == [405]
+    classes = {(329, 184): 19, (329, 183): 1,
+               (330, 184): 1, (329, 185): 18,
+               (328, 184): 18, (328, 185): 18}
+    for xy, cls in classes.items():
+        assert P.cell(*xy)[2] == cls, (xy, P.cell(*xy))
+    # Key is foot-passable from S and W (mode 0).
+    assert P.edge_ok(329, 185, 0, -1, mode=0)
+    assert P.edge_ok(328, 184, 1, 0, mode=0)
+    facing, stand, impassable, placeholder = [], [], [], []
+    for i, x, y, dest, msg in anchors:
+        if (x, y) == (999, 999):
+            placeholder.append(i)
+            continue
+        assert 0 <= x < 352 and 0 <= y < 224, (i, x, y)
+        cls = P.cell(x, y)[2]
+        if cls == 16 or 12 <= cls <= 15:
+            facing.append(i)
+        elif cls in P.PASS_ALWAYS_FOOT or cls >= 0x23 \
+                or cls in (25, 26, 27, 28):
+            stand.append([i, x, y, dest, msg, cls])
+        else:
+            impassable.append([i, x, y, dest, msg, cls])
+    assert len(facing) == 398, len(facing)
+    assert len(stand) == 23, stand
+    assert impassable == [[398, 185, 40, 132, 5, 0],
+                          [452, 150, 17, 133, 86, 0],
+                          [453, 131, 108, 133, 86, 1],
+                          [454, 304, 178, 133, 86, 1]]
+    assert len(placeholder) == 30
+    assert 405 in [r[0] for r in stand]
+    # Location events naming anchor 405: ev100 only.
+    evs = []
+    for i in range(161):
+        w0, w1 = struct.unpack_from(">HH", rom,
+                                    0xD601E + 6 * i)
+        if (w1 & 0x3FF) == 405:
+            evs.append([i, "%04X" % w0, "%04X" % w1])
+    assert evs == [[100, "1A8A", "2195"]], evs
+    dm, foot = _dragon_dismount_cell((329, 184),
+                                     (164, 123))
+    assert dm == (328, 185) and foot == 2
+    return {"anchor405": {"key": [329, 184], "dest": 131,
+                          "msg": 16, "key_class": 19,
+                          "neighbour_classes":
+                              {"N": 1, "E": 1, "S": 18,
+                               "W": 18},
+                          "locword": "3195",
+                          "dismount": list(dm),
+                          "foot_steps": foot,
+                          "flight_cells": 226},
+            "anchor_classification":
+                {"facing_class": len(facing),
+                 "stand_on_only": stand,
+                 "impassable_key": impassable,
+                 "placeholder_999": len(placeholder)},
+            "events_naming_405": evs,
+            "dest131_anchors": [405]}
+
 def dragon_arrival_static_sweep(rom, check_md5=True):
     """Static sweep for live Dragon arrival (--dragon249).
 
@@ -8816,7 +9044,7 @@ def dragon_arrival_static_sweep(rom, check_md5=True):
     targets = {}
     for a, app in ((249, (152, 20)), (308, (244, 180)),
                    (391, (331, 92)), (392, (13, 184)),
-                   (401, (8, 192)), (405, (329, 185))):
+                   (401, (8, 192)), (405, (329, 184))):
         ab = 0xD1D00 + 10 * a
         dist = _vessel_dragon_dist(
             str(REPO / "rop-original.gen"), app)
@@ -8843,7 +9071,7 @@ def dragon_arrival_static_sweep(rom, check_md5=True):
     # to the approach, both flight legs even-length.
     for a, app in ((249, (152, 20)), (308, (244, 180)),
                    (391, (331, 92)), (392, (13, 184)),
-                   (401, (8, 192))):
+                   (401, (8, 192)), (405, (329, 184))):
         dm, foot = _dragon_dismount_cell(app, (164, 123))
         targets[a]["dismount"] = list(dm)
         targets[a]["dismount_foot_steps"] = foot
@@ -8854,6 +9082,11 @@ def dragon_arrival_static_sweep(rom, check_md5=True):
     assert targets[391]["dismount"] == [330, 91]
     assert targets[392]["dismount"] == [12, 185]
     assert targets[401]["dismount"] == [8, 193]
+    # 405 is a stand-on entry: approach = key itself.
+    assert targets[405]["dismount"] == [328, 185]
+    assert targets[405]["dismount_foot_steps"] == 2
+    assert targets[405]["flight_cells"] == 226
+    assert targets[405]["dest"] == 131
     return {"bribe_entry": 20, "bribe_delta": 50,
             "bribe_cost": 10,
             "dragst_price_att52": 986,
@@ -10863,12 +11096,16 @@ def main():
                          "bit-0 story (no case; see "
                          "docstring)")
     ap.add_argument("--dragon-target", type=int,
-                    default=249, choices=[249, 308, 391, 392, 401],
+                    default=249, choices=[249, 308, 391, 392, 401, 405],
                     help="anchor for --dragon249")
     ap.add_argument("--dragon-sweep", action="store_true",
                     help="run only the static sweep for "
                          "Dragon arrival and print it "
                          "as JSON")
+    ap.add_argument("--anchor405-sweep", action="store_true",
+                    help="run only the static sweep for "
+                         "anchor-405 stand-on entry and "
+                         "print it as JSON")
     ap.add_argument("--bit0-sweep", action="store_true",
                     help="run only the static sweep for "
                          "bit-0 story progression and "
@@ -10907,6 +11144,11 @@ def main():
         print(json.dumps(
             bit0_static_sweep(Path(a.rom).read_bytes()),
             indent=2))
+        return
+    if a.anchor405_sweep:
+        print(json.dumps(
+            anchor405_static_sweep(
+                Path(a.rom).read_bytes()), indent=2))
         return
     if a.dragon_sweep:
         print(json.dumps(
