@@ -30,6 +30,13 @@ and the event call that does *not* grant the Ring.
   relative jump table, base `$02DBE8`).
 - **Location:** the trap room — event 100's location gate is `$D1D00`
   record 405 (key (329,184)); Fezzik's home is record 60 (see §8).
+  Arrival is a **stand-on entry** (**live-proven un-forged
+  2026-12-26**, §9): the key is class 19, so B facing it fails the
+  class-16/dir+12 test ($0267CA), but B standing on it enters via
+  the B handler's dir-4 recursion ($0267F4/$026906) — Dragon to
+  dismount (328,185), foot onto the key, B, loc 131 locword $3195.
+  This corrects the 2026-12-24 "shipped B-entry impossible" claim,
+  which scoped only B facing the key.
 - **Entry:** select Fezzik (C/TALK facing him at anchor 405): dialogue
   record 540 is the topic-10 greeting (identity 108), so the greeting
   text 636 and case 6 in `menu_select_screen` (`$02D3DC`) dispatch in
@@ -1104,9 +1111,33 @@ the tables named:
   1 after re-entry), `--moon-gem --set-bit101` (grant,
   bit 101 cleared), `--woman28-sweep`.
 
+**Anchor-405 arrival live-proven un-forged 2026-12-26**
+(`tools/cutscene_probe.py --dragon249 --dragon-target 405` +
+`--anchor405-sweep`; full entry in
+`docs/cutscene-yoppa-ring-of-will.md` §9). Stand-on entry:
+key (329,184) class 19, neighbours N/E class 1, S/W class
+18; B handler `sys_struct52_flag_test` ($0265BE) enters a
+facing anchor only on class 16/dir+12 ($0267CA), but its
+dir-4 arm ($0267F4) bypasses the class test when an anchor
+exists at the target cell, and the failure path recurses
+with dir 4 ($026906) where `world_get_step_delta(4)` is
+(0,0) ($01E076) — the leader's own cell. 23 of 455 anchors
+are stand-on-only by key class (398 facing-class, 4
+impassable-key, 30 placeholder (999,999)); 405 is the only
+dest-131 anchor and ev100 the only event naming it. Live
+plain ROM, real pads, no forge: gem-arbitrage + supplies,
+case 0, Dragon legs D62 + R164 (226 cells) to dismount
+(328,185), foot to (329,185), facing control B+U enters
+terrain chunk loc 22, not 405 (CAMP out), step onto the
+key, B enters loc 131 locword $3195 saved (329,184) twin
+(4,1) frame 151208. Fezzik was not spawned on this entry
+(clock 113 after CAMP; time-gated spawn, live-proven under
+forged arrival above) — arrival is proven, same-run
+greeting is not claimed.
+
 Not live-proven: an un-forged battle victory (the
-controls lose) and walking to anchor 405 overland (nor
-to anchors 298/114/322). The Sun platform walk is
+controls lose) and walking to anchors 298/114/322
+overland. The Sun platform walk is
 closed above as unreachable as shipped, not merely
 unobserved.
 
