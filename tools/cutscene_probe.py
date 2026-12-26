@@ -775,8 +775,9 @@ live un-forged Dragon arrival at a remainder anchor
 (docs/cutscene-yoppa-ring-of-will.md section 9). Static
 sweep (dragon_arrival_static_sweep; --dragon-sweep):
 Dragon BFS from the dispersal cell (164,122) to the
-249/308/391/392 approaches is 114/138/197/213 steps at
-38/38 food/water per step. Funding is gem arbitrage,
+249/308/391/392/401 approaches is
+114/138/197/213/226 steps at 38/38 food/water per
+step. Funding is gem arbitrage,
 not Bribe on template 31: $2EA92's muls.w+ext.l at
 $02EB68 truncates (att-50)*v to int16, so attitude 100
 would make DragSt cost 1110, not 643. Instead Bribe
@@ -789,7 +790,17 @@ Live plain ROM, real pads, no forge: bit-0 story
 through Algoro, gem arbitrage, DragSt + USE-refused
 control, supplies, case 0, USE un-forged, fly to the
 anchor approach, dismount, B-enter. --dragon-target
-selects 249 (default) / 308 / 391 / 392.
+selects 249 (default) / 308 / 391 / 392 / 401.
+Flight controller (2026-12-26): the Dragon moves
+exactly 2 cells per world tick (no glide on
+release), so only same-parity cells as the boarding
+cell are reachable mounted; the earlier greedy
+controller oscillated at opposite-parity turns
+(391: 330<->332 around x=331) and burned all
+supplies. The controller now flies cardinal legs
+to a parity-matched dismountable cell near the
+approach (_dragon_dismount_cell), C-dismounts, and
+walks the last cells on foot (stride 1).
 Writes probe_dragon<target>_log.json plus shots.
 """
 
@@ -8376,7 +8387,9 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None):
         tap("B", 20, 600, "supplies buy list")
         shot("supplies_buy_list")
         need = {249: 4332, 308: 5244, 391: 7486,
-                392: 8094}[dragon_target] + 800
+                392: 8094, 401: 8588}[dragon_target] + \
+            (800 if dragon_target in (249, 308)
+             else 1200)
         d = snap("supplies before")
         food_units = max(0, (need - d["food"] + 99) // 100)
         water_units = max(0, (need - d["water"] + 99) // 100)
@@ -8491,116 +8504,94 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None):
         targets = {249: ((152, 20), "U", 69),
                    308: ((244, 180), "L", 104),
                    391: ((331, 92), "U", 122),
-                   392: ((13, 184), "L", 170)}
+                   392: ((13, 184), "L", 170),
+                   401: ((8, 192), "L", 174)}
         approach, enter_dir, dest = targets[dragon_target]
+        board = leader(md.ram())[2]
         dist = _vessel_dragon_dist(rom_path, approach)
+        # Stride-aware flight (2026-12-26): the Dragon
+        # moves exactly 2 cells per world tick, so only
+        # same-parity cells as the boarding cell are
+        # reachable mounted. The old greedy controller
+        # oscillated at opposite-parity turns (391:
+        # 330<->332 around x=331) until supplies ran
+        # out -- a probe limitation, not momentum.
+        # Fly cardinal legs to a parity-matched
+        # dismountable cell, C-dismount, walk on foot
+        # (stride 1) to the approach, B-enter.
+        dismount, foot_steps = _dragon_dismount_cell(
+            approach, board)
+        ddist = _vessel_dragon_dist(rom_path, dismount)
+        # Leg order from greedy BFS descent to the
+        # dismount cell (clean 2-leg paths for every
+        # target; both legs even-length by parity).
+        pos, seq = board, ""
+        while pos != dismount:
+            cands = sorted(
+                (ddist.get((pos[0] + dx, pos[1] + dy),
+                           9999), dirs[(dx, dy)],
+                 (pos[0] + dx, pos[1] + dy))
+                for dx, dy in dirs
+                if (pos[0] + dx, pos[1] + dy) in ddist)
+            seq += cands[0][1]
+            pos = cands[0][2]
+        legs = []
+        for ch in seq:
+            if legs and legs[-1][0] == ch:
+                legs[-1][1] += 1
+            else:
+                legs.append([ch, 1])
+        assert all(n % 2 == 0 for _d, n in legs), legs
         log["flight"] = {"target": dragon_target,
                          "approach": list(approach),
-                         "bfs_steps": dist[leader(
-                             md.ram())[2]],
-                         "trace": []}
+                         "board": list(board),
+                         "dismount": list(dismount),
+                         "dismount_foot_steps": foot_steps,
+                         "bfs_steps": dist[board],
+                         "legs": legs, "trace": []}
         steps = 0
-        prev_dir = None
-        while leader(md.ram())[2] != approach \
-                and steps < 400:
-            pos = leader(md.ram())[2]
-            if steps % 10 == 0:
-                d = snap(f"fly {steps}")
-                log["flight"]["trace"].append(
-                    {"step": steps, "pos": d["pos"],
-                     "hp": d["hp"], "food": d["food"],
-                     "water": d["water"],
-                     "gold": d["gold"]})
-                assert d["hp"] > 0, d
-            cands = sorted(
-                (dist.get((pos[0] + dx, pos[1] + dy),
-                          9999), dirs[(dx, dy)])
-                for dx, dy in dirs
-                if (pos[0] + dx, pos[1] + dy) in dist)
-            if prev_dir is not None \
-                    and cands[0][1] != prev_dir:
-                # Brake on turns: dragon momentum
-                # carries it a cell past the turn
-                # (live at 391: east leg overshot
-                # x=331 and oscillated 330<->332 at
-                # y=123, burning all supplies).
-                last, stable = None, 0
-                for _ in range(600):
-                    step("")
-                    p = leader(md.ram())[2]
-                    stable = stable + 1 \
-                        if p == last else 0
-                    last = p
-                    if stable >= 60:
-                        break
-                prev_dir = None
-                continue
-            prev_dir = cands[0][1]
-            # Hold until the intended cell is reached,
-            # not merely until pos changes: momentum
-            # drift perpendicular to the held direction
-            # otherwise counts as the step and the
-            # greedy loop oscillates (live at 391,
-            # (330..332,123) holding U).
-            want = [n for n, dd in
-                    (((pos[0] + dx, pos[1] + dy),
-                      dirs[(dx, dy)]) for dx, dy in dirs)
-                    if dd == cands[0][1]][0]
-            for _ in range(90):
-                step(cands[0][1])
-                if leader(md.ram())[2] == want:
+        for leg_dir, leg_len in legs:
+            axis = 0 if leg_dir in "LR" else 1
+            sign = 1 if leg_dir in "RD" else -1
+            goal = leader(md.ram())[2][axis] \
+                + sign * leg_len
+            guard = 0
+            while (goal - leader(md.ram())[2][axis]) \
+                    * sign > 0 and guard < 30000:
+                step(leg_dir)
+                guard += 1
+                if w(md.ram(), 0xFF0E98) != 0xFFFF:
+                    d = snap("flight interrupted")
+                    raise AssertionError(d)
+            # Settle: no glide is expected on release
+            # (live-measured); assert exact leg end.
+            last, stable = leader(md.ram())[2], 0
+            for _ in range(900):
+                step("")
+                pp = leader(md.ram())[2]
+                stable = stable + 1 if pp == last else 0
+                last = pp
+                if stable >= 60:
                     break
-            steps += 1
-            r = md.ram()
-            if w(r, 0xFF0E98) != 0xFFFF:
-                d = snap("flight interrupted")
-                raise AssertionError(d)
+            steps += leg_len
+            d = snap(f"fly leg {leg_dir}{leg_len}")
+            log["flight"]["trace"].append(
+                {"leg": leg_dir, "len": leg_len,
+                 "pos": d["pos"], "hp": d["hp"],
+                 "food": d["food"], "water": d["water"],
+                 "gold": d["gold"], "frame": d["frame"]})
+            assert d["hp"] > 0 and d["mode6"] == "0004", d
         log["flight"]["steps"] = steps
-        d = snap("approach")
+        d = snap("dismount cell")
         shot("approach")
-        assert d["pos"] == list(approach) \
+        assert d["pos"] == list(dismount) \
             and d["mode6"] == "0004" and d["hp"] > 0, d
         log["flight"]["arrival"] = {
             "hp": d["hp"], "food": d["food"],
             "water": d["water"], "gold": d["gold"]}
-        # C dismounts only on terrain 5/9/18 (or tile
-        # $24). The dragon's last flight step carries
-        # it one cell past the approach onto the
-        # anchor key cell (live at 249: (152,20)->
-        # (152,19) class 12), where dismount is
-        # refused, and holding a direction to
-        # reposition overshoots by one cell each
-        # way. So: settle, C; if refused, retreat
-        # one cell away from the key, settle, C
-        # again (249 retreat (152,21) is class 9),
-        # then walk on foot back to the approach.
-        retreat = {"U": "D", "L": "R"}[enter_dir]
-
-        def settle(tag):
-            last, stable = None, 0
-            for _ in range(900):
-                step("")
-                p = leader(md.ram())[2]
-                stable = stable + 1 if p == last else 0
-                last = p
-                if stable >= 90:
-                    break
-            return snap(tag)
-
-        d = settle("dismount settle")
-        for attempt in range(12):
-            if d["mode6"] == "0000":
-                break
-            d = tap("C", 20, 600, f"dismount{attempt}")
-            if d["mode6"] == "0000":
-                break
-            pos = leader(md.ram())[2]
-            for _ in range(60):
-                step(retreat)
-                if leader(md.ram())[2] != pos:
-                    break
-            d = settle(f"dismount retreat{attempt}")
-        assert d["mode6"] == "0000", d
+        d = tap("C", 20, 600, "dismount")
+        assert d["mode6"] == "0000" \
+            and d["pos"] == list(dismount), d
         log["flight"]["dismount_pos"] = d["pos"]
         if d["pos"] != list(approach):
             d = walk_to(approach)
@@ -8611,15 +8602,21 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None):
         assert d["loc"] == dest and d["locword"] == \
             "%04X" % (0x3000 | dragon_target) and \
             d["saved"] == list(approach), d
+        log["flight"]["entered"] = {
+            "loc": d["loc"], "locword": d["locword"],
+            "saved": d["saved"], "frame": d["frame"],
+            "hp": d["hp"], "food": d["food"],
+            "water": d["water"], "gold": d["gold"]}
         log["verdict"] = (
             "plain-ROM continuous run: bit-0 story "
             "through Algoro, Bribe Mind shopkeeper "
             "anchor 44 (10 gold, attitude to 100), "
             "buy 8 Gems, sell to template 31, DragSt "
             "986, supplies at anchor 44, case 0, USE "
-            "un-forged, Dragon "
-            f"flight {steps} steps to {approach}, "
-            f"dismount, B-enter anchor {dragon_target} "
+            "un-forged, Dragon stride-2 leg flight "
+            f"{steps} cells to dismount {dismount}, "
+            f"foot {foot_steps} to {approach}, "
+            f"B-enter anchor {dragon_target} "
             f"loc {dest}; no forge")
         log["static_sweep"] = dragon_arrival_static_sweep(
             Path(rom_path).read_bytes())
@@ -8686,6 +8683,60 @@ def _vessel_dragon_dist(rom_path, target):
                 dist[n] = dist[(x, y)] + 1
                 dq.append(n)
     return dist
+
+
+def _dragon_dismount_cell(approach, board):
+    """Pick the Dragon flight target near an approach.
+
+    Live-measured 2026-12-26: the Dragon moves exactly
+    2 cells per world tick (cell changes come in pairs
+    ~20-26 frames apart, no glide on release), so from
+    the boarding cell only same-parity cells are
+    reachable mounted -- the old greedy controller
+    oscillated 330<->332 at the 391 turn (x=331 is
+    opposite parity to boarding x=164) and burned all
+    supplies. C-dismount also needs terrain 5/9/18.
+    So fly to a parity-matched dismountable cell near
+    the approach, dismount, and walk the last cells
+    on foot (stride 1). Returns (cell, foot_steps);
+    minimises foot steps, then flight cells.
+    """
+    sys.path.insert(0, str(REPO / "tools"))
+    import passability as P
+    from collections import deque
+
+    def foot_steps(src):
+        prev = {src: 0}
+        dq = deque([src])
+        while dq:
+            x, y = dq.popleft()
+            if (x, y) == approach:
+                return prev[(x, y)]
+            for dx, dy in ((1, 0), (-1, 0), (0, 1),
+                           (0, -1)):
+                n = (x + dx, y + dy)
+                if n not in prev and P.edge_ok(
+                        x, y, dx, dy, mode=0):
+                    prev[n] = prev[(x, y)] + 1
+                    dq.append(n)
+        return None
+
+    cands = []
+    for y in range(approach[1] - 8, approach[1] + 9):
+        for x in range(approach[0] - 8, approach[0] + 9):
+            if (x - board[0]) % 2 or (y - board[1]) % 2:
+                continue
+            if P.cell(x, y)[2] not in (5, 9, 18):
+                continue
+            foot = foot_steps((x, y))
+            if foot is None:
+                continue
+            cands.append((foot,
+                          abs(x - board[0])
+                          + abs(y - board[1]), (x, y)))
+    assert cands, (approach, board)
+    cands.sort()
+    return cands[0][2], cands[0][0]
 
 
 def dragon_arrival_static_sweep(rom, check_md5=True):
@@ -8780,10 +8831,29 @@ def dragon_arrival_static_sweep(rom, check_md5=True):
     assert targets[308]["steps_from_dispersal"] == 138
     assert targets[391]["steps_from_dispersal"] == 197
     assert targets[392]["steps_from_dispersal"] == 213
+    assert targets[401]["steps_from_dispersal"] == 226
     assert targets[249]["dest"] == 69
     assert targets[308]["dest"] == 104
     assert targets[391]["dest"] == 122
     assert targets[392]["dest"] == 170
+    assert targets[401]["dest"] == 174
+    # Dismount cells for the stride-2 flight controller
+    # (board (164,123); see _dragon_dismount_cell):
+    # parity-matched, terrain 5/9/18, short foot walk
+    # to the approach, both flight legs even-length.
+    for a, app in ((249, (152, 20)), (308, (244, 180)),
+                   (391, (331, 92)), (392, (13, 184)),
+                   (401, (8, 192))):
+        dm, foot = _dragon_dismount_cell(app, (164, 123))
+        targets[a]["dismount"] = list(dm)
+        targets[a]["dismount_foot_steps"] = foot
+        targets[a]["flight_cells"] = \
+            abs(dm[0] - 164) + abs(dm[1] - 123)
+    assert targets[249]["dismount"] == [152, 21]
+    assert targets[308]["dismount"] == [244, 179]
+    assert targets[391]["dismount"] == [330, 91]
+    assert targets[392]["dismount"] == [12, 185]
+    assert targets[401]["dismount"] == [8, 193]
     return {"bribe_entry": 20, "bribe_delta": 50,
             "bribe_cost": 10,
             "dragst_price_att52": 986,
@@ -10793,7 +10863,7 @@ def main():
                          "bit-0 story (no case; see "
                          "docstring)")
     ap.add_argument("--dragon-target", type=int,
-                    default=249, choices=[249, 308, 391, 392],
+                    default=249, choices=[249, 308, 391, 392, 401],
                     help="anchor for --dragon249")
     ap.add_argument("--dragon-sweep", action="store_true",
                     help="run only the static sweep for "

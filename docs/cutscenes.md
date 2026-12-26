@@ -220,7 +220,10 @@ verbatim, but never run. Nothing here claims live proof it does not have.
   Remainder: vessel obtainment/gate closed 2026-12-24 (`--vessel`: DragSt 986 from roaming template 31 plain-ROM, USE bit-0 gated, clearer $1A1D8; gate-forged Dragon enters 195; 405 B-entry impossible class 19); live Dragon arrival 249 closed
   2026-12-25 (`--dragon249`: gem arbitrage + supplies +
   case 0 + un-forged flight, B-entry loc 69; see Yoppa
-  doc §9); 391 Dragon-static only (in-room walk,
+  doc §9) and 391 closed 2026-12-26
+  (`--dragon-target 391`: Dragon stride 2 cells/tick,
+  parity-matched dismount (330,91), foot 2, B-entry
+  loc 122 locword $3187); (in-room walk,
   C-select, TALK cursor and tile cell all live-proven
   2026-12-16; on-foot arrival closed impossible
   2026-12-24, `--overland195`).
@@ -236,9 +239,12 @@ verbatim, but never run. Nothing here claims live proof it does not have.
   (event 141 type-6 tile grant at (17,17) behind the 8-sensor
   puzzle, count 0→1, bit 141 cleared, repeat grants nothing;
   see Yoppa doc §8/§9).
-  Remainder: live Dragon arrival 401 (308 closed
-  2026-12-25, `--dragon249 --dragon-target 308`,
-  B-entry loc 104; story bit-0 progression closed
+  Remainder: live Dragon arrival 401 closed
+  2026-12-26 (`--dragon249 --dragon-target 401`:
+  stride-2 leg flight 226 cells to dismount (8,193),
+  foot 1 to (8,192), B-entry loc 174 locword $3191;
+  308 closed 2026-12-25, B-entry loc 104; story
+  bit-0 progression closed
   2026-12-24, `--bit0-story`; vessel obtainment/gate
   closed 2026-12-24, `--vessel`; on-foot closed
   impossible, `--overland195`).
@@ -281,9 +287,13 @@ verbatim, but never run. Nothing here claims live proof it does not have.
   guard rec539 bit-90 door, beasts 313-316, King
   rec537 sets bit 183, chained to Moon Priest rec534
   bit 101; see Fezzik doc §9).
-  Remainder: live Dragon arrival 392/401 + anchor-405
-  entry, un-forged victory (249/308 closed 2026-12-25,
-  `--dragon249`; story bit-0 progression closed
+  Remainder: anchor-405 entry, un-forged victory
+  (live Dragon arrival 392/401 closed 2026-12-26,
+  `--dragon249 --dragon-target 392|401`: stride-2
+  legs to dismount (12,185)/(8,193), foot 2/1,
+  B-entry loc 170 / 174 locwords $3188 / $3191;
+  249/308 closed 2026-12-25; story bit-0
+  progression closed
   2026-12-24; Sun lava-platform walk closed
   2026-12-23; on-foot arrival closed impossible
   2026-12-24, `--overland195`).
