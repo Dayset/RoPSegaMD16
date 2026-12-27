@@ -233,6 +233,15 @@ verbatim, but never run. Nothing here claims live proof it does not have.
   TALK -> Job with bit 163 set, text 194, battle,
   Eye -- Fight is not the only shipped trigger;
   see Yoppa doc §9).
+  Recruitment mechanism pinned + Hack leg live
+  2026-12-27 (`--recruit-sweep`,
+  `--dragon-target 57`): joining is five dialogue
+  spawn-party records gated by guild symbols
+  833-837, fixed party slots Slash/Feather/
+  Mortimer/Obliky/Alexi; Hack greeting at anchor
+  57 live un-forged, bit 165 set, Show without
+  833 no join. Remainder: symbol obtainment,
+  joins, spell buying, un-forged victory.
 - **Case 5:** confrontation site **pinned 2026-12-16**: anchor 195
   nibble 3 (Great Cathedral interior on Keef's directions; event 465
   sets spawn-gate bit 139, chained from event 464 holding code 856);

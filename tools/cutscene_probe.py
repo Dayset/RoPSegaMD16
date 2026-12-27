@@ -8723,7 +8723,7 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
         goto_menu(5, "supplies buy menu")
         tap("B", 20, 600, "supplies buy list")
         shot("supplies_buy_list")
-        need = {249: 4332, 308: 5244, 391: 7486,
+        need = {57: 1200, 249: 4332, 308: 5244, 391: 7486,
                 392: 8094, 401: 8588,
                 405: 8588}[dragon_target] + \
             (800 if dragon_target in (249, 308)
@@ -8858,7 +8858,8 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
     shot("board")
     assert d["mode6"] == "0004", d
     if dragon_target is not None:
-        targets = {249: ((152, 20), "U", 69),
+        targets = {57: ((170, 109), "U", 157),
+                   249: ((152, 20), "U", 69),
                    308: ((244, 180), "L", 104),
                    391: ((331, 92), "U", 122),
                    392: ((13, 184), "L", 170),
@@ -9033,6 +9034,146 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
             log["flight"]["inside_chars"] = chars
             log["flight"]["fezzik_spawned"] = \
                 any(c[1] == 342 for c in chars)
+        if dragon_target == 57:
+            # Recruitment leg 1 (un-forged victory
+            # prerequisite): Hack's greeting chain at
+            # anchor 57, plain ROM. Party array and
+            # bits 13/165 before/after; Show without
+            # the Knight symbol 833 must not join.
+            def party_array():
+                r = md.ram()
+                return [w(r, 0xFF0E82 + 2 * i)
+                        for i in range(6)]
+
+            def bit_now(n):
+                return bit(md.ram(), n)
+
+            log["recruit"] = {
+                "party_before": party_array(),
+                "bit13_before": bit_now(13),
+                "bit165_before": bit_now(165),
+                "slash_slot": find_char(75)[0],
+                "hack_slot": find_char(74)[0],
+                "entry_twinxy": snap("recruit entry")
+                ["twinxy"]}
+            assert log["recruit"]["slash_slot"] is not None
+            assert log["recruit"]["hack_slot"] is not None
+            assert log["recruit"]["party_before"][1] == 0
+            # Interior BFS (chunk 234, 32x32) to a cell
+            # adjacent to Hack's twin (slot +2 = 115 at
+            # (23,8)); greedy walk_twin stalls on the
+            # guild-hall walls (live-observed (23,15)).
+            rom_bytes = Path(rom_path).read_bytes()
+            terrain = [((rom_bytes[0x5EDC4 + 2 * tt] << 8
+                         | rom_bytes[0x5EDC4 + 2 * tt + 1])
+                        >> 10) & 0x3F for tt in range(512)]
+            walk_terrain = {1, 5, 6, 7, 9, 17, 18, 19,
+                            25, 26, 27, 28}
+
+            def cell_tile(r, x, y):
+                buf = (w(r, 0xFFA896 + 4 * 234) << 16) | \
+                    w(r, 0xFFA896 + 4 * 234 + 2)
+                if 0xFF0000 <= buf < 0x1000000 - 2048:
+                    return w(r, buf + 2 * (y * 32 + x)) \
+                        & 0x1FF
+                return -1
+
+            r = md.ram()
+            npc_cells = set()
+            for i in range(56):
+                b = 0xFF02B4 + 52 * i
+                if w(r, b) & 0xF in (4, 5):
+                    npc_cells.add((w(r, b + 0xC),
+                                   w(r, b + 0xE)))
+            start = leader(r)[3]
+            npc_cells.discard(start)
+            goals = {(23, 9), (22, 8), (24, 8), (23, 7)}
+            goals -= npc_cells
+            from collections import deque as _dq
+            q = _dq([start])
+            prev = {start: None}
+            while q:
+                x, y = q.popleft()
+                if (x, y) in goals:
+                    break
+                for dx, dy in ((0, -1), (1, 0), (0, 1),
+                               (-1, 0)):
+                    n = (x + dx, y + dy)
+                    if n in prev or n in npc_cells:
+                        continue
+                    if not (0 <= n[0] < 32
+                            and 0 <= n[1] < 32):
+                        continue
+                    tt = cell_tile(r, n[0], n[1])
+                    if tt >= 0 and (terrain[tt]
+                                    in walk_terrain
+                                    or terrain[tt] >= 0x23
+                                    and tt not in (263, 264)):
+                        prev[n] = (x, y)
+                        q.append(n)
+            goal = next((g for g in goals if g in prev),
+                        None)
+            assert goal is not None, (start, goals)
+            path = []
+            cur = goal
+            while prev[cur] is not None:
+                path.append(cur)
+                cur = prev[cur]
+            path.reverse()
+            log["recruit"]["hack_path"] = [list(p)
+                                           for p in path]
+            for target in path:
+                guard = 0
+                while leader(md.ram())[3] != target:
+                    guard += 1
+                    assert guard < 3000, target
+                    xy = leader(md.ram())[3]
+                    if w(md.ram(), 0xFF00AC) != 0:
+                        tap("A", 20, 300, "hack walk menu")
+                        continue
+                    pad = dirs[(target[0] - xy[0],
+                                target[1] - xy[1])]
+                    step(pad)
+                for _ in range(6):
+                    step("")
+            pos = leader(md.ram())[3]
+            dxy = (23 - pos[0], 8 - pos[1])
+            assert dxy in dirs, (pos, dxy)
+            tap(dirs[dxy], 6, 60, "hack face")
+            d = tap("C", 20, 900, "hack talk")
+            tap("A", 20, 300, "hack dismiss")
+            shot("hack_greeting")
+            for kk in range(6):
+                d = tap("A", 20, 400,
+                        f"hack more{kk}")
+                shot(f"hack_more{kk}")
+            log["recruit"]["after_greeting"] = {
+                "party": party_array(),
+                "bit13": bit_now(13),
+                "bit165": bit_now(165),
+                "buf": d["buf"], "frame": d["frame"]}
+            assert bit_now(165) == 1, log["recruit"]
+            assert party_array()[1] == 0, log["recruit"]
+            assert any("Scourge" in m["text"]
+                       for m in log["messages"]), \
+                log["messages"][-8:]
+            # TALK > Show (index 7) without symbol 833:
+            # generic response, no join, bit 13 stays.
+            goto_menu(7, "hack show menu")
+            d = tap("B", 20, 900, "hack show")
+            shot("hack_show")
+            for kk in range(3):
+                d = tap("A", 20, 400,
+                        f"hack show more{kk}")
+            log["recruit"]["after_show_no_symbol"] = {
+                "party": party_array(),
+                "bit13": bit_now(13),
+                "bit165": bit_now(165),
+                "buf": d["buf"], "frame": d["frame"]}
+            assert party_array()[1] == 0, log["recruit"]
+            assert bit_now(13) == 1, log["recruit"]
+            log["recruit_sweep"] = recruit_static_sweep(
+                Path(rom_path).read_bytes())
         log["verdict"] = (
             "plain-ROM continuous run: bit-0 story "
             "through Algoro, Bribe Mind shopkeeper "
@@ -9311,6 +9452,217 @@ def anchor405_static_sweep(rom, check_md5=True):
                  "placeholder_999": len(placeholder)},
             "events_naming_405": evs,
             "dest131_anchors": [405]}
+
+def recruit_static_sweep(rom, check_md5=True):
+    """Static sweep for party recruitment (#274 remainder).
+
+    Plain verdict: joining is dialogue, not a menu verb.
+    Exactly five $D3102 records carry first-dispatch
+    (w10) key 3 with low 3-7, which subdispatches
+    ($029C94 -> $029DB4 table $029DA0) to $029D16:
+    npc_spawn_party_member(low-3) ($02EE6C). That spawns
+    a mode-4 char from spawn record arg+2, writes it to
+    party array $FF0E82[arg+1], sets its spell-selector
+    byte +0x25 = arg+1 and links it from the leader.
+    Spawn records 2-6 are Slash/Feather/Mortimer/
+    Obliky/Alexi, so the party slots are fixed:
+    1 Slash, 2 Feather, 3 Mortimer, 4 Obliky, 5 Alexi.
+
+    Each join is gated by a guild symbol (833 Knight,
+    834 Archer, 835 Necromancer, 836 Enchanter, 837
+    Conjurer; category 13 minors 65-69):
+    - Slash: Show 833 to Hack (id 115, template 74,
+      anchor 57) rec171 -> rec172 spawns him, rec173
+      CLEARs his spawn gate ev13, rec174 takes 833 and
+      grants 50 XP to the party. 833 itself is the
+      ev17/ev18 chest pair at anchor 57 (19,22); no
+      dialogue record grants it. Hack's first greeting
+      rec167 (bit 165 clear) chains rec168 SET bit 165
+      / rec169; topic 2 rec170 (b4 13, b5 $FB) is the
+      not-yet-have-symbol reminder.
+    - Feather: Arrow (id 123, template 104, anchor 85
+      nibble 4) greeting rec131 SETs bit 166; Show map
+      1089 rec137 -> rec138 grants 834, rec139 takes
+      the map. Show 834 to Quill (id 2162 = template
+      114, anchor 100 nibble 0) rec153 -> rec154 spawns
+      Feather, rec155 CLEARs ev19, rec156 CLEARs her
+      spawn gate ev21, rec157 takes 834, +100 XP.
+    - Mortimer: Flemm (id 132, template 120, anchor
+      104 nibble 2) first greeting rec194 (bit 168
+      clear) SETs bit 168 and chains rec196 granting
+      835. Show 836 to Flemm rec199 -> rec200 SETs
+      bit 167 and takes 836. Mortimer himself
+      (id 2167 = template 119, anchor 103) greeting
+      rec201 requires bit 167 set (b4 6, b5 $FD) and
+      spawns him; rec202 CLEARs gate ev29, +150 XP.
+    - Obliky: Xylotyl (id 142, template 148, anchor
+      123 nibble 6, night-only, ev32-gated) greeting
+      rec236 (bit 172 clear) SETs bit 172, chains
+      rec237 granting 836. Show 837 to Xylotyl rec240
+      -> rec241 SETs bit 169, takes 837. Obliky
+      (id 2197 = template 149, anchor 112 nibble 4)
+      greeting rec232 requires bit 169, spawns him;
+      rec233 CLEARs gate ev31, +150 XP.
+    - Alexi: Haze (id 148, template 163, anchor 137
+      nibble 5) greeting rec261 (bit 173 clear) SETs
+      bit 173, chains rec263 granting 837. Show 835
+      to Haze rec266 -> rec267 SETs bit 170, takes
+      835. Alexi (id 2207 = template 159, anchor 137)
+      greeting rec257 requires bit 170, spawns her;
+      rec258 grants code 862, rec259 CLEARs gate
+      ev41, +150 XP.
+
+    Scorer gates: b5 $FC/$FD test event bit 161+b4
+    clear/set; b5 $FE requires carrying item w8&$FFF
+    (topic 9 = TALK > Show). SET/CLEAR operands
+    >= 256 map to bit operand-95 in
+    npc_attitude_event_apply ($02B6E0); operands
+    < 256 are the event index itself. Repeat greetings
+    (Slash rec165, Feather rec150, Mortimer rec203,
+    Obliky rec234, Alexi rec260) carry no spawn arm,
+    and the cleared spawn gates stop the placement
+    copies respawning. What remains live: obtaining
+    833 (Scourge's key -> treasury chest), the map
+    1089 for Arrow, Xylotyl's ev32 restoration, and
+    each Show/join run itself; the Hack greeting leg
+    is live-proven by --dragon249 --dragon-target 57.
+    """
+    import hashlib, struct
+    if check_md5:
+        assert hashlib.md5(rom).hexdigest() == \
+            "30c18fdbe2183f64702ae9f1a45d63f9"
+
+    def w(a):
+        return struct.unpack(">H", rom[a:a + 2])[0]
+
+    def rec(i):
+        a = 0xD3102 + 12 * i
+        r = rom[a:a + 12]
+        return (r[1], w(a + 2), r[4], r[5],
+                "%04X" % w(a + 8), "%04X" % w(a + 10))
+
+    # Exactly five spawn-party records in the table.
+    spawn_recs = [i for i in range(1005)
+                  if (w(0xD3102 + 12 * i + 10) >> 12) == 3
+                  and 3 <= (w(0xD3102 + 12 * i + 10)
+                            & 0xFFF) <= 7]
+    assert spawn_recs == [154, 172, 201, 232, 257], \
+        spawn_recs
+    # First-dispatch table $029F8A arm 3 -> $029C94,
+    # subdispatch table $029DA0 lows 3-7 -> $029D16,
+    # $029D16 calls npc_spawn_party_member(low-3).
+    assert rom[0x29C94:0x29CA4].hex() == (
+        "41eefffc3010c07c0fff320070003001")
+    assert rom[0x29D16:0x29D32].hex() == (
+        "41eefffc3010c07c0fff57403d40ffee"
+        "3f2effee4eb90002ee6c544f")
+    assert rom[0x29DA0:0x29DB4].hex() == (
+        "fef4ff120002ff52ff52ff52ff52ff52fee4ff72")
+    # npc_spawn_party_member: entity_spawn mode 4,
+    # spawn arg+2; party array [arg+1]; +0x25 = arg+1.
+    assert rom[0x2EE7A:0x2EE8C].hex() == (
+        "302e000854403f003f3c00013f3c00044eb9")
+    assert rom[0x2EF0C:0x2EF20].hex() == (
+        "302e0008524048c0e38041f900ff0e8231aefffe")
+    # Spawn records 1-6: Buc..Alexi name indices.
+    assert [w(0xCECF0 + 6 * s) for s in range(1, 7)] == \
+        [57, 58, 61, 59, 60, 62]
+    # Symbol grants: only 834-837 by dialogue; 833 chest.
+    grants = [i for i in range(1005)
+              if (w(0xD3102 + 12 * i + 10) >> 12) == 6
+              and 833 <= (w(0xD3102 + 12 * i + 10)
+                          & 0xFFF) <= 837]
+    assert grants == [138, 196, 237, 263], grants
+    assert rom[0xD601E + 6 * 18:0xD601E + 6 * 19].hex() \
+        == "a34100110100"
+    # Chain records, verbatim fields.
+    expect = {
+        131: (10, 123, 5, 0xFC, "F000", "C105"),
+        137: (9, 123, 0, 0xFE, "F441", "008A"),
+        138: (50, 123, 0, 0, "008B", "6342"),
+        139: (50, 123, 0, 0, "3008", "7441"),
+        151: (10, 2162, 0, 0, "1000", "0098"),
+        153: (9, 2162, 0, 0xFE, "F342", "009A"),
+        154: (50, 2162, 0, 0, "009B", "3004"),
+        155: (50, 2162, 0, 0, "009C", "D013"),
+        156: (50, 2162, 0, 0, "009D", "D015"),
+        157: (50, 2162, 0, 0, "7342", "E064"),
+        165: (10, 116, 0, 0, "F000", "1003"),
+        167: (10, 115, 4, 0xFC, "00A8", "3008"),
+        168: (50, 115, 0, 0, "00A9", "C104"),
+        169: (50, 115, 0, 0, "00AA", "F000"),
+        171: (9, 115, 0, 0xFE, "F341", "00AC"),
+        172: (50, 115, 0, 0, "00AD", "3003"),
+        173: (50, 115, 0, 0, "00AE", "D00D"),
+        174: (50, 115, 0, 0, "7341", "E032"),
+        194: (10, 132, 7, 0xFC, "00C4", "C107"),
+        196: (50, 132, 0, 0, "00C5", "6343"),
+        199: (9, 132, 0, 0xFE, "F344", "00C8"),
+        200: (50, 132, 0, 0, "C106", "7344"),
+        201: (10, 2167, 6, 0xFD, "00CA", "3005"),
+        202: (50, 2167, 0, 0, "D01D", "E096"),
+        236: (10, 142, 11, 0xFC, "00ED", "C10B"),
+        237: (50, 142, 0, 0, "00EE", "6344"),
+        240: (9, 142, 0, 0xFE, "F345", "00F1"),
+        241: (50, 142, 0, 0, "C108", "7345"),
+        232: (10, 2197, 8, 0xFD, "00E9", "3006"),
+        233: (50, 2197, 0, 0, "D01F", "E096"),
+        261: (10, 148, 12, 0xFC, "0107", "C10C"),
+        263: (50, 148, 0, 0, "0108", "6345"),
+        266: (9, 148, 0, 0xFE, "F343", "010B"),
+        267: (50, 148, 0, 0, "C109", "7343"),
+        257: (10, 2207, 9, 0xFD, "0102", "3007"),
+        258: (50, 2207, 0, 0, "0103", "635E"),
+        259: (50, 2207, 0, 0, "D029", "E096"),
+    }
+    for i, want in expect.items():
+        assert rec(i) == want, (i, rec(i), want)
+    # Placement templates: anchor/nibble/xy/spawnlist.
+    tmpl = {}
+    for t in (74, 75, 104, 114, 115, 119, 120, 148,
+              149, 159, 163):
+        a = 0xCF1AC + 24 * t
+        tmpl[t] = {"spawn": [w(a + 2 * j)
+                             for j in range(6) if w(a + 2 * j)],
+                   "anchor": w(a + 20) & 0x3FF,
+                   "nibble": w(a + 20) >> 12,
+                   "xy": [rom[a + 22], rom[a + 23]],
+                   "time": "%04X" % w(a + 14)}
+    assert tmpl[74]["anchor"] == 57 and \
+        tmpl[74]["spawn"] == [115, 73]
+    assert tmpl[75]["anchor"] == 57 and \
+        tmpl[75]["spawn"] == [116]
+    assert tmpl[104]["anchor"] == 85 and \
+        tmpl[115]["anchor"] == 100
+    assert tmpl[119]["anchor"] == 103 and \
+        tmpl[120]["anchor"] == 104 and \
+        tmpl[120]["nibble"] == 2
+    assert tmpl[148]["anchor"] == 123 and \
+        tmpl[148]["nibble"] == 6 and \
+        tmpl[148]["time"] == "FF00"
+    assert tmpl[149]["anchor"] == 112 and \
+        tmpl[149]["nibble"] == 4
+    assert tmpl[159]["anchor"] == 137 and \
+        tmpl[163]["anchor"] == 137 and \
+        tmpl[163]["nibble"] == 5
+    # Spawn-gate events start SET (top bit of w0).
+    for ev in (13, 21, 29, 31, 41):
+        assert w(0xD601E + 6 * ev) & 0x8000, ev
+    assert not w(0xD601E + 6 * 32) & 0x8000
+    return {"spawn_party_records": spawn_recs,
+            "party_slots": {1: "Slash", 2: "Feather",
+                            3: "Mortimer", 4: "Obliky",
+                            5: "Alexi"},
+            "symbols": {833: "Knight chest ev18 anchor57",
+                        834: "Archer from Arrow rec138",
+                        835: "Necromancer from Flemm rec196",
+                        836: "Enchanter from Xylotyl rec237",
+                        837: "Conjurer from Haze rec263"},
+            "join_bits": {"Mortimer": 167, "Obliky": 169,
+                          "Alexi": 170},
+            "templates": {str(k): v
+                          for k, v in tmpl.items()}}
+
 
 def dragon_arrival_static_sweep(rom, check_md5=True):
     """Static sweep for live Dragon arrival (--dragon249).
@@ -11441,7 +11793,7 @@ def main():
                          "bit-0 story (no case; see "
                          "docstring)")
     ap.add_argument("--dragon-target", type=int,
-                    default=249, choices=[249, 308, 391, 392, 401, 405],
+                    default=249, choices=[57, 249, 308, 391, 392, 401, 405],
                     help="anchor for --dragon249")
     ap.add_argument("--dragon-sweep", action="store_true",
                     help="run only the static sweep for "
@@ -11460,6 +11812,10 @@ def main():
                     help="run only the static sweep for "
                          "topic 38's caller origin and "
                          "print it as JSON")
+    ap.add_argument("--recruit-sweep", action="store_true",
+                    help="run only the static sweep for "
+                         "party recruitment and print it "
+                         "as JSON")
     ap.add_argument("--bit0-sweep", action="store_true",
                     help="run only the static sweep for "
                          "bit-0 story progression and "
@@ -11501,6 +11857,11 @@ def main():
         return
     if a.topic38:
         run_bit0_story(a.rom, out_dir, topic38=True)
+        return
+    if a.recruit_sweep:
+        print(json.dumps(
+            recruit_static_sweep(
+                Path(a.rom).read_bytes()), indent=2))
         return
     if a.bit0_sweep:
         print(json.dumps(
