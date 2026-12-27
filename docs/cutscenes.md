@@ -226,7 +226,13 @@ verbatim, but never run. Nothing here claims live proof it does not have.
   loc 122 locword $3187); (in-room walk,
   C-select, TALK cursor and tile cell all live-proven
   2026-12-16; on-foot arrival closed impossible
-  2026-12-24, `--overland195`).
+  2026-12-24, `--overland195`). Topic-38 caller
+  origin closed 2026-12-26 (`--topic38`: topic 38 =
+  Job follow-up via `$FF02A4` = topic+16 + tick
+  bark arm `$022240`; Algoro rec98 live-fired by
+  TALK -> Job with bit 163 set, text 194, battle,
+  Eye -- Fight is not the only shipped trigger;
+  see Yoppa doc §9).
 - **Case 5:** confrontation site **pinned 2026-12-16**: anchor 195
   nibble 3 (Great Cathedral interior on Keef's directions; event 465
   sets spawn-gate bit 139, chained from event 464 holding code 856);

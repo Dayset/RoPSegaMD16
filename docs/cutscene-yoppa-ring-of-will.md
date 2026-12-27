@@ -1071,6 +1071,111 @@ Regression 2026-12-26: `--anchor405-sweep` +
 `--dragon-sweep` + `--bit0-sweep` +
 `--vessel-sweep` green, case 5 plain re-run green.
 
+**Topic-38 caller origin closed 2026-12-26**
+(`--topic38` + `--topic38-sweep`). Plain verdict:
+topic 38 is the **Job follow-up**, and rec98 is
+reachable in shipped play -- asking Algoro about
+his Job while bit 163 is set fires it. The
+2026-12-24 "shipped trigger live is TALK -> Fight
+index 10; rec98 static-only, caller unknown"
+framing is corrected: Fight is one shipped
+trigger, not the only one, and rec98 is not dead
+code. Mechanism, static: TALK menu 23 index 0
+Job (C 50, `$CD31C`) dispatches topic 22 at
+`$020508` (Job/Class/City/Quest C 50-53 -> topics
+22/23/24/25, arms `$0204DC`/`$020514`/`$02054C`/
+`$020584`); `npc_attitude_positive` stores
+topic+16 in `$FF02A4` for topics 14-29
+(`$02995E` cmpi #14, `$029966` cmpi #29, `$029972`
+add #16, `$029976` store), so Job arms 38
+(Class/City/Quest arm 39/40/41 the same way --
+record counts 53/40/72/99 for topics 22-25 and
+51/40/37/38 for 38-41). The tick
+`npc_merchant_attitude_tick` (`$021FE6`, called
+`$02278C` when combat flag bit 0 is clear) has
+two topic sources: `$FF02A5` when `$FF02A2` bit 1
+is set (dispatch `$022208`; codes 1/8/9/10/47/48/
+58 special, 14-45 passthrough at `$0221EE`), and
+the bark arm at `$022240` when bit 1 is clear --
+bit 2 clear, `$FF010A` > 1, dialog lock
+`$FF0110` = 0, `$FF0112` = 0, `$FF02A4` != 0 --
+dispatching `npc_attitude_positive(-char,
+$FF02A4)` at `$0222B0` (negated char = mode 5 in
+`text_event_resolve`, scorer flag 1, seen-bitmap
+`$FFB00A` test `$033678` / mark `$033722`, so a
+bark record fires once per selection;
+`shop_merchant_setup` clears `$FF02A4` at
+`$02A47E` and the seen bitmap on reselection).
+Rec98 (`$D3102`+12*98: topic 38, identity 97,
+b4 2, b5 `$FD` = bit 163 set via scorer arm
+`$033430`, w8 `$D102`, w10 `$3001`, text 194
+"Time to die, Sorcerer!") wins the topic-38
+scorer for identity 97 while bit 163 is set by
+bound: score >= $1C000 (topic $10000 + identity
+$4000 + condition $8000, threshold exactly
+$1C000, attitude range b6/b7 `$91`/`$6F`), every
+other topic-38 record <= $1A000 + <$400 RNG
+jitter (identity bonus only for the two id-97
+records, rec96 at $14000, text 192 chain w8
+`$0061` -> rec97 text 193 -- the bit-163-clear
+arm, static-only). Its dispatches: w10 nibble 3
+-> subdispatch `$029DA0` operand 1 =
+`combat_battle_end` (`$029CD6`), then w8 nibble
+13 -> `npc_attitude_event_apply(258, 0)` CLEAR
+bit 258-95 = 163. Completeness sweep
+(`--topic38-sweep`, byte-verified): all 36
+`npc_attitude_positive` jsr sites with topic
+literals (13/52/55/47/48/1/9/8/22/23/24/25/58/
+46/12/10/49/-1/-2/2/57/56/54/53, plus the
+`$FF02A5` passthrough `$0221FE` and `$FF02A4`
+bark `$0222B0` -- no literal 38 anywhere); all
+13 `text_event_resolve` jsr sites (only
+`npc_attitude_positive` at `$0299F6` passes a
+scorer topic; the rest topic 11 direct, 59, or
+0 with mode 1/2/4); both `shop_record_score`
+callers (resolve mode-3/5 arm `$032E66` and its
+topic-51 fallback recursion `$0336FA`); the
+26-menu verb table `$CCDB8`-`$CD430` exact (Fight
+is C 16 + FIGHT submenu 1, combat orders, no
+topic); raw absolute-long occurrences
+`$FF02A5` = 3 (`$022056` tick read, `$02995A`
+topic copy, `$02A3F6` select writes 10) and
+`$FF02A4` = 4 (bark read/test, store, setup
+clear) -- scoped: pointer/offset writes are not
+excluded by the raw sweep alone, but no other
+writer exists in the generated disassembly and
+the menu system writes its C-code to `$FFBB6C`,
+not `$FF02A5`. Live plain ROM, real pads, no
+forge of any kind, one continuous run (dragon
+ordering -- story first, no DragSt chase; the
+standalone ordering still dies deterministically
+at the camp-temple battle, frame 41163, before
+Algoro): case 1, Ak Thul, assignment (bit 163
+set), Sorc Key + Map, hermit anchor 46 loc 66,
+C-talk Algoro greeting text 190 (frame 41471,
+`$FF02A5` = 10), B pick Job index 0 -- text 191
+"I used to be a mighty Sorcerer..." (42402),
+`$FF02A4` = 38, `$FF02A5` = 22, bit 163 still
+set -- then A dismiss and the bark arm fires
+rec98: text 194 "Time to die, Sorcerer!"
+(43615), loc 66 -> 80 battle, bit 163 set ->
+clear, `$FF02A4` still 38. Battle won with B
+pads (HP 20 -> 8, gold 1000 -> 1035, XP 25 ->
+40, So Eye items bit 16, ev7 bit 7 clear --
+same reward as the Fight route), door exit
+(frame 46125; in this ordering the door step
+itself exits, B would re-enter terrain chunk
+loc 16 -- observed, probe skips it), Academy
+return case 0 (bit 164 set, script `$19F90`),
+dispersal (164,122) bits 0-5 clear / 6 set, XP
+105, frame 55691. No Fight pick anywhere in the
+run. Scoped remainder: un-forged victory only.
+Regression 2026-12-26: `--topic38-sweep` +
+`--bit0-sweep` + `--dragon-sweep` +
+`--anchor405-sweep` + `--vessel-sweep` green,
+case 5 plain re-run green, `--dragon249` live
+re-run green (Fight route unchanged).
+
 **Static-only** (verified verbatim against ROM bytes / `rop.s`,
 not run live): the Cathedral name identification (§8, scoped
 there); winning
@@ -1112,8 +1217,15 @@ forge).
   recursion ($0267F4/$026906, step-delta(4)=(0,0));
   live loc 131 locword $3195 saved (329,184),
   facing control loc 22 not 405. 23 of 455 anchors
-  are stand-on-only. Remainder: un-forged victory,
-  topic-38 caller origin.
+  are stand-on-only. Topic-38 caller origin closed
+  2026-12-26 (`--topic38` + `--topic38-sweep`, §9):
+  topic 38 is the Job follow-up ($FF02A4 = topic+16
+  for topics 14-29, tick bark arm $022240 dispatch
+  $0222B0 mode 5); rec98 live-fired by TALK -> Job
+  at Algoro with bit 163 set (text 194, bit 163
+  cleared, battle loc 80, Eye, case 0 dispersal,
+  plain ROM no forge) -- correcting the Fight-only
+  framing. Remainder: un-forged victory.
   Original
   item: vessel-mode arrival at anchors 195/308/401 (in-room
   walks, C-select, TALK cursor to Show, greeting, script,
