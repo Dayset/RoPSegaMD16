@@ -240,8 +240,14 @@ verbatim, but never run. Nothing here claims live proof it does not have.
   833-837, fixed party slots Slash/Feather/
   Mortimer/Obliky/Alexi; Hack greeting at anchor
   57 live un-forged, bit 165 set, Show without
-  833 no join. Remainder: symbol obtainment,
-  joins, spell buying, un-forged victory.
+  833 no join. Knight symbol + Slash join live
+  un-forged 2026-12-27 (`--knight-symbol` +
+  `--knight-sweep`): Scourge template 91 anchor
+  50 (stand-on, stair dest 37) ev15 Kngt Key 769,
+  guard rec175 bit 16/door ev16, chest ev17/ev18
+  Kn Sym 833, Hack rec171-174 Slash party slot 1.
+  Remainder: other four joins, spell buying,
+  un-forged victory.
 - **Case 5:** confrontation site **pinned 2026-12-16**: anchor 195
   nibble 3 (Great Cathedral interior on Keef's directions; event 465
   sets spawn-gate bit 139, chained from event 464 holding code 856);

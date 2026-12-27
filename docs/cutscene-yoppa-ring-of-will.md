@@ -1222,10 +1222,69 @@ quest"), bit 165 clear -> set, party array
 [1,0,0,0,0,0] unchanged, Slash placement present
 (ev13 set); TALK -> Show without 833 gives the
 generic "You have nothing that interests me." and
-no join. Scoped remainder: obtaining 833 (Scourge's
-key -> treasury chest), map 1089, Xylotyl's ev32
-restoration, each Show/join run, spell buying, and
-the un-forged Yoppa victory itself.
+no join. Scoped remainder then: obtaining 833
+(Scourge's key -> treasury chest), map 1089,
+Xylotyl's ev32 restoration, each Show/join run,
+spell buying, and the un-forged Yoppa victory
+itself.
+
+**Knight symbol + Slash join live un-forged
+(2026-12-27):** the whole chain is shipped data
+(`--knight-sweep` + `--knight-symbol`, one plain-ROM
+continuous run extending the Hack leg above, frame
+186755, no forge). Kngt Key 769 (cat 12 minor 1,
+price rec 139) is kind-5 battle reward ev15
+(`ab01005b0100`, w1 = template 91) -- the only 769
+in all 161 events and, apart from rec175's
+holds-test, all 1,005 dialogue records (31 key-6
+give codes, none 769/833; cat 12/13 merchant key
+B = 0, not shop-buyable). Template 91 (spawn 44,
+level 1 rank 8, HP 35, gate ev14 init SET) is the
+only branch-1 template at anchor 50 (key (172,114)
+class 9 = stand-on entry, dest 38, chunk 115);
+entry lands locword $3032 nibble 3 with Scourge
+absent, B facing stair 283 at (5,2) goes dest-1 to
+dest 37 / locword $2032 (chunk 114, stair 282
+back), where he auto-attacks ("Die Sssorcerer
+sscum!"). Live: guard Show-without-key control
+first (generic "You have nothing that interests
+me.", bit 16 clear, door tile 274); exit guild
+east door, foot 7 cells to anchor 50 (facing B
+control enters terrain loc 30, not 38; stand-on B
+enters loc 38, saved (172,114)); stair down,
+battle won with B pads (HP 35 -> 15, gold
+2161 -> 2205, XP 102 -> 113, keys `0100` -> `0300`,
+bits 14/15 set -> clear); re-entry + stair down
+again: no Scourge, no second key. Treasury door
+ev16 (kind 1 code 99, (15,24), init CLEAR) opens
+by guard template 76 (14,25) identity 2124 rec175
+topic 9 Show holds 769 (text 271 "My apologies,
+Sorcerer...") SET bit 16, tile 274 -> 275 --
+live; rec176 topic 8 Bribe (text 272) SETs bit 16
+the same way, static-only here: the door can be
+bribed, the chest cannot. Locked chest ev17
+(kind 2 code 101 = key 769, (19,22)) + contents
+ev18 (kind 4 code 833 Kn Sym, w1 = 17): B facing
+it grants 833 (screenshot "Kn Sym taken.
+(ITEMS)", items `4100010000` -> `4300010000`, bits
+17/18 clear/set -> set/clear, tile 263 -> 264);
+close/reopen grants nothing ("There is nothing
+interesting in that chest."). No dialogue record
+sets/clears bits 14/15/17/18; bit 16's only
+setters are rec175/176. Show 833 to Hack rec171
+-> rec172-174 (texts 267-270): party
+[1,0,0,0,0,0] -> [1,14,0,0,0,0] (Slash mode-4
+char 14, spawn id 2, HP 20), bit 13 set -> clear,
+833 taken ("Kn Sym lost. (ITEMS)"), XP 113 -> 163
+(+50); repeat Show no second join, guild re-entry
+placement Slash absent (bit 13 clear) with party
+slot 1 persisting. Correction: symbols 833-837
+are cat 13 minors 1-5 (price recs 154-158), not
+minors 65-69 as the recruit sweep first said.
+Scoped remainder: Feather/Mortimer/Obliky/Alexi
+joins (map 1089, Xylotyl's ev32 restoration),
+spell buying, and the un-forged Yoppa victory
+itself (now with a real 2-person party).
 
 **Static-only** (verified verbatim against ROM bytes / `rop.s`,
 not run live): the Cathedral name identification (§8, scoped
@@ -1281,9 +1340,16 @@ forge).
   `--dragon-target 57`, §9): five spawn-party
   records, guild symbols 833-837, fixed party
   slots; Hack greeting bit 165 set, Show-without-
-  symbol control no join. Remainder: symbol
-  obtainment + joins, spell buying, un-forged
-  victory.
+  symbol control no join. Knight symbol + Slash
+  join closed 2026-12-27 (`--knight-symbol` +
+  `--knight-sweep`, §9): Scourge template 91 at
+  anchor 50 (stand-on entry, stair to dest 37,
+  auto-attack) -> ev15 Kngt Key 769, guard rec175
+  Show key SET bit 16 (door ev16), locked chest
+  ev17/ev18 Kn Sym 833, Show to Hack rec171-174
+  joins Slash party slot 1 (+50 XP, bit 13 clear),
+  all controls live un-forged. Remainder: other
+  four joins, spell buying, un-forged victory.
   Original
   item: vessel-mode arrival at anchors 195/308/401 (in-room
   walks, C-select, TALK cursor to Show, greeting, script,
