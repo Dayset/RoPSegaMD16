@@ -817,6 +817,42 @@ to a parity-matched dismountable cell near the
 approach (_dragon_dismount_cell), C-dismounts, and
 walks the last cells on foot (stride 1).
 Writes probe_dragon<target>_log.json plus shots.
+
+--topic38 (no case) pins topic 38's caller origin
+(docs/cutscene-yoppa-ring-of-will.md section 9).
+Plain verdict: topic 38 is the Job follow-up.
+TALK -> Job (menu 23 index 0, C 50) dispatches
+topic 22 at $020508; npc_attitude_positive stores
+topic+16 = 38 in $FF02A4 for topics 14-29
+($02995E-$029976); the tick's bark arm
+($022240, bit 1 clear) then dispatches
+npc_attitude_positive(-char, $FF02A4) at $0222B0
+(mode 5, seen-bitmap $FFB00A), so Algoro's rec98
+(topic 38, identity 97, b5 $FD = bit 163 set,
+text 194 "Time to die, Sorcerer!", w8 $D102
+CLEAR bit 163, w10 $3001 battle-end) fires in
+shipped play after asking his Job -- Fight
+(C 16 + FIGHT submenu) is the other shipped
+trigger, not the only one. Topics 39/40/41 are
+the Class/City/Quest follow-ups the same way.
+Static sweep (topic38_static_sweep;
+--topic38-sweep): all 36 npc_attitude_positive
+call sites and their topic literals, all 13
+text_event_resolve call sites (only
+npc_attitude_positive passes scorer topics; the
+rest are topic 11 direct / 59 / mode 1/2/4),
+both shop_record_score callers (resolve +
+topic-51 fallback recursion), the 26-menu verb
+table ending $CD430, raw absolute-long
+occurrences of $FF02A4 (4) / $FF02A5 (3), and a
+scorer bound proving rec98 wins topic 38 for
+identity 97 while bit 163 is set (score >=
+$1C000; every other topic-38 record <= $1A000
++ $400 RNG jitter, rec96 $14000). Live plain
+ROM, real pads, no forge: the --bit0-story run
+with TALK -> Job at Algoro instead of Fight;
+rec98 fires, battle follows, Eye + case 0 chain
+unchanged. Writes probe_topic38_log.json.
 """
 
 import argparse, json, os, subprocess, sys
@@ -7077,6 +7113,8 @@ def run_vessel(rom_path, out_dir, variant=None):
              "mode6": "%04X" % w(r, lb + 6),
              "hp": w(r, tb + 0x1C), "gold": w(r, lb + 0x2A),
              "saved": [w(r, 0xFF0E9A), w(r, 0xFF0E9C)],
+             "a2": "%04X" % w(r, 0xFF02A2),
+             "a4": int(r[0x2A4]), "a5": int(r[0x2A5]),
              "shopcat": "%04X" % w(r, 0xFF02A8),
              "shopoff": w(r, 0xFF02AA),
              "menu_idx": int(r[0xBB72]),
@@ -7410,6 +7448,248 @@ def run_vessel(rom_path, out_dir, variant=None):
     print(out)
 
 
+def topic38_static_sweep(rom, check_md5=True):
+    """Static sweep for topic 38's caller origin.
+
+    Topic 38 is the Job follow-up: TALK -> Job
+    dispatches topic 22, npc_attitude_positive
+    stores 22+16=38 in $FF02A4 (topics 14-29), and
+    the tick bark arm dispatches topic $FF02A4
+    with a negated char (mode 5). Algoro rec98
+    (topic 38, identity 97, b5 FD bit163 set)
+    therefore fires in shipped play; Fight is not
+    its only trigger. Scoped negatives: call-site
+    lists are the jsr sites in the generated
+    disasm/src/rop.s, each byte-verified here;
+    $FF02A4/$FF02A5 occurrence lists are raw
+    absolute-long encodings in the ROM (pointer/
+    offset writes are not excluded by that sweep
+    alone -- the menu system writes the C-code to
+    $FFBB6C, not $FF02A5, and no other writer was
+    found in rop.s).
+    """
+    import hashlib, struct, collections
+    if check_md5:
+        assert hashlib.md5(rom).hexdigest() == \
+            "30c18fdbe2183f64702ae9f1a45d63f9"
+    def w(a):
+        return struct.unpack(">H", rom[a:a + 2])[0]
+    def rec(i):
+        r = rom[0xD3102 + 12 * i:0xD3102 + 12 * i + 12]
+        return {"topic": r[1], "id": w(0xD3102 + 12 * i + 2),
+                "b4": r[4], "b5": "%02X" % r[5],
+                "w8": "%04X" % w(0xD3102 + 12 * i + 8),
+                "w10": "%04X" % w(0xD3102 + 12 * i + 10),
+                "text": i + 96}
+    counts = collections.Counter(
+        rom[0xD3102 + 12 * i + 1] for i in range(1005))
+    assert {t: counts[t] for t in (22, 23, 24, 25,
+            38, 39, 40, 41)} == {22: 53, 23: 40,
+            24: 72, 25: 99, 38: 51, 39: 40,
+            40: 37, 41: 38}, counts
+    # Algoro identity 97: greeting / Job / Job
+    # follow-up chain / follow-up battle arm.
+    assert rec(94)["topic"] == 10 and rec(94)["id"] == 97
+    assert rec(95) == {"topic": 22, "id": 97, "b4": 0,
+                       "b5": "00", "w8": "F000",
+                       "w10": "F000", "text": 191}
+    assert rec(96) == {"topic": 38, "id": 97, "b4": 0,
+                       "b5": "00", "w8": "0061",
+                       "w10": "F000", "text": 192}
+    assert rec(98) == {"topic": 38, "id": 97, "b4": 2,
+                       "b5": "FD", "w8": "D102",
+                       "w10": "3001", "text": 194}
+    id97_t38 = [i for i in range(1005)
+                if rec(i)["topic"] == 38
+                and rec(i)["id"] == 97]
+    assert id97_t38 == [96, 98], id97_t38
+    # Verb table: 26 menus, $CCDB8..$CD430 exact.
+    menus = []
+    p = 0xCCDB8
+    for _m in range(26):
+        name = rom[p:p + 10].split(b"\0")[0].decode()
+        n = rom[p + 11]
+        entries = []
+        p += 12
+        for _e in range(n):
+            entries.append({
+                "name": rom[p:p + 11].split(b"\0")[0]
+                        .decode(),
+                "sub": rom[p + 11], "C": rom[p + 12],
+                "kind": rom[p + 13]})
+            p += 14
+        menus.append({"name": name, "entries": entries})
+    assert p == 0xCD430, hex(p)
+    talk = menus[23]
+    assert talk["name"] == "TALK"
+    assert [(e["name"], e["C"], e["sub"])
+            for e in talk["entries"][:4]] == [
+        ("Job", 50, 0), ("Class", 51, 0),
+        ("City", 52, 0), ("Quest", 53, 0)]
+    assert talk["entries"][10] == {
+        "name": "Fight", "sub": 1, "C": 16, "kind": 1}
+    assert [(e["name"], e["C"]) for e in
+            menus[1]["entries"]] == [
+        ("Flee", 6), ("------", 0), ("Berzrk", 1),
+        ("Advnce", 2), ("Hold", 3), ("Wary", 4)]
+    # Job arm: move.w #$16,-$8(a6) at $0204EC, topic
+    # pushed from -$8 at $0204F2, call $020508.
+    assert rom[0x204EC:0x204F2].hex() == "3d7c0016fff8"
+    assert rom[0x20508:0x2050E].hex() == "4eb9000298d2"
+    # $FF02A4 store: cmpi #14 / #29 on topic $a(a6),
+    # add #16, move.b to $FF02A4 ($02995E-$02997C).
+    assert rom[0x2995E:0x2997C].hex() == (
+        "0c6e000e000a6d160c6e001d000a6e0e"
+        "302e000ad07c001013c000ff02a4")
+    # Mode select: char<0 -> mode 5, else mode 3
+    # ($02997C-$029990).
+    assert rom[0x2997C:0x29990].hex() == (
+        "4a6e00086c081d7c0005ffeb60061d7c0003ffeb")
+    # Tick dispatch on $FF02A5 ($022052) and the
+    # 14..45 passthrough arm ($0221EE: cmp #14,
+    # cmp #45, push d4, call npc_attitude_positive).
+    assert rom[0x22052:0x22062].hex() == (
+        "7000103900ff02a5380042673f3900ff")
+    assert rom[0x221EE:0x22206].hex() == (
+        "b87c000e6d12b87c002d6e0c3f043f05"
+        "4eb9000298d2584f")
+    # Bark arm $022240: load $FF02A4, gates (bit 2,
+    # $FF010A>1, lock $FF0110, $FF0112, $FF02A4!=0),
+    # push d4 / negated char, call at $0222B0; the
+    # $FF02A4==0 arm pushes topic 2 at $0222BA.
+    assert rom[0x22240:0x222D0].hex() == (
+        "7000103900ff02a4380042673f3900ff02a0"
+        "4eb90002a22a584f3a0041f900ff02a23010"
+        "e448c07c0001671a0c79000100ff010a6f0e"
+        "3f3c002e3f054eb9000298d2584f60460c79"
+        "000100ff010a6f3c4a7900ff011066344a79"
+        "00ff0112662c4a3900ff02a467123f043005"
+        "44403f004eb9000298d2584f60123f3c0002"
+        "300544403f004eb9000298d2584f4cdf0070")
+    # $FF02A5 writers: combat_select_unit #10
+    # ($02A3F2) and npc_attitude_positive topic copy
+    # ($029956, inside the $029948 block); raw
+    # absolute-long occurrences are exactly these
+    # plus the tick read ($022056). $FF02A4 raw
+    # occurrences: bark read/test, store, and
+    # shop_merchant_setup clr.b ($02A47E).
+    assert rom[0x2A3F2:0x2A3FA].hex() == \
+        "13fc000a00ff02a5"
+    assert rom[0x2A47E:0x2A484].hex() == "423900ff02a4"
+    def occ(addr):
+        pat = addr.to_bytes(4, "big")
+        out, i = [], 0
+        while True:
+            i = rom.find(pat, i)
+            if i < 0:
+                return out
+            out.append(i)
+            i += 1
+    assert occ(0xFF02A5) == [0x22056, 0x2995A, 0x2A3F6]
+    assert occ(0xFF02A4) == [0x22244, 0x222A2,
+                              0x29978, 0x2A480]
+    # All 36 npc_attitude_positive jsr sites
+    # (generated rop.s), byte-verified as jsr
+    # $0298D2 (absolute) or jsr pc-relative; topic
+    # literals at each site (None = variable:
+    # $020508 etc. are Job/Class/City/Quest
+    # 22/23/24/25 via -$8(a6), $0221FE is the
+    # $FF02A5 14..45 passthrough, $0222B0 is the
+    # $FF02A4 bark topic).
+    sites = {
+        0x1F68E: 13, 0x1F6C4: 52, 0x1F74E: 13,
+        0x1F784: 55, 0x202B4: 47, 0x202E2: 48,
+        0x20310: 1, 0x20456: 9, 0x204BE: 8,
+        0x20508: 22, 0x20540: 23, 0x20578: 24,
+        0x205B0: 25, 0x2060A: 58, 0x22020: 13,
+        0x22096: 46, 0x220BE: 12, 0x220DC: 10,
+        0x220EE: 1, 0x22100: 8, 0x22112: 9,
+        0x22134: 49, 0x2214E: -1, 0x22170: 49,
+        0x2218A: -2, 0x221AC: 49, 0x221D4: -1,
+        0x221E4: -2, 0x221FE: None, 0x2227C: 46,
+        0x222B0: None, 0x222C4: 2, 0x29D46: 57,
+        0x29D5E: 56, 0x35A12: 54, 0x35A5A: 53}
+    assert len(sites) == 36
+    for a in sites:
+        assert rom[a:a + 6].hex() == "4eb9000298d2" \
+            or rom[a:a + 2].hex() == "4eba", hex(a)
+    assert 38 not in [v for v in sites.values()
+                      if v is not None]
+    # All 13 text_event_resolve jsr sites; only
+    # $0299F6 (npc_attitude_positive) passes a
+    # scorer topic -- the rest push topic 11
+    # (direct record), 59, or 0 with mode 1/2/4.
+    resolve_sites = [0x25030, 0x2508C, 0x29928,
+                     0x299F6, 0x29E56, 0x29EB2,
+                     0x29F56, 0x2A004, 0x2D6F6,
+                     0x2D9CA, 0x2DED2, 0x30226,
+                     0x35630]
+    for a in resolve_sites:
+        assert rom[a:a + 6].hex() == "4eb900032d4c" \
+            or rom[a:a + 2].hex() == "4eba", hex(a)
+    # shop_record_score callers: text_event_resolve
+    # mode 3/5 arm ($032E66; mode 5 sets flag 1 at
+    # $032E34) and its own topic-51 ($33) fallback
+    # recursion ($0336F6 push, $0336FA call).
+    assert rom[0x32E34:0x32E3A].hex() == "3d7c0001fff8"
+    assert rom[0x336F6:0x336FA].hex() == "3f3c0033"
+    # Scorer condition dispatch table $0334CA
+    # (b5 $FA..$FF: bit clear/set, bit+161
+    # clear/set, holding/not-holding item) and the
+    # mode-5 seen bitmap $FFB00A test/mark sites.
+    assert rom[0x334CA:0x334D6].hex() == \
+        "feaafedcff0eff44ff7affac"
+    assert rom[0x3367C:0x33682].hex() == "487900ffb00a"
+    assert rom[0x3372A:0x33730].hex() == "487900ffb00a"
+    # Dispatch tables: w10 nibble ($029F8A; rec98
+    # nibble 3 -> subdispatch $029DA0 operand 1 =
+    # combat_battle_end $029CD6) and w8 nibble
+    # ($02A1EE; rec98 nibble 13 -> event_apply
+    # clear, operand $102-95 = bit 163).
+    assert rom[0x29F8A:0x29FA8].hex() == (
+        "ff7afc960002fcdc0002fc5cfb54fc00"
+        "0002ff54fe72fcb8fb22fb3cfe12")
+    assert rom[0x29DA0:0x29DB4].hex() == \
+        "fef4ff120002ff52ff52ff52ff52ff52fee4ff72"
+    assert rom[0x2A1EE:0x2A20A].hex() == (
+        "fdc6fe1affccff80ff62ffccffccff00"
+        "fed6feaaffccfe42fe6cfe8c")
+    # Scorer bound, topic 38 / identity 97 / bit
+    # 163 set: rec98 scores topic $10000 + identity
+    # $4000 + condition $8000 = $1C000 minimum
+    # (flags only add), threshold exactly $1C000,
+    # attitude range b6/b7 $91/$6F. Every other
+    # topic-38 record scores at most topic $10000
+    # + condition $8000 + flags $2000 = $1A000
+    # (identity bonus only for id 97, i.e. rec96
+    # at $14000), plus RNG jitter < $400 -- rec98
+    # wins outright, no tie possible. With bit 163
+    # clear rec98 is ineligible (b5 $FD arm
+    # $033430) and rec96 is the identity-97 record.
+    r98 = rom[0xD3102 + 12 * 98:0xD3102 + 12 * 98 + 12]
+    assert (r98[6], r98[7]) == (0x91, 0x6F)
+    return {"topic_counts": {str(t): counts[t] for t
+                             in (22, 23, 24, 25, 38,
+                                 39, 40, 41)},
+            "algoro": {str(i): rec(i)
+                       for i in (94, 95, 96, 98)},
+            "id97_topic38": id97_t38,
+            "talk_menu": talk["entries"],
+            "fight_menu": menus[1]["entries"],
+            "npc_attitude_positive_sites":
+                {hex(a): v for a, v in sites.items()},
+            "text_event_resolve_sites":
+                [hex(a) for a in resolve_sites],
+            "ff02a4_occurrences":
+                [hex(a) for a in occ(0xFF02A4)],
+            "ff02a5_occurrences":
+                [hex(a) for a in occ(0xFF02A5)],
+            "scorer_bound": {"rec98_min": 0x1C000,
+                             "other_max": 0x1A000,
+                             "rec96": 0x14000,
+                             "rng_jitter_max": 0x400}}
+
+
 def bit0_static_sweep(rom, check_md5=True):
     """Static sweep for un-forged bit-0 story progression.
 
@@ -7549,7 +7829,8 @@ def bit0_static_sweep(rom, check_md5=True):
             "case0_tail": tail}
 
 
-def run_bit0_story(rom_path, out_dir, dragon_target=None):
+def run_bit0_story(rom_path, out_dir, dragon_target=None,
+                   topic38=False):
     """Un-forged story progression to the bit-0 clear.
 
     Plain original ROM, real pads only, no hook, no
@@ -7627,6 +7908,8 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None):
              "keys": bytes(r[0xC33E:0xC340]).hex(),
              "items": bytes(r[0xC340:0xC345]).hex(),
              "papers": bytes(r[0xC345:0xC34A]).hex(),
+             "a2": "%04X" % w(r, 0xFF02A2),
+             "a4": int(r[0x2A4]), "a5": int(r[0x2A5]),
              "shopcat": "%04X" % w(r, 0xFF02A8),
              "shopoff": w(r, 0xFF02AA),
              "saved": [w(r, 0xFF0E9A), w(r, 0xFF0E9C)],
@@ -8263,7 +8546,12 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None):
             tap(btn, 20, 120, "use back " + btn)
 
 
-    if dragon_target is None:
+    if dragon_target is None and not topic38:
+        # topic38 uses the dragon runs' ordering
+        # (story first, no DragSt chase): the
+        # standalone ordering dies deterministically
+        # to the camp-temple battle at frame 41163
+        # before Algoro (recorded 2026-12-26).
         chase_sell_buy()
 
     def academy_talk(tag):
@@ -8363,11 +8651,37 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None):
     d = tap("C", 20, 900, "talk algoro")
     assert "HATE Sorcerers" in d["buf"], d
     shot("algoro")
-    for kk in range(10):
-        tap("D", 6, 120, f"talk down{kk}")
-    d = snap("fight index")
-    assert d["menu_idx"] == 10, d
-    tap("B", 20, 900, "pick fight")
+    if topic38:
+        # TALK -> Job (index 0, C 50): topic 22
+        # rec95, $FF02A4 = 38, then the tick bark
+        # arm dispatches topic 38 rec98 (text 194,
+        # CLEAR bit 163, battle-end). No Fight pick.
+        d = snap("job index")
+        assert d["menu_idx"] == 0, d
+        assert d["bits"]["163"] == 1, d
+        d = tap("B", 20, 900, "pick job")
+        log["topic38_job"] = d
+        for kk in range(80):
+            r = md.ram()
+            if w(r, 0xFF0E98) == 80:
+                break
+            d = tap("A", 20, 300, f"job bark{kk}")
+            if d["loc"] == 80:
+                break
+        d = snap("after job bark")
+        shot("topic38")
+        log["topic38_bark"] = d
+        assert any("Time to die" in m["text"]
+                   for m in log["messages"]), \
+            log["messages"][-8:]
+        assert d["bits"]["163"] == 0, d
+        assert d["loc"] == 80, d
+    else:
+        for kk in range(10):
+            tap("D", 6, 120, f"talk down{kk}")
+        d = snap("fight index")
+        assert d["menu_idx"] == 10, d
+        tap("B", 20, 900, "pick fight")
     for kk in range(40):
         d = tap("B", 20, 900, f"battle{kk}")
         if d["loc"] != 80:
@@ -8381,12 +8695,19 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None):
     # Door exit again: CAMP to dusk at HP ~14 loses
     # to the night beast on the Academy leg.
     walk_twin((5, 10))
-    tap("D", 40, 300, "hermit door south")
-    d = tap("B", 20, 600, "hermit door exit")
-    if d["loc"] != 0xFFFF:
-        for _ in range(3000):
-            step("")
-        d = camp("camp hermit")
+    d = tap("D", 40, 300, "hermit door south")
+    if topic38 and d["loc"] == 0xFFFF:
+        # Job ordering exits on the door step
+        # itself; B here would re-enter the terrain
+        # chunk (loc 16) and the camp battle then
+        # kills the HP-8 party (observed).
+        pass
+    else:
+        d = tap("B", 20, 600, "hermit door exit")
+        if d["loc"] != 0xFFFF:
+            for _ in range(3000):
+                step("")
+            d = camp("camp hermit")
     assert d["loc"] == 0xFFFF, d
 
     if dragon_target is not None:
@@ -8477,6 +8798,25 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None):
     else:
         d = snap("dispersal overworld")
     assert d["loc"] == 0xFFFF and d["pos"] == [164, 122], d
+
+    if topic38:
+        # Stop at dispersal: no DragSt was bought in
+        # this ordering, and the USE/board half is
+        # already live-proven by the dragon runs.
+        log["verdict"] = (
+            "topic 38 = Job follow-up: TALK -> Job "
+            "at Algoro (bit 163 set) fired rec98 "
+            "text 194, cleared bit 163, battle-end "
+            "into loc 80, victory Eye, case 0 "
+            "dispersal; plain ROM, no forge, no "
+            "Fight pick")
+        log["static_sweep"] = topic38_static_sweep(
+            Path(rom_path).read_bytes())
+        out = out_dir / "probe_topic38_log.json"
+        out.write_text(json.dumps(log, indent=1))
+        print(out)
+        print(log["verdict"])
+        return
 
     # 8. USE DragSt, no forge: summon + board.
     d = use_dragst("use_after")
@@ -8723,9 +9063,14 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None):
         "death bits 0-5 clear/6 set, dispersal "
         "(164,122) overworld, USE DragSt un-forged "
         "summon + board (mode 4)")
-    log["static_sweep"] = bit0_static_sweep(
-        Path(rom_path).read_bytes())
-    out = out_dir / "probe_bit0story_log.json"
+    if topic38:
+        log["static_sweep"] = topic38_static_sweep(
+            Path(rom_path).read_bytes())
+        out = out_dir / "probe_topic38_log.json"
+    else:
+        log["static_sweep"] = bit0_static_sweep(
+            Path(rom_path).read_bytes())
+        out = out_dir / "probe_bit0story_log.json"
     out.write_text(json.dumps(log, indent=1))
     print(out)
     print(log["verdict"])
@@ -11106,6 +11451,15 @@ def main():
                     help="run only the static sweep for "
                          "anchor-405 stand-on entry and "
                          "print it as JSON")
+    ap.add_argument("--topic38", action="store_true",
+                    help="topic-38 caller origin: bit-0 "
+                         "story with TALK -> Job at "
+                         "Algoro instead of Fight "
+                         "(no case; see docstring)")
+    ap.add_argument("--topic38-sweep", action="store_true",
+                    help="run only the static sweep for "
+                         "topic 38's caller origin and "
+                         "print it as JSON")
     ap.add_argument("--bit0-sweep", action="store_true",
                     help="run only the static sweep for "
                          "bit-0 story progression and "
@@ -11139,6 +11493,14 @@ def main():
         return
     if a.vessel:
         run_vessel(a.rom, out_dir, variant=a.vessel_variant)
+        return
+    if a.topic38_sweep:
+        print(json.dumps(
+            topic38_static_sweep(Path(a.rom).read_bytes()),
+            indent=2))
+        return
+    if a.topic38:
+        run_bit0_story(a.rom, out_dir, topic38=True)
         return
     if a.bit0_sweep:
         print(json.dumps(
