@@ -817,6 +817,19 @@ to a parity-matched dismountable cell near the
 approach (_dragon_dismount_cell), C-dismounts, and
 walks the last cells on foot (stride 1).
 Writes probe_dragon<target>_log.json plus shots.
+Target 57 is the Knight guild (Hack greeting +
+Show-without-symbol control, 2026-12-27);
+--knight-symbol extends that same plain run through
+the guard Show-without-key control, foot to anchor
+50 (stand-on entry), Fight template 91 (Scourge)
+for the ev15 Kngt Key 769, re-entry control, Show
+key to the guard (rec175, bit 16, treasury door
+ev16), locked chest ev17/ev18 Kn Sym 833,
+close/reopen control, and Show 833 to Hack
+(rec171-174) so Slash joins party slot 1, with
+repeat/re-entry controls. --knight-sweep pins the
+static chain (knight_static_sweep). Writes
+probe_knight_log.json plus shots.
 
 --topic38 (no case) pins topic 38's caller origin
 (docs/cutscene-yoppa-ring-of-will.md section 9).
@@ -7830,7 +7843,7 @@ def bit0_static_sweep(rom, check_md5=True):
 
 
 def run_bit0_story(rom_path, out_dir, dragon_target=None,
-                   topic38=False):
+                   topic38=False, knight_symbol=False):
     """Un-forged story progression to the bit-0 clear.
 
     Plain original ROM, real pads only, no hook, no
@@ -8727,7 +8740,8 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
                 392: 8094, 401: 8588,
                 405: 8588}[dragon_target] + \
             (800 if dragon_target in (249, 308)
-             else 1200)
+             else 1200) + (2400 if knight_symbol
+                           else 0)
         d = snap("supplies before")
         food_units = max(0, (need - d["food"] + 99) // 100)
         water_units = max(0, (need - d["water"] + 99) // 100)
@@ -9114,15 +9128,15 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
             goal = next((g for g in goals if g in prev),
                         None)
             assert goal is not None, (start, goals)
-            path = []
+            hpath = []
             cur = goal
             while prev[cur] is not None:
-                path.append(cur)
+                hpath.append(cur)
                 cur = prev[cur]
-            path.reverse()
+            hpath.reverse()
             log["recruit"]["hack_path"] = [list(p)
-                                           for p in path]
-            for target in path:
+                                           for p in hpath]
+            for target in hpath:
                 guard = 0
                 while leader(md.ram())[3] != target:
                     guard += 1
@@ -9174,6 +9188,615 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
             assert bit_now(13) == 1, log["recruit"]
             log["recruit_sweep"] = recruit_static_sweep(
                 Path(rom_path).read_bytes())
+            if knight_symbol:
+                # Knight symbol + Slash join, same plain
+                # run, no forge: guard Show-without-key
+                # control, exit guild, foot to anchor 50
+                # (stand-on entry), Fight template 91
+                # (Scourge; ev15 battle reward Kngt Key
+                # 769), re-entry no-second-key control,
+                # back to anchor 57, Show key to guard
+                # (rec175, SET bit 16, treasury door
+                # ev16), locked chest ev17/ev18 (Kn Sym
+                # 833), close/reopen control, Show 833
+                # to Hack (rec171-174: Slash joins party
+                # slot 1, bit 13 clear, 833 taken, +50
+                # XP), repeat-Show and re-entry controls.
+                # Static chain: knight_static_sweep.
+                log["knight"] = {}
+                K = log["knight"]
+
+                def kstate(tag):
+                    r = md.ram()
+                    lb, tb, pos, txy = leader(r)
+                    d = {"tag": tag, "frame": frame[0],
+                         "loc": w(r, 0xFF0E98),
+                         "locword": "%04X" % w(r, 0xFF0E92),
+                         "pos": list(pos),
+                         "twinxy": list(txy),
+                         "hp": w(r, tb + 0x1C),
+                         "gold": w(r, lb + 0x2A),
+                         "xp": w(r, tb + 0x1A),
+                         "party": party_array(),
+                         "bits": {str(n): bit_now(n) for n
+                                  in (13, 14, 15, 16, 17,
+                                      18, 165)},
+                         "keys": bytes(
+                             r[0xC33E:0xC340]).hex(),
+                         "items": bytes(
+                             r[0xC340:0xC345]).hex(),
+                         "food": w(r, 0xFFC364),
+                         "water": w(r, 0xFFC366),
+                         "clock": w(r, 0xFF0E16),
+                         "buf": s(r, 0xFFBB86)}
+                    K.setdefault("states", []).append(d)
+                    print(json.dumps({"knight": d}))
+                    return d
+
+                def cell_tile_g(chunk, grid, x, y):
+                    r = md.ram()
+                    buf = (w(r, 0xFFA896 + 4 * chunk)
+                           << 16) | w(
+                               r, 0xFFA896 + 4 * chunk + 2)
+                    if 0xFF0000 <= buf < \
+                            0x1000000 - 2 * (y * grid + x):
+                        return w(r, buf
+                                 + 2 * (y * grid + x)) \
+                            & 0x1FF
+                    return -1
+
+                def walk_interior(chunk, grid, goals, tag,
+                                  avoid=()):
+                    # BFS over the live chunk buffer,
+                    # then step cell by cell (as the
+                    # Hack walk above). Door tile 274
+                    # is BFS-walkable and B-opened on
+                    # approach, except cells in avoid
+                    # (the treasury door before the
+                    # guard opens it); chest/stair
+                    # tiles are never stepped on.
+                    rom_b = Path(rom_path).read_bytes()
+                    terrain = [
+                        ((rom_b[0x5EDC4 + 2 * tt] << 8
+                          | rom_b[0x5EDC4 + 2 * tt + 1])
+                         >> 10) & 0x3F
+                        for tt in range(512)]
+                    walk_t = {1, 5, 6, 7, 9, 17, 18, 19,
+                              25, 26, 27, 28}
+                    r = md.ram()
+                    lead = w(r, 0xFF02B2)
+                    twin = w(r, 0xFF02B4 + 52 * lead
+                             + 0x14)
+                    npc = set()
+                    for i in range(56):
+                        if i in (lead, twin):
+                            continue
+                        b = 0xFF02B4 + 52 * i
+                        if w(r, b) & 0xF in (4, 5):
+                            npc.add((w(r, b + 0xC),
+                                     w(r, b + 0xE)))
+                    start = leader(r)[3]
+                    npc.discard(start)
+                    goals = {g for g in goals
+                             if g not in npc}
+                    assert goals, (tag, npc)
+                    from collections import deque as _dq
+                    q = _dq([start])
+                    prev = {start: None}
+                    while q:
+                        x, y = q.popleft()
+                        if (x, y) in goals:
+                            break
+                        for dx, dy in ((0, -1), (1, 0),
+                                       (0, 1), (-1, 0)):
+                            n = (x + dx, y + dy)
+                            if n in prev or n in npc \
+                                    or n in avoid:
+                                continue
+                            if not (0 <= n[0] < grid
+                                    and 0 <= n[1] < grid):
+                                continue
+                            tt = cell_tile_g(chunk, grid,
+                                             n[0], n[1])
+                            if tt == 274 or (
+                                    tt >= 0
+                                    and tt not in (263, 264,
+                                                   282, 283)
+                                    and (terrain[tt]
+                                         in walk_t
+                                         or terrain[tt]
+                                         >= 0x23)):
+                                prev[n] = (x, y)
+                                q.append(n)
+                    goal = next((g for g in goals
+                                 if g in prev), None)
+                    assert goal is not None, \
+                        (tag, start, goals)
+                    ipath = []
+                    cur = goal
+                    while prev[cur] is not None:
+                        ipath.append(cur)
+                        cur = prev[cur]
+                    ipath.reverse()
+                    K.setdefault("paths", {})[tag] = \
+                        [list(p) for p in ipath]
+                    for target in ipath:
+                        guard = 0
+                        while leader(md.ram())[3] \
+                                != target:
+                            guard += 1
+                            assert guard < 3000, \
+                                (tag, target)
+                            xy = leader(md.ram())[3]
+                            if w(md.ram(),
+                                 0xFF00AC) != 0:
+                                tap("C", 20, 300,
+                                    tag + " menu quit")
+                                continue
+                            pad = dirs[(target[0] - xy[0],
+                                        target[1] - xy[1])]
+                            if cell_tile_g(
+                                    chunk, grid,
+                                    target[0],
+                                    target[1]) == 274:
+                                tap("B" + pad, 20, 300,
+                                    tag + " door")
+                            step(pad)
+                        for _ in range(6):
+                            step("")
+                    return leader(md.ram())[3]
+
+                def find_npc(template, alt=None):
+                    # Mode-1 char (+2 = template) or its
+                    # mode-4 twin (+2 = spawn id), with
+                    # a valid interior cell. find_char
+                    # can return a stale (0,0) match.
+                    r = md.ram()
+                    cands = []
+                    for i in range(56):
+                        b = 0xFF02B4 + 52 * i
+                        if w(r, b) & 0xF and \
+                                w(r, b + 2) in (template,
+                                                alt):
+                            xy = (w(r, b + 0xC),
+                                  w(r, b + 0xE))
+                            cands.append(
+                                [i, w(r, b) & 0xF,
+                                 w(r, b + 2), list(xy)])
+                    K.setdefault("npc_cands", {})[
+                        str(template)] = cands
+                    for c in cands:
+                        if c[2] == template and \
+                                c[3] != [0, 0] and \
+                                c[3][0] < 32 and \
+                                c[3][1] < 32:
+                            return c[0], tuple(c[3])
+                    for c in cands:
+                        if c[3] != [0, 0] and \
+                                c[3][0] < 32 and \
+                                c[3][1] < 32:
+                            return c[0], tuple(c[3])
+                    return None, None
+
+                def open_talk(template, chunk, grid, tag,
+                              avoid=(), alt=None):
+                    slot, xy = find_npc(template, alt)
+                    assert slot is not None, \
+                        (tag, template,
+                         K.get("npc_cands"))
+                    goals = {(xy[0] + dx, xy[1] + dy)
+                             for dx, dy in dirs}
+                    pos = walk_interior(chunk, grid,
+                                        goals, tag,
+                                        avoid=avoid)
+                    slot, xy = find_npc(template, alt)
+                    assert xy is not None, (tag, template)
+                    dxy = (xy[0] - pos[0],
+                           xy[1] - pos[1])
+                    assert dxy in dirs, (tag, pos, xy)
+                    # B+dir faces without stepping onto
+                    # the NPC cell (plain dir tap walks
+                    # onto it and C then selects
+                    # nothing: guard, live-observed).
+                    tap("B" + dirs[dxy], 6, 60,
+                        tag + " face")
+                    tap("C", 20, 900, tag + " talk")
+                    tap("A", 20, 300, tag + " dismiss")
+                    return kstate(tag + " talk")
+
+                def ensure_menu(tag):
+                    # Greeting boxes queue ahead of the
+                    # TALK menu; A = MORE until the menu
+                    # is open (extra A is a no-op once
+                    # it is, as in the Hack sequence).
+                    for kk in range(10):
+                        if w(md.ram(), 0xFF00AC) != 0:
+                            # One D probe: cursor must
+                            # move, else a box is still up.
+                            cur = int(md.ram()[0xBB72])
+                            tap("D", 6, 120,
+                                f"{tag} menu probe{kk}")
+                            if int(md.ram()[0xBB72]) \
+                                    != cur:
+                                tap("U", 6, 120,
+                                    f"{tag} menu back")
+                                return
+                        tap("A", 20, 300,
+                            f"{tag} menu more{kk}")
+                    # Greeting may close the talk
+                    # outright; C again opens the menu.
+                    tap("C", 20, 900, tag + " re-talk")
+                    for kk in range(10):
+                        if w(md.ram(), 0xFF00AC) != 0:
+                            cur = int(md.ram()[0xBB72])
+                            tap("D", 6, 120,
+                                f"{tag} menu probe2-{kk}")
+                            if int(md.ram()[0xBB72]) \
+                                    != cur:
+                                tap("U", 6, 120,
+                                    f"{tag} menu back2")
+                                return
+                        tap("A", 20, 300,
+                            f"{tag} menu more2-{kk}")
+                    raise AssertionError(
+                        (tag, kstate(tag + " no menu")))
+
+                def quit_menu(tag):
+                    for kk in range(6):
+                        if w(md.ram(), 0xFF00AC) == 0:
+                            break
+                        tap("C", 20, 300,
+                            f"{tag} quit{kk}")
+                    tap("A", 20, 200, tag + " quit A")
+
+                def exit_guild(tag):
+                    # East-edge door from the entry
+                    # cell (28,15); CAMP fallback.
+                    quit_menu(tag)
+                    walk_interior(234, 32, {(31, 15)},
+                                  tag + " exit walk")
+                    for pad in ("R", "BR", "R"):
+                        d = tap(pad, 40, 600,
+                                tag + " exit " + pad)
+                        if d["loc"] == 0xFFFF:
+                            break
+                    if w(md.ram(), 0xFF0E98) != 0xFFFF:
+                        d = camp(tag + " camp exit")
+                        dismiss_dream(tag + " camp")
+                    assert w(md.ram(), 0xFF0E98) \
+                        == 0xFFFF, kstate(tag + " exit")
+                    return kstate(tag + " outside")
+
+                def exit_anchor50(tag):
+                    quit_menu(tag)
+                    walk_interior(115, 11, {(5, 9)},
+                                  tag + " door walk")
+                    tap("D", 40, 300, tag + " door south")
+                    d = snap(tag + " door")
+                    if d["loc"] != 0xFFFF:
+                        d = tap("B", 20, 600,
+                                tag + " door exit")
+                    if d["loc"] != 0xFFFF:
+                        d = camp(tag + " camp exit")
+                        dismiss_dream(tag + " camp")
+                    assert w(md.ram(), 0xFF0E98) \
+                        == 0xFFFF, kstate(tag + " exit")
+                    return kstate(tag + " outside")
+
+                def stair50(tag):
+                    # B facing the stair tile (5,2):
+                    # 283 in chunk 115 (dest 38) goes
+                    # dest-1 to dest 37 / locword
+                    # $2032, where template 91
+                    # (nibble 2) spawns; 282 in chunk
+                    # 114 returns. Cell kept.
+                    loc = w(md.ram(), 0xFF0E98)
+                    chunk = 115 if loc == 38 else 114
+                    walk_interior(chunk, 11, {(5, 3)},
+                                  tag + " stair walk")
+                    for kk in range(4):
+                        tap("BU", 6, 60,
+                            tag + " stair face")
+                        d = tap("B", 20, 900,
+                                tag + " stair")
+                        if d["loc"] != loc:
+                            break
+                        tap("U", 6, 60,
+                            tag + " stair face2")
+                        d = tap("B", 20, 900,
+                                tag + " stair2")
+                        if d["loc"] != loc:
+                            break
+                    return kstate(tag + " stair")
+
+                def battle_b(tag):
+                    d = snap(tag + " battle start")
+                    for kk in range(60):
+                        if d["loc"] != 80:
+                            break
+                        d = tap("B", 20, 900,
+                                f"{tag} battle{kk}")
+                    return d
+
+                # Control: guard Show without the key.
+                quit_menu("knight guard control")
+                open_talk(76, 234, 32, "guard control",
+                          avoid={(15, 24)}, alt=64)
+                ensure_menu("guard control")
+                goto_menu(7, "guard control show menu")
+                msg0 = len(log["messages"])
+                tap("B", 20, 900, "guard control show")
+                for kk in range(3):
+                    tap("A", 20, 300,
+                        f"guard control more{kk}")
+                K["guard_no_key"] = kstate(
+                    "guard show no key")
+                K["guard_no_key_msgs"] = \
+                    log["messages"][msg0:]
+                assert bit_now(16) == 0, K
+                assert cell_tile_g(234, 32, 15, 24) \
+                    == 274, K
+                assert party_array()[1] == 0, K
+                shot("knight_guard_no_key")
+
+                # Foot to anchor 50, stand-on entry.
+                exit_guild("knight guild1")
+                walk_to((171, 114))
+                # Facing control: B facing the key
+                # (class 9) must not enter anchor 50.
+                d = tap("BR", 6, 120,
+                        "anchor50 facing control")
+                K["anchor50_facing"] = {
+                    "pos": d["pos"], "loc": d["loc"],
+                    "frame": d["frame"]}
+                assert d["loc"] != 38, d
+                if d["loc"] != 0xFFFF:
+                    d = camp("camp anchor50 control")
+                    dismiss_dream("anchor50 control")
+                    assert d["loc"] == 0xFFFF, d
+                if leader(md.ram())[2] != (172, 114):
+                    walk_to((172, 114))
+                d = tap("B", 20, 900, "enter anchor50")
+                shot("knight_anchor50")
+                K["anchor50_entry"] = kstate(
+                    "anchor50 entry")
+                assert d["loc"] == 38 and \
+                    d["locword"] == "3032" and \
+                    d["saved"] == [172, 114], d
+                assert bit_now(14) == 1 and \
+                    bit_now(15) == 1, K
+                # Scourge is nibble 2: not on the
+                # entry floor (locword $3032).
+                K["scourge_entry_floor"] = \
+                    find_npc(91, 44)
+                K["stair_down"] = stair50("knight")
+                # Scourge auto-attacks on the stair
+                # landing ("Die Sssorcerer sscum!"):
+                # loc may already be 80 (battle).
+                assert K["stair_down"]["loc"] in \
+                    (37, 80) and \
+                    K["stair_down"]["locword"] \
+                    == "2032", K
+                slot91, xy91 = find_npc(91, 44)
+                K["scourge_slot_xy"] = [slot91,
+                                        list(xy91)
+                                        if xy91 else None]
+                assert slot91 is not None or \
+                    K["stair_down"]["loc"] == 80, K
+
+                # Fight Scourge (TALK -> Fight idx 10,
+                # or battle already open on entry).
+                msg0 = len(log["messages"])
+                if w(md.ram(), 0xFF0E98) == 80:
+                    d = battle_b("scourge auto")
+                else:
+                    open_talk(91, 114, 11, "scourge", alt=44)
+                    if w(md.ram(), 0xFF0E98) == 80:
+                        d = battle_b("scourge talk")
+                    else:
+                        ensure_menu("scourge")
+                        goto_menu(10,
+                                  "scourge fight menu")
+                        tap("B", 20, 900,
+                            "scourge pick fight")
+                        d = battle_b("scourge")
+                shot("knight_scourge_after")
+                K["after_scourge"] = kstate(
+                    "after scourge")
+                K["scourge_msgs"] = \
+                    log["messages"][msg0:]
+                assert d["loc"] == 37 and d["hp"] > 0, d
+                # Kngt Key 769 = keys byte0 bit1;
+                # ev14 spawn gate + ev15 reward clear.
+                assert K["after_scourge"]["keys"] \
+                    == "0300", K
+                assert bit_now(14) == 0 and \
+                    bit_now(15) == 0, K
+
+                # Re-entry control: no Scourge, no
+                # second key.
+                K["stair_up"] = stair50("knight up")
+                assert K["stair_up"]["loc"] == 38, K
+                exit_anchor50("knight anchor50")
+                walk_to((172, 114))
+                d = tap("B", 20, 900,
+                        "re-enter anchor50")
+                assert d["loc"] == 38, d
+                K["anchor50_reentry"] = kstate(
+                    "anchor50 reentry")
+                K["stair_down2"] = stair50(
+                    "knight down2")
+                assert K["stair_down2"]["loc"] == 37, K
+                K["scourge_reentry_slot"] = \
+                    find_npc(91, 44)[0]
+                assert K["scourge_reentry_slot"] \
+                    is None, K
+                assert K["anchor50_reentry"]["keys"] \
+                    == "0300", K
+                K["stair_up2"] = stair50("knight up2")
+                assert K["stair_up2"]["loc"] == 38, K
+                exit_anchor50("knight anchor50b")
+
+                # Back to the guild; Show key to guard.
+                walk_to((170, 109))
+                d = tap("BU", 40, 900,
+                        "re-enter anchor57")
+                assert d["loc"] == 157 and \
+                    d["locword"] == "3039", d
+                K["guild_reentry"] = kstate(
+                    "guild reentry")
+                open_talk(76, 234, 32, "guard key",
+                          avoid={(15, 24)}, alt=64)
+                ensure_menu("guard key")
+                goto_menu(7, "guard key show menu")
+                msg0 = len(log["messages"])
+                tap("B", 20, 900, "guard show key")
+                for kk in range(4):
+                    tap("A", 20, 300,
+                        f"guard key more{kk}")
+                shot("knight_guard_key")
+                K["guard_key"] = kstate("guard show key")
+                K["guard_key_msgs"] = \
+                    log["messages"][msg0:]
+                assert any("My apologies" in m["text"]
+                           for m in K["guard_key_msgs"]), K
+                assert bit_now(16) == 1, K
+                assert cell_tile_g(234, 32, 15, 24) \
+                    == 275, K
+                quit_menu("knight guard key")
+
+                # Locked chest ev17 (19,22): key used,
+                # Kn Sym 833 granted once.
+                pos = walk_interior(234, 32, {(19, 23)},
+                                    "chest walk")
+                assert pos == (19, 23), pos
+                tap("U", 6, 60, "chest face")
+                msg0 = len(log["messages"])
+                tap("B", 20, 900, "chest open")
+                for kk in range(4):
+                    tap("A", 20, 300,
+                        f"chest more{kk}")
+                shot("knight_chest")
+                K["chest_open"] = kstate("chest open")
+                K["chest_msgs"] = log["messages"][msg0:]
+                # Kn Sym 833 = items byte0 bit1.
+                assert int(K["chest_open"]["items"]
+                           [0:2], 16) & 0x02, K
+                assert bit_now(17) == 1 and \
+                    bit_now(18) == 0, K
+                assert cell_tile_g(234, 32, 19, 22) \
+                    == 264, K
+                # Close / reopen: nothing second.
+                tap("U", 6, 60, "chest face close")
+                tap("B", 20, 900, "chest close")
+                for kk in range(3):
+                    tap("A", 20, 300,
+                        f"chest close more{kk}")
+                assert cell_tile_g(234, 32, 19, 22) \
+                    == 263 and bit_now(17) == 0, K
+                tap("U", 6, 60, "chest face reopen")
+                msg0 = len(log["messages"])
+                tap("B", 20, 900, "chest reopen")
+                for kk in range(3):
+                    tap("A", 20, 300,
+                        f"chest reopen more{kk}")
+                K["chest_reopen"] = kstate(
+                    "chest reopen")
+                K["chest_reopen_msgs"] = \
+                    log["messages"][msg0:]
+                assert K["chest_reopen"]["items"] == \
+                    K["chest_open"]["items"], K
+                assert bit_now(18) == 0, K
+
+                # Show 833 to Hack: Slash joins.
+                xp_before = kstate("before hack show")[
+                    "xp"]
+                open_talk(74, 234, 32, "hack join", alt=115)
+                ensure_menu("hack join")
+                goto_menu(7, "hack join show menu")
+                msg0 = len(log["messages"])
+                tap("B", 20, 900, "hack show symbol")
+                for kk in range(10):
+                    tap("A", 20, 300,
+                        f"hack join more{kk}")
+                shot("knight_slash_joined")
+                K["after_join"] = kstate("after join")
+                K["join_msgs"] = log["messages"][msg0:]
+                assert any("Good job" in m["text"]
+                           for m in K["join_msgs"]), K
+                assert party_array()[1] != 0, K
+                assert bit_now(13) == 0, K
+                assert not int(K["after_join"]["items"]
+                               [0:2], 16) & 0x02, K
+                assert K["after_join"]["xp"] == \
+                    xp_before + 50, K
+                K["xp_before_join"] = xp_before
+                K["xp_after_join"] = \
+                    K["after_join"]["xp"]
+                r = md.ram()
+                slash_slot = party_array()[1]
+                sb = 0xFF02B4 + 52 * slash_slot
+                K["slash_char"] = {
+                    "slot": slash_slot,
+                    "mode": w(r, sb) & 0xF,
+                    "id": w(r, sb + 2),
+                    "xy": [w(r, sb + 0xC),
+                           w(r, sb + 0xE)],
+                    "sel25": int(r[sb - 0xFF0000
+                                   + 0x25]),
+                    "hp": w(r, sb + 0x1C)}
+                # Repeat Show: no second join.
+                ensure_menu("hack repeat")
+                goto_menu(7, "hack repeat show menu")
+                tap("B", 20, 900, "hack repeat show")
+                for kk in range(3):
+                    tap("A", 20, 300,
+                        f"hack repeat more{kk}")
+                K["repeat_show"] = kstate(
+                    "hack repeat show")
+                assert party_array()[1] == slash_slot, K
+                quit_menu("knight join done")
+
+                # Re-entry: placement Slash gone (bit
+                # 13 clear), party slot persists.
+                exit_guild("knight guild2")
+                walk_to((170, 109))
+                d = tap("BU", 40, 900,
+                        "re-enter anchor57 join")
+                assert d["loc"] == 157, d
+                K["join_reentry"] = kstate(
+                    "join reentry")
+                K["slash_placement_reentry"] = \
+                    find_npc(75, 116)
+                assert party_array()[1] != 0, K
+                log["knight_sweep"] = \
+                    knight_static_sweep(
+                        Path(rom_path).read_bytes())
+                log["verdict"] = (
+                    "plain-ROM continuous run, no "
+                    "forge: bit-0 story, gem "
+                    "arbitrage, DragSt, Dragon to "
+                    "anchor 57, Hack greeting + "
+                    "Show-without-symbol control, "
+                    "guard Show-without-key control, "
+                    "foot to anchor 50 stand-on "
+                    "entry, Fight template 91 "
+                    "(Scourge) for Kngt Key 769 "
+                    "(ev15), re-entry no second "
+                    "key, Show key to guard "
+                    "(rec175, bit 16, treasury door "
+                    "ev16), locked chest ev17/ev18 "
+                    "Kn Sym 833, close/reopen "
+                    "control, Show 833 to Hack "
+                    "(rec171-174) Slash joins party "
+                    "slot 1, repeat/re-entry "
+                    "controls")
+                out = out_dir / "probe_knight_log.json"
+                out.write_text(json.dumps(log,
+                                          indent=1))
+                print(out)
+                print(log["verdict"])
+                return
         log["verdict"] = (
             "plain-ROM continuous run: bit-0 story "
             "through Algoro, Bribe Mind shopkeeper "
@@ -9470,7 +10093,8 @@ def recruit_static_sweep(rom, check_md5=True):
 
     Each join is gated by a guild symbol (833 Knight,
     834 Archer, 835 Necromancer, 836 Enchanter, 837
-    Conjurer; category 13 minors 65-69):
+    Conjurer; category 13 minors 1-5, price
+    recs 154-158):
     - Slash: Show 833 to Hack (id 115, template 74,
       anchor 57) rec171 -> rec172 spawns him, rec173
       CLEARs his spawn gate ev13, rec174 takes 833 and
@@ -9662,6 +10286,247 @@ def recruit_static_sweep(rom, check_md5=True):
                           "Alexi": 170},
             "templates": {str(k): v
                           for k, v in tmpl.items()}}
+
+
+def knight_static_sweep(rom, check_md5=True):
+    """Static sweep for the Knight symbol + Slash join.
+
+    Plain verdict: the whole chain is shipped dialogue /
+    event data, no forge needed. Kngt Key 769 (cat 12
+    minor 1, price rec 139) is the kind-5 battle reward
+    ev15 (w1 = template 91, init SET, amount 1);
+    template 91 (spawn 44, level 1 rank 8, HP 35) is the
+    only branch-1 template at anchor 50 (key (172,114)
+    class 9 = stand-on entry, dest 38, chunk 115,
+    nibble 2, at (2,3)), gated by kind-0 ev14 (init
+    SET). Entry lands dest 38 / locword $3032
+    (nibble 3, Scourge absent); B facing stair tile
+    283 at (5,2) in chunk 115 goes dest-1 to dest 37
+    / locword $2032 (chunk 114, stair 282 back),
+    where template 91 spawns. No dialogue record grants 769 (31 key-6 give
+    codes checked, none 769; the only 769 operand in
+    all 1,005 records is rec175's holds-test) and no
+    other $D601E event carries it (161 events, kinds
+    0:49 1:31 2:10 3:16 4:10 5:23 6:22). Winning the
+    template-91 battle grants 769 once and clears bits
+    14/15 (same kind-5 reader as Algoro ev8).
+
+    Treasury: door ev16 (kind 1, code 99, anchor 57
+    nibble 3, cell (15,24), init CLEAR) and locked
+    chest ev17 (kind 2, code 101, cell (19,22), init
+    CLEAR) + contents ev18 (kind 4, code 833 Kn Sym,
+    w1 = 17, init SET). Code 101 needs key 101+668 =
+    769. The five locked chests carry codes
+    100/101/104/108/110 (ev11/17/48/86/97). Guard
+    template 76 (spawn 64, anchor 57 (14,25)) identity
+    2124: rec175 topic 9 Show holds 769 (w8 $F301,
+    text 271) SETs bit 16 (w10 $C010), painting door
+    tile 275; rec176 topic 8 Bribe (b4 16, b5 $FA =
+    bit 16 clear, text 272) SETs bit 16 the same way
+    -- the door can be bribed, the chest cannot.
+    No dialogue record sets/clears bits 14/15/17/18
+    (full SET/CLEAR sweep; bit 16's only setters are
+    rec175/176, bit 13's only clearer rec173).
+
+    Join: rec171 topic 9 Show holds 833 (text 267)
+    chains rec172 spawn-party Slash (slot 1), rec173
+    CLEAR bit 13, rec174 takes 833 + 50 XP (texts
+    268-270). Symbols 833-837 are cat 13 minors 1-5
+    (price recs 154-158 Kn/Ar/Ne/En/Co Sym) --
+    correcting the recruit sweep's "minors 65-69".
+    Cat 12/13 merchant key B = 0, so neither 769 nor
+    833 is shop-buyable (same exclusion as 859/861).
+    Quest hints: rec185-187 (identity 111, topic 25,
+    texts 281-283) point at Rashiid / Guild of Pieces.
+    Live proof: --knight-symbol (plain ROM).
+    """
+    import hashlib, struct
+    if check_md5:
+        assert hashlib.md5(rom).hexdigest() == \
+            "30c18fdbe2183f64702ae9f1a45d63f9"
+
+    def w(a):
+        return struct.unpack(">H", rom[a:a + 2])[0]
+
+    def kind(v):
+        return ((((v << 5) | (v >> 11)) & 0xFFFF) & 0xF)
+
+    def name(ni):
+        a = 0xCD430 + ni * 16
+        return rom[a + 1:a + 16].split(b"\0")[0] \
+            .decode()
+
+    # Events 13-18 verbatim + kind/code/init decode.
+    ev_expect = {
+        13: ("8000004b0000", 0, 0, 75),
+        14: ("8000005b0000", 0, 0, 91),
+        15: ("ab01005b0100", 5, 769, 91),
+        16: ("086330390f18", 1, 99, 0x3039),
+        17: ("106530391316", 2, 101, 0x3039),
+        18: ("a34100110100", 4, 833, 17)}
+    for i, (hx, k, code, w1) in ev_expect.items():
+        a = 0xD601E + 6 * i
+        assert rom[a:a + 6].hex() == hx, i
+        assert kind(w(a)) == k, i
+        assert (w(a) & 0x7FF) == code, i
+        assert w(a + 2) == w1, i
+    assert (rom[0xD601E + 6 * 16 + 4],
+            rom[0xD601E + 6 * 16 + 5]) == (15, 24)
+    assert (rom[0xD601E + 6 * 17 + 4],
+            rom[0xD601E + 6 * 17 + 5]) == (19, 22)
+    # Exhaustive: 769/833 in events + dialogue.
+    from collections import Counter
+    kinds = Counter(kind(w(0xD601E + 6 * i))
+                    for i in range(161))
+    assert kinds == {0: 49, 1: 31, 2: 10, 3: 16,
+                     4: 10, 5: 23, 6: 22}, kinds
+    assert [i for i in range(161)
+            if (w(0xD601E + 6 * i) & 0x7FF) == 769] \
+        == [15]
+    assert [i for i in range(161)
+            if (w(0xD601E + 6 * i) & 0x7FF) == 833] \
+        == [18]
+    locked = [(i, w(0xD601E + 6 * i) & 0x7FF)
+              for i in range(161)
+              if kind(w(0xD601E + 6 * i)) == 2
+              and (w(0xD601E + 6 * i) & 0x7FF)]
+    assert locked == [(11, 100), (17, 101), (48, 104),
+                      (86, 108), (97, 110)], locked
+    for code, want in ((769, [(175, 8)]),
+                       (833, [(171, 8), (174, 8)])):
+        hits = [(i, off) for i in range(1005)
+                for off in (8, 10)
+                if (w(0xD3102 + 12 * i + off)
+                    & 0xFFF) == code]
+        assert hits == want, (code, hits)
+    gives = sorted({w(0xD3102 + 12 * i + off) & 0xFFF
+                    for i in range(1005)
+                    for off in (8, 10)
+                    if w(0xD3102 + 12 * i + off) >> 12
+                    == 6})
+    assert 769 not in gives and 833 not in gives
+    assert len(gives) == 31, gives
+    # Bit setters/clearers in dialogue (SET key $C,
+    # CLEAR key $D; operand >= 256 maps to bit -95).
+    for target, want in ((13, [(173, 10, 0xD00D)]),
+                         (14, []), (15, []),
+                         (16, [(175, 10, 0xC010),
+                               (176, 10, 0xC010)]),
+                         (17, []), (18, [])):
+        hits = []
+        for i in range(1005):
+            for off in (8, 10):
+                v = w(0xD3102 + 12 * i + off)
+                if v >> 12 in (0xC, 0xD):
+                    low = v & 0xFFF
+                    bit = low - 95 if low >= 256 \
+                        else low
+                    if bit == target:
+                        hits.append((i, off, v))
+        assert hits == want, (target, hits)
+    # Guard + join + hint records verbatim fields.
+    def rec(i):
+        a = 0xD3102 + 12 * i
+        r = rom[a:a + 12]
+        return (r[1], w(a + 2), r[4], r[5],
+                "%04X" % w(a + 8), "%04X" % w(a + 10))
+    expect = {
+        171: (9, 115, 0, 0xFE, "F341", "00AC"),
+        172: (50, 115, 0, 0, "00AD", "3003"),
+        173: (50, 115, 0, 0, "00AE", "D00D"),
+        174: (50, 115, 0, 0, "7341", "E032"),
+        175: (9, 2124, 0, 0xFE, "F301", "C010"),
+        176: (8, 2124, 16, 0xFA, "3008", "C010"),
+        185: (25, 111, 9, 3, "00BA", "F000"),
+        186: (50, 111, 9, 3, "00BB", "F000"),
+        187: (50, 111, 9, 3, "F000", "F000")}
+    for i, want in expect.items():
+        assert rec(i) == want, (i, rec(i), want)
+    # Anchors 50/57 + templates 74-78/91.
+    assert (w(0xD1D00 + 500), w(0xD1D00 + 502),
+            rom[0xD1D00 + 504], rom[0xD1D00 + 505]) \
+        == (172, 114, 38, 16)
+    assert (w(0xD1D00 + 570), w(0xD1D00 + 572),
+            rom[0xD1D00 + 574], rom[0xD1D00 + 575]) \
+        == (170, 108, 157, 24)
+    tmpl = {}
+    for t in (74, 75, 76, 91):
+        a = 0xCF1AC + 24 * t
+        tmpl[t] = {"spawn": [w(a + 2 * j)
+                             for j in range(6)
+                             if w(a + 2 * j)],
+                   "anchor": w(a + 20) & 0x3FF,
+                   "nibble": w(a + 20) >> 12,
+                   "xy": [rom[a + 22], rom[a + 23]]}
+    assert tmpl[91] == {"spawn": [44], "anchor": 50,
+                        "nibble": 2, "xy": [2, 3]}
+    assert tmpl[76] == {"spawn": [64], "anchor": 57,
+                        "nibble": 3, "xy": [14, 25]}
+    assert [t for t in range(462)
+            if (w(0xCF1AC + 24 * t + 20) & 0x3FF)
+            == 50] == [91]
+    # Spawn 44: level 1 rank 8 (HP 35); names/prices.
+    a = 0xCECF0 + 6 * 44
+    assert rom[a:a + 6].hex() == "000054250801"
+    assert name(w(0xD6768 + 4 * 139)) == "Kngt Key"
+    assert name(w(0xD6768 + 4 * 154)) == "Kn Sym"
+    assert [name(w(0xD6768 + 4 * r))
+            for r in range(154, 159)] == \
+        ["Kn Sym", "Ar Sym", "Ne Sym", "En Sym",
+         "Co Sym"]
+    # Cat 12/13 merchant key B = 0: not shop-buyable.
+    assert rom[0xD66A0 + 10 * 12 + 2] == 0
+    assert rom[0xD66A0 + 10 * 13 + 2] == 0
+    # Anchor 50 key class 9 (stand-on), foot distance
+    # from the guild approach (170,109).
+    sys.path.insert(0, str(REPO / "tools"))
+    import passability as P
+    assert P.cell(172, 114)[2] == 9
+    assert P.cell(170, 108)[2] == 16
+    from collections import deque
+    prev = {(170, 109): 0}
+    dq = deque([(170, 109)])
+    while dq:
+        x, y = dq.popleft()
+        for dx, dy in ((1, 0), (-1, 0), (0, 1),
+                       (0, -1)):
+            n = (x + dx, y + dy)
+            if n not in prev and P.edge_ok(
+                    x, y, dx, dy, mode=0):
+                prev[n] = prev[(x, y)] + 1
+                dq.append(n)
+    assert prev[(171, 114)] == 6, prev.get((171, 114))
+    assert prev[(172, 114)] == 7
+    # Stair tiles: chunk 115 (dest 38) 283 at (5,2),
+    # chunk 114 (dest 37) 282 at (5,2); no other
+    # stair/chest/door tiles in either chunk.
+    from extract_text import dd5c_decompress
+    for chunk, tile in ((114, 282), (115, 283)):
+        off, size, _t = struct.unpack_from(
+            ">IIH", rom, 0x43850 + 10 * chunk)
+        data, _ = dd5c_decompress(rom, 0x44228 + off)
+        words = struct.unpack(">121H", data)
+        assert [(i % 11, i // 11, t & 0x1FF)
+                for i, t in enumerate(words)
+                if (t & 0x1FF) in (263, 264, 274, 275,
+                                   282, 283)] == \
+            [(5, 2, tile)], chunk
+    return {"key": {"code": 769, "name": "Kngt Key",
+                    "event": 15, "template": 91,
+                    "anchor": 50},
+            "symbol": {"code": 833, "name": "Kn Sym",
+                       "chest_ev": 17,
+                       "contents_ev": 18,
+                       "anchor": 57, "cell": [19, 22]},
+            "door_ev": 16, "door_cell": [15, 24],
+            "guard_records": [175, 176],
+            "join_records": [171, 172, 173, 174],
+            "locked_chests": locked,
+            "event_kinds": {str(k): v
+                            for k, v in kinds.items()},
+            "templates": {str(k): v
+                          for k, v in tmpl.items()},
+            "foot_guild_to_anchor50_key": 7}
 
 
 def dragon_arrival_static_sweep(rom, check_md5=True):
@@ -11812,6 +12677,17 @@ def main():
                     help="run only the static sweep for "
                          "topic 38's caller origin and "
                          "print it as JSON")
+    ap.add_argument("--knight-symbol", action="store_true",
+                    help="Knight symbol + Slash join: "
+                         "extend the anchor-57 run "
+                         "through Scourge (anchor 50), "
+                         "guard, treasury chest and "
+                         "Hack Show, plain ROM "
+                         "(see knight_static_sweep)")
+    ap.add_argument("--knight-sweep", action="store_true",
+                    help="run only the static sweep for "
+                         "the Knight symbol chain and "
+                         "print it as JSON")
     ap.add_argument("--recruit-sweep", action="store_true",
                     help="run only the static sweep for "
                          "party recruitment and print it "
@@ -11857,6 +12733,15 @@ def main():
         return
     if a.topic38:
         run_bit0_story(a.rom, out_dir, topic38=True)
+        return
+    if a.knight_sweep:
+        print(json.dumps(
+            knight_static_sweep(
+                Path(a.rom).read_bytes()), indent=2))
+        return
+    if a.knight_symbol:
+        run_bit0_story(a.rom, out_dir, dragon_target=57,
+                       knight_symbol=True)
         return
     if a.recruit_sweep:
         print(json.dumps(
