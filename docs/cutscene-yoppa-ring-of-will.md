@@ -1176,6 +1176,57 @@ Regression 2026-12-26: `--topic38-sweep` +
 case 5 plain re-run green, `--dragon249` live
 re-run green (Fight route unchanged).
 
+**Recruitment mechanism pinned; Hack leg live
+(2026-12-27):** un-forged victory needs a real party,
+and joining is dialogue, not a menu verb. Exactly
+five `$D3102` records carry first-dispatch (w10)
+key 3 with low 3-7 (`--recruit-sweep`, byte-verified):
+rec172/154/201/232/257 subdispatch
+(`$029C94` -> `$029DB4`, table `$029DA0`) to `$029D16`,
+`npc_spawn_party_member(low-3)` (`$02EE6C`), which
+spawns a mode-4 char from spawn record arg+2, writes
+party array `$FF0E82[arg+1]`, sets spell-selector
+byte +0x25 = arg+1 and links it from the leader.
+Spawn records 2-6 are Slash/Feather/Mortimer/
+Obliky/Alexi, so party slots are fixed 1-5 in that
+order. Each join is gated by a guild symbol (833
+Knight, 834 Archer, 835 Necromancer, 836 Enchanter,
+837 Conjurer): Slash = Show 833 to Hack (id 115,
+template 74, anchor 57) rec171 -> rec172 spawn,
+rec173 CLEAR spawn gate ev13, rec174 take 833 +
+50 XP; 833 is the ev17/ev18 chest at anchor 57
+(19,22), granted by no dialogue record. Feather =
+Arrow (anchor 85 nibble 4) Show map 1089 -> grant
+834 rec138, Show 834 to Quill (anchor 100) rec153
+-> rec154 spawn, CLEAR ev19/ev21, +100 XP.
+Mortimer = Flemm (anchor 104 nibble 2) greeting
+rec194 grants 835, Show 836 rec199 SETs bit 167,
+Mortimer greeting rec201 (bit 167) spawns, CLEAR
+ev29, +150 XP. Obliky = Xylotyl (anchor 123
+nibble 6, night-only, ev32-gated) greeting rec236
+grants 836, Show 837 rec240 SETs bit 169, Obliky
+greeting rec232 spawns, CLEAR ev31, +150 XP.
+Alexi = Haze (anchor 137 nibble 5) greeting rec261
+grants 837, Show 835 rec266 SETs bit 170, Alexi
+greeting rec257 spawns, grant 862, CLEAR ev41,
++150 XP. Live leg, plain ROM one continuous run
+(`--dragon249 --dragon-target 57`): story, gem
+arbitrage, DragSt, case 0 dispersal -- whose text
+itself says "Seek my friend Hack..." -- Dragon
+22 cells to dismount (172,109), foot 2, B-enter
+anchor 57 loc 157 locword $3039 (frame 121053),
+interior BFS (chunk 234) to Hack's twin (23,8),
+greeting chain texts 263-265 ("...the Black Priest
+Scourge stole the key... I will let Slash join your
+quest"), bit 165 clear -> set, party array
+[1,0,0,0,0,0] unchanged, Slash placement present
+(ev13 set); TALK -> Show without 833 gives the
+generic "You have nothing that interests me." and
+no join. Scoped remainder: obtaining 833 (Scourge's
+key -> treasury chest), map 1089, Xylotyl's ev32
+restoration, each Show/join run, spell buying, and
+the un-forged Yoppa victory itself.
+
 **Static-only** (verified verbatim against ROM bytes / `rop.s`,
 not run live): the Cathedral name identification (§8, scoped
 there); winning
@@ -1225,7 +1276,14 @@ forge).
   at Algoro with bit 163 set (text 194, bit 163
   cleared, battle loc 80, Eye, case 0 dispersal,
   plain ROM no forge) -- correcting the Fight-only
-  framing. Remainder: un-forged victory.
+  framing. Recruitment pinned + Hack leg live
+  2026-12-27 (`--recruit-sweep` +
+  `--dragon-target 57`, §9): five spawn-party
+  records, guild symbols 833-837, fixed party
+  slots; Hack greeting bit 165 set, Show-without-
+  symbol control no join. Remainder: symbol
+  obtainment + joins, spell buying, un-forged
+  victory.
   Original
   item: vessel-mode arrival at anchors 195/308/401 (in-room
   walks, C-select, TALK cursor to Show, greeting, script,
