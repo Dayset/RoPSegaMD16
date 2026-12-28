@@ -1343,15 +1343,87 @@ distance-ordered cell search selected them at
 (5,4)/(5,6)/(6,5), and night entry (clock ~100)
 never selected until day (clock >= 600) -- the
 mechanism behind both is unpinned, recorded as
-observed. Scoped remainder: Feather/Mortimer/
-Obliky/Alexi joins, spell assignment via the
-SPELLS menu (`spell_assign_by_rank` +0x25 write,
-static only here), and the un-forged Yoppa
-victory itself (Buc HP 35/max, Slash 20, now with
-Cleave/Knives + Inform/Jolt known; supplies/gold
-chain for 401 -> 308 -> 195 and the 555-HP enemy
-group remain the blockers, not attempted live in
-this batch).
+observed. Scoped remainder then: Feather/
+Mortimer/Obliky/Alexi joins, SPELLS-menu
+assignment (closed below), and the un-forged
+Yoppa victory itself.
+
+**SPELLS-menu assignment live un-forged
+(2026-12-28):** plain verdict first -- there is
+no world-menu spell assignment; out of combat
+PICK selection is an exact no-op, and +0x25 is
+written only in combat, where PICK is the cast
+menu. This corrects the earlier static claim
+that SPELLS -> PICK -> C=8 `spell_assign_by_rank`
+assigns in the world. (`--spell-assign` +
+`--spell-assign-sweep`, one plain-ROM continuous
+run extending the spell-buy run above, frame
+325726, no forge.) Static: MAIN Spells ($CCDD2)
+opens menu 24 SPELLS ($CD3B6, header A=$43)
+"Choose party member below" ($01EDDE); cursor
+clamped to present party members
+(`world_party_count($43)`, $01F1E6), selection
+writes the member's discipline (party-array
+index + 1) to $FFBB6F ($01FAB0) and opens menu
+25 PICK ($CD416), known spells only
+(`shop_count/find_nth_category_item`
+$02CC14/$02CC62, so Buc's Inform is list index
+2 but slot 3). In `verb_exec` ($01F31C) menu 25
+out of combat branches $01F36C -> $01F454 and
+never sets $FFBB6C=8 / $FFBB70=slot ($01F3BC/
+$01F410), so the C=8 dispatch ($02068E ->
+$02027E) is unreachable there. In combat
+($FF010E bit 0) PICK selection calls
+`spell_menu_cast` ($03C2F4, actor $FF0EAA):
+rank-table w0 bit 15 set writes actor +0x25 =
+slot ($03C33C) then `spell_pick_target`; bit 15
+clear goes through `spell_can_cast` ($03C248:
+slot 0 always, else cost <= Power and record w1
+low nibble <= level nibble) with no +0x25 write.
+Only a nonzero return reaches the generic arm
+and C=8 `spell_assign_by_rank` ($037A9A: last
+leader-member with order low nibble == $FFBB6F
+and +0x2C bit 13 clear wins, member +0x25 =
+$FFBB70 at $037B3E, combat arm sets order bit 8,
+$FFC382 = member, combat bit 10; it never checks
+the known-spell bitmap -- the listing is the
+only gate). Live out of combat (gold 1854, Buc
+bitmap `1b000000` +0x25 0, Slash `07000000`
++0x25 0, stale $FFBB70=22): Buc PICK Inform/
+Jolt/Stun and Slash PICK Cleave/Knives/Stab each
+left menu 25, $FFBB6C=0, $FFBB70=22, both +0x25
+= 0, gold/bitmaps unchanged; SPELLS cursor
+wrapped 0,1,0,1 over Buc/Slash -- absent
+Feather/Archer is not offered; close/reopen
+changed nothing. Live battle (wander to
+(172,115), roaming battle loc 80 frame 301144,
+PICK auto-opened for actor Buc $FFBB6F=1 frame
+301464, START a no-op there): Inform (list 2,
+slot 3, w0 $8E05 bit 15, w1 low nibble 2 > Buc
+level 1) wrote Buc +0x25 0 -> 3 with no cast,
+Power 2000 unchanged, menu stayed 25, $FFBB70
+still stale 22; Jolt (list 3, slot 4, w0 $1499
+bit 15 clear) refused, +0x25 stayed 3; Clue
+(list 1, slot 1) cast through: $FFBB70=1,
+combat flags $0001 -> $0401, $FFC382=1, Power
+2000 -> 1820, Slash HP 20 -> 16, +0x25 reset
+to 0 by the turn machinery and PICK reopened
+for Buc (Slash never got a menu turn);
+re-Inform restored +0x25=3 and ten C taps plus
+START could not close combat PICK (+0x25=3
+persisted throughout); Stun (list 0, slot 0)
+cast with $FFBB70=0 and won, gold 1854 -> 1900,
+XP 170 -> 176, +0x25 back to 0. Post-battle
+CAMP exit to the overworld and both world PICK
+lists reopened (bb6f 1/2) with bitmaps intact.
+Scoped remainder: Feather/Mortimer/Obliky/Alexi
+joins and the un-forged Yoppa victory itself
+(supplies/gold chain for 401 -> 308 -> 195 and
+the 555-HP enemy group remain the blockers, not
+attempted live in this batch; note Inform/Jolt
+cannot be cast by level-1 Buc and Slash's
+Cleave/Knives cast path is still unobserved --
+he never got a battle menu turn).
 
 **Static-only** (verified verbatim against ROM bytes / `rop.s`,
 not run live): the Cathedral name identification (§8, scoped
@@ -1421,9 +1493,15 @@ forge).
   Cleave/Knives 65 each (Slash +0x2E bits 1/2),
   Archer anchor 54 refusal verbatim (no Feather),
   Sorc anchor 53 Inform/Jolt 129 each (Buc bits
-  3/4), repeat buys charge 0. Remainder: other
-  four joins, SPELLS-menu assignment, un-forged
-  victory.
+  3/4), repeat buys charge 0. SPELLS-menu
+  assignment closed 2026-12-28 (`--spell-assign`
+  + `--spell-assign-sweep`, §9): world PICK
+  selection is a no-op (correcting the static
+  C=8 assignment claim); combat PICK is the cast
+  menu -- Inform writes Buc +0x25=3 uncast, Jolt
+  refused, Clue/Stun cast via bb70=1/0, battle
+  won gold 1854 -> 1900. Remainder: other four
+  joins, un-forged victory.
   Original
   item: vessel-mode arrival at anchors 195/308/401 (in-room
   walks, C-select, TALK cursor to Show, greeting, script,
