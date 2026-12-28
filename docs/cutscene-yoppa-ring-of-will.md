@@ -1286,6 +1286,73 @@ joins (map 1089, Xylotyl's ev32 restoration),
 spell buying, and the un-forged Yoppa victory
 itself (now with a real 2-person party).
 
+**Spell buying live un-forged (2026-12-27):**
+spells are ordinary shop purchases from discipline
+merchants, gated by party membership
+(`--spell-sweep` + `--spell-buy`, one plain-ROM
+continuous run extending the Knight-symbol run
+above, frame 274366, no forge). Static: category
+table `$D66A0` cats 1-6 are the spell blocks
+(price bases 1/21/41/61/81/101, count 20, cap 1,
+merchant-kind byte B = 8..13);
+`shop_merchant_setup` (`$02A454`) matches the
+talked-to char's +0x17 against B (requires +0x25
+count > 0) and copies template w14 offset/count
+(+0x24/+0x25) to the shop window. Buy (`$01FCA4`)
+checks gold and already-have (cap 1), then the
+discipline gate at `$01FD86`: cat <= 6 requires
+party array[cat-1] nonzero, else message $1E and
+no sale. Transaction deducts the price (code
+$400) and grants code cat*64+slot;
+`inv_apply_resource`'s cat<10 arm (`$02BCFE`)
+routes to the party member whose order low
+nibble == cat and sets bit slot in that char's
++0x2E known-spell bitmap (same field rings use).
+Live: exit the Knight guild, foot to anchor 51
+(key (168,117) class 15, approach east (169,117)
+B+L, dest 45 locword $3033), Knight merchant
+template 79 (spawn 111, window offset1/count2,
+shopcat 2, attitude 100): Buy list "CLEAVE /
+KNIVES", *"Cleave will cost 65 gold"* -- Cleave
+65 gold (2205 -> 2140), Slash bitmap +0x2E
+`01000000` -> `03000000` (bit 1; bit 0 = Stab
+already known); Knives 65 (2140 -> 2075), bitmap
+-> `07000000` (bit 2); repeat Buy charges 0 and
+changes nothing. CAMP exit dropped into a roaming
+battle (won, +37 gold, XP 163 -> 170, return via
+terrain loc 30, camp again to overworld). Archer
+merchant template 82 at anchor 54 (key (163,113)
+class 12, entry B+U from (163,114), dest 46,
+shopcat 3, offset 3) is the refusal control: Buy
+answers *"You can't get that spell right now --
+come back later when you have a party member who
+can use it."*, gold unchanged 2112, bitmaps
+unchanged -- no Feather, no Archer spells. Sorc
+merchant template 81 at anchor 53 (key (162,114),
+B+L from (163,114), dest 47, shopcat 1, offset
+3): Inform 129 gold (2112 -> 1983), Buc bitmap
+`03000000` -> `0b000000` (bit 3; bits 0/1 =
+Stun/Clue already known); Jolt 129 (1983 ->
+1854), bitmap -> `1b000000` (bit 4); repeat Buy
+charges 0. Prices match raw 36 -> base 100 and
+raw 56 -> base 200 at attitude 100
+(100 - 50*100/140 = 65, 200 - 50*200/140 = 129).
+Talk-selection note: adjacent C never selected
+these counter merchants; the probe's deterministic
+distance-ordered cell search selected them at
+(5,4)/(5,6)/(6,5), and night entry (clock ~100)
+never selected until day (clock >= 600) -- the
+mechanism behind both is unpinned, recorded as
+observed. Scoped remainder: Feather/Mortimer/
+Obliky/Alexi joins, spell assignment via the
+SPELLS menu (`spell_assign_by_rank` +0x25 write,
+static only here), and the un-forged Yoppa
+victory itself (Buc HP 35/max, Slash 20, now with
+Cleave/Knives + Inform/Jolt known; supplies/gold
+chain for 401 -> 308 -> 195 and the 555-HP enemy
+group remain the blockers, not attempted live in
+this batch).
+
 **Static-only** (verified verbatim against ROM bytes / `rop.s`,
 not run live): the Cathedral name identification (§8, scoped
 there); winning
@@ -1348,8 +1415,15 @@ forge).
   Show key SET bit 16 (door ev16), locked chest
   ev17/ev18 Kn Sym 833, Show to Hack rec171-174
   joins Slash party slot 1 (+50 XP, bit 13 clear),
-  all controls live un-forged. Remainder: other
-  four joins, spell buying, un-forged victory.
+  all controls live un-forged. Spell buying
+  closed 2026-12-27 (`--spell-buy` +
+  `--spell-sweep`, §9): Knight merchant anchor 51
+  Cleave/Knives 65 each (Slash +0x2E bits 1/2),
+  Archer anchor 54 refusal verbatim (no Feather),
+  Sorc anchor 53 Inform/Jolt 129 each (Buc bits
+  3/4), repeat buys charge 0. Remainder: other
+  four joins, SPELLS-menu assignment, un-forged
+  victory.
   Original
   item: vessel-mode arrival at anchors 195/308/401 (in-room
   walks, C-select, TALK cursor to Show, greeting, script,
