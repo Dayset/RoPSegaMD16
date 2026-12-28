@@ -843,6 +843,24 @@ each party char's +0x2E known-spell bitmap are
 recorded per buy. --spell-sweep pins the static
 chain (spell_static_sweep). Writes
 probe_spellbuy_log.json plus shots.
+--spell-assign extends that run after the buys:
+START -> Spells ("Choose party member below",
+present members only) -> PICK (known spells only)
+selections for Buc and Slash out of combat are
+exact no-ops (+0x25, $FFBB6C/$FFBB70, gold and
+bitmaps unchanged; absent Feather is not offered),
+then a roaming battle auto-opens PICK for Buc:
+Inform writes Buc +0x25=3 without casting
+(spell_menu_cast w0-bit15 arm, can_cast fails),
+Jolt is refused with +0x25 staying 3, Clue casts
+(bb70=1, combat bit 10, Power 2000->1820, +0x25
+reset 0), re-Inform restores +0x25=3 and C/START
+cannot close combat PICK, Stun (bb70=0) wins the
+battle (gold 1854->1900). Post-battle world PICK
+lists reopen with bitmaps intact.
+--spell-assign-sweep pins the static chain
+(spell_assign_static_sweep). Writes
+probe_spellassign_log.json plus shots.
 
 --topic38 (no case) pins topic 38's caller origin
 (docs/cutscene-yoppa-ring-of-will.md section 9).
@@ -7857,7 +7875,7 @@ def bit0_static_sweep(rom, check_md5=True):
 
 def run_bit0_story(rom_path, out_dir, dragon_target=None,
                    topic38=False, knight_symbol=False,
-                   spell_buy=False):
+                   spell_buy=False, spell_assign=False):
     """Un-forged story progression to the bit-0 clear.
 
     Plain original ROM, real pads only, no hook, no
@@ -10061,6 +10079,568 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
                     SP["gold_end"] = kstate(
                         "spell end")["gold"]
                     party_chars("end")
+                    if spell_assign:
+                        # SPELLS-menu assignment, same
+                        # plain run, real pads only.
+                        # Static prediction to test
+                        # (spell_assign_static_sweep):
+                        # START -> Spells (MAIN idx 1)
+                        # -> discipline (menu 24,
+                        # $FFBB6F = 1..6) -> PICK
+                        # (menu 25, known spells only,
+                        # cursor = list index). Out of
+                        # combat verb_exec ($01F36C)
+                        # bypasses the generic arm that
+                        # sets $FFBB6C=8 / $FFBB70=slot
+                        # ($01F3BC/$01F410), so a PICK
+                        # selection there is predicted
+                        # to leave +0x25 unchanged; in
+                        # combat spell_menu_cast
+                        # ($03C2F4) plus the C=8
+                        # dispatch to spell_assign_by_
+                        # rank ($037A9A) writes it.
+                        SA = log["assign"] = {
+                            "states": [], "msgs": {}}
+
+                        def mstate(tag):
+                            r = md.ram()
+                            lb, tb, pos, txy = leader(r)
+                            d = {
+                                "tag": tag,
+                                "frame": frame[0],
+                                "loc": w(r, 0xFF0E98),
+                                "locword": "%04X" % w(
+                                    r, 0xFF0E92),
+                                "pos": list(pos),
+                                "twinxy": list(txy),
+                                "menu_a7f8": int(
+                                    r[0xA7F8]),
+                                "bb6c": int(r[0xBB6C]),
+                                "bb6d": int(r[0xBB6D]),
+                                "bb6e": int(r[0xBB6E]),
+                                "bb6f": int(r[0xBB6F]),
+                                "bb70": int(r[0xBB70]),
+                                "cursor_bb72": int(
+                                    r[0xBB72]),
+                                "depth_bb80": int(
+                                    r[0xBB80]),
+                                "record_bb82": "%06X" % (
+                                    (w(r, 0xFFBB82)
+                                     << 16)
+                                    | w(r, 0xFFBB84)),
+                                "menuopen_00ac": "%04X"
+                                % w(r, 0xFF00AC),
+                                "combat_010e": "%04X"
+                                % w(r, 0xFF010E),
+                                "actor_0eaa": w(
+                                    r, 0xFF0EAA),
+                                "c382": w(r, 0xFFC382),
+                                "gold": w(r, lb + 0x2A),
+                                "clock": w(r, 0xFF0E16),
+                                "leader": w(r, 0xFF02B2),
+                                "leader_members": [
+                                    w(r, lb + 0x14
+                                      + 2 * i)
+                                    for i in range(6)],
+                                "party": party_chars(
+                                    "assign_" + tag),
+                                "buf": s(r, 0xFFBB86)}
+                            SA["states"].append(d)
+                            print(json.dumps(
+                                {"assign": d}))
+                            return d
+
+                        def close_menu(tag):
+                            for kk in range(10):
+                                if w(md.ram(),
+                                     0xFF00AC) == 0:
+                                    break
+                                tap("C", 20, 300,
+                                    f"{tag} close{kk}")
+                                mstate(
+                                    f"{tag}_close{kk}")
+                            tap("A", 20, 200,
+                                tag + " close A")
+                            return mstate(tag + "_closed")
+
+                        def open_pick(disc, tag):
+                            tap("S", 20, 600,
+                                tag + " main")
+                            mstate(tag + "_main")
+                            shot("assign_" + tag
+                                 + "_main")
+                            goto_menu(
+                                1, tag + " spells idx")
+                            mstate(tag + "_main_spells")
+                            tap("B", 20, 600,
+                                tag + " spells")
+                            mstate(tag + "_spells")
+                            shot("assign_" + tag
+                                 + "_spells")
+                            goto_menu(
+                                disc, tag + " disc idx")
+                            mstate(tag + "_disc")
+                            tap("B", 20, 600,
+                                tag + " pick list")
+                            d = mstate(tag + "_pick")
+                            shot("assign_" + tag
+                                 + "_pick")
+                            return d
+
+                        def pick_at(idx, tag):
+                            if int(md.ram()[0xA7F8]) \
+                                    != 25:
+                                return mstate(
+                                    tag + "_not_pick")
+                            goto_menu(
+                                idx, tag + " list idx")
+                            mstate(tag + "_pre")
+                            shot("assign_" + tag
+                                 + "_pre")
+                            msg0 = len(log["messages"])
+                            tap("B", 20, 900,
+                                tag + " pick")
+                            d = mstate(tag + "_post")
+                            shot("assign_" + tag
+                                 + "_post")
+                            for kk in range(2):
+                                tap("A", 20, 300,
+                                    f"{tag} more{kk}")
+                            SA["msgs"][tag] = \
+                                log["messages"][msg0:]
+                            mstate(tag + "_dismissed")
+                            return d
+
+                        start_state = mstate("start")
+                        # Out of combat: SPELLS is
+                        # "Choose party member below"
+                        # -- only present members are
+                        # offered (Buc cursor 0, Slash
+                        # cursor 1; no Feather, so no
+                        # Archer entry at all). Sorc
+                        # PICK list is Stun/Clue/
+                        # Inform/Jolt (slots 0/1/3/4,
+                        # bitmap 1b000000); Knight
+                        # list Stab/Cleave/Knives
+                        # (slots 0/1/2, bitmap
+                        # 07000000). Every out-of-
+                        # combat PICK selection below
+                        # is a no-op (2026-12-28):
+                        # menu stays 25, $FFBB6C stays
+                        # 0, $FFBB70 stays stale, both
+                        # +0x25 stay 0, gold/bitmaps
+                        # unchanged.
+                        open_pick(0, "sorc")
+                        pick_at(2, "sorc_inform")
+                        pick_at(3, "sorc_jolt")
+                        pick_at(0, "sorc_stun")
+                        close_menu("sorc")
+                        open_pick(1, "knight")
+                        pick_at(1, "knight_cleave")
+                        pick_at(2, "knight_knives")
+                        pick_at(0, "knight_stab")
+                        close_menu("knight")
+                        for tag in ("sorc_inform_post",
+                                    "sorc_jolt_post",
+                                    "knight_cleave_post",
+                                    "knight_knives_post"):
+                            d = [x for x in
+                                 SA["states"]
+                                 if x["tag"] == tag][0]
+                            assert d["menu_a7f8"] == 25 \
+                                and d["bb6c"] == 0 \
+                                and d["bb70"] == \
+                                start_state["bb70"] \
+                                and d["gold"] == \
+                                start_state["gold"] \
+                                and [p["sel25"] for p
+                                     in d["party"][:2]] \
+                                == [0, 0] \
+                                and [p["bitmap2e"]
+                                     for p in
+                                     d["party"][:2]] == \
+                                ["1b000000",
+                                 "07000000"], d
+                        # Absent-member control: the
+                        # SPELLS cursor wraps over the
+                        # two present members and can
+                        # never reach index 2.
+                        tap("S", 20, 600, "archer main")
+                        goto_menu(1, "archer spells idx")
+                        tap("B", 20, 600, "archer spells")
+                        mstate("archer_spells")
+                        shot("assign_archer_spells")
+                        cursors = []
+                        for kk in range(4):
+                            tap("D", 6, 300,
+                                f"archer down{kk}")
+                            cursors.append(mstate(
+                                f"archer_down{kk}")
+                                ["cursor_bb72"])
+                        SA["archer_cursors"] = cursors
+                        assert max(cursors) <= 1, cursors
+                        close_menu("archer")
+                        # Persistence: close fully and
+                        # reopen the Sorc PICK list.
+                        open_pick(0, "sorc_reopen")
+                        close_menu("sorc_reopen")
+                        # Combat leg: wander the
+                        # overworld until a roaming
+                        # battle (loc 80), then
+                        # START -> Spells, which in
+                        # combat redirects menu 24 to
+                        # PICK for the actor's own
+                        # discipline ($01F5A4).
+                        goals = [(150, 110), (180, 120)]
+                        gi = 0
+                        # Avoid anchor key cells: stepping
+                        # on / facing them enters interiors
+                        # instead of roaming.
+                        anchor_keys = {
+                            ((rom_bytes[0xD1D00
+                                        + 10 * i] << 8)
+                             | rom_bytes[0xD1D01
+                                         + 10 * i],
+                             (rom_bytes[0xD1D02
+                                        + 10 * i] << 8)
+                             | rom_bytes[0xD1D03
+                                         + 10 * i])
+                            for i in range(455)}
+                        wander_start = frame[0]
+                        last_snap = frame[0]
+                        stuck_pos, stuck_f = None, frame[0]
+                        route = []
+                        while frame[0] - wander_start \
+                                < 150000:
+                            r = md.ram()
+                            if w(r, 0xFF0E98) == 80:
+                                break
+                            if frame[0] - last_snap \
+                                    >= 10000:
+                                last_snap = frame[0]
+                                mstate("wander_tick")
+                            if w(r, 0xFF0E98) \
+                                    != 0xFFFF:
+                                # Roaming-party chunk entry
+                                # can turn into a battle
+                                # (loc 80) after its
+                                # greeting: give it time
+                                # and A/MORE before CAMP,
+                                # else camp() menu taps
+                                # run through the battle
+                                # and exit past it
+                                # (2026-12-28, frame
+                                # 301715).
+                                mstate("wander_chunk")
+                                for _ in range(2400):
+                                    if w(md.ram(),
+                                         0xFF0E98) \
+                                            == 80:
+                                        break
+                                    step("A" if
+                                         frame[0] % 60
+                                         < 20 else "")
+                                if w(md.ram(),
+                                     0xFF0E98) == 80:
+                                    break
+                                if w(md.ram(),
+                                     0xFF0E98) \
+                                        == 0xFFFF:
+                                    route = []
+                                    continue
+                                # Interior: CAMP back to
+                                # the overworld (may
+                                # itself drop into a
+                                # roaming battle).
+                                d = camp("wander camp")
+                                # Dismiss the Nexus dream
+                                # with A only: dismiss_
+                                # dream would B-fight a
+                                # camp-dropped battle,
+                                # which is the battle this
+                                # leg wants to assign in.
+                                dream_pending[0] = False
+                                tap("A", 20, 300,
+                                    "wander dream")
+                                route = []
+                                if w(md.ram(),
+                                     0xFF0E98) == 80:
+                                    break
+                                continue
+                            pos = leader(r)[2]
+                            if pos != stuck_pos:
+                                stuck_pos, stuck_f = \
+                                    pos, frame[0]
+                            elif frame[0] - stuck_f \
+                                    > 2000:
+                                route = []
+                                step("RDLU"[(
+                                    frame[0] // 60) % 4])
+                                continue
+                            # Cached route: BFS path()
+                            # per frame is far too slow
+                            # at wander scale.
+                            while route and \
+                                    route[0] == pos:
+                                route.pop(0)
+                            if pos == goals[gi]:
+                                gi = 1 - gi
+                                route = []
+                            if not route:
+                                try:
+                                    route = path(
+                                        pos, goals[gi],
+                                        extra_avoid=
+                                        anchor_keys)[1:]
+                                except KeyError:
+                                    step("R")
+                                    continue
+                                if not route:
+                                    gi = 1 - gi
+                                    continue
+                            nxt = route[0]
+                            if abs(nxt[0] - pos[0]) \
+                                    + abs(nxt[1]
+                                          - pos[1]) != 1:
+                                route = []
+                                continue
+                            step(dirs[(
+                                nxt[0] - pos[0],
+                                nxt[1] - pos[1])])
+                        mstate("battle_start")
+                        shot("assign_battle_start")
+                        for kk in range(10):
+                            tap("", 20, 300,
+                                f"battle idle{kk}")
+                            d = mstate(
+                                f"battle_idle{kk}")
+                            if d["menuopen_00ac"] \
+                                    != "0000":
+                                break
+                        if w(md.ram(), 0xFF0E98) == 80:
+                            tap("S", 20, 600,
+                                "battle main")
+                            d = mstate("battle_main")
+                            shot("assign_battle_main")
+                            if d["menu_a7f8"] not in \
+                                    (0, 24, 25):
+                                tap("C", 20, 600,
+                                    "battle menu back")
+                                mstate("battle_menu_back")
+                                tap("S", 20, 600,
+                                    "battle main2")
+                                d = mstate("battle_main2")
+                            if w(md.ram(),
+                                 0xFF00AC) != 0 and \
+                                    d["menu_a7f8"] == 0:
+                                goto_menu(
+                                    1, "battle spells"
+                                    " idx")
+                                mstate(
+                                    "battle_main_spells")
+                                tap("B", 20, 600,
+                                    "battle spells")
+                                mstate("battle_pick")
+                                shot("assign_battle"
+                                     "_pick")
+                            # Battle auto-opens PICK for
+                            # the actor (Buc, bb6f=1;
+                            # 2026-12-28 frame 301464):
+                            # START there is a no-op.
+                            # Picks: Inform (list 2,
+                            # slot 3, w0 bit15 set but
+                            # can_cast fails on level:
+                            # +0x25 written, no cast,
+                            # stays in PICK), Jolt
+                            # (list 3, slot 4, bit15
+                            # clear, can_cast fails: no
+                            # write), Clue (list 1,
+                            # slot 1: cast goes through,
+                            # bb70=1, combat bit 10,
+                            # $FFC382=1, Power drops,
+                            # +0x25 reset to 0 by the
+                            # turn machinery, PICK
+                            # reopens for Buc), Inform
+                            # again (+0x25 back to 3),
+                            # close/reopen persistence,
+                            # then Stun (list 0, slot 0)
+                            # to finish the battle.
+                            for idx, tag in (
+                                    (2, "battle_pick2"),
+                                    (3, "battle_pick3"),
+                                    (1, "battle_pick1"),
+                                    (2, "battle_reinform")):
+                                if w(md.ram(),
+                                     0xFF0E98) != 80:
+                                    break
+                                pick_at(idx, tag)
+                                mstate(
+                                    "battle_after_"
+                                    + tag)
+                                shot("assign_"
+                                     + tag)
+                            if w(md.ram(),
+                                 0xFF0E98) == 80:
+                                close_menu(
+                                    "battle_reopen")
+                                tap("S", 20, 600,
+                                    "battle reopen main")
+                                d = mstate(
+                                    "battle_reopen_main")
+                                if d["menu_a7f8"] == 0:
+                                    goto_menu(
+                                        1, "battle reopen"
+                                        " spells idx")
+                                    tap("B", 20, 600,
+                                        "battle reopen"
+                                        " spells")
+                                    d = mstate(
+                                        "battle_reopen"
+                                        "_spells")
+                                if d["menu_a7f8"] == 24:
+                                    goto_menu(
+                                        0, "battle reopen"
+                                        " disc idx")
+                                    tap("B", 20, 600,
+                                        "battle reopen"
+                                        " pick")
+                                mstate(
+                                    "battle_reopened")
+                                shot("assign_battle"
+                                     "_reopened")
+                                pick_at(
+                                    0, "battle_pick0")
+                                mstate(
+                                    "battle_after_pick0")
+                            for kk in range(40):
+                                d = mstate(
+                                    f"battle_turn{kk}")
+                                if d["loc"] != 80:
+                                    break
+                                tap("B", 20, 600,
+                                    f"battle B{kk}")
+                            mstate("battle_end")
+                            shot("assign_battle_end")
+                            for kk in range(4):
+                                tap("A", 20, 300,
+                                    f"battle end A{kk}")
+                            close_menu("battle_end")
+                        # Post-battle persistence: exit
+                        # the terrain chunk (loc 30) to
+                        # the overworld, then reopen
+                        # both PICK lists.
+                        if w(md.ram(), 0xFF0E98) \
+                                != 0xFFFF:
+                            exit_shop("post_battle")
+                        if w(md.ram(), 0xFF0E98) \
+                                == 0xFFFF:
+                            open_pick(0, "post_sorc")
+                            close_menu("post_sorc")
+                            open_pick(1, "post_knight")
+                            close_menu("post_knight")
+                        mstate("end")
+                        # Exact live outcomes
+                        # (2026-12-28, deterministic
+                        # plain-ROM run, frame 325726).
+                        def state(tag):
+                            return [x for x in
+                                    SA["states"]
+                                    if x["tag"] == tag][0]
+
+                        def sel25(tag):
+                            return [p["sel25"] for p in
+                                    state(tag)["party"][:2]]
+
+                        assert state("battle_idle0")[
+                            "menu_a7f8"] == 25
+                        assert state("battle_idle0")[
+                            "bb6f"] == 1
+                        assert state("battle_idle0")[
+                            "actor_0eaa"] == 1
+                        # Inform: +0x25 0 -> 3, no cast,
+                        # stays in PICK, bb70 stale.
+                        assert sel25(
+                            "battle_pick2_post") == [3, 0]
+                        assert state(
+                            "battle_pick2_post")[
+                            "menu_a7f8"] == 25
+                        assert state(
+                            "battle_pick2_post")[
+                            "bb70"] == start_state["bb70"]
+                        assert state(
+                            "battle_pick2_post")[
+                            "party"][0]["power"] == 2000
+                        # Jolt: refused, +0x25 stays 3.
+                        assert sel25(
+                            "battle_pick3_post") == [3, 0]
+                        # Clue: cast through, bb70=1,
+                        # combat bit 10, c382=1, Power
+                        # 2000 -> 1820, +0x25 reset 0,
+                        # PICK reopens for Buc.
+                        d = state("battle_pick1_post")
+                        assert d["bb70"] == 1, d
+                        assert d["combat_010e"] == "0401", d
+                        assert d["c382"] == 1, d
+                        assert d["party"][0][
+                            "power"] == 1820, d
+                        assert sel25(
+                            "battle_pick1_post") == [0, 0]
+                        assert state(
+                            "battle_pick1_dismissed")[
+                            "menu_a7f8"] == 25
+                        # Re-Inform + C/START cannot
+                        # close combat PICK: +0x25=3
+                        # persists across all of it.
+                        assert sel25(
+                            "battle_reinform_post") \
+                            == [3, 0]
+                        assert sel25("battle_reopened") \
+                            == [3, 0]
+                        assert state("battle_reopened")[
+                            "menu_a7f8"] == 25
+                        # Stun: bb70=0, battle won,
+                        # gold 1854 -> 1900, +0x25 0.
+                        d = state("battle_pick0_post")
+                        assert d["bb70"] == 0, d
+                        assert d["loc"] == 30, d
+                        assert d["gold"] == 1900, d
+                        assert sel25(
+                            "battle_pick0_post") == [0, 0]
+                        # Post-battle world PICK lists
+                        # reopen with bitmaps intact.
+                        assert state("post_sorc_pick")[
+                            "bb6f"] == 1
+                        assert state("post_knight_pick")[
+                            "bb6f"] == 2
+                        assert [p["bitmap2e"] for p in
+                                state("end")["party"][:2]] \
+                            == ["1b000000", "07000000"]
+                        log["assign_sweep"] = \
+                            spell_assign_static_sweep(
+                                Path(rom_path)
+                                .read_bytes())
+                        log["verdict"] = (
+                            "plain-ROM continuous run, "
+                            "no forge: SPELLS/PICK "
+                            "selection out of combat is "
+                            "a no-op (no assignment); "
+                            "in a roaming battle PICK "
+                            "is the cast menu -- Inform "
+                            "writes Buc +0x25=3 without "
+                            "casting, Jolt refused, Clue "
+                            "and Stun cast through "
+                            "spell_assign_by_rank "
+                            "(bb70=1/0); see "
+                            "log['assign'] for menu "
+                            "state and party +0x25 "
+                            "before/after")
+                        out = out_dir / \
+                            "probe_spellassign_log.json"
+                        out.write_text(json.dumps(
+                            log, indent=1))
+                        print(out)
+                        print(log["verdict"])
+                        return
                     log["spell_sweep"] = \
                         spell_static_sweep(
                             Path(rom_path).read_bytes())
@@ -10867,9 +11447,12 @@ def spell_static_sweep(rom, check_md5=True):
     sets bit slot in that char's +0x2E bitmap via
     sys_bitmap_write -- the known-spell bitmap (the
     same +0x2E field category 10 rings use, minor
-    0..10 there). SPELLS menu assignment
-    (spell_assign_by_rank $037A9A, C=8) then writes
-    the chosen index into that member's +0x25.
+    0..10 there). Correction (2026-12-28,
+    --spell-assign): SPELLS/PICK selection out of
+    combat writes nothing; +0x25 is written only
+    in combat, by spell_menu_cast and/or the C=8
+    spell_assign_by_rank dispatch (see
+    spell_assign_static_sweep).
 
     Guild-town merchants used live: template 79
     anchor 51 (Knight, spawn 111 b3=9, window
@@ -10954,6 +11537,255 @@ def spell_static_sweep(rom, check_md5=True):
                         for k, v in anchors.items()},
             "price_raw": {str(k): v
                           for k, v in prices.items()}}
+
+
+def spell_assign_static_sweep(rom, check_md5=True):
+    """Static sweep for SPELLS-menu assignment (#274).
+
+    Plain verdict (static half; live half is
+    --spell-assign): assignment is a combat-menu
+    action, not a world-menu one. MAIN Spells
+    ($CCDD2, trailer 00 18 00 01) opens menu 24
+    SPELLS ($CD3B6, header A=$43): "Choose party
+    member below" ($01EDDE), cursor clamped to
+    world_party_count($43)-1 ($01F1E6, party array
+    $FF0E82 via $02979A-$02988D), so absent members
+    are not offered at all. Selecting member cursor
+    c resolves world_party_nth_index(c+1, $43) to a
+    party-array index i and writes menu item i's
+    C byte (i+1, the discipline, since party slots
+    are discipline-ordered) to $FFBB6F ($01F9D0
+    grp-8 arm $01FAB0), then opens menu 25 PICK
+    ($CD416, header A=$49, sole static item No
+    trailer 00 00 08 01). The PICK listing
+    ($01EA4E) is known spells only:
+    shop_count_category_items ($02CC14) counts and
+    shop_find_nth_category_item ($02CC62) resolves
+    cursor+1 to a slot in category $FFBB6F via
+    item_category_of, so list index != slot when
+    earlier slots are unknown (Sorc Inform is list
+    index 2, slot 3). Cursor movement in PICK
+    ($01F062) clamps $FFBB72 to count-1 and sets
+    nothing else.
+    Selection (verb_exec $01F296, header-A $49 arm
+    $01F2B8): menu 25 with combat flag $FF010E
+    bit 0 set calls spell_menu_cast ($03C2F4,
+    actor $FF0EAA, slot = find_nth(cursor+1));
+    only a nonzero return (or a non-PICK menu)
+    reaches the generic arm ($01F384), which sets
+    $FFBB6C = item C = 8 ($01F3BC), $FFBB70 =
+    find_nth slot ($01F410) and next menu 0.
+    Menu 25 out of combat (or cast return 0)
+    branches $01F36C -> $01F454 and never sets
+    $FFBB6C/$FFBB70, so the C=8 dispatch
+    ($02068E -> $02027E, spell_assign_by_rank
+    ($FFBB6F, $FFBB70)) is unreachable from a
+    world PICK selection. Entering menu 24 in
+    combat redirects to PICK with $FFBB6F = the
+    actor's discipline ($01F5A4), so the discipline
+    list cannot be chosen freely in combat either.
+    spell_menu_cast: rank (= discipline) table
+    record w0 bit 15 set -> actor +0x25 = slot
+    ($03C33C) then spell_pick_target ($03BE8E);
+    bit 15 clear -> spell_can_cast ($03C248:
+    slot 0 always, else cost <= Power and record
+    w1 low nibble <= order level nibble) and no
+    +0x25 write there. spell_assign_by_rank
+    ($037A9A): scans leader +0x14..+0x1E (six
+    member words), last member with order low
+    nibble == disc and +0x2C bit 13 clear wins;
+    no match = no write; else member +0x25 =
+    $FFBB70 ($037B3E), and in combat also order
+    bit 8 set, $FFC382 = member, combat flags
+    bit 10 set. It never checks the known-spell
+    bitmap: the menu listing is the only gate.
+    """
+    import hashlib, struct
+    if check_md5:
+        assert hashlib.md5(rom).hexdigest() == \
+            "30c18fdbe2183f64702ae9f1a45d63f9"
+
+    def w(a):
+        return struct.unpack(">H", rom[a:a + 2])[0]
+
+    # Menu records verbatim.
+    assert rom[0xCCDD2:0xCCDE0].hex() == \
+        "5370656c6c730000000000180001"
+    assert rom[0xCD3B6:0xCD416].hex() == (
+        "5350454c4c53000000004306"
+        "536f726300000000000000190108"
+        "4b6e696768740000000000190208"
+        "4172636865720000000000190308"
+        "4e6563726f000000000000190408"
+        "456e63686e740000000000190508"
+        "436f6e6a75720000000000190608")
+    assert rom[0xCD416:0xCD430].hex() == (
+        "5049434b0000000000004901"
+        "4e6f000000000000000000000801")
+    # SPELLS party-member choice: listing text,
+    # cursor clamp, verb arm, party helpers.
+    assert rom[0x1edde:0x1ee8c].hex() == (
+        "3f3cc0002f3900ffbb823f3c00023f3c00033f3c"
+        "0040487810004eb90001113c4fef00103f3ca000"
+        "487a00cc3f3c00053f3c00043f3c004048781000"
+        "4eb90001113c4fef00103f3ca000487a00b13f3c"
+        "00063f3c00043f3c0040487810004eb90001113c"
+        "4fef00103f3ca000487a00953f3c00073f3c0004"
+        "3f3c0040487810004eb90001113c4fef00103f3c"
+        "a000487a007a3f3c00083f3c00043f3c00404878"
+        "10004eb90001113c4fef00106028")
+    assert rom[0x1F1E6:0x1F292].hex() == (
+        "302e0008b07900ff011866344a3900ffbb726616"
+        "3f3c00434eb9000297f0544f534013c000ffbb72"
+        "6006533900ffbb7213fc00ff00ffb08a33fcffff"
+        "00ff009c302e0008b07900ff011a6636523900ff"
+        "bb727000103900ffbb723f003f3c00434eb90002"
+        "97f0544f321f48414241484182c0484113c100ff"
+        "bb7233fcffff00ff009c602890bc000000426700"
+        "fd3a53806700ff6e5d806700fde457806700fdde"
+        "55806700fca45b806700fc9e")
+    assert rom[0x1F9D0:0x1FB2A].hex() == (
+        "207900ffbb82d1fc0000000c2d48fffc70001039"
+        "00ffbb8041f900ffbb7411b900ffa7f808007000"
+        "103900ffbb8041f900ffbb7a11b900ffbb720800"
+        "7000103900ffbb72720e4eb90000de8e2040d1ee"
+        "fffc70001028000d600000c47000103900ffbb72"
+        "720e4eb90000de8e2040d1eefffc13e8000c00ff"
+        "bb6c600000b47000103900ffbb7252403f003f3c"
+        "00434eb900029834584f13c000ffbb6d60000092"
+        "7000103900ffbb72720e4eb90000de8e2040d1ee"
+        "fffc13e8000c00ffbb6d60707000103900ffbb72"
+        "52403f003f3c00434eb900029834584f13c000ff"
+        "bb6e60507000103900ffbb7252403f003f3c0043"
+        "4eb900029834584fc1fc000e2040d1eefffc13e8"
+        "000c00ffbb6f60240002ff2eff50ff72ff920002"
+        "00020002ffb2b0bc00000009640ae380303b00e2"
+        "4efb00007000103900ffbb72720e4eb90000de8e"
+        "2040d1eefffc13e8000b00ffa7f8423900ffbb72"
+        "523900ffbb80")
+    assert rom[0x2979A:0x2988E].hex() == (
+        "4e56fffe302e000848c0601c302e000a48c0e380"
+        "41f900ff0e822200303018004e5e4e7570ff60f8"
+        "90bc0000004367dc60f260ec4e560000302e0008"
+        "48c0600a70064e5e4e75700060f890bc00000043"
+        "67ee60f260ec4e56fffa426efffa3f2e000861d0"
+        "544f3d40fffc426efffe60183f2efffe3f2e0008"
+        "6186584f4a406704526efffa526efffe302efff"
+        "eb06efffc6dde302efffa4e5e4e754e56fffc4a6e"
+        "000a660670004e5e4e75426efffe426efffc602a"
+        "3f2efffe3f2e00084ebaff42584f4a406714526e"
+        "fffc302efffcb06e000a6606302efffe60cc526e"
+        "fffe3f2e00084ebaff50544f322efffeb2406dc4"
+        "70ff60b2")
+    # verb_exec PICK branch + generic bb6c/bb70 arm.
+    assert rom[0x1F31C:0x1F384].hex() == (
+        "0c39001900ffa7f8664641f900ff010e3010c07c"
+        "000167387000103900ffbb7252403f0070001039"
+        "00ffbb6f3f003f3900ff02b24eb90002cc625c4f"
+        "3f003f3900ff0eaa4eb90003c2f4584f4a406618"
+        "0c39001900ffa7f8670000de0c39001500ffa7f8"
+        "670000d2")
+    assert rom[0x1F3B0:0x1F454].hex() == (
+        "206efffc70001028000d6048206efffc13e8000c"
+        "00ffbb6c6046206efffc13e8000c00ffbb6d6038"
+        "7000103900ffbb7252403f007000103900ffbb6f"
+        "3f003f3900ff02b24eb90002cc625c4f13c000ff"
+        "bb6f600c538067b4558067be5b8067c870001039"
+        "00ffbb7252403f007000103900ffbb6f3f003f39"
+        "00ff02b24eb90002cc625c4f13c000ffbb70206e"
+        "fffc13e8000b00ffa7f8423900ffbb72523900ff"
+        "bb806006")
+    # Discipline arm + combat redirect to PICK.
+    assert rom[0x1F552:0x1F57A].hex() == (
+        "7000103900ffbb72720e4eb90000de8e2040d1ee"
+        "fffc13e8000c00ffbb6f6008538067bc5f8067d8")
+    assert rom[0x1F5A4:0x1F600].hex() == (
+        "0c39001800ffa7f8665241f900ff010e3010c07c"
+        "00016744303900ff0eaac1fc003441f900ff02db"
+        "720012300800b27900ff02b2662613fc001900ff"
+        "a7f8303900ff0eaac1fc003441f900ff02cc3230"
+        "0800c27c000f13c100ffbb6f")
+    # PICK listing head + cursor clamp.
+    assert rom[0x1EA4E:0x1EA66].hex() == (
+        "7000103900ffbb6f3f003f3900ff02b2"
+        "4eb90002cc14584f")
+    assert rom[0x1F062:0x1F0FE].hex() == (
+        "302e0008b07900ff011866264a3900ffbb726608"
+        "423900ffbb726006533900ffbb7213fc00ff00ff"
+        "b08a33fcffff00ff009c302e0008b07900ff011a"
+        "665e523900ffbb727000103900ffbb723f007000"
+        "103900ffbb6f3f003f3900ff02b24eb90002cc14"
+        "584f321fb24065207000103900ffbb6f3f003f39"
+        "00ff02b24eb90002cc14584f534013c000ffbb72"
+        "33fcffff00ff009c13fc00ff00ffb08a")
+    # Count / find-nth known-category helpers.
+    assert rom[0x2CC14:0x2CC62].hex() == (
+        "4e56fffa426efffa3f2e000a61c8544f3d40fffc"
+        "426efffe6022302e000aed40d06efffe3f003f2e"
+        "00084ebafcb2584f4a406704526efffa526efffe"
+        "302efffeb06efffc6dd4302efffa4e5e4e75")
+    assert rom[0x2CC62:0x2CCC4].hex() == (
+        "4e56fffc4a6e000c660670004e5e4e75426efffe"
+        "426efffc6032302e000aed40d06efffe3f003f2e"
+        "00084ebafc64584f4a406714526efffc302efffc"
+        "b06e000c6606302efffe60c4526efffe3f2e000a"
+        "4ebaff36544f322efffeb2406dbc70ff60aa")
+    # C=8 dispatch + caller + assign function.
+    assert rom[0x2068E:0x20694].hex() == "51806700fbec"
+    assert rom[0x2027E:0x2029A].hex() == (
+        "7000103900ffbb703f007000103900ffbb6f"
+        "3f004eb900037a9a584f")
+    assert rom[0x37A9A:0x37B82].hex() == (
+        "4e56fff848e70018303900ff02b2c1fc003441f9"
+        "00ff02b42640d7c8426efffa426efffe302efffe"
+        "48c0e3802040d1cb3d680014fff84a6efff8673c"
+        "302efff8c1fc003441f900ff02cc32300800c27c"
+        "000fb26e00086620302efff8c1fc003441f900ff"
+        "02e032300800e759c27c000166063d6efff8fffa"
+        "526efffe0c6e0006fffe6da04a6efffa66084cdf"
+        "18004e5e4e75302efffac1fc003441f900ff02b4"
+        "2840d9c8196e000b002541f900ff010e3010c07c"
+        "00016726204cd1fc000000180250feff00500100"
+        "33eefffa00ffc38241f900ff010e0250fbff0050"
+        "040033fcffff00ff009a60a2")
+    # spell_menu_cast + spell_can_cast.
+    assert rom[0x3C2F4:0x3C362].hex() == (
+        "4e5600002f0b302e0008c1fc003441f900ff02b4"
+        "2640d7c8302b0018c07c000f534072003200e581"
+        "41f900ffa7cc20301800322e000ac3fc00062041"
+        "32300800e359c27c00016716176e000b00253f2e"
+        "00084ebafb46544f265f4e5e4e753f2e000a3f2e"
+        "00084ebafeec584f60ea")
+    assert rom[0x3C248:0x3C2C0].hex() == (
+        "4e56000048e70018302e0008c1fc003441f900ff"
+        "02b42640d7c8302b0018c07c000f534072003200"
+        "e58141f900ffa7cc302e000ac1fc000628701800"
+        "d9c04a6e000a660a70014cdf18004e5e4e752f0c"
+        "6126584fb06b001e6e1a302c0002c07c000f322b"
+        "0018e849c27c000fb0416204700160d2700060ce")
+    # Rank (= discipline) tables: w0 bit 15 for the
+    # spells the live run knows. Sorc slots 0/1/3/4
+    # (Stun/Clue/Inform/Jolt), Knight slots 0/1/2
+    # (Stab/Cleave/Knives).
+    tables = [0xD6B6C, 0xD6BEA, 0xD6C68, 0xD6CE6,
+              0xD6D64, 0xD6DE2]
+    recs = {}
+    for disc, slots in ((1, (0, 1, 3, 4)),
+                        (2, (0, 1, 2))):
+        for slot in slots:
+            a = tables[disc - 1] + 6 * slot
+            recs[f"disc{disc}_slot{slot}"] = {
+                "w0": "%04X" % w(a),
+                "w1": "%04X" % w(a + 2),
+                "w4": w(a + 4),
+                "w0_bit15": w(a) >> 15}
+    assert [recs[f"disc1_slot{s}"]["w0_bit15"]
+            for s in (0, 1, 3, 4)] == [0, 1, 1, 0]
+    assert [recs[f"disc2_slot{s}"]["w0_bit15"]
+            for s in (0, 1, 2)] == [0, 0, 0]
+    return {"rank_tables": ["%06X" % t
+                            for t in tables],
+            "known_records": recs}
 
 
 def dragon_arrival_static_sweep(rom, check_md5=True):
@@ -13129,6 +13961,20 @@ def main():
                     help="run only the static sweep for "
                          "spell buying and print it as "
                          "JSON")
+    ap.add_argument("--spell-assign", action="store_true",
+                    help="SPELLS-menu assignment live: "
+                         "extend the --spell-buy run "
+                         "with START -> Spells -> "
+                         "discipline -> PICK selections "
+                         "out of combat and in a "
+                         "roaming battle, plain ROM "
+                         "(see spell_assign_static_"
+                         "sweep)")
+    ap.add_argument("--spell-assign-sweep",
+                    action="store_true",
+                    help="run only the static sweep for "
+                         "SPELLS-menu assignment and "
+                         "print it as JSON")
     ap.add_argument("--recruit-sweep", action="store_true",
                     help="run only the static sweep for "
                          "party recruitment and print it "
@@ -13184,6 +14030,18 @@ def main():
         print(json.dumps(
             spell_static_sweep(
                 Path(a.rom).read_bytes()), indent=2))
+        return
+    if a.spell_assign_sweep:
+        print(json.dumps(
+            spell_assign_static_sweep(
+                Path(a.rom).read_bytes()),
+            indent=2))
+        return
+    if a.spell_assign:
+        run_bit0_story(a.rom, out_dir, dragon_target=57,
+                       knight_symbol=True,
+                       spell_buy=True,
+                       spell_assign=True)
         return
     if a.spell_buy:
         run_bit0_story(a.rom, out_dir, dragon_target=57,

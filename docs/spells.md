@@ -96,9 +96,16 @@ duplicates are distinct spells that happen to share a display name.
 
 The mapping is the SPELLS verb menu (table [24], `$CD3B6`): its six
 items are the disciplines in order Sorc, Knight, Archer, Necro,
-Enchnt, Conjur, and each item's record writes its value (1–6) into
-`$BB6F` (verb-record byte +12, target selector byte +13 = 8, via the
-`$01F552` branch of the verb dispatch; next menu 25 = PICK).
+Enchnt, Conjur. Correction (2026-12-28, live `--spell-assign`):
+SPELLS is "Choose party member below" — only present party members
+are offered (cursor clamped by `world_party_count($43)` at
+`$01F1E6`), and selecting member cursor c writes menu item
+`world_party_nth_index(c+1, $43)`'s C byte (party-array index + 1 =
+discipline, since party slots are discipline-ordered) into `$BB6F`
+via the `$01F9D0`/`$01FAB0` arm of `verb_exec`, not the generic
+grp-8 `$01F552` arm; next menu 25 = PICK. An absent member's
+discipline cannot be selected at all (live: with Buc+Slash the
+cursor wraps 0,1,0,1; no Archer entry).
 `$BB6F` is the item-category index used by the shop/spell listing
 (`menu_record_reload` `$01E5A0`, listing loops `$01E8AE`/`$01EB28`):
 price record = base(`$BB6F`) + i, where the base comes from the
@@ -373,8 +380,11 @@ path with crafted inputs.
 - Else (bit 8 set): record/bit checks, may set `+0x25` via
   `$3C520`.
 
-So `+0x25` (current spell index) is set by `$3BB4E` (AI) or by
-the player menu (`0x3BB72` writes `move.b #$13, $25(a3)` = 19).
+So `+0x25` (current spell index) is set by `$3BB4E` (AI), by
+`spell_menu_cast` (`$03C33C`, combat PICK, w0-bit-15 records) and
+by `spell_assign_by_rank` (`$037B3E`, C=8 dispatch after a cast
+goes through) — see §6.10. The world SPELLS/PICK menu writes
+nothing (live-proven 2026-12-28).
 
 ### 6.4 `$36E2E` spell-effect sequencer — verified (static)
 
@@ -506,12 +516,14 @@ separate command. Open: the mood→`spell_dispatch_effect` sequencing
 (menu-close dispatch site), tactic consumers (no reader of bits 10–12
 found), MANUAL/AUTO modes, C=56/80/101/102/105 handlers.
 
-### 6.8 No world-cast path — PINNED (static)
+### 6.8 No world-cast path — PINNED (static + live)
 
 Full verb menu table parsed (`$CCDB8`–`$CD430`, 26 menus). MAIN
 offers Inven/Spells/Party/Search/Map/Camp/System — no cast verb.
-SPELLS (table 24) is a listing/buying menu → PICK → C=8
-`spell_assign_by_rank` (assignment, not casting). C-dispatch `$2068E`:
+Correction (2026-12-28, live `--spell-assign`): SPELLS (table 24)
+→ PICK in the world is neither casting nor assignment — selection
+is an exact no-op (§6.10); PICK casts only in combat. C-dispatch
+`$2068E`:
 C=16 → `spell_dispatch_effect` (status applier, via TALK "Fight");
 **C=24 and C=27 → `bra settings_menu_open`** (menu returns, not
 casts). The casting machinery (`spell_find_target_cell` /
@@ -581,6 +593,70 @@ live-combat breakpoint is still owed. `spell_dispatch_effect`
 TALK path, not the cast pose path. The +0x1E field puzzle
 (`attack_dispatch` reading attacker +0x1E as a target index) is
 already open as #021 (see §9 Q1).
+
+### 6.10 SPELLS/PICK assignment — live-proven (2026-12-28)
+
+Plain verdict: **there is no world-menu spell assignment.**
+Out of combat, PICK selection does nothing; `+0x25` is written
+only in combat, where PICK is the cast menu. Probe:
+`tools/cutscene_probe.py --spell-assign` (plain ROM, continuous
+run through Slash joining + spell buying, frame 325726) and
+`--spell-assign-sweep` (static bytes verbatim).
+
+Mechanism (static, sweep-pinned): MAIN Spells (`$CCDD2`) → menu
+24 SPELLS (`$CD3B6`, header A=`$43`, "Choose party member
+below" `$01EDDE`; present members only, §1.3) → menu 25 PICK
+(`$CD416`, header A=`$49`, sole static item "No" trailer
+`00 00 08 01`). PICK lists known spells only
+(`shop_count_category_items` `$02CC14` /
+`shop_find_nth_category_item` `$02CC62` over category `$FFBB6F`
+via `item_category_of`), so list index ≠ slot when earlier slots
+are unknown (Buc: Stun/Clue/Inform/Jolt = slots 0/1/3/4).
+Cursor movement (`$01F062`) clamps `$FFBB72` to count−1.
+Selection in `verb_exec` (`$01F31C`): menu 25 with combat flag
+`$FF010E` bit 0 clear branches `$01F36C` → `$01F454`, never
+setting `$FFBB6C`=8 (`$01F3BC`) or `$FFBB70`=slot (`$01F410`),
+so C=8 dispatch (`$02068E` → `$02027E`) is unreachable from the
+world. In combat, selection calls `spell_menu_cast` (`$03C2F4`,
+actor `$FF0EAA`, slot = find_nth(cursor+1)): discipline-table
+record w0 bit 15 set → actor `+0x25` = slot (`$03C33C`) then
+`spell_pick_target` (`$03BE8E`); bit 15 clear →
+`spell_can_cast` (`$03C248`: slot 0 always castable, else cost
+≤ Power and record w1 low nibble ≤ order level nibble) with no
+`+0x25` write. Only a nonzero return reaches the generic arm
+(`$FFBB6C`=8, `$FFBB70`=slot, next menu 0) and C=8
+`spell_assign_by_rank($FFBB6F, $FFBB70)` (`$037A9A`): scans
+leader `+0x14..+0x1E` member words, last member with order low
+nibble == discipline and `+0x2C` bit 13 clear wins (no match =
+no write), writes member `+0x25` = `$FFBB70` (`$037B3E`), and in
+combat sets order bit 8, `$FFC382` = member, combat bit 10. It
+never checks the known-spell bitmap — the listing is the only
+gate. Entering menu 24 in combat redirects to PICK with
+`$FFBB6F` = actor discipline (`$01F5A4`); in the live battle
+PICK auto-opened for the actor and START/C could not close it.
+
+Live evidence (gold 1854, Buc bitmap `1b000000` `+0x25` 0 order
+`$0211`, Slash `07000000` `+0x25` 0 order `$0002`, stale
+`$FFBB70`=22): world PICK Inform/Jolt/Stun (Buc) and
+Cleave/Knives/Stab (Slash) each left menu 25, `$FFBB6C`=0,
+`$FFBB70`=22, both `+0x25`=0, gold/bitmaps unchanged; SPELLS
+cursor wrapped 0,1,0,1 (absent Feather not offered);
+close/reopen changed nothing. Roaming battle (172,115) loc 80
+frame 301144, PICK auto-opened for Buc (`$FFBB6F`=1, actor 1)
+frame 301464: Inform (list 2, slot 3, w0 `$8E05` bit 15, w1
+low nibble 2 > level 1) wrote Buc `+0x25` 0→3, no cast, Power
+2000 unchanged, stayed in PICK, `$FFBB70` still 22; Jolt (list
+3, slot 4, w0 `$1499` bit 15 clear) refused, `+0x25` stayed 3;
+Clue (list 1, slot 1) cast: `$FFBB70`=1, combat `$0001`→`$0401`,
+`$FFC382`=1, Power 2000→1820, Slash HP 20→16, `+0x25` reset
+to 0 by turn machinery, PICK reopened for Buc (Slash never got
+a menu turn, so his Cleave/Knives cast path is unobserved);
+re-Inform restored `+0x25`=3, ten C taps + START could not
+close combat PICK; Stun (list 0, slot 0) cast with `$FFBB70`=0
+and won (gold 1854→1900, XP 170→176, `+0x25` back to 0).
+Post-battle CAMP exit, both world PICK lists reopened
+(`$FFBB6F` 1/2), bitmaps intact. Remainder: Slash-as-actor
+cast, and any discipline whose member never gets a turn.
 
 ## 7. Struct-field conflicts and navigation notes
 
