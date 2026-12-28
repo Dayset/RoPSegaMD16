@@ -830,6 +830,19 @@ close/reopen control, and Show 833 to Hack
 repeat/re-entry controls. --knight-sweep pins the
 static chain (knight_static_sweep). Writes
 probe_knight_log.json plus shots.
+--spell-buy extends that run after Slash joins:
+foot to the Knight spell merchant at anchor 51
+(template 79, window offset1/count2 = Cleave/
+Knives), Buy both plus a repeat-buy control; the
+Archer merchant at anchor 54 (template 82) as the
+no-Feather refusal control (discipline gate
+$01FD86: party array[cat-1] must be nonzero); and
+the Sorc merchant at anchor 53 (template 81,
+offset3/count2 = Inform/Jolt). Gold, messages and
+each party char's +0x2E known-spell bitmap are
+recorded per buy. --spell-sweep pins the static
+chain (spell_static_sweep). Writes
+probe_spellbuy_log.json plus shots.
 
 --topic38 (no case) pins topic 38's caller origin
 (docs/cutscene-yoppa-ring-of-will.md section 9).
@@ -7843,7 +7856,8 @@ def bit0_static_sweep(rom, check_md5=True):
 
 
 def run_bit0_story(rom_path, out_dir, dragon_target=None,
-                   topic38=False, knight_symbol=False):
+                   topic38=False, knight_symbol=False,
+                   spell_buy=False):
     """Un-forged story progression to the bit-0 clear.
 
     Plain original ROM, real pads only, no hook, no
@@ -9769,6 +9783,305 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
                 K["slash_placement_reentry"] = \
                     find_npc(75, 116)
                 assert party_array()[1] != 0, K
+                if spell_buy:
+                    # Spell buying live, same plain run:
+                    # Slash has joined, so the Knight
+                    # discipline gate ($01FD86: party
+                    # array[cat-1] nonzero for cat<=6)
+                    # is open; Archer (no Feather) is
+                    # the refusal control. Merchants:
+                    # template 79 anchor 51 (Knight,
+                    # window offset1/count2 = Cleave/
+                    # Knives), 82 anchor 54 (Archer,
+                    # offset3/count2), 81 anchor 53
+                    # (Sorc, offset3/count2 = Inform/
+                    # Jolt). Entry classes: 51/53 key
+                    # class 15 = approach east B+L,
+                    # 54 class 12 = approach south B+U;
+                    # (163,114) serves both 53 and 54.
+                    log["spell"] = {}
+                    SP = log["spell"]
+
+                    def party_chars(tag):
+                        r = md.ram()
+                        out = []
+                        for i, slot in enumerate(
+                                party_array()):
+                            if not slot:
+                                out.append(None)
+                                continue
+                            b = 0xFF02B4 + 52 * slot
+                            out.append({
+                                "slot": slot,
+                                "id": w(r, b + 2),
+                                "order": "%04X" % w(
+                                    r, b + 0x18),
+                                "hp": w(r, b + 0x1C),
+                                "maxhp": w(r, b + 0x20),
+                                "power": w(r, b + 0x1E),
+                                "maxpower": w(r, b + 0x22),
+                                "sel24": int(r[
+                                    b - 0xFF0000 + 0x24]),
+                                "sel25": int(r[
+                                    b - 0xFF0000 + 0x25]),
+                                "bitmap2e": bytes(r[
+                                    b - 0xFF0000 + 0x2E:
+                                    b - 0xFF0000
+                                    + 0x32]).hex()})
+                        SP.setdefault("party", {})[tag] \
+                            = out
+                        return out
+
+                    def exit_shop(tag):
+                        quit_menu(tag)
+                        # CAMP exit can land in a
+                        # roaming battle and return to
+                        # a terrain chunk (loc 30,
+                        # anchor 51, 2026-12-27):
+                        # camp again until overworld.
+                        for kk in range(4):
+                            if w(md.ram(), 0xFF0E98) \
+                                    == 0xFFFF:
+                                break
+                            d = camp(
+                                f"{tag} camp exit{kk}")
+                            dismiss_dream(
+                                tag + " camp")
+                            for jj in range(40):
+                                if w(md.ram(),
+                                     0xFF0E98) != 80:
+                                    break
+                                tap("B", 20, 600,
+                                    f"{tag} exit "
+                                    f"battle{jj}")
+                        assert w(md.ram(), 0xFF0E98) \
+                            == 0xFFFF, kstate(
+                                tag + " exit")
+                        return kstate(tag + " outside")
+
+                    def spell_shop(tag, approach, pad,
+                                   dest, anchor, template,
+                                   chunk, alt, buys):
+                        # buys: list of list-index
+                        # steps (D taps from list top
+                        # cumulative is caller's job:
+                        # each entry = D taps before B)
+                        walk_to(approach)
+                        d = tap(pad, 40, 900,
+                                tag + " enter")
+                        shot(tag + "_entered")
+                        assert d["loc"] == dest and \
+                            d["locword"] == "%04X" % (
+                                0x3000 | anchor) and \
+                            d["saved"] == list(
+                                approach), d
+                        SP[tag + "_entry"] = kstate(
+                            tag + " entry")
+                        party_chars(tag + "_before")
+                        r = md.ram()
+                        SP[tag + "_chars"] = [
+                            [i, w(r, 0xFF02B4 + 52 * i)
+                             & 0xF,
+                             w(r, 0xFF02B4 + 52 * i + 2),
+                             w(r, 0xFF02B4 + 52 * i
+                               + 0xC),
+                             w(r, 0xFF02B4 + 52 * i
+                               + 0xE),
+                             w(r, 0xFF02B4 + 52 * i
+                               + 0x14),
+                             int(r[0x2B4 + 52 * i
+                                   + 0x17]),
+                             int(r[0x2B4 + 52 * i
+                                   + 0x24]),
+                             int(r[0x2B4 + 52 * i
+                                   + 0x25]),
+                             int(r[0x2B4 + 52 * i
+                                   + 0x27])]
+                            for i in range(56)
+                            if w(r, 0xFF02B4 + 52 * i)
+                            & 0xF]
+                        # Talk search (deterministic
+                        # order that selected the
+                        # anchor-51 merchant at cell
+                        # (5,4), 2026-12-27; adjacent
+                        # C alone never did): try
+                        # reachable cells within
+                        # distance 3 by distance,
+                        # facing the merchant, C each.
+                        # Night entry (archer54 clock
+                        # ~100, 2026-12-27) never
+                        # selected: wait for day.
+                        for _ in range(90000):
+                            if w(md.ram(),
+                                 0xFF0E16) >= 600:
+                                break
+                            step("")
+                        SP[tag + "_talk_clock"] = w(
+                            md.ram(), 0xFF0E16)
+                        for _round in range(3):
+                            slot, xy = find_npc(template,
+                                                alt)
+                            assert xy is not None, tag
+                            cells = sorted(
+                                [(xy[0] + dx, xy[1] + dy)
+                                 for dx in range(-3, 4)
+                                 for dy in range(-3, 4)
+                                 if 0 < abs(dx) + abs(dy)
+                                 <= 3],
+                                key=lambda c: abs(
+                                    c[0] - xy[0]) + abs(
+                                    c[1] - xy[1]))
+                            for goal in cells:
+                                try:
+                                    pos = walk_interior(
+                                        chunk, 11, {goal},
+                                        tag + " talk walk")
+                                except AssertionError:
+                                    continue
+                                if pos != goal:
+                                    continue
+                                dx = xy[0] - pos[0]
+                                dy = xy[1] - pos[1]
+                                if abs(dx) >= abs(dy) \
+                                        and dx:
+                                    face = (1 if dx > 0
+                                            else -1, 0)
+                                elif dy:
+                                    face = (0, 1 if dy > 0
+                                            else -1)
+                                else:
+                                    continue
+                                tap(dirs[face], 2, 60,
+                                    tag + " face")
+                                tap("C", 20, 900,
+                                    tag + " talk")
+                                tap("A", 20, 300,
+                                    tag + " dismiss")
+                                if w(md.ram(),
+                                     0xFF02A8) != 0x7530:
+                                    SP[tag + "_talk_cell"] \
+                                        = list(pos)
+                                    break
+                            if w(md.ram(),
+                                 0xFF02A8) != 0x7530:
+                                break
+                        assert w(md.ram(), 0xFF02A8) \
+                            != 0x7530, (
+                                tag, SP[tag + "_chars"],
+                                snap(tag + " no talk"))
+                        ensure_menu(tag)
+                        d = snap(tag + " talk")
+                        SP[tag + "_merchant"] = {
+                            "shopcat": d["shopcat"],
+                            "shopoff": d["shopoff"],
+                            "m20": d["m20"],
+                            "attitude": d["attitude"],
+                            "gold": d["gold"]}
+                        goto_menu(5, tag + " buy menu")
+                        tap("B", 20, 600,
+                            tag + " buy list")
+                        shot(tag + "_buy_list")
+                        SP[tag + "_list"] = snap(
+                            tag + " list")
+                        for n, downs in enumerate(buys):
+                            for kk in range(downs):
+                                tap("D", 6, 300,
+                                    f"{tag} down{n}-{kk}")
+                            msg0 = len(log["messages"])
+                            gold0 = snap(
+                                f"{tag} prebuy{n}")["gold"]
+                            d = tap("B", 20, 600,
+                                    f"{tag} buy{n}")
+                            shot(f"{tag}_buy{n}")
+                            for kk in range(3):
+                                tap("A", 20, 300,
+                                    f"{tag} buy{n} "
+                                    f"more{kk}")
+                            d = snap(f"{tag} bought{n}")
+                            SP.setdefault(
+                                tag + "_buys", []).append({
+                                "gold_before": gold0,
+                                "gold_after": d["gold"],
+                                "msgs": log["messages"][
+                                    msg0:]})
+                            party_chars(
+                                f"{tag}_buy{n}")
+                        return exit_shop(tag)
+
+                    exit_guild("spell guild exit")
+                    SP["gold_start"] = kstate(
+                        "spell start")["gold"]
+                    party_chars("start")
+                    # Knight spells for Slash.
+                    spell_shop("knight51", (169, 117),
+                               "BL", 45, 51, 79, 122,
+                               111, [0, 1, 0])
+                    # Archer refusal: no Feather.
+                    spell_shop("archer54", (163, 114),
+                               "BU", 46, 54, 82, 123,
+                               117, [0])
+                    # Sorc spells for Buc.
+                    spell_shop("sorc53", (163, 114),
+                               "BL", 47, 53, 81, 124,
+                               98, [0, 1, 0])
+                    # Exact outcomes (2026-12-27):
+                    # Cleave/Knives 65 each, Slash
+                    # bitmap bits 1/2; Archer refused
+                    # verbatim, no charge; Inform/
+                    # Jolt 129 each, Buc bits 3/4;
+                    # repeat buys charge nothing.
+                    assert [b["gold_before"]
+                            - b["gold_after"]
+                            for b in SP["knight51_buys"]] \
+                        == [65, 65, 0], SP
+                    assert [b["gold_before"]
+                            - b["gold_after"]
+                            for b in SP["archer54_buys"]] \
+                        == [0], SP
+                    assert any(
+                        "can't get that spell"
+                        in m["text"] for m in
+                        SP["archer54_buys"][0]["msgs"]), SP
+                    assert [b["gold_before"]
+                            - b["gold_after"]
+                            for b in SP["sorc53_buys"]] \
+                        == [129, 129, 0], SP
+                    assert SP["party"]["start"][1][
+                        "bitmap2e"] == "01000000"
+                    assert SP["party"]["knight51_buy0"][
+                        1]["bitmap2e"] == "03000000"
+                    assert SP["party"]["knight51_buy1"][
+                        1]["bitmap2e"] == "07000000"
+                    assert SP["party"]["sorc53_buy0"][
+                        0]["bitmap2e"] == "0b000000"
+                    assert SP["party"]["sorc53_buy2"][0][
+                        "bitmap2e"] == "1b000000"
+                    assert SP["party"]["sorc53_buy2"][1][
+                        "bitmap2e"] == "07000000"
+                    SP["gold_end"] = kstate(
+                        "spell end")["gold"]
+                    party_chars("end")
+                    log["spell_sweep"] = \
+                        spell_static_sweep(
+                            Path(rom_path).read_bytes())
+                    log["verdict"] = (
+                        "plain-ROM continuous run, no "
+                        "forge: Knight-symbol chain "
+                        "through Slash joining, then "
+                        "spell buying live -- Knight "
+                        "merchant anchor 51, Archer "
+                        "merchant anchor 54 refusal "
+                        "control (no Feather), Sorc "
+                        "merchant anchor 53; see "
+                        "log['spell'] for gold, "
+                        "messages and party bitmaps")
+                    out = out_dir / \
+                        "probe_spellbuy_log.json"
+                    out.write_text(json.dumps(log,
+                                              indent=1))
+                    print(out)
+                    print(log["verdict"])
+                    return
                 log["knight_sweep"] = \
                     knight_static_sweep(
                         Path(rom_path).read_bytes())
@@ -10527,6 +10840,120 @@ def knight_static_sweep(rom, check_md5=True):
             "templates": {str(k): v
                           for k, v in tmpl.items()},
             "foot_guild_to_anchor50_key": 7}
+
+
+def spell_static_sweep(rom, check_md5=True):
+    """Static sweep for spell buying (#274 remainder).
+
+    Plain verdict: spells are bought from discipline
+    merchants through the ordinary shop Buy path, and
+    the discipline gate is party membership. Category
+    table $D66A0 (20x10): categories 1-6 are the spell
+    blocks (price bases 1/21/41/61/81/101, count 20,
+    cap 1), merchant-kind byte B = 8..13 in order.
+    shop_merchant_setup ($02A454) matches the talked-to
+    char's +0x17 against B (last match wins, requires
+    +0x25 count > 0) and copies +0x24/+0x25 to the
+    shop offset/count ($FF02AA/$FF02AC) -- template
+    w14 high/low bytes. Buy ($01FCA4): slot = stock
+    byte + offset; price via shop_price_calc; already-
+    have check item_category_of >= cap 1; then the
+    discipline gate at $01FD86: category <= 6 requires
+    party array[cat-1] nonzero, else message $1E and
+    no sale. Transaction: deduct price (code $400),
+    inv_apply_resource(leader, cat*64+slot, 1, 1);
+    for cat < 10 that routine ($02BCFE) routes to the
+    party member whose order low nibble == cat and
+    sets bit slot in that char's +0x2E bitmap via
+    sys_bitmap_write -- the known-spell bitmap (the
+    same +0x2E field category 10 rings use, minor
+    0..10 there). SPELLS menu assignment
+    (spell_assign_by_rank $037A9A, C=8) then writes
+    the chosen index into that member's +0x25.
+
+    Guild-town merchants used live: template 79
+    anchor 51 (Knight, spawn 111 b3=9, window
+    offset1/count2 = Cleave/Knives, price recs
+    22/23 raw 36), template 82 anchor 54 (Archer,
+    spawn 117 b3=10, offset3/count2), template 81
+    anchor 53 (Sorc, spawn 98 b3=8, offset3/count2 =
+    Inform/Jolt, price recs 4/5 raw 56). Anchor keys
+    (168,117)/(163,113)/(162,114), dests 45/46/47,
+    key classes 15/12/15 (approach east/south/east).
+    Live proof: --spell-buy (plain ROM, after Slash
+    joins; Archer buy refused with no Feather).
+    """
+    import hashlib, struct
+    if check_md5:
+        assert hashlib.md5(rom).hexdigest() == \
+            "30c18fdbe2183f64702ae9f1a45d63f9"
+
+    def w(a):
+        return struct.unpack(">H", rom[a:a + 2])[0]
+
+    # Category table: cats 1-6 spell blocks.
+    cats = {}
+    for c in range(1, 7):
+        a = 0xD66A0 + 10 * c
+        cats[c] = {"B": rom[a + 2], "count": rom[a + 3],
+                   "cap": w(a + 4), "base": w(a + 8)}
+        assert cats[c] == {"B": 7 + c, "count": 20,
+                           "cap": 1,
+                           "base": 20 * c - 19}, (c, cats[c])
+    # Buy discipline gate + transaction bytes.
+    assert rom[0x1FD86:0x1FDC4].hex() == (
+        "0c79000600ff02a86234303900ff02a8534072003200"
+        "e38141f900ff0e824a701800661a3f3c001e3f3c0048"
+        "4eb900035612584f3d7c0014ffee6000008a")
+    # inv_apply_resource cat<10 bitmap arm.
+    assert rom[0x2BCFE:0x2BD70].hex() == (
+        "0c6e000afffe6c6a302e0008c1fc003441f900ff02cc"
+        "32300800c27c000fb26efffe672a3f2e000e3f2e000c"
+        "3f2e000a302e0008c1fc003441f900ff02db72001230"
+        "08003f014ebafe8c504f60a03f2e000e3f2efffc302e"
+        "0008c1fc003441f900ff02e2d0882f004ebaf924504f"
+        "60000b80")
+    # Merchants: template window/anchor/xy, spawn b3.
+    merch = {}
+    for t, want in ((79, (111, 1, 2, 51, 3, 6, 5)),
+                    (82, (117, 3, 2, 54, 3, 5, 8)),
+                    (81, (98, 3, 2, 53, 3, 4, 6))):
+        a = 0xCF1AC + 24 * t
+        got = (w(a), rom[a + 14], rom[a + 15],
+               w(a + 20) & 0x3FF, w(a + 20) >> 12,
+               rom[a + 22], rom[a + 23])
+        assert got == want, (t, got, want)
+        merch[t] = {"spawn": got[0], "offset": got[1],
+                    "count": got[2], "anchor": got[3],
+                    "nibble": got[4], "xy": [got[5],
+                                             got[6]],
+                    "spawn_b3": rom[0xCECF0
+                                    + 6 * got[0] + 3]}
+    assert [merch[t]["spawn_b3"] for t in (81, 79, 82)] \
+        == [8, 9, 10]
+    # Anchors 51/54/53 keys and dests.
+    anchors = {}
+    for i, want in ((51, (168, 117, 45)),
+                    (54, (163, 113, 46)),
+                    (53, (162, 114, 47))):
+        a = 0xD1D00 + 10 * i
+        got = (w(a), w(a + 2), rom[a + 4])
+        assert got == want, (i, got, want)
+        anchors[i] = {"key": [got[0], got[1]],
+                      "dest": got[2]}
+    # Price records: Knight 22/23, Sorc 4/5.
+    prices = {r: w(0xD6768 + 4 * r + 2)
+              for r in (4, 5, 22, 23)}
+    assert prices == {4: 56, 5: 56, 22: 36, 23: 36}, \
+        prices
+    return {"categories": {str(k): v
+                           for k, v in cats.items()},
+            "merchants": {str(k): v
+                          for k, v in merch.items()},
+            "anchors": {str(k): v
+                        for k, v in anchors.items()},
+            "price_raw": {str(k): v
+                          for k, v in prices.items()}}
 
 
 def dragon_arrival_static_sweep(rom, check_md5=True):
@@ -12688,6 +13115,20 @@ def main():
                     help="run only the static sweep for "
                          "the Knight symbol chain and "
                          "print it as JSON")
+    ap.add_argument("--spell-buy", action="store_true",
+                    help="spell buying live: extend the "
+                         "Knight-symbol run (Slash joined) "
+                         "to the Knight spell merchant at "
+                         "anchor 51 and the Sorc merchant "
+                         "at anchor 53, with the Archer "
+                         "merchant at anchor 54 as the "
+                         "no-Feather refusal control, "
+                         "plain ROM (see "
+                         "spell_static_sweep)")
+    ap.add_argument("--spell-sweep", action="store_true",
+                    help="run only the static sweep for "
+                         "spell buying and print it as "
+                         "JSON")
     ap.add_argument("--recruit-sweep", action="store_true",
                     help="run only the static sweep for "
                          "party recruitment and print it "
@@ -12738,6 +13179,16 @@ def main():
         print(json.dumps(
             knight_static_sweep(
                 Path(a.rom).read_bytes()), indent=2))
+        return
+    if a.spell_sweep:
+        print(json.dumps(
+            spell_static_sweep(
+                Path(a.rom).read_bytes()), indent=2))
+        return
+    if a.spell_buy:
+        run_bit0_story(a.rom, out_dir, dragon_target=57,
+                       knight_symbol=True,
+                       spell_buy=True)
         return
     if a.knight_symbol:
         run_bit0_story(a.rom, out_dir, dragon_target=57,

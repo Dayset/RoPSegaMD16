@@ -246,8 +246,16 @@ verbatim, but never run. Nothing here claims live proof it does not have.
   50 (stand-on, stair dest 37) ev15 Kngt Key 769,
   guard rec175 bit 16/door ev16, chest ev17/ev18
   Kn Sym 833, Hack rec171-174 Slash party slot 1.
-  Remainder: other four joins, spell buying,
-  un-forged victory.
+  Spell buying live un-forged 2026-12-27
+  (`--spell-buy` + `--spell-sweep`): discipline
+  merchants gated by party array[cat-1] ($01FD86);
+  Knight anchor 51 Cleave/Knives 65 each (Slash
+  +0x2E bits 1/2), Archer anchor 54 refusal
+  verbatim (no Feather), Sorc anchor 53
+  Inform/Jolt 129 each (Buc bits 3/4), repeat
+  buys charge 0.
+  Remainder: other four joins, SPELLS-menu
+  assignment, un-forged victory.
 - **Case 5:** confrontation site **pinned 2026-12-16**: anchor 195
   nibble 3 (Great Cathedral interior on Keef's directions; event 465
   sets spawn-gate bit 139, chained from event 464 holding code 856);
