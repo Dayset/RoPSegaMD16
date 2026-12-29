@@ -1939,6 +1939,26 @@ td_nomenu:	; $013C06: preserve the native combat MENU prompt
 	tst.w	$FF00AC
 	rts
 
+td_step2:	; $024DD2, combat_move_unit's half-steps on the map: a boat goes
+	tst.w	-$32(a6)		; two under a bridge. The first can take it
+	beq.s	.go			; out of view, which frees its map record
+	move.w	4(a7),d0		; (error 232 on the second)
+	muls.w	#12,d0
+	lea	($FFB0CC).l,a0
+	cmpi.w	#$270F,(a0,d0.l)
+	beq.s	.x
+.go:	jmp	($021194).l		; map_place_record_step
+.x:	rts
+
+td_aside:	; for five error_show calls (111 to 113): a figure pushed off its
+	cmpi.w	#4,$A(a6)		; square cannot step back, its group was
+	beq.s	.x			; put on trees or rocks. Step aside with
+	move.w	8(a6),-(a7)		; the game's own random step, which stands
+	jsr	($037976).l		; still when all sides are blocked
+	addq.w	#2,a7
+	move.w	d0,-2(a6)
+.x:	rts
+
 td_fdcap:	; palette -> (a0), 64 words, inside a VBlank
 	movem.l	d0/d6,-(a7)
 	move.w	FRAME,d0		; (display off keeps the VBlank flag set:
