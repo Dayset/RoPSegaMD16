@@ -407,10 +407,26 @@ after it re-links.
 | `$03A93A` | `tst.w -$16(a6)` / `beq.b $03A952` (`attack_dispatch`: the shot's hit flag is clear) | `jmp cb_bolt` (2 / 8 MB, `hooks2m.csv`): a plain shot that was resisted at launch queues "<target> resists" before the raised-arms pose; a spell bolt goes on to `$03A940` as before |
 | `$03B03E` | `tst.w -6(a6)` / `beq.b $03B07E` (`spell_apply_target`: the resist roll) | `jmp cb_spell` (2 / 8 MB): a resisted spell queues "<target> resists" |
 | `$0283BC` | `lea ram_combat_flags.l,a0` (`text_event_message`: the hit line) | `jmp cb_rmsg` (2 / 8 MB): a queued resist is shown in the combat text box ("Enemy resists" when names are hidden); a hit waiting to be told goes first |
+| `$00070`, `$00060` (8 MB, `hooks8m.csv`) | exception vectors: level 4 (`rte`), spurious (0) | `ar_hint` (line changes in the arena), `ar_none` |
+| `$017908` | `location_pic_draw`'s arena branch | `jmp ar_load` (8 MB): the picture of `tools/arena_art.py` |
+| `$011082` | `pal_load_set` | `jmp ar_pal` (8 MB): arena lines 2 and 3 go through `ar_build` |
+| `$00DA12`, `$00DC16` | `dma_upload`, `vdp_set_scroll` | `jsr ar_dma`, `jmp ar_scr` (8 MB): no transfer across lines 142-156 |
+| `$0EB862`, `$0EBAA4` | music load's two Z80 copies | `jsr ar_snd`, `jsr ar_sndc` (8 MB): the line changes go on meanwhile |
 
 RAM `$FFDC00–$FFE6BF` (+ the iso pool tables at `$FFD2EA–$FFDA07`, the attract buffer) (free in play: the attract buffer ends at
 `$FFDBEA`, the stack low-water mark on the test routes is `$FFE972`;
 the boot RAM clear resets it). Blob 11,870 bytes at `$FD0CC` (padding, 12,084) in the 1 MB build; the 2 MB build assembles with `SIZE2M` (the fast-terrain code) and places its 12,392-byte blob at `$1F0000`, the second megabyte's code room, with the fast streams at `$100000` (`ISOFAST`). The figure cache is 25 images (slots skip the Plane B table); up to 10 figure sprites plus the 2 HUD-box sprites.
+
+### The arena's colours (8 MB)
+
+Palette line 3 holds only the portrait (lines 160 on). In the arena VBlank
+loads 15 stone shades there and the H interrupt puts the portrait's back at
+lines 144-155; six entries of line 2 that no sprite uses go to the sky, two
+of them change at lines 40, 80 and 120. An H interrupt must find the VDP
+free, so in the arena the game's address writes are shadowed (`AR_CMD`) and
+put back after it, and its picture goes out in quarter rows that fit VBlank
+(`ar_cdma`). Not in the original view (A+B+C). Fades and the white flash
+scale or map the new shades too; a fight is left through a fade.
 
 ## Limits (test build)
 

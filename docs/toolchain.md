@@ -20,7 +20,9 @@ GNU as rewrites some encodings (`cmp.w #imm,Dn` becomes `cmpi.w`, and other "opt
 ## Feature build (`make rom FEATURES=…`, issue #239)
 A patch ships as a feature, never as a hand-assembled ROM: a directory
 `patches/<name>/` holding `feature.s` (the new code) and `hooks.csv`
-(one hook per line: `addr,len,kind,target`, kind ∈ `jsr|jmp|bytes`).
+(one hook per line: `addr,len,kind,target`, kind ∈ `jsr|jmp|bytes|ptr`; `ptr` is an
+exception vector). `hooks2m.csv` and `hooks8m.csv` add hooks for the larger
+builds.
 A data-only feature instead holds `data.csv` (`addr,hex` rows, applied
 after the hooks); a feature may also hold both forms. Data rows are
 validated like hooks: in bounds (first megabyte), no overlap with a

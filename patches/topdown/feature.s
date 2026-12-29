@@ -435,6 +435,36 @@ TQ_NMID		equ TQ+14	; long (VBCNT): window words written mid-frame
 TQ_NQ		equ TQ+18	; long (VBCNT): words queued
 TQ_BUF		equ TQ+22	; runs: address, count, words
 TQ_SZ		equ 256		; (ends $FFDB86)
+; the fight's extra colours (ar_*, 8 MB): in the iso pool's room, which
+; stands empty in the arena and is built again after it
+AR		equ TI_PHASH
+AR_ON		equ AR+0	; $A7C0: the arena's own picture is up
+AR_CMD		equ AR+2	; long: the game's open VDP address, kept in
+				; step (ar_ctl, ar_addr, ar_data)
+AR_PEND		equ AR+6	; 1: only its first word is written
+AR_PTR		equ AR+8	; long: the next line event (ar_ev)
+AR_P2		equ AR+12	; long: the palette the game loaded in line 2,
+				; 0 its usual one (then the new shades)
+AR_LVL		equ AR+16	; fade level (8: full)
+AR_DIRTY	equ AR+18	; 1: AR_NEW is ready, VBlank takes it
+AR_BOT		equ AR+20	; 16 words: the portrait's palette
+AR_SHOW		equ AR+52	; what the interrupts write:
+AR_T3		equ AR_SHOW+0	; 16 words, line 3 above the text box
+AR_T2		equ AR_T3+32	; 9 words, line 2 entries 4-12
+AR_BD		equ AR_T2+18	; 3 x 2 words, entries 4-5 further down
+AR_B3		equ AR_BD+12	; 16 words, line 3 from the text box on
+AR_SZ		equ 94
+AR_NEW		equ AR_SHOW+AR_SZ	; the same, being built (ar_build)
+AR_SUM		equ AR_NEW+AR_SZ	; 92 longs: ar_cdma's sums, and a byte
+AR_SEG		equ AR_SUM+92*4	; for each: 1 changed (and an end)
+ART		equ $1EB000	; tools/arena_art.py's blob
+ART_N		equ ART+0	; tiles, map rows
+ART_3		equ ART+4	; line 3
+ART_2		equ ART+36	; line 2
+ART_P		equ ART+68	; 32 B: the usual entry each one stands in for
+ART_B		equ ART+100	; 4 x 2 words
+ART_M		equ ART+116	; the map, 28 x 40 words
+ART_T		equ ART_M+28*80	; the tiles
 TQ_DEF		equ TQ_BUF+TQ_SZ	; 1: this VBlank left the queue (2/8 MB)
 TD_CSUM		equ TQ_BUF+TQ_SZ+2	; 23 longs: the game's picture upload, a
 TD_CINV		equ TD_CSUM+92	; sum per 36-tile row; 1: sums invalid
@@ -580,7 +610,7 @@ td_tick:
 .noreq:	cmpi.l	#$FFB0BC,GRIDPTR	; combat arena: the game's own
 	bne.s	.narn			; (classic) arena and menus, any view
 	tst.w	TD_OFF
-	bne.s	.arn1
+	bne.w	.arn1
 	addq.w	#1,TD_BUSY
 	ifd	SIZE8M
 	cmpi.w	#$5A71,TA_ON
@@ -595,6 +625,8 @@ td_tick:
 .a2:	bsr.w	td_restore
 	move.w	#1,TD_OFF
 	ifd	SIZE8M
+	clr.w	AR_ON
+	clr.w	AR_PEND
 	move.w	#2,TD_ARN		; first eligible arena pad read only
 	else
 	move.w	#1,TD_ARN
@@ -604,6 +636,12 @@ td_tick:
 	bra.s	.arn1
 .narn:	tst.w	TD_ARN			; arena over: the chosen view back
 	beq.s	.arn1			; from scratch
+	ifd	SIZE8M
+	cmpi.w	#$A7C0,AR_ON		; our picture goes out in its own
+	bne.s	.nfo			; colours, the view comes in like after
+	bsr.w	td_fo			; any other change of scene
+.nfo:
+	endif
 	clr.w	TD_ARN
 	clr.w	TD_OFF
 	clr.w	TD_ISO
@@ -1198,7 +1236,12 @@ cb_msg:
 	move.w	(a7)+,sr
 	bra.w	.out
 .drain:	move.w	sr,-(a7)
+	ifd	SIZE8M			; (a fight: no queue to guard, and 20
+	tst.w	TD_ARN			; lines masked held up its H interrupt)
+	bne.s	.dopen
+	endif
 	ori.w	#$0700,sr
+.dopen:
 	tst.w	TD_MSGF			; queue was off: text already
 	beq.s	.pok			; direct in VRAM, no parchment
 	moveq	#-1,d0			; glyphs land first, parchment
@@ -1804,11 +1847,11 @@ td_fdt:
 td_fadeout:	; hook at $01DA7C, the displaced clr.w $FF0142
 	clr.w	($FF0142).l
 	cmpi.w	#$7D7D,TD_MAGIC
-	bne.s	.x
+	bne.s	td_fox
 	cmpi.w	#1,8(a6)		; a location entry or a walk back out
-	bhi.s	.x			; to the map (not combat, victory)
-	tst.w	TD_DK
-	bne.s	.x
+	bhi.s	td_fox			; to the map (not combat, victory)
+td_fo:	tst.w	TD_DK
+	bne.s	td_fox
 	movem.l	d0-d7/a0-a2,-(a7)
 	lea	-128(a7),a7
 	movea.l	a7,a0
@@ -1822,9 +1865,12 @@ td_fadeout:	; hook at $01DA7C, the displaced clr.w $FF0142
 	move.w	#$8700,VDP_CTRL
 	moveq	#8,d1			; and the palette back (the game only
 	bsr.w	td_fdstep		; reloads the lines a scene changes)
+	ifd	SIZE8M
+	jsr	(ar_off).l
+	endif
 	lea	128(a7),a7
 	movem.l	(a7)+,d0-d7/a0-a2
-.x:	rts
+td_fox:	rts
 
 td_fadein:	; the screen is black: its palette now is the scene's
 	movem.l	d0-d7/a0-a2,-(a7)
@@ -1915,6 +1961,9 @@ td_fdstep:	; (a0) palette at level d1 (0-8) -> CRAM at the start of the
 	; next VBlank (td_vint, before its picture update: written after
 	; that, a step landed mid-picture or a frame late, #289)
 	movem.l	d0/d2-d6/a1-a3,-(a7)
+	ifd	SIZE8M
+	jsr	(ar_fade).l			; (the fight's line changes fade too)
+	endif
 	lea	-128(a7),a7
 	lea	td_fdt(pc),a1
 	move.w	d1,d0
@@ -2270,6 +2319,18 @@ td_vint:
 	bsr.w	td_fdw
 .nf:
 	endif
+	ifd	SIZE8M
+	tst.w	TD_ARN
+	beq.s	.nar
+	jsr	(ar_vbl).l
+	cmpi.l	#ar_sn0,6(a7)		; (the Z80 is stopped: only the colours)
+	bcs.s	.nar
+	cmpi.l	#ar_sn1,6(a7)
+	bcc.s	.nar
+	addq.l	#4,a7
+	rte
+.nar:
+	endif
 					; (loading in the dark: td_vctl keeps the
 					; display off. A register write here cut
 					; the game's VDP sequences: the fight's
@@ -2518,6 +2579,14 @@ TD_CROWS	equ 6			; rows per VBlank (6 x 1152 B; with the
 					; rows fit, but the top 30 lines of the
 					; fight then blink black)
 td_cdma:
+	ifd	SIZE8M
+	tst.w	TD_ARN			; the arena with its line changes: no
+	beq.s	.nar			; transfer may reach into the picture
+	cmpi.w	#$A7C0,AR_ON
+	bne.s	.nar
+	jmp	(ar_cdma).l
+.nar:
+	endif
 	movem.l	d2-d7/a2-a3,-(a7)
 	move.l	8+32(a7),d6		; VRAM destination
 	lea	$FFFF1EC0,a2
@@ -2735,6 +2804,10 @@ td_mapin:
 	bsr.w	td_iso_off
 .a2:	bsr.w	td_unview
 	move.w	#1,TD_OFF
+	ifd	SIZE8M
+	clr.w	AR_ON
+	clr.w	AR_PEND
+	endif
 	move.w	#1,TD_ARN
 	subq.w	#1,TD_BUSY
 .x:	movem.l	(a7)+,d0-d7/a0-a6
@@ -3110,7 +3183,14 @@ td_vctl:
 	bne.s	.no
 	bsr.s	td_unlay
 .no:	move.w	(a7)+,d1
-.go:	move.w	d0,VDP_CTRL
+.go:
+	ifd	SIZE8M
+	tst.w	TD_ARN
+	beq.s	.nar
+	jmp	(ar_ctl).l
+.nar:
+	endif
+	move.w	d0,VDP_CTRL
 	rts
 
 ;=======================================================================
@@ -3179,7 +3259,14 @@ tq_addr:	; jmp from $00DC60 (4(a7) = VRAM address)
 	move.w	#-1,TQ_RUN		; the next word starts a run
 	rts
 	endif
-.vdp:	move.w	d0,d1			; vdp_set_write_addr's own code
+.vdp:
+	ifd	SIZE8M
+	tst.w	TD_ARN
+	beq.s	.nar
+	jmp	(ar_addr).l
+.nar:
+	endif
+	move.w	d0,d1			; vdp_set_write_addr's own code
 	jmp	($00DC66).l
 
 	ifd	SIZE2M			; (a 1 MB build has no room for it)
@@ -3365,6 +3452,12 @@ tq_data:	; jmp from $00D9F2 and td_vdw (d0 = word; returns to the caller)
 	bne.s	.d
 	addq.l	#1,TQ_NMID
 .d:
+	endif
+	ifd	SIZE8M
+	tst.w	TD_ARN
+	beq.s	.nar
+	jmp	(ar_data).l
+.nar:
 	endif
 	move.w	d0,VDP_DATA
 	rts
@@ -9168,7 +9261,14 @@ ta_sprw:
 	cmpi.w	#2038,d1
 	bcc.s	.w
 	moveq	#0,d0
-.w:	move.w	d0,VDP_DATA
+.w:
+	ifd	SIZE8M
+	tst.w	TD_ARN
+	beq.s	.nar
+	jmp	(ar_data).l
+.nar:
+	endif
+	move.w	d0,VDP_DATA
 	rts
 
 ;=======================================================================
@@ -12820,4 +12920,565 @@ td_turn_gate:
 	jsr	($020A36).l
 	addq.w	#4,a7
 .end:	rts
+	endif
+
+	ifd	SIZE8M
+;=======================================================================
+; ar_* — more colours in a fight. The arena's picture (tools/arena_art.py)
+; uses palette line 3 for the floor. That line is the portrait's, which
+; starts at screen line 160; above it the game leaves it idle. VBlank loads
+; the floor's shades, the H interrupt puts the portrait's back during lines
+; 144-155 and changes two of the sky's entries further up. It runs only
+; while the arena is up; everywhere else it stays off, as in the game.
+;
+; The main loop writes the VDP at any line. An interrupt that writes it too
+; loses the address the game has open, so in the arena the game's own
+; writers (all behind four routines) keep a copy of it and the interrupts
+; write it back.
+;=======================================================================
+ar_ev:	; line the new colours count from, then the counter for the gap
+	; after the next event (the one after this is loaded already), CRAM
+	; address, words' place, lines - 1 (two words a line: more than that
+	; does not fit in one HBlank and shows as dots)
+	dc.w	40,$8A27
+	dc.l	$C0480000
+	dc.w	AR_BD&$FFFF,0
+	dc.w	80,$8A17
+	dc.l	$C0480000
+	dc.w	(AR_BD+4)&$FFFF,0
+	dc.w	120,$8A07
+	dc.l	$C0480000
+	dc.w	(AR_BD+8)&$FFFF,0
+	dc.w	144,$8AFF
+	dc.l	$C0600000
+	dc.w	AR_B3&$FFFF,3
+	dc.w	152,$8AFF
+	dc.l	$C0700000
+	dc.w	(AR_B3+16)&$FFFF,3
+	dc.w	0
+AR_FIRST	equ $8A27	; the first event, in the line before
+
+ar_none:	; spurious interrupt vector (0 in the game): BlastEm takes it when a
+	; register write calls off an H interrupt it had planned
+	rte
+
+ar_hint:	; level 4 vector
+	movem.l	d0-d3/a0-a2,-(a7)
+	lea	VDP_CTRL,a2
+	tst.w	(a2)			; (a first address word is dropped)
+	movea.l	AR_PTR,a0
+	move.w	(a0),d3
+	beq.s	.out
+	move.w	d3,d1
+	subq.w	#3,d1
+	cmp.b	4(a2),d1		; its line is not near yet (two events
+	bcc.s	.out			; came as one before): its own will come
+.ev:	addq.w	#2,a0
+	move.w	(a0)+,(a2)
+	move.l	(a0)+,d0
+	movea.w	(a0)+,a1
+	move.w	(a0)+,d2
+.ln:	move.l	(a1)+,d1
+	cmp.b	4(a2),d3		; late (line d3 has begun): at once
+	bcs.s	.w
+.w1:	btst	#2,1(a2)		; the end of this line's HBlank, then
+	bne.s	.w1			; the next one
+.w2:	btst	#2,1(a2)
+	beq.s	.w2
+.w:	move.l	d0,(a2)
+	move.l	d1,-4(a2)
+	addi.l	#$00040000,d0
+	addq.w	#1,d3
+	dbra	d2,.ln
+	move.w	(a0),d3			; one more due already?
+	beq.s	.end
+	move.w	d3,d1
+	subq.w	#2,d1
+	cmp.b	4(a2),d1
+	bcs.s	.ev
+.end:	move.l	a0,AR_PTR
+.out:	move.l	30(a7),d0		; interrupted PC
+	bsr.w	ar_back
+	movem.l	(a7)+,d0-d3/a0-a2
+	rte
+
+ar_back:	; the game's open address again (a2 = VDP_CTRL, d0 = the
+	; interrupted PC; uses d1)
+	move.l	AR_CMD,d1
+	cmpi.l	#ar_dp,d0		; counted, not written yet
+	bne.s	.n
+	subi.l	#$00020000,d1
+.n:	tst.w	AR_PEND
+	beq.s	.l
+	swap	d1
+	move.w	d1,(a2)
+	rts
+.l:	move.l	d1,(a2)
+	rts
+
+ar_vbl:	; from td_vint, first thing in VBlank
+	cmpi.w	#$A7C0,AR_ON
+	bne.s	.x
+	movem.l	d0-d3/a0-a2,-(a7)
+	lea	VDP_CTRL,a2
+	tst.w	(a2)
+	tst.w	AR_DIRTY
+	beq.s	.same
+	clr.w	AR_DIRTY
+	lea	AR_NEW,a0
+	lea	AR_SHOW,a1
+	moveq	#AR_SZ/2-1,d0
+.c:	move.w	(a0)+,(a1)+
+	dbra	d0,.c
+.same:	move.w	#$8F02,(a2)
+	lea	AR_SHOW,a0
+	lea	VDP_DATA,a1
+	move.l	#$C0600000,(a2)
+	moveq	#8-1,d0
+.t:	move.l	(a0)+,(a1)
+	dbra	d0,.t
+	move.l	#$C0480000,(a2)
+	moveq	#9-1,d0
+.u:	move.w	(a0)+,(a1)
+	dbra	d0,.u
+	move.w	#AR_FIRST,(a2)
+	move.w	#$8014,(a2)		; H interrupt on
+	move.l	#ar_ev,AR_PTR
+	move.l	28+4+4+2(a7),d0
+	bsr.w	ar_back
+	movem.l	(a7)+,d0-d3/a0-a2
+.x:	rts
+
+; the game's writers, in the arena (d0 as theirs)
+ar_data:	; vdp_data_write, the word d0
+	addq.w	#2,AR_CMD
+ar_dp:	move.w	d0,VDP_DATA
+	rts
+ar_ctl:	; vdp_ctrl_write, the word d0
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	tst.w	AR_PEND
+	bne.s	.two
+	move.w	d0,-(a7)
+	andi.w	#$C000,(a7)
+	cmpi.w	#$8000,(a7)+
+	beq.s	.reg
+	move.w	d0,AR_CMD
+	move.w	#1,AR_PEND
+	bra.s	.w
+.two:	move.w	d0,AR_CMD+2
+	clr.w	AR_PEND
+	bra.s	.w
+.reg:	move.w	d0,-(a7)		; a layout: another screen
+	andi.w	#$FF00,(a7)
+	cmpi.w	#$8200,(a7)+
+	bne.s	.w
+	bsr.w	ar_off
+.w:	move.w	d0,VDP_CTRL
+	move.w	(a7)+,sr
+	rts
+ar_addr:	; vdp_set_write_addr, VRAM address d0
+	move.w	d0,d1
+	rol.w	#2,d1
+	andi.w	#3,d1
+	andi.w	#$3FFF,d0
+	ori.w	#$4000,d0
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	clr.w	AR_PEND
+	move.w	d0,AR_CMD
+	move.w	d1,AR_CMD+2
+	move.w	d0,VDP_CTRL
+	move.w	d1,VDP_CTRL
+	move.w	(a7)+,sr
+	rts
+ar_scr:	; vdp_set_scroll ($00DC16), its first two instructions
+	move.w	4(a7),d0
+	move.w	6(a7),d1
+	tst.w	TD_ARN
+	bne.s	.m
+	jmp	($00DC1E).l
+.m:	move.w	8(a7),d2
+	move.w	10(a7),d3
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	move.l	#$40000010,VDP_CTRL
+	move.w	d0,VDP_DATA
+	move.w	d1,VDP_DATA
+	move.l	#$60000000,VDP_CTRL
+	move.w	d2,VDP_DATA
+	move.w	d3,VDP_DATA
+	move.w	(a7)+,sr
+	rts
+ar_dma:	; dma_upload ($00DA12: move.w sr,-(a7) / move.w #$8F02,VDP_CTRL),
+	; d2 = words. In the arena in one piece, and not across lines
+	; 142-156: the 68000 stands still during it, the portrait's colours
+	; would come late. A portrait (576 words) in VBlank, so its colours
+	; change in the same frame
+	subq.l	#2,a7
+	move.l	2(a7),(a7)
+	move.w	sr,4(a7)
+	tst.w	TD_ARN
+	beq.s	.go
+	cmpi.w	#$A7C0,AR_ON
+	bne.s	.m
+	movem.l	d0-d1,-(a7)
+	cmpi.w	#576,d2
+	bne.s	.part
+.v1:	btst	#3,VDP_CTRL+1
+	beq.s	.v1
+	cmpi.b	#$F8,($C00008).l	; (not at its very end)
+	bcc.s	.v1
+	bra.s	.ok
+.part:	move.w	d2,d1
+	lsr.w	#3,d1			; lines it takes
+	addq.w	#3,d1
+.v:	btst	#3,VDP_CTRL+1
+	bne.s	.ok
+	moveq	#0,d0
+	move.b	($C00008).l,d0
+	cmpi.w	#157,d0
+	bcc.s	.ok
+	add.w	d1,d0
+	cmpi.w	#142,d0
+	bcc.s	.v
+.ok:	movem.l	(a7)+,d0-d1
+.m:	ori.w	#$0700,sr
+.go:	move.w	#$8F02,VDP_CTRL
+	rts
+
+ar_snd:	; sound_upload's copy ($0EB862, 5494 bytes, more than a frame) and
+	; z80_song_chunk_set's ($0EBAA4), all interrupts masked in the game.
+	; In the arena the colours go on meanwhile (td_vint, ar_hint)
+	move.w	#$1576-1,d0
+	bra.s	ar_snc
+ar_sndc:
+	move.b	#$16,($A000DA).l
+ar_snc:	tst.w	TD_ARN
+	beq.s	ar_snp
+	cmpi.w	#$A7C0,AR_ON
+	bne.s	ar_snp
+	move.w	#$2300,sr
+ar_sn0:	move.b	(a1)+,(a2)+
+	dbra	d0,ar_sn0
+ar_sn1:	move.w	#$2700,sr
+	rts
+ar_snp:	move.b	(a1)+,(a2)+
+	dbra	d0,ar_snp
+	rts
+
+ar_cdma:	; td_cdma in the arena. A transfer that runs past VBlank holds
+	; the 68000, and the H interrupt with it, for up to 64 lines a row. So
+	; the picture is compared in quarter rows (9 tiles), only the changed
+	; ones go, and only as many tiles as VBlank has time for; the rest in
+	; the next one
+	movem.l	d2-d7/a2-a4,-(a7)
+	move.l	8+36(a7),d6		; VRAM
+	lea	($FF1EC0).l,a2
+	lea	AR_SUM,a3
+	lea	AR_SEG,a4
+	move.w	#92-1,d5
+.sum:	moveq	#0,d0
+	moveq	#0,d1
+	moveq	#288/32-1,d3
+.s8:	rept	8
+	add.l	(a2)+,d0
+	add.l	d0,d1
+	endr
+	dbra	d3,.s8
+	swap	d0
+	eor.l	d0,d1
+	tst.w	TD_CINV
+	bne.s	.chg
+	cmp.l	(a3),d1
+	beq.s	.same
+.chg:	move.l	d1,(a3)+
+	st	(a4)+
+	dbra	d5,.sum
+	bra.s	.send
+.same:	addq.w	#4,a3
+	clr.b	(a4)+
+	dbra	d5,.sum
+.send:	clr.b	(a4)			; (the end)
+	clr.w	TD_CINV
+	lea	AR_SEG,a4
+	moveq	#0,d7			; bytes into the picture
+	moveq	#92-1,d5
+.r:	tst.b	(a4)+
+	beq.s	.nx
+	move.w	#144,d3			; words: this one and the changed ones
+.j:	tst.b	(a4)			; right after it
+	beq.s	.s
+	addi.w	#144,d3
+	addq.w	#1,a4
+	subq.w	#1,d5
+	bra.s	.j
+.s:	bsr.s	.fit
+	cmpi.w	#64,d0
+	bcc.s	.go
+	move.w	FRAME,d1		; wait for the next VBlank (bounded)
+	move.l	#100000,d2
+.wv:	cmp.w	FRAME,d1
+	bne.s	.s
+	subq.l	#1,d2
+	bne.s	.wv
+	move.w	d3,d0
+.go:	cmp.w	d3,d0
+	bls.s	.n
+	move.w	d3,d0
+.n:	andi.w	#$FFF0,d0		; whole tiles
+	move.w	d0,-(a7)		; (kept; dma_upload uses d0-d2)
+	move.w	d0,-(a7)		; words
+	move.l	d6,d0
+	add.l	d7,d0
+	move.l	d0,-(a7)		; VRAM
+	move.l	#$00FF1EC0,d0
+	add.l	d7,d0
+	move.l	d0,-(a7)		; source
+	jsr	(DMAUP).l
+	lea	10(a7),a7
+	moveq	#0,d1
+	move.w	(a7)+,d1
+	sub.w	d1,d3
+	add.l	d1,d1
+	add.l	d1,d7
+	tst.w	d3
+	bne.s	.s
+	dbra	d5,.r
+	bra.s	.done
+.nx:	addi.l	#288,d7
+	dbra	d5,.r
+.done:	movem.l	(a7)+,d2-d7/a2-a4
+	rts
+.fit:	; -> d0 = words a DMA sends in what is left of VBlank (96 a line;
+	; the line counter shows $E5-$EA twice: taken as the later)
+	btst	#3,VDP_CTRL+1
+	beq.s	.none
+	move.w	#256-2,d0
+	moveq	#0,d1
+	move.b	($C00008).l,d1
+	cmpi.w	#$E5,d1
+	bcs.s	.early
+	sub.w	d1,d0
+	bls.s	.none
+	mulu.w	#96,d0
+	rts
+.early:	move.w	#30*96,d0
+	rts
+.none:	moveq	#0,d0
+	rts
+
+ar_pal:	; pal_load_set ($011082): slot 4(a7), 16 words at 6(a7)
+	tst.w	TD_ARN
+	bne.s	.arn
+	cmpi.w	#1,TD_DK		; location_pic_draw's white, back from a
+	bne.s	.own			; fight: not while the screen is dark
+	cmpi.l	#$0CCAF8,6(a7)
+	bne.s	.own
+	rts
+.arn:
+	cmpi.w	#$A7C0,AR_ON
+	bne.s	.own
+	movea.l	6(a7),a0
+	cmpi.w	#3,4(a7)
+	beq.s	.three
+	cmpi.w	#2,4(a7)
+	bne.s	.own
+	cmpa.l	#$0CCD98,a0		; the usual one: the new shades
+	bne.s	.p
+	suba.l	a0,a0
+.p:	move.l	a0,AR_P2
+	bsr.s	ar_build
+.own:	link.w	a6,#-2
+	move.w	8(a6),d0
+	jmp	($01108A).l
+.three:	lea	AR_BOT,a1
+	moveq	#8-1,d0
+.c:	move.l	(a0)+,(a1)+
+	dbra	d0,.c
+	bsr.s	ar_build
+	cmpi.w	#8,AR_LVL		; this frame already, unless they are
+	bcs.s	.x			; going out now
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	moveq	#0,d0
+	move.b	($C00008).l,d0
+	subi.w	#136,d0
+	cmpi.w	#24,d0
+	bcs.s	.late
+	lea	AR_BOT,a0
+	lea	AR_B3,a1
+	moveq	#8-1,d0
+.d:	move.l	(a0)+,(a1)+
+	dbra	d0,.d
+.late:	move.w	(a7)+,sr
+.x:	rts
+
+ar_build:	; the colours of AR_P2, AR_BOT, AR_LVL -> AR_NEW, shown from
+	; the next VBlank
+	movem.l	d0-d4/a0-a3,-(a7)
+	clr.w	AR_DIRTY
+	lea	AR_NEW,a1
+	move.l	AR_P2,d0
+	bne.s	.other
+	lea	ART_3,a0
+	moveq	#16-1,d0
+.a:	move.w	(a0)+,(a1)+
+	dbra	d0,.a
+	lea	ART_2+8,a0
+	moveq	#9-1,d0
+.b:	move.w	(a0)+,(a1)+
+	dbra	d0,.b
+	lea	ART_B+4,a0
+	moveq	#6-1,d0
+.c:	move.w	(a0)+,(a1)+
+	dbra	d0,.c
+	bra.s	.bot
+.other:	movea.l	d0,a2			; a flash: each shade as the entry it
+	lea	ART_P+16,a0		; stands in for
+	moveq	#16-1,d0
+	bsr.w	.map
+	lea	ART_P+4,a0
+	moveq	#9-1,d0
+	bsr.w	.map
+	moveq	#3-1,d2
+.d:	lea	ART_P+4,a0
+	moveq	#2-1,d0
+	bsr.w	.map
+	dbra	d2,.d
+.bot:	lea	AR_BOT,a0
+	moveq	#16-1,d0
+.e:	move.w	(a0)+,(a1)+
+	dbra	d0,.e
+	move.w	AR_LVL,d0
+	cmpi.w	#8,d0
+	bcc.s	.done
+	lea	(td_fdt).l,a2		; fading: every channel by its table
+	lsl.w	#3,d0
+	adda.w	d0,a2
+	lea	AR_NEW,a1
+	moveq	#AR_SZ/2-1,d0
+.f:	move.w	(a1),d1
+	move.w	d1,d2			; red
+	lsr.w	#1,d2
+	andi.w	#7,d2
+	moveq	#0,d4
+	move.b	(a2,d2.w),d4
+	add.w	d4,d4
+	move.w	d1,d2			; green
+	lsr.w	#5,d2
+	andi.w	#7,d2
+	moveq	#0,d3
+	move.b	(a2,d2.w),d3
+	lsl.w	#5,d3
+	or.w	d3,d4
+	lsr.w	#8,d1			; blue
+	lsr.w	#1,d1
+	andi.w	#7,d1
+	moveq	#0,d3
+	move.b	(a2,d1.w),d3
+	lsl.w	#8,d3
+	add.w	d3,d3
+	or.w	d3,d4
+	move.w	d4,(a1)+
+	dbra	d0,.f
+.done:	move.w	#1,AR_DIRTY
+	movem.l	(a7)+,d0-d4/a0-a3
+	rts
+.map:	moveq	#0,d1
+	move.b	(a0)+,d1
+	add.w	d1,d1
+	move.w	(a2,d1.w),(a1)+
+	dbra	d0,.map
+	rts
+
+ar_fade:	; d1 = level (td_fdstep)
+	tst.w	TD_ARN
+	beq.s	.x
+	cmpi.w	#$A7C0,AR_ON
+	bne.s	.x
+	move.w	d1,AR_LVL
+	bra.w	ar_build
+.x:	rts
+
+ar_off:	; the arena is left: the H interrupt off, the palette lines as the
+	; game has them
+	cmpi.w	#$A7C0,AR_ON
+	bne.s	.x
+	movem.l	d0-d1/a0-a2,-(a7)
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	clr.w	AR_ON
+	lea	VDP_CTRL,a2
+	lea	VDP_DATA,a1
+	tst.w	(a2)
+	move.w	#$8004,(a2)
+	move.w	#$8AFF,(a2)
+	move.w	#$8F02,(a2)
+	move.l	#$C0600000,(a2)
+	lea	AR_BOT,a0
+	moveq	#8-1,d0
+.t:	move.l	(a0)+,(a1)
+	dbra	d0,.t
+	move.l	#$C0480000,(a2)
+	move.l	AR_P2,d0
+	bne.s	.p
+	move.l	#$0CCD98,d0
+.p:	movea.l	d0,a0
+	addq.l	#8,a0
+	moveq	#9-1,d0
+.u:	move.w	(a0)+,(a1)
+	dbra	d0,.u
+	bsr.w	ar_back
+	move.w	(a7)+,sr
+	movem.l	(a7)+,d0-d1/a0-a2
+.x:	rts
+
+ar_load:	; location_pic_draw's arena branch ($017908), the palettes white:
+	; our tiles and map in place of records 34 and 35
+	tst.w	TD_ARN
+	bne.s	.go
+	move.w	#$119,-(a7)		; (not our arena: as in the game)
+	move.w	($FF8676).l,-(a7)
+	jmp	($017912).l
+.go:	movem.l	d0-d7/a0-a6,-(a7)
+	move.w	ART_N,d0
+	lsl.w	#4,d0
+	move.w	d0,-(a7)
+	moveq	#0,d1
+	move.w	($FF8676).l,d1
+	lsl.l	#5,d1
+	move.l	d1,-(a7)
+	pea	(ART_T).l
+	jsr	(DMAUP).l
+	lea	10(a7),a7
+	lea	ART_M,a0
+	lea	VDP_DATA,a1
+	move.w	($FF8676).l,d3
+	moveq	#0,d2			; row
+.row:	move.w	d2,d0
+	lsl.w	#7,d0
+	move.w	sr,-(a7)
+	ori.w	#$0700,sr
+	jsr	(td_vwrite).l
+	moveq	#40-1,d1
+.col:	move.w	(a0)+,d0
+	add.w	d3,d0
+	move.w	d0,(a1)
+	dbra	d1,.col
+	move.w	(a7)+,sr
+	addq.w	#1,d2
+	cmp.w	ART_N+2,d2
+	bcs.s	.row
+	move.l	#$0CCAF8,AR_P2		; white until the game loads line 2
+	lea	AR_BOT,a0
+	moveq	#8-1,d0
+.w:	move.l	#$0EEE0EEE,(a0)+
+	dbra	d0,.w
+	move.w	#8,AR_LVL
+	bsr.w	ar_build
+	move.w	#1,TD_CINV		; (ar_cdma has no sums yet)
+	move.w	#$A7C0,AR_ON
+	movem.l	(a7)+,d0-d7/a0-a6
+	jmp	($01795E).l
 	endif

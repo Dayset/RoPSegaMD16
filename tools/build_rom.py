@@ -17,8 +17,11 @@ A feature is a directory `patches/<name>/` holding:
                 `bytes` (writes the hex byte string in target verbatim,
                 len must equal its byte count). For jsr/jmp, target is a
                 label defined in feature.s.
+                `ptr` writes the target's address (an exception
+                vector, len 4).
   hooks2m.csv — optional, same form: hooks only for 2 MB and larger
                 builds (their targets assembled under SIZE2M).
+  hooks8m.csv — the same for 8 MB and larger builds (SIZE8M).
   data.csv   — one data write per line: `addr,hex` (header row).
                 addr is hex (0x prefix or bare hex); hex is the bytes
                 to write at that address, as a hex string. A feature
@@ -351,16 +354,21 @@ def check_hooks(hooks, instr_starts, blobs):
     # Length / boundary / target checks, per hook.
     for h in hooks:
         addr, length, kind = h["addr"], h["len"], h["kind"]
-        if kind not in ("jsr", "jmp", "bytes"):
+        if kind not in ("jsr", "jmp", "bytes", "ptr"):
             raise BuildError(
                 f"hook at ${addr:05X} ({h['source']}): unknown kind "
-                f"'{kind}' (want jsr|jmp|bytes)")
-        if addr not in instr_starts:
+                f"'{kind}' (want jsr|jmp|bytes|ptr)")
+        if kind == "ptr":
+            if length != 4 or addr % 4 or addr >= 0x100:
+                raise BuildError(
+                    f"hook at ${addr:05X} ({h['source']}): kind ptr is "
+                    "for an exception vector (len 4, below $100)")
+        elif addr not in instr_starts:
             raise BuildError(
                 f"hook at ${addr:05X} ({h['source']}): not on an "
                 "instruction boundary (no `; $ADDR` for it in "
                 "disasm/src/rop.s)")
-        if addr + length not in instr_starts:
+        if kind != "ptr" and addr + length not in instr_starts:
             raise BuildError(
                 f"hook at ${addr:05X} len {length} ({h['source']}): "
                 f"splits an instruction (end ${addr + length:05X} is "
@@ -383,7 +391,7 @@ def check_hooks(hooks, instr_starts, blobs):
                     f"target is {len(raw)} bytes but len is {length}")
             h["bytes"] = raw
         # The resolved target (for jsr/jmp) must lie in the feature's blob.
-        if kind in ("jsr", "jmp"):
+        if kind in ("jsr", "jmp", "ptr"):
             tgt = h.get("target_addr")
             if h["feature"] not in blobs:
                 raise BuildError(
@@ -480,6 +488,8 @@ def hook_bytes(h) -> bytes:
         return b"\x4e\xb9" + h["target_addr"].to_bytes(4, "big") + pad
     if h["kind"] == "jmp":
         return b"\x4e\xf9" + h["target_addr"].to_bytes(4, "big") + pad
+    if h["kind"] == "ptr":
+        return h["target_addr"].to_bytes(4, "big")
     return h["bytes"]
 
 
@@ -637,9 +647,12 @@ def build(features, repo: Path, base_override: Path | None = None,
                 rom += bytes([SECOND_MB_FILL]) * (addr + len(blob) - len(rom))
             rom[addr:addr + len(blob)] = blob
             h2 = fdir / "hooks2m.csv"
-            for h in parse_hooks(hcsv) + (parse_hooks(h2) if "SIZE2M=1" in defines and h2.is_file() else []):
+            h8 = fdir / "hooks8m.csv"
+            for h in (parse_hooks(hcsv)
+                      + (parse_hooks(h2) if "SIZE2M=1" in defines and h2.is_file() else [])
+                      + (parse_hooks(h8) if "SIZE8M=1" in defines and h8.is_file() else [])):
                 h["feature"] = name
-                if h["kind"] in ("jsr", "jmp"):
+                if h["kind"] in ("jsr", "jmp", "ptr"):
                     if h["target"] not in labels:
                         raise BuildError(
                             f"feature {name}: hook at ${h['addr']:05X} "
