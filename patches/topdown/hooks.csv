@@ -87,3 +87,5 @@ addr,len,kind,target
 0x034976,6,jsr,td_aside
 0x034A7E,6,jsr,td_aside
 0x034BC4,6,jsr,td_aside
+# ENTER facing an entrance more than one step below: froze (original bug)
+0x0268FE,8,jsr,td_enthere
