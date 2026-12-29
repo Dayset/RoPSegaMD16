@@ -405,6 +405,8 @@ after it re-links.
 | `$0227FC` | `move.w d4,d0; muls.w #$34,d0` (char loop head) | `jsr td_poll` |
 | `$03A6E8` | `bge.w $03A9CA` (`attack_dispatch`: target still reeling, pose ≥ 36) | 2 `nop`s: a shot that lands during the stagger still does its damage and reports; the pose change after it is already gated by `combat_target_check` |
 | `$03A93A` | `tst.w -$16(a6)` / `beq.b $03A952` (`attack_dispatch`: the shot's hit flag is clear) | `jmp cb_bolt` (2 / 8 MB, `hooks2m.csv`): a plain shot that was resisted at launch queues "<target> resists" before the raised-arms pose; a spell bolt goes on to `$03A940` as before |
+| `$024DD2` | `jsr map_place_record_step` (`combat_move_unit`'s half-steps) | `jsr td_step2`: no second half-step for a figure the first one took out of view (error 232, a bug of the original) |
+| `$03384A`, `$0338EC`, `$034976`, `$034A7E`, `$034BC4` | `jsr error_show` (111, 112, 113: a pushed figure cannot step) | `jsr td_aside`: it steps aside with `world_move_random`, or stands still (a bug of the original) |
 | `$03B03E` | `tst.w -6(a6)` / `beq.b $03B07E` (`spell_apply_target`: the resist roll) | `jmp cb_spell` (2 / 8 MB): a resisted spell queues "<target> resists" |
 | `$0283BC` | `lea ram_combat_flags.l,a0` (`text_event_message`: the hit line) | `jmp cb_rmsg` (2 / 8 MB): a queued resist is shown in the combat text box ("Enemy resists" when names are hidden); a hit waiting to be told goes first |
 | `$00070`, `$00060` (8 MB, `hooks8m.csv`) | exception vectors: level 4 (`rte`), spurious (0) | `ar_hint` (line changes in the arena), `ar_none` |

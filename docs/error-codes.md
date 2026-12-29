@@ -39,41 +39,79 @@ can fire in normal play (static trace; live probes noted where done).
 | `$1E` (30) | `$025B72` | merchant nibble != 1 (`sys_struct52_nibble_read`) | No — wrong nibble |
 | `$32` (50) | `$02BCF6`, `$02CA1A`, `$02CA4E` | merchant nibble != 1 (`shop_merchant_scan` / `item_category_of` paths) | No — wrong nibble |
 | `$3C` (60) | `$021490` | combat-effect record field `+0x0E` ≥ `$24` (36) | No — out-of-range effect record |
-| `$46` (70) | `$032E88` | `text_event_resolve` dispatch default: event-kind byte `$9(a6)` ≥ 6 (6 valid kinds, 0–5) | No path found — kinds are table-driven; closing needs an enumeration of kind bytes in the `$D3102` event table (open, see below) |
-| `$6D` (109) | `$033960` | `combat_move_unit` returned > 0 | Open — see below |
-| `$6E` (110) | `$034B1A` | `combat_move_unit` returned > `$C8` (200) | Open — see below |
-| `$6F` (111) | `$034A7E` | `combat_move_unit` returned > `$C8` (200) | Open — see below |
-| `$70` (112) | `$034BC4` | `combat_move_unit` returned > `$C8` (200) | Open — see below |
-| `$71` (113) | `$03384A`, `$0338EC`, `$034976` | `combat_move_unit` returned > `$C8` (200) | Open — see below |
+| `$46` (70) | `$032E88` | `text_event_resolve` dispatch default: event-kind byte `$9(a6)` ≥ 6 (6 valid kinds, 0–5) | No — all 13 callers push a constant kind, 1 to 5 (2026-12-29) |
+| `$6D` (109) | `$033960` | `combat_move_unit` returned > 0 | Not seen; the step there is always 4 (stand still), which returns 0 |
+| `$6E` (110) | `$034B1A` | `world_move_random` returned > `$C8` (200) | Not seen; that routine stands still when every side is blocked |
+| `$6F` (111) | `$034A7E` | `combat_move_unit` returned > `$C8` (200) | **Yes, in the original too** (seen live 2026-12-29), see below. Fixed in the topdown build (`td_aside`) |
+| `$70` (112) | `$034BC4` | `combat_move_unit` returned > `$C8` (200) | Not seen; same guard as 113, for groups with flag bit 6. Fixed with it |
+| `$71` (113) | `$03384A`, `$0338EC`, `$034976` | `combat_move_unit` returned > `$C8` (200) | **Yes, in the original too** (seen live 2026-12-29), see below. Fixed in the topdown build (`td_aside`) |
 | `$C8` (200) | `$02F87C` | save bit-offset `-$2(a6)` > `$3F0` (1008) at end of `save_serialise` | **No — provably unreachable** (see proof) |
 | `$E6` (230) | `$0258A4` | map-draw record already free (`$270F`) in `world_find_char_by_grid` | No — stale record |
 | `$E7` (231) | `$0210F6` | map-draw record already free (`$270F`) in `map_record_remove` | No — double-remove |
-| `$E8` (232) | `$0211CC` | map-draw record already free (`$270F`) in `map_place_record_step` | No — stale record |
+| `$E8` (232) | `$0211CC` | map-draw record already free (`$270F`) in `map_place_record_step` | **Yes, in the original too** (seen live 2026-12-29): a boat passing under a bridge at the edge of the view, see below. Fixed in the topdown build (`td_step2`) |
 | `$E9` (233) | `$021428` | map-draw record already free (`$270F`) in `combat_effect_apply` | No — stale record |
 | `$EA` (234) | `$02131E` | map-draw record already free (`$270F`) in `map_place_record` | No — stale record |
 | `$190` (400) | `$025D24` | `world_vessel_grid_value` jump-table index ≥ 4 (arg>>8 ≥ 4) | No path found — needs vessel-word high byte ≥ 4; bound on the vessel word not yet proven (open, see below) |
 | `$191` (401) | `$025D84` | `world_vessel_class` jump-table index ≥ 4 (arg>>8 ≥ 4) | Same as `$190` |
 | `$192` (402) | `$025DDA` | `world_vessel_mode` jump-table index ≥ 4 (arg>>8 ≥ 4) | Same as `$190` |
 
+## `$E8` (232): a boat under a bridge at the edge of the view
+
+Found in play 2026-12-29 (Genesis Plus GX, unpatched original ROM).
+
+- `move_cost_calc` returns 2 when a boat (vessel mode 2) steps onto a
+  bridge square (terrain class 10 or 11): it moves two squares in one
+  step. `combat_move_unit` then calls `map_place_record_step` twice
+  (loop at `$024DCE`).
+- When the first half-step puts the boat outside squares 1 to 10 of
+  the 12×12 view, `map_place_record_step` releases the character's map
+  record (`npc_struct_release`). That is normal; the code after the
+  loop expects it (`$024E0E`). But the loop goes on and moves the freed
+  record: guard `$E8`.
+- Boats wander by themselves, so the party only has to be near one of
+  the 73 bridges a boat can pass. It looks random to the player.
+- Counts: standing near bridges, the original showed it three times by
+  itself in 4.8 game hours; with a wandering boat put next to a bridge
+  at the edge of the view, 4 of 10 tries. 8 MB topdown build: 4 of 24
+  before the fix, 0 of 44 after, same buttons.
+
+## `$71` and `$6F` (113, 111): walking into a group on tree squares
+
+Found in play 2026-12-29 (Genesis Plus GX, unpatched original ROM).
+
+- `npc_place_group` puts a group met in the open in formation around
+  its leader without looking at the terrain. In room 3 (grassland, 3.2 %
+  of the walkable world) the leader's square (5,7) and one member's
+  (6,6) are tree stumps (class 4, not passable).
+- Walking into a member makes the two change places, and the members
+  then push each other back into formation. A step onto an occupied
+  square ignores its terrain, but a figure pushed back onto a stump that
+  is now empty is refused (`$FF`), and the caller shows the error.
+- Counts: walking at random in such a meeting with a group of three,
+  113 of 602 tries in the original (99 with 113, 14 with 111), mostly
+  within ten seconds; 8 MB topdown build 89 of 319 before the fix, 0 of
+  742 after. In seven other rooms, where only members or nobody stand
+  on trees: 0 of 245.
+- The fix lets the pushed figure step aside with the game's own
+  `world_move_random`, as the end of `npc_place_char` already does.
+
 ## `combat_move_unit` return values (for `$6D`–`$71`)
 
 `combat_move_unit` (`$024984`) returns:
 
-- `0` — move ok.
 - `1` — placed/init paths (`$024A6A` / `$024A6E`).
 - `$DC` (220) — `combat_target_check` failure (`$024AB2`).
+- otherwise the blocker of the step from `move_cost_calc` (`-$a(a6)`,
+  exit `$02511E`): `0`, a character number 1 to 55, `$E6` (two figures
+  on the square already), `$FE` (map edge), `$FF` (terrain or height).
 - `$E6` (230) — attack dispatched (`$024C5E`; requires mode 7,
   i.e. vessel word high byte 3, **and** action arg `$E6`).
 
-So `$6D` fires on any of `1` / `$DC` / `$E6`, and `$6E`/`$6F`/`$70`/`$71`
-fire only on `$DC` / `$E6`. The guard call sites pass their own
+So `$6D` fires on any nonzero value, and `$6E`/`$6F`/`$70`/`$71` fire on
+`$DC`, `$E6`, `$FE` and `$FF`. The guard call sites pass their own
 `$a(a6)` action arg straight through (e.g. `$033944`, `$03382C`),
 and one `$71` site (`$03381A`) skips the call entirely when the
-action is 4. **Open:** which caller actions + unit states produce a
-nonzero return in normal play. What would close it: a BlastEm probe
-with breakpoints on the seven `$6D`–`$71` `error_show` sites during
-normal play (battles, movement, vessel use) — a hit names the live
-path; a long clean run bounds it. No such probe has been run.
+action is 4.
 
 **The `$6D` site is case 0 of a switch (verified 2026-12-11).**
 `npc_place_char` contains an 18-case switch with its head at

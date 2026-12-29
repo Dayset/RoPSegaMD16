@@ -49,6 +49,19 @@ code constant from the call site. It can only ever be one of 26 values:
 21, 22, 24, 25, 26, 27, 28, 29, 30, 50, 60, 70, 109, 110, 111, 112,
 113, 200, 230, 231, 232, 233, 234, 400, 401, 402.
 
+## Found live (2026-12-29): 113, 111 and 232
+
+The unpatched original shows three of the codes in ordinary play. Details
+and counts in `docs/error-codes.md`; all are fixed in the topdown build.
+
+- **113 and 111:** walking into the people of a group met on grassland.
+  Some of them stand on tree stumps; one that is pushed cannot step back
+  (`td_aside`). By far the most likely one: in such a meeting one in
+  five tries of random walking.
+- **232:** a wandering boat passes under a bridge right at the edge of
+  the view (`td_step2`). The party does nothing for it; three times in
+  4.8 game hours of standing near bridges.
+
 ## The trigger: no single trigger exists
 
 The Void screen is the generic fatal-error display, not a death
@@ -64,8 +77,8 @@ sites fall into families (full guard table in `docs/error-codes.md`):
 - Merchant records (`$1A` to `$1E`, `$32`): table full, record value
   out of range, empty or wrong-nibble slot.
 - Combat effect record (`$3C`): field out of range.
-- Text event dispatch (`$46`): event-kind byte 6 or higher. Open, needs
-  a kind-byte enumeration of the `$D3102` event table.
+- Text event dispatch (`$46`): event-kind byte 6 or higher. Cannot
+  happen: all 13 callers push a constant kind, 1 to 5.
 - Combat movement (`$6D` to `$71`): `combat_move_unit` returned an
   unexpected value. See below.
 - Save size (`$C8`): save bit offset over 1008 bits. Provably
@@ -79,7 +92,7 @@ can fire whenever runtime state goes inconsistent, which is why the
 crash looks random to a player even though every path is deterministic
 given the state.
 
-### The combat movement family, the only live candidate
+### The combat movement family
 
 The `$6D` to `$71` sites sit in `npc_place_char` (`$0337EE`, places a
 character, called from `combat_turn_run`) and `npc_move_leader`
@@ -87,8 +100,9 @@ character, called from `combat_turn_run`) and `npc_move_leader`
 (`$024984`) calls and fire when its return exceeds a threshold.
 
 `combat_move_unit` returns 0 (move ok), 1 (placed or init path),
-`$DC` (220, `combat_target_check` failure), or `$E6` (230, attack
-dispatched, needs mode 7 and action arg `$E6`).
+`$DC` (220, `combat_target_check` failure), `$E6` (230, attack
+dispatched, needs mode 7 and action arg `$E6`), or what blocked the
+step (a character number, `$E6`, `$FE`, `$FF`; `docs/error-codes.md`).
 
 - `$6D` (code 109, site `$033960`): fires on any nonzero return. The
   block at `L033944` is case 0 of the 18-entry switch in
@@ -106,16 +120,11 @@ dispatched, needs mode 7 and action arg `$E6`).
   it. See `docs/dead-code.md`.
 - `$6E`, `$6F`, `$70`, `$71` (codes 110 to 113, sites `$034B1A`,
   `$034A7E`, `$034BC4`, `$03384A`, `$0338EC`, `$034976`): fire only
-  when the return exceeds 200, that is `$DC` or `$E6`. Their blocks
+  when the return exceeds 200 (`$DC`, `$E6`, `$FE`, `$FF`). Their blocks
   are referenced and live. The `$71` sites skip the call entirely
   when the action arg is 4, and `$6E`/`$70` check a saved return value
   from an earlier `combat_move_unit` call in the same routine.
-- These are the only sites that plausibly fire in normal play, on the
-  combat turn path, during ordinary character placement and movement
-  in battle. Whether `$DC` or `$E6` actually occurs through these
-  callers in normal play is still unprobed. Closing it needs the live
-  probe already specified in `docs/error-codes.md`: breakpoints on the
-  seven live sites during normal play (battles, movement, vessel use).
+- 113 and 111 do fire (see above); 109, 110 and 112 have not been seen.
 
 ## The timer: there is no timer
 
@@ -187,8 +196,8 @@ Verdict: false as a designed mechanic, true in feel.
   and no 1-in-2500 roll exists on the step path. The step-related
   sites are grid and record consistency guards. The figure 0.04
   percent matches nothing in the code.
-- True in feel: the screen can appear at any point, including mid
-  battle through the `npc_place_char` path, it ends the run (soft
+- True in feel: the screen can appear while walking into people met in
+  the open (113, 111) or just near a bridge (232), it ends the run (soft
   reset, unsaved progress lost), and once it appears there is nothing
   to do except press a button and reset.
 - Possible source of the confusion: the article places the claim next
@@ -216,15 +225,9 @@ Verdict: half true, with the mechanism corrected.
 
 ## What is still unpinned
 
-1. Whether `$DC` or `$E6` from `combat_move_unit` occurs through
-   `npc_place_char` or `npc_move_leader` in normal play. Needs a live
-   BlastEm probe with breakpoints on the seven live `$6D` to `$71`
-   sites during battles and movement. This is the one remaining
-   candidate for a normal-play trigger.
-2. `$46`: enumerate the kind byte of every record in the `$D3102`
-   event table and show all are 0 to 5.
+1. (closed 2026-12-29) 111 and 113 fire in normal play, see above.
+2. (closed 2026-12-29) `$46` cannot happen.
 3. `$190` to `$192`: prove the bound on the vessel word high byte by
    enumerating all writers, or live-probe the three dispatchers.
-4. Which of the 26 error codes players actually see in the wild, and
-   in what situations. The code table predicts the candidates; only
-   play can rank them.
+4. Not covered by the 2026-12-29 hunt (about 60 game hours, emulator):
+   saving and loading, own boats and dragons, recruits, real hardware.
