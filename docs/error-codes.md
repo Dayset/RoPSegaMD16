@@ -28,7 +28,7 @@ can fire in normal play (static trace; live probes noted where done).
 
 | Code | Sites | Guard | Can fire in normal play? |
 |---|---|---|---|
-| `$15` (21) | `$021032` | grid cell already occupied (grid byte != `$FF` where empty expected) | No — inconsistent grid state only |
+| `$15` (21) | `$021032` | grid cell already occupied (grid byte != `$FF` where empty expected) | No — inconsistent grid state only. The 8 MB topdown build could reach it until 2026-12-29 (`td_turn_gate`: a fight menu opened during a step; 15 of 200 random fights) |
 | `$16` (22) | `$020F76` | free-record scan exhausted (56 `$FFB0CC` records, none `$270F`) | No — table exhaustion only |
 | `$18` (24) | `$02111A`, `$0211FA`, `$02133E`, `$025176` | `map_grid_clear` returned 0 — record index in neither 32×32 grid | No — record with no grid cell (double-remove / stale index) |
 | `$19` (25) | `$023764`, `$0238AC` | grid cell not `$FF` in grid-write routines (`$FFB76C` / `$FFB36C`) | No — writing onto an occupied cell |
