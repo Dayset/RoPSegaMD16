@@ -1,0 +1,11 @@
+addr,len,kind,target
+# the fight's extra colours (ar_*): H interrupt vector, the arena's picture,
+# pal_load_set, dma_upload, vdp_set_scroll
+0x000060,4,ptr,ar_none
+0x000070,4,ptr,ar_hint
+0x017908,10,jmp,ar_load
+0x011082,8,jmp,ar_pal
+0x00DA12,10,jsr,ar_dma
+0x00DC16,8,jmp,ar_scr
+0x0EB862,8,jsr,ar_snd
+0x0EBAA4,12,jsr,ar_sndc
