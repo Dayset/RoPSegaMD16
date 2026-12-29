@@ -412,7 +412,8 @@ TA_CHS		equ TD_DKC+28	; 80 B: per chest 1 = the other way round
 TA_RES		equ TD_DKC+108	; cb_rset: resisted target + 1, 0 none
 TA_MSGH		equ TD_DKC+110	; cb_msg: -1 while a message is drawn, then
 				; the frame it was (the HUD blanks wait: #401)
-TD_END		equ TD_DKC+112
+TD_TPH		equ TD_DKC+112	; animation phase the arena's last turn ran in
+TD_END		equ TD_DKC+114
 	endif
 
 TI_NSLOT	equ 639		; iso tile pool slots (hash table, 24-slot probe)
@@ -12792,7 +12793,7 @@ td_turn_gate:
 	tst.w	$FF0110
 	bne.s	.turn
 	tst.w	$FF00AC			; no attacks while choosing
-	bne.s	.end
+	bne.s	.hold
 	cmpi.w	#2,TD_ARN		; main_loop skipped menu_verb_input
 	bne.s	.turn
 	tst.w	$FF0112
@@ -12805,8 +12806,15 @@ td_turn_gate:
 	sub.w	d1,d0
 	cmpi.w	#90,d0
 	bcs.s	.wait
-.turn:	jmp	($0226BC).l
-.start:	move.b	#$80,$FF0244		; consume the Start edge
+.turn:	movea.l	GRIDPTR,a0
+	move.w	10(a0),TD_TPH
+	jmp	($0226BC).l
+.hold:	movea.l	GRIDPTR,a0		; no turn, so no phase either (world_tick
+	move.w	TD_TPH,10(a0)		; counted it): a walker that misses phase 0
+	rts				; steps on the map once more than its own
+					; position, and two in one cell are error 21
+.start:	bsr.s	.hold
+	move.b	#$80,$FF0244		; consume the Start edge
 	move.w	#10,-(a7)		; same as native dispatch at $D524
 	move.w	#$17,-(a7)
 	jsr	($020A36).l
