@@ -1959,6 +1959,14 @@ td_aside:	; for five error_show calls (111 to 113): a figure pushed off its
 	move.w	d0,-2(a6)
 .x:	rts
 
+td_enthere:	; $0268FE, ENTER with nothing to enter ahead: the handler calls
+	movea.l	(a7)+,a0		; itself for the party's own square (4), but
+	moveq	#4,d0			; the direction of the last blocked step
+	move.w	d0,($FF011C).l		; replaced the 4 again, without end
+	move.w	d0,-(a7)
+	move.w	8(a6),-(a7)
+	jmp	(a0)
+
 td_fdcap:	; palette -> (a0), 64 words, inside a VBlank
 	movem.l	d0/d6,-(a7)
 	move.w	FRAME,d0		; (display off keeps the VBlank flag set:

@@ -178,6 +178,17 @@ itself, and executes whatever the first bytes decode as (`0x00FFEC1E`
 decodes as `ori.b #0,d7`, then falls into the header). In practice a
 fault is a hang, not a recovery and not the Void screen.
 
+One such hang was found on 2026-12-29, in the original too: ENTER while
+facing an entrance more than one step below. The ENTER handler
+`sys_struct52_flag_test` (`$0265BE`) finds nothing to enter ahead and
+calls itself for the party's own square (direction 4), but the pending
+direction `$FF011C` of the last blocked step replaces the 4 every time,
+until the stack runs over the game's memory. Five overworld spots: the
+general store at (147,176) from the west and the north, and the places
+at (238,152) and (308,123) from the north and (274,97) from the west.
+Fixed in the topdown build (`td_enthere`): ENTER opens the ground the
+party stands on, as on any other square.
+
 ## Internet claims, verdicts
 
 ### CouchSoup: 0.04 percent chance per step to meet Void and die
