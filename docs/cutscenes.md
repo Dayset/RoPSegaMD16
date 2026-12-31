@@ -262,7 +262,21 @@ verbatim, but never run. Nothing here claims live proof it does not have.
   casting, Jolt refused, Clue/Stun cast through
   `spell_assign_by_rank` (bb70=1/0), roaming
   battle won (gold 1854 -> 1900).
-  Remainder: other four joins, un-forged victory.
+  Feather join live un-forged 2026-12-30
+  (`--feather-join` + `--feather-sweep`):
+  Flower 904 bought anchor 145 (template 151,
+  only offset-8 goods window), Mines descent +
+  Quill Show-without-834 control, Lenny anchor
+  90 Show-without-Flip control, Flip Stone ev23
+  anchor 99, Lenny map 1089 (bit 22 clear, bit
+  132 set), gatekeeper anchor 85 Show Flower
+  (bit 20 set, door ev20 tile 274 -> 275),
+  Arrow Show map -> Ar Sym 834, Quill Show 834
+  joins Feather party slot 2 (party [1,14,9],
+  XP 185 -> 285, bits 19/21 clear), repeat-Show
+  controls at each step.
+  Remainder: Mortimer/Obliky/Alexi joins,
+  un-forged victory.
 - **Case 5:** confrontation site **pinned 2026-12-16**: anchor 195
   nibble 3 (Great Cathedral interior on Keef's directions; event 465
   sets spawn-gate bit 139, chained from event 464 holding code 856);

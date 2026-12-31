@@ -861,6 +861,25 @@ lists reopen with bitmaps intact.
 --spell-assign-sweep pins the static chain
 (spell_assign_static_sweep). Writes
 probe_spellassign_log.json plus shots.
+--feather-join extends the Knight-symbol run
+(Slash joined, no spell buys) west: Knight
+merchant anchor 51 buys Slash Cleave/Knives,
+Dragon re-board + flight to the Flower merchant
+anchor 145 (template 151, Flower 904 alone),
+flight to the Mines of Misery anchor 100, staged
+descent (bandits do not respawn; exit + heal
+between floors) and Quill Show-without-834
+control, Lenny anchor 90 Show-without-Flip
+control, Flip Stone ev23 ground item anchor 99,
+Lenny Show 900 -> map 1089, Arrow anchor 85:
+Flower gatekeeper (template 105 booth column,
+Show 904 SETs bit 20, door ev20) then Arrow
+Show map -> Ar Sym 834, back down the Mines:
+Quill Show 834, Feather joins party slot 2
+(+100 XP, bits 19/21 clear), repeat-Show
+controls at each step. --feather-sweep pins the
+static chain (feather_static_sweep). Writes
+probe_feather_log.json plus shots.
 
 --topic38 (no case) pins topic 38's caller origin
 (docs/cutscene-yoppa-ring-of-will.md section 9).
@@ -7875,7 +7894,8 @@ def bit0_static_sweep(rom, check_md5=True):
 
 def run_bit0_story(rom_path, out_dir, dragon_target=None,
                    topic38=False, knight_symbol=False,
-                   spell_buy=False, spell_assign=False):
+                   spell_buy=False, spell_assign=False,
+                   feather_join=False):
     """Un-forged story progression to the bit-0 clear.
 
     Plain original ROM, real pads only, no hook, no
@@ -7939,6 +7959,8 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
              "target": int(r[0x2A0]),
              "goods22": int(r[0xC34A + 22]),
              "goods2": int(r[0xC34A + 2]),
+             "goods4": int(r[0xC34A + 4]),
+             "goods8": int(r[0xC34A + 8]),
              "clock": w(r, 0xFF0E16),
             "food": w(r, 0xFFC364), "water": w(r, 0xFFC366),
              "merchant": w(r, 0xFF02A0),
@@ -8773,7 +8795,9 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
                 405: 8588}[dragon_target] + \
             (800 if dragon_target in (249, 308)
              else 1200) + (2400 if knight_symbol
-                           else 0)
+                           else 0) + (14000
+                                      if feather_join
+                                      else 0)
         d = snap("supplies before")
         food_units = max(0, (need - d["food"] + 99) // 100)
         water_units = max(0, (need - d["water"] + 99) // 100)
@@ -9252,7 +9276,16 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
                          "party": party_array(),
                          "bits": {str(n): bit_now(n) for n
                                   in (13, 14, 15, 16, 17,
-                                      18, 165)},
+                                      18, 19, 20, 21, 22,
+                                      23, 41, 132, 165,
+                                      166, 168, 170,
+                                      173)},
+                         "goods4": int(
+                             r[0xC34A + 4]),
+                         "goods8": int(
+                             r[0xC34A + 8]),
+                         "papers": bytes(
+                             r[0xC345:0xC34A]).hex(),
                          "keys": bytes(
                              r[0xC33E:0xC340]).hex(),
                          "items": bytes(
@@ -9278,7 +9311,7 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
                     return -1
 
                 def walk_interior(chunk, grid, goals, tag,
-                                  avoid=()):
+                                  avoid=(), _depth=0):
                     # BFS over the live chunk buffer,
                     # then step cell by cell (as the
                     # Hack walk above). Door tile 274
@@ -9295,53 +9328,91 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
                         for tt in range(512)]
                     walk_t = {1, 5, 6, 7, 9, 17, 18, 19,
                               25, 26, 27, 28}
-                    r = md.ram()
-                    lead = w(r, 0xFF02B2)
-                    twin = w(r, 0xFF02B4 + 52 * lead
-                             + 0x14)
-                    npc = set()
-                    for i in range(56):
-                        if i in (lead, twin):
-                            continue
-                        b = 0xFF02B4 + 52 * i
-                        if w(r, b) & 0xF in (4, 5):
-                            npc.add((w(r, b + 0xC),
-                                     w(r, b + 0xE)))
-                    start = leader(r)[3]
-                    npc.discard(start)
-                    goals = {g for g in goals
-                             if g not in npc}
-                    assert goals, (tag, npc)
                     from collections import deque as _dq
-                    q = _dq([start])
-                    prev = {start: None}
-                    while q:
-                        x, y = q.popleft()
-                        if (x, y) in goals:
+                    # NPC cells are avoided first; if
+                    # wandering NPCs seal the only
+                    # corridor (guard control at the
+                    # feather run's later clock,
+                    # 2026-12-28), wait and retry,
+                    # then BFS through NPC cells --
+                    # the twin can step onto them.
+                    goal = None
+                    for attempt in range(8):
+                        r = md.ram()
+                        lead = w(r, 0xFF02B2)
+                        twin = w(r, 0xFF02B4
+                                 + 52 * lead + 0x14)
+                        npc = set()
+                        for i in range(56):
+                            if i in (lead, twin):
+                                continue
+                            b = 0xFF02B4 + 52 * i
+                            if w(r, b) & 0xF in (4, 5):
+                                npc.add((w(r, b + 0xC),
+                                         w(r, b + 0xE)))
+                        start = leader(r)[3]
+                        npc.discard(start)
+                        goals_try = {g for g in goals
+                                     if g not in npc}
+                        if attempt >= 6:
+                            npc = set()
+                            goals_try = set(goals)
+                        if not goals_try:
+                            for _ in range(600):
+                                step("")
+                            continue
+                        q = _dq([start])
+                        prev = {start: None}
+                        while q:
+                            x, y = q.popleft()
+                            if (x, y) in goals_try:
+                                break
+                            for dx, dy in (
+                                    (0, -1), (1, 0),
+                                    (0, 1), (-1, 0)):
+                                n = (x + dx, y + dy)
+                                if n in prev \
+                                        or n in npc \
+                                        or n in avoid:
+                                    continue
+                                if not (
+                                        0 <= n[0] < grid
+                                        and 0 <= n[1]
+                                        < grid):
+                                    continue
+                                tt = cell_tile_g(
+                                    chunk, grid,
+                                    n[0], n[1])
+                                if tt == 274 or (
+                                        tt >= 0
+                                        and tt not in (
+                                            263, 264,
+                                            282, 283)
+                                        and (terrain[tt]
+                                             in walk_t
+                                             or terrain[tt]
+                                             >= 0x23)):
+                                    prev[n] = (x, y)
+                                    q.append(n)
+                        # Nearest reachable goal
+                        # (set order sent the
+                        # gatekeeper search through
+                        # the locked bit-20 door,
+                        # run71).
+                        def _dist(g):
+                            n, cur = 0, g
+                            while prev[cur] is not None:
+                                cur = prev[cur]
+                                n += 1
+                            return n
+                        goal = min(
+                            (g for g in goals_try
+                             if g in prev),
+                            key=_dist, default=None)
+                        if goal is not None:
                             break
-                        for dx, dy in ((0, -1), (1, 0),
-                                       (0, 1), (-1, 0)):
-                            n = (x + dx, y + dy)
-                            if n in prev or n in npc \
-                                    or n in avoid:
-                                continue
-                            if not (0 <= n[0] < grid
-                                    and 0 <= n[1] < grid):
-                                continue
-                            tt = cell_tile_g(chunk, grid,
-                                             n[0], n[1])
-                            if tt == 274 or (
-                                    tt >= 0
-                                    and tt not in (263, 264,
-                                                   282, 283)
-                                    and (terrain[tt]
-                                         in walk_t
-                                         or terrain[tt]
-                                         >= 0x23)):
-                                prev[n] = (x, y)
-                                q.append(n)
-                    goal = next((g for g in goals
-                                 if g in prev), None)
+                        for _ in range(600):
+                            step("")
                     assert goal is not None, \
                         (tag, start, goals)
                     ipath = []
@@ -9357,9 +9428,53 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
                         while leader(md.ram())[3] \
                                 != target:
                             guard += 1
-                            assert guard < 3000, \
-                                (tag, target)
                             xy = leader(md.ram())[3]
+                            if guard > 600 or abs(
+                                    target[0] - xy[0]) \
+                                    + abs(target[1]
+                                          - xy[1]) != 1:
+                                # Battle teleport or a
+                                # wandering NPC sealed
+                                # the step: replan BFS
+                                # from the current cell.
+                                assert _depth < 40, \
+                                    (tag, target, xy)
+                                # Victory MORE box
+                                # blocks movement after
+                                # a battle (live-observed
+                                # Mines, 2026-12-28).
+                                tap("A", 20, 300,
+                                    tag + " more")
+                                for _ in range(300):
+                                    step("")
+                                return walk_interior(
+                                    chunk, grid, goals,
+                                    tag, avoid=avoid,
+                                    _depth=_depth + 1)
+                            if w(md.ram(),
+                                 0xFF0E98) == 80:
+                                # Hostile interior NPC
+                                # (Mines bandits) auto-
+                                # attacked mid-walk.
+                                # Combat PICK auto-opens
+                                # for the actor
+                                # (--spell-assign): Buc
+                                # Stun (list 0); Slash
+                                # Stab (list 0). Dismiss
+                                # the victory MORE box,
+                                # keep walking.
+                                if int(md.ram()
+                                       [0xA7F8]) == 25:
+                                    goto_menu(
+                                        0, tag
+                                        + " pick")
+                                tap("B", 20, 150,
+                                    tag + " battle")
+                                if w(md.ram(),
+                                     0xFF0E98) != 80:
+                                    tap("A", 20, 300,
+                                        tag + " more")
+                                continue
                             if w(md.ram(),
                                  0xFF00AC) != 0:
                                 tap("C", 20, 300,
@@ -9371,8 +9486,43 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
                                     chunk, grid,
                                     target[0],
                                     target[1]) == 274:
+                                # Locked door (bit-20
+                                # door (2,6) before the
+                                # gatekeeper Show,
+                                # run71: B only prints
+                                # "locked", the step
+                                # never moves, and the
+                                # guard/replan loop
+                                # burned 2.4M frames):
+                                # 3 B tries, then
+                                # replan around it.
+                                door_tries = getattr(
+                                    walk_interior,
+                                    "_door", {})
+                                key = (tag, target)
+                                door_tries[key] = \
+                                    door_tries.get(
+                                        key, 0) + 1
+                                walk_interior._door = \
+                                    door_tries
                                 tap("B" + pad, 20, 300,
                                     tag + " door")
+                                if door_tries[key] >= 3 \
+                                        and leader(
+                                            md.ram()
+                                        )[3] != target:
+                                    tap("A", 20, 300,
+                                        tag + " door "
+                                        "locked")
+                                    assert _depth < 40, \
+                                        (tag, target)
+                                    return walk_interior(
+                                        chunk, grid,
+                                        goals, tag,
+                                        avoid=tuple(
+                                            set(avoid)
+                                            | {target}),
+                                        _depth=_depth + 1)
                             step(pad)
                         for _ in range(6):
                             step("")
@@ -9442,6 +9592,13 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
                     # is open (extra A is a no-op once
                     # it is, as in the Hack sequence).
                     for kk in range(10):
+                        buf = s(md.ram(), 0xFFBB86)
+                        if "answer the question" in buf \
+                                or "truly perfect" \
+                                in buf:
+                            tap("B", 20, 600,
+                                f"{tag} answer{kk}")
+                            continue
                         if w(md.ram(), 0xFF00AC) != 0:
                             # One D probe: cursor must
                             # move, else a box is still up.
@@ -9801,6 +9958,1462 @@ def run_bit0_story(rom_path, out_dir, dragon_target=None,
                 K["slash_placement_reentry"] = \
                     find_npc(75, 116)
                 assert party_array()[1] != 0, K
+                if feather_join:
+                    # Feather join, same plain run, no
+                    # forge: exit guild, re-board the
+                    # Dragon left at the dismount cell,
+                    # fly west to the Mines of Misery
+                    # (anchor 100) for the Quill
+                    # Show-without-symbol control, foot
+                    # to Lenny (anchor 90, Show-without-
+                    # Flip control), Flip Stone ground
+                    # item (anchor 99 ev23), Lenny map
+                    # 1089, Arrow (anchor 85: Flower
+                    # gatekeeper, Show map -> Ar Sym
+                    # 834), back to Quill: Show 834,
+                    # Feather joins party slot 2.
+                    # Flower 904 is bought at anchor 145
+                    # (template 151) on the way west.
+                    # Static chain: feather_static_sweep.
+                    log["feather"] = {}
+                    F = log["feather"]
+
+                    def chars_all(tag):
+                        r = md.ram()
+                        out = [[i, w(r, 0xFF02B4 + 52 * i)
+                                & 0xF,
+                                w(r, 0xFF02B4 + 52 * i + 2),
+                                w(r, 0xFF02B4 + 52 * i + 6),
+                                w(r, 0xFF02B4 + 52 * i
+                                  + 0xC),
+                                w(r, 0xFF02B4 + 52 * i
+                                  + 0xE),
+                                w(r, 0xFF02B4 + 52 * i
+                                  + 0x1C)]
+                               for i in range(56)
+                               if w(r, 0xFF02B4 + 52 * i)
+                               & 0xF]
+                        F.setdefault("chars", {})[tag] = out
+                        return out
+
+                    def battle_cast(tag):
+                        # Explicit casting, no Berzerk
+                        # (B taps wipe the party vs
+                        # hostile groups, runs
+                        # 24/25/27/32/33): combat PICK
+                        # auto-opens for the actor
+                        # (--spell-assign); Buc casts
+                        # Stun (list 0), Slash Stab
+                        # (list 0; Cleave/Knives are
+                        # level-gated, see below).
+                        rounds = []
+                        for kk in range(60):
+                            if w(md.ram(),
+                                 0xFF0E98) != 80:
+                                break
+                            actor = w(md.ram(),
+                                      0xFF0EAA)
+                            menu = int(
+                                md.ram()[0xA7F8])
+                            d = snap(
+                                f"{tag} round{kk}")
+                            rounds.append({
+                                "round": kk,
+                                "actor": actor,
+                                "menu": menu,
+                                "hp": d["hp"],
+                                "gold": d["gold"],
+                                "xp": d["xp"],
+                                "frame": d["frame"]})
+                            chars_all(
+                                f"{tag}_round{kk}")
+                            if menu == 25:
+                                # Slot-0 spells only:
+                                # Buc Stun, Slash Stab.
+                                # Cleave/Knives (slots
+                                # 1/2) are refused at
+                                # Slash level 0
+                                # (spell_can_cast level
+                                # nibble; run43 stall:
+                                # PICK stayed open, Buc
+                                # never got a turn).
+                                idx = 0
+                                goto_menu(
+                                    idx,
+                                    f"{tag} pick{kk}")
+                                tap("B", 20, 300,
+                                    f"{tag} cast{kk}")
+                            else:
+                                tap("B", 20, 120,
+                                    f"{tag} battle{kk}")
+                            for jj in range(2):
+                                if w(md.ram(),
+                                     0xFF0E98) != 80:
+                                    break
+                                tap("A", 20, 150,
+                                    f"{tag} more"
+                                    f"{kk}-{jj}")
+                        F.setdefault("battles", {})[tag] \
+                            = rounds
+                        d = snap(tag + " battle end")
+                        assert d["loc"] != 80 \
+                            and d["hp"] > 0, d
+                        return d
+
+                    def safe_camp(label):
+                        # camp() without its B-Berzerk
+                        # battle loop (lethal vs
+                        # hostile groups: run73 CAMP
+                        # exit from Arrow dropped
+                        # into a battle and B taps
+                        # wiped the party hp26 -> 0
+                        # before battle_cast ran).
+                        tap("S", 20, 600,
+                            label + " menu")
+                        for kk in range(5):
+                            tap("D", 6, 120,
+                                f"{label} down{kk}")
+                        d = tap("B", 20, 900,
+                                label + " exit")
+                        dream_pending[0] = True
+                        return d
+
+                    def safe_dismiss(tag):
+                        if dream_pending[0]:
+                            dream_pending[0] = False
+                            tap("A", 20, 300,
+                                tag + " dream")
+                        if w(md.ram(),
+                             0xFF0E98) == 80:
+                            battle_cast(tag + " dream")
+
+                    def camp_exit(tag):
+                        quit_menu(tag)
+                        for kk in range(5):
+                            if w(md.ram(), 0xFF0E98) \
+                                    == 0xFFFF:
+                                break
+                            d = safe_camp(
+                                f"{tag} camp exit{kk}")
+                            if w(md.ram(),
+                                 0xFF0E98) == 80:
+                                battle_cast(
+                                    tag + " exit")
+                            safe_dismiss(tag + " camp")
+                            if w(md.ram(),
+                                 0xFF0E98) == 80:
+                                battle_cast(
+                                    tag + " exit")
+                        assert w(md.ram(), 0xFF0E98) \
+                            == 0xFFFF, kstate(
+                                tag + " exit")
+                        return kstate(tag + " outside")
+
+                    def enter_anchor(tag, approach, pad,
+                                     dest, anchor):
+                        for _try in range(4):
+                            if leader(md.ram())[2] \
+                                    != approach:
+                                walk_to(approach)
+                            d = tap(pad, 40, 900,
+                                    tag + " enter")
+                            shot(tag + "_entered")
+                            if d["loc"] == 80:
+                                # Hostile occupant auto-
+                                # attacks on entry (Mines
+                                # bandits, "Die
+                                # Sorcerer!"), or a roaming
+                                # battle at the approach
+                                # (run56: animal battle on
+                                # Mines re-entry, victory
+                                # returns to a terrain
+                                # chunk loc 0, not dest).
+                                d = battle_cast(
+                                    tag + " entry")
+                            if d["loc"] == dest:
+                                break
+                            camp_exit(tag + " retry")
+                        assert d["loc"] == dest and \
+                            d["locword"] == "%04X" % (
+                                0x3000 | anchor) and \
+                            d["saved"] == list(
+                                approach), d
+                        F[tag + "_entry"] = kstate(
+                            tag + " entry")
+                        chars_all(tag + "_entry")
+                        return d
+
+                    def npc_slots(template, alt):
+                        r = md.ram()
+                        return {i for i in range(56)
+                                if w(r, 0xFF02B4
+                                     + 52 * i) & 0xF
+                                and w(r, 0xFF02B4
+                                      + 52 * i + 2)
+                                in (template, alt)}
+
+                    def talk_show(template, chunk, grid,
+                                  tag, alt=None,
+                                  avoid=()):
+                        try:
+                            open_talk(template, chunk,
+                                      grid, tag,
+                                      avoid=avoid,
+                                      alt=alt)
+                            # C can select a different
+                            # NPC in the facing line
+                            # (run72: Mayor template
+                            # 100 instead of Lenny,
+                            # merchant slot 2 vs 8):
+                            # verify identity, else
+                            # fall through to search.
+                            if w(md.ram(), 0xFF02A0) \
+                                    not in npc_slots(
+                                        template, alt):
+                                quit_menu(
+                                    tag + " wrong npc")
+                                raise AssertionError(
+                                    (tag, "wrong npc"))
+                        except AssertionError:
+                            # Adjacent cell unreachable
+                            # in the BFS model (Lenny
+                            # behind the chunk-145 wall
+                            # column; gatekeeper in the
+                            # chunk-141 booth column
+                            # x=5 behind counter tile
+                            # 253 at x=4, run71):
+                            # scan-ahead talk search.
+                            # Re-find the NPC every
+                            # round (it wanders its
+                            # column), walk to the
+                            # nearest aligned stand,
+                            # wait for it to wander
+                            # into the facing line,
+                            # then C. Stands behind a
+                            # locked door are avoided
+                            # via `avoid`.
+                            talked = False
+                            tried = set()
+                            tries = F.setdefault(
+                                tag + "_talk_tries", [])
+                            for _round in range(24):
+                                slot, xy = find_npc(
+                                    template, alt)
+                                assert xy is not None, \
+                                    tag
+                                stands = []
+                                for dx, dy in dirs:
+                                    for k in range(2, 6):
+                                        for j in (-1, 0, 1):
+                                            stand = (
+                                                xy[0]
+                                                - dx * k
+                                                - dy * j,
+                                                xy[1]
+                                                - dy * k
+                                                + dx * j)
+                                            if 0 <= stand[0] \
+                                                    < grid \
+                                                    and 0 <= \
+                                                    stand[1] \
+                                                    < grid \
+                                                    and \
+                                                    stand \
+                                                    not in \
+                                                    avoid:
+                                                twin = leader(
+                                                    md.ram()
+                                                )[3]
+                                                stands.append(
+                                                    (abs(j),
+                                                     abs(
+                                                        stand[0]
+                                                        - twin[0])
+                                                     + abs(
+                                                        stand[1]
+                                                        - twin[1]),
+                                                     k,
+                                                     stand,
+                                                     (dx, dy)))
+                                stands.sort()
+                                progressed = False
+                                for _j, _d, _k, \
+                                        stand, face \
+                                        in stands:
+                                    if (stand, face) \
+                                            in tried:
+                                        continue
+                                    tried.add(
+                                        (stand, face))
+                                    try:
+                                        pos = \
+                                            walk_interior(
+                                                chunk,
+                                                grid,
+                                                {stand},
+                                                tag
+                                                + " search",
+                                                avoid=avoid)
+                                    except AssertionError:
+                                        continue
+                                    progressed = True
+                                    # Wait for the NPC
+                                    # to wander into
+                                    # the facing line.
+                                    aligned = False
+                                    for _wait in range(
+                                            3000):
+                                        _s2, xy2 = \
+                                            find_npc(
+                                                template,
+                                                alt)
+                                        if xy2 is None:
+                                            break
+                                        rel = (
+                                            xy2[0]
+                                            - pos[0],
+                                            xy2[1]
+                                            - pos[1])
+                                        dist = \
+                                            rel[0] \
+                                            * face[0] \
+                                            + rel[1] \
+                                            * face[1]
+                                        perp = \
+                                            rel[0] \
+                                            * face[1] \
+                                            - rel[1] \
+                                            * face[0]
+                                        if perp == 0 \
+                                                and 1 <= \
+                                                dist <= 6:
+                                            aligned = \
+                                                True
+                                            break
+                                        step("")
+                                    if not aligned:
+                                        tries.append({
+                                            "round": _round,
+                                            "npc": list(xy),
+                                            "stand":
+                                            list(pos),
+                                            "face":
+                                            dirs[face],
+                                            "aligned":
+                                            False,
+                                            "skipped": True})
+                                        continue
+                                    tap("B" + dirs[face],
+                                        6, 60,
+                                        tag
+                                        + " search face")
+                                    tap("C", 20, 900,
+                                        tag
+                                        + " search talk")
+                                    tap("A", 20, 300,
+                                        tag
+                                        + " search dis")
+                                    tries.append({
+                                        "round": _round,
+                                        "npc": list(xy),
+                                        "stand": list(pos),
+                                        "face": dirs[face],
+                                        "aligned": aligned,
+                                        "menuopen":
+                                        "%04X" % w(
+                                            md.ram(),
+                                            0xFF00AC),
+                                        "buf": s(
+                                            md.ram(),
+                                            0xFFBB86)[:80]})
+                                    if w(md.ram(),
+                                         0xFF00AC) != 0 \
+                                            and w(
+                                                md.ram(),
+                                                0xFF02A0) \
+                                            in npc_slots(
+                                                template,
+                                                alt):
+                                        F[tag + "_stand"] \
+                                            = list(pos)
+                                        talked = True
+                                        break
+                                    if w(md.ram(),
+                                         0xFF00AC) != 0:
+                                        quit_menu(
+                                            tag
+                                            + " wrong npc")
+                                        continue
+                                    # Greeting box may
+                                    # need more A taps
+                                    # before the menu.
+                                    for _kk in range(4):
+                                        tap("A", 20, 300,
+                                            tag
+                                            + " search "
+                                            "more")
+                                        if w(md.ram(),
+                                             0xFF00AC) \
+                                                != 0:
+                                            break
+                                    if w(md.ram(),
+                                         0xFF00AC) != 0 \
+                                            and w(
+                                                md.ram(),
+                                                0xFF02A0) \
+                                            in npc_slots(
+                                                template,
+                                                alt):
+                                        F[tag + "_stand"] \
+                                            = list(pos)
+                                        talked = True
+                                        break
+                                    if w(md.ram(),
+                                         0xFF00AC) != 0:
+                                        quit_menu(
+                                            tag
+                                            + " wrong npc")
+                                if talked:
+                                    break
+                                if not progressed:
+                                    # All stands tried
+                                    # or unreachable:
+                                    # clear and retry
+                                    # (NPC has moved).
+                                    tried = set()
+                                    for _ in range(600):
+                                        step("")
+                            shot(tag + "_talksearch")
+                            assert talked, (tag, tries)
+                        ensure_menu(tag)
+                        goto_menu(7, tag + " show menu")
+                        msg0 = len(log["messages"])
+                        tap("B", 20, 900, tag + " show")
+                        for kk in range(10):
+                            tap("A", 20, 300,
+                                f"{tag} more{kk}")
+                        shot(tag + "_show")
+                        F[tag + "_state"] = kstate(
+                            tag + " after show")
+                        F[tag + "_msgs"] = \
+                            log["messages"][msg0:]
+                        return F[tag + "_msgs"]
+
+                    def stair(tag, chunk, cell, want_loc,
+                              want_word=None, avoid=()):
+                        goals = {(cell[0] + dx,
+                                  cell[1] + dy)
+                                 for dx, dy in dirs}
+                        pos = walk_interior(
+                            chunk, 11, goals,
+                            tag + " stair walk",
+                            avoid=avoid)
+                        dxy = (cell[0] - pos[0],
+                               cell[1] - pos[1])
+                        assert dxy in dirs, (tag, pos)
+                        for kk in range(8):
+                            if w(md.ram(), 0xFF0E98) \
+                                    == want_loc:
+                                break
+                            if w(md.ram(), 0xFF0E98) \
+                                    == 80:
+                                battle_cast(tag + " stair")
+                                continue
+                            # B+dir facing may itself
+                            # take the stair (live-
+                            # observed Mines 61->60);
+                            # check after every tap and
+                            # never B again on the new
+                            # floor (that goes back).
+                            tap("B" + dirs[dxy], 6, 60,
+                                tag + " stair face")
+                            if w(md.ram(), 0xFF0E98) \
+                                    == want_loc:
+                                break
+                            tap("B", 20, 900,
+                                tag + " stair")
+                        if w(md.ram(), 0xFF0E98) \
+                                != want_loc:
+                            # 282 up-stair at anchor 137
+                            # (7,1) ignores B facing;
+                            # step onto it plainly
+                            # (2026-12-29).
+                            for kk in range(8):
+                                if w(md.ram(),
+                                     0xFF0E98) == \
+                                        want_loc:
+                                    break
+                                tap(dirs[dxy], 40, 300,
+                                    tag + " stair step")
+                        if w(md.ram(), 0xFF0E98) == 80:
+                            battle_cast(tag + " stair")
+                        F[tag + "_stair"] = kstate(
+                            tag + " stair")
+                        chars_all(tag + "_stair")
+                        assert F[tag + "_stair"]["loc"] \
+                            == want_loc, F[tag + "_stair"]
+                        if want_word:
+                            assert F[tag + "_stair"][
+                                "locword"] == want_word, \
+                                F[tag + "_stair"]
+                        return F[tag + "_stair"]
+
+                    def heal_wait(tag):
+                        # HP regenerates while idle
+                        # on the overworld (knight51
+                        # heal wait: Buc 25 -> 35 in
+                        # ~2700 frames); interior idle
+                        # does not regen (run42: 90k
+                        # frames at dest 61, HP
+                        # unchanged). Fight if a
+                        # roaming battle interrupts.
+                        assert w(md.ram(),
+                                 0xFF0E98) == 0xFFFF, tag
+                        for _ in range(30000):
+                            r = md.ram()
+                            if w(r, 0xFF0E98) == 80:
+                                battle_cast(
+                                    tag + " heal")
+                                continue
+                            full = True
+                            for slot in party_array():
+                                if not slot:
+                                    continue
+                                b = 0xFF02B4 \
+                                    + 52 * slot
+                                if w(r, b + 0x1C) < \
+                                        w(r, b + 0x20):
+                                    full = False
+                            if full:
+                                break
+                            step("")
+                        F[tag + "_heal"] = kstate(
+                            tag + " heal wait")
+                        chars_all(tag + "_heal")
+
+                    def party_full():
+                        r = md.ram()
+                        for slot in party_array():
+                            if not slot:
+                                continue
+                            b = 0xFF02B4 + 52 * slot
+                            if w(r, b + 0x1C) < \
+                                    w(r, b + 0x20):
+                                return False
+                        return True
+
+                    def heal_camp(tag, sleep=False):
+                        # Idle overworld regen (stage
+                        # trips, run58 timing) or
+                        # CAMP-sleep heal (sleep=True,
+                        # after the Quill control: idle
+                        # at the Mines approach drew a
+                        # lethal roaming group, run59).
+                        def healed():
+                            r = md.ram()
+                            for slot in party_array():
+                                if not slot:
+                                    continue
+                                b = 0xFF02B4 + 52 * slot
+                                if w(r, b + 0x1C) < \
+                                        w(r, b + 0x20) - \
+                                        (5 if sleep else 3):
+                                    return False
+                            return True
+
+                        if sleep:
+                            for kk in range(8):
+                                if healed():
+                                    break
+                                loc = w(md.ram(),
+                                        0xFF0E98)
+                                if loc == 80:
+                                    battle_cast(
+                                        tag + " heal")
+                                    continue
+                                if loc != 0xFFFF:
+                                    camp_exit(
+                                        tag + " heal")
+                                    continue
+                                safe_camp(
+                                    f"{tag} heal "
+                                    f"camp{kk}")
+                                if w(md.ram(),
+                                     0xFF0E98) == 80:
+                                    battle_cast(
+                                        tag + " heal")
+                                safe_dismiss(
+                                    tag + " heal")
+                                if w(md.ram(),
+                                     0xFF0E98) == 80:
+                                    battle_cast(
+                                        tag + " heal")
+                        else:
+                            for _ in range(60000):
+                                if healed():
+                                    break
+                                loc = w(md.ram(),
+                                        0xFF0E98)
+                                if loc == 80:
+                                    battle_cast(
+                                        tag + " heal")
+                                    continue
+                                if loc != 0xFFFF:
+                                    tap("A", 20, 300,
+                                        tag + " heal dis")
+                                    if w(md.ram(),
+                                         0xFF0E98) == 80:
+                                        battle_cast(
+                                            tag + " heal")
+                                    if w(md.ram(),
+                                         0xFF0E98) \
+                                            != 0xFFFF:
+                                        camp_exit(
+                                            tag + " heal")
+                                    continue
+                                step("")
+                        assert healed(), \
+                            kstate(tag + " heal fail")
+                        F[tag + "_heal"] = kstate(
+                            tag + " heal")
+                        chars_all(tag + "_heal")
+
+                    def mines_down(tag):
+                        # dest 61 -> 60 -> 59 -> 58,
+                        # chunks 138 -> 137 -> 136 ->
+                        # 135 (feather_static_sweep).
+                        stair(tag + " mines61", 138,
+                              (6, 4), 60, "2064")
+                        stair(tag + " mines60", 137,
+                              (1, 8), 59, "1064")
+                        stair(tag + " mines59", 136,
+                              (1, 1), 58, "0064")
+
+                    def mines_up(tag):
+                        stair(tag + " mines58", 135,
+                              (1, 1), 59, "1064")
+                        stair(tag + " mines59u", 136,
+                              (1, 8), 60, "2064")
+                        stair(tag + " mines60u", 137,
+                              (6, 4), 61, "3064")
+
+                    def board_dragon(tag):
+                        r = md.ram()
+                        dragons = [[i,
+                                    w(r, 0xFF02B4
+                                      + 52 * i + 0xC),
+                                    w(r, 0xFF02B4
+                                      + 52 * i + 0xE)]
+                                   for i in range(56)
+                                   if w(r, 0xFF02B4
+                                        + 52 * i)
+                                   & 0xF == 2
+                                   and w(r, 0xFF02B4
+                                         + 52 * i + 6)
+                                   == 4]
+                        F.setdefault("dragons", {})[tag] \
+                            = dragons
+                        if not dragons:
+                            return False
+                        cell = (dragons[0][1],
+                                dragons[0][2])
+                        adj = [(cell[0] + dx,
+                                cell[1] + dy)
+                               for dx, dy in dirs]
+                        pos = leader(md.ram())[2]
+                        if pos not in adj:
+                            walk_to(min(
+                                adj,
+                                key=lambda c: abs(
+                                    c[0] - pos[0])
+                                + abs(c[1] - pos[1])))
+                        pos = leader(md.ram())[2]
+                        dxy = (cell[0] - pos[0],
+                               cell[1] - pos[1])
+                        assert dxy in dirs, (pos, cell)
+                        d = tap("B" + dirs[dxy], 40,
+                                600, tag + " board")
+                        shot(tag + "_board")
+                        F[tag + "_board"] = kstate(
+                            tag + " board")
+                        assert d["mode6"] == "0004", d
+                        return True
+
+                    def fly_to(tag, approach):
+                        # Stride-2 leg flight, same
+                        # controller as the anchor-57
+                        # arrival; foot fallback if no
+                        # Dragon entity is present.
+                        if not board_dragon(tag):
+                            F[tag + "_flight"] = {
+                                "board": None,
+                                "note": "no dragon "
+                                "entity; foot"}
+                            walk_to(approach)
+                            return
+                        # Board parity determines the
+                        # dismount lattice (stride 2);
+                        # some approaches have no
+                        # lattice on one parity (fire155
+                        # y-odd, run29/30). Leader pos
+                        # can drift a cell after
+                        # boarding (run27 flower board
+                        # snap y109, dismount y142), so
+                        # settle, and on failure
+                        # dismount/idle/reboard retry.
+                        dismount = None
+                        for _try in range(8):
+                            board = leader(
+                                md.ram())[2]
+                            snap(tag + " board parity"
+                                 f" try{_try}")
+                            try:
+                                dismount, foot_steps = \
+                                    _dragon_dismount_cell(
+                                        approach, board)
+                                break
+                            except AssertionError:
+                                # Flip board parity:
+                                # Dragon moves 1 cell
+                                # per frame in pairs
+                                # (LEGSTEP trace run35),
+                                # so step south frame
+                                # by frame until y
+                                # parity flips, settle,
+                                # retry candidate.
+                                # Pair movement is
+                                # atomic (+2, runs
+                                # 36/38), but dismount
+                                # mid-pair lands the
+                                # Dragon on the flipped
+                                # cell: step 2 north,
+                                # step south until y
+                                # parity flips (44,142
+                                # class 9), tap C.
+                                y0 = board[1]
+                                for _ in range(400):
+                                    step("U")
+                                    if leader(
+                                            md.ram()
+                                            )[2][1] <= \
+                                            y0 - 2:
+                                        break
+                                for _ in range(900):
+                                    step("")
+                                for _ in range(400):
+                                    step("D")
+                                    if leader(
+                                            md.ram()
+                                            )[2][1] % 2 \
+                                            != y0 % 2:
+                                        break
+                                for _ in range(400):
+                                    step("C")
+                                    r = md.ram()
+                                    lb = 0xFF02B4 + \
+                                        52 * w(
+                                            r, 0xFF02B2)
+                                    if w(r, lb + 6) \
+                                            == 0:
+                                        break
+                                d = snap(tag + " parity"
+                                         " land")
+                                assert d["mode6"] == \
+                                    "0000", d
+                                assert board_dragon(
+                                    tag + " parity"
+                                    " reboard")
+                                snap(tag + " parity"
+                                     f" flip{_try}")
+                        assert dismount is not None, \
+                            (tag, approach, board)
+                        ddist = _vessel_dragon_dist(
+                            rom_path, dismount)
+                        for _attempt in range(8):
+                            board = leader(
+                                md.ram())[2]
+                            if board == dismount:
+                                break
+                            # Re-parity dismount after
+                            # a blocked leg.
+                            dismount, foot_steps = \
+                                _dragon_dismount_cell(
+                                    approach, board)
+                            ddist = \
+                                _vessel_dragon_dist(
+                                    rom_path, dismount)
+                            pos, seq = board, ""
+                            while pos != dismount:
+                                cands = sorted(
+                                    (ddist.get(
+                                        (pos[0] + dx,
+                                         pos[1] + dy),
+                                        9999),
+                                     dirs[(dx, dy)],
+                                     (pos[0] + dx,
+                                      pos[1] + dy))
+                                    for dx, dy in dirs
+                                    if (pos[0] + dx,
+                                        pos[1] + dy)
+                                    in ddist)
+                                seq += cands[0][1]
+                                pos = cands[0][2]
+                            legs = []
+                            for ch in seq:
+                                if legs and \
+                                        legs[-1][0] == ch:
+                                    legs[-1][1] += 1
+                                else:
+                                    legs.append([ch, 1])
+                            assert all(n % 2 == 0
+                                       for _d, n in legs), \
+                                legs
+                            F[tag + "_flight"] = {
+                                "board": list(board),
+                                "dismount": list(dismount),
+                                "foot_steps": foot_steps,
+                                "legs": legs, "trace": []}
+                            for leg_dir, leg_len in legs:
+                                axis = 0 if leg_dir in "LR" \
+                                    else 1
+                                sign = 1 if leg_dir in "RD" \
+                                    else -1
+                                goal = leader(
+                                    md.ram())[2][axis] \
+                                    + sign * leg_len
+                                guard = 0
+                                stuck_pos = leader(
+                                    md.ram())[2]
+                                stuck_f = 0
+                                while (goal - leader(
+                                        md.ram())[2][axis]) \
+                                        * sign > 0 \
+                                        and guard < 60000:
+                                    step(leg_dir)
+                                    guard += 1
+                                    pp = leader(
+                                        md.ram())[2]
+                                    if pp == stuck_pos:
+                                        stuck_f += 1
+                                        if stuck_f > 3000:
+                                            break
+                                    else:
+                                        stuck_pos = pp
+                                        stuck_f = 0
+                                    assert w(md.ram(),
+                                             0xFF0E98) \
+                                        == 0xFFFF, \
+                                        snap(tag + " flight"
+                                             " interrupted")
+                                last = leader(md.ram())[2]
+                                stable = 0
+                                for _ in range(900):
+                                    step("")
+                                    pp = leader(
+                                        md.ram())[2]
+                                    stable = stable + 1 \
+                                        if pp == last else 0
+                                    last = pp
+                                    if stable >= 60:
+                                        break
+                                d = snap(
+                                    f"{tag} fly "
+                                    f"{leg_dir}{leg_len}")
+                                F[tag + "_flight"][
+                                    "trace"].append(
+                                    {"leg": leg_dir,
+                                     "len": leg_len,
+                                     "pos": d["pos"],
+                                     "hp": d["hp"],
+                                     "food": d["food"],
+                                     "water": d["water"],
+                                     "frame": d["frame"]})
+                                assert d["hp"] > 0 and \
+                                    d["mode6"] == "0004", d
+                            if leader(md.ram())[2] \
+                                    == dismount:
+                                break
+                            # Blocked leg (roaming
+                            # party parked at
+                            # (58,139), 2026-12-29):
+                            # detour 10 cells north
+                            # (even, parity kept),
+                            # then replan around it.
+                            # Detour perpendicular to
+                            # the blocked leg.
+                            axis = 0 if leg_dir in "UD" \
+                                else 1
+                            p0 = leader(
+                                md.ram())[2][axis]
+                            guard = 0
+                            while leader(
+                                    md.ram())[2][axis] \
+                                    < p0 + 10 and \
+                                    guard < 20000:
+                                step("R" if axis == 0
+                                     else "D")
+                                guard += 1
+                            for _ in range(900):
+                                step("")
+                        d = snap(tag + " dismount cell")
+                        assert d["pos"] == list(
+                            dismount), d
+                        # No day-wait mounted: idle
+                        # waiting starved the party
+                        # (food 6511 -> 1, 2026-12-29).
+                        d = tap("C", 20, 600,
+                                tag + " dismount")
+                        if d["loc"] == 80:
+                            d = battle_cast(
+                                tag + " dismount")
+                            tap("A", 20, 300,
+                                tag + " dismount more")
+                        assert d["mode6"] == "0000" \
+                            and d["pos"] == list(
+                                dismount), d
+                        F[tag + "_dismount"] = kstate(
+                            tag + " dismount")
+                        if leader(md.ram())[2] \
+                                != approach:
+                            walk_to(approach)
+
+                    # Exit guild, fly to the Flower
+                    # merchant (anchor 145, template
+                    # 151 window offset 8/count 1),
+                    # buy Flower 904, fly on to the
+                    # Mines approach (anchor 100).
+                    exit_guild("feather guild exit")
+                    F["start"] = kstate("feather start")
+                    chars_all("start")
+                    approach100 = (37, 80)
+                    # Power-up: Slash Cleave/Knives
+                    # at Knight merchant anchor 51
+                    # (level-1 party wipes vs Fire
+                    # Key keeper template 175 even
+                    # bribed, runs 24/25/27/32/33).
+                    # Heal first: walking at HP 25
+                    # died to a roaming battle
+                    # (run28).
+                    for _ in range(90000):
+                        r = md.ram()
+                        lb = 0xFF02B4 + 52 * \
+                            party_array()[0]
+                        if w(r, lb + 0x1C) >= \
+                                w(r, lb + 0x20):
+                            break
+                        step("")
+                    F["knight51_heal"] = kstate(
+                        "knight51 heal wait")
+                    enter_anchor("knight51",
+                                 (169, 117), "BL",
+                                 45, 51)
+                    for _ in range(90000):
+                        if w(md.ram(),
+                             0xFF0E16) >= 600:
+                            break
+                        step("")
+                    talked = False
+                    for _round in range(3):
+                        slot, xy = find_npc(79, 111)
+                        assert xy is not None
+                        cells = sorted(
+                            [(xy[0] + dx, xy[1] + dy)
+                             for dx in range(-3, 4)
+                             for dy in range(-3, 4)
+                             if 0 < abs(dx) + abs(dy)
+                             <= 3],
+                            key=lambda c: abs(
+                                c[0] - xy[0]) + abs(
+                                c[1] - xy[1]))
+                        for goal in cells:
+                            try:
+                                pos = walk_interior(
+                                    122, 11, {goal},
+                                    "knight51 walk")
+                            except AssertionError:
+                                continue
+                            if pos != goal:
+                                continue
+                            dx = xy[0] - pos[0]
+                            dy = xy[1] - pos[1]
+                            if abs(dx) >= abs(dy) \
+                                    and dx:
+                                face = (1 if dx > 0
+                                        else -1, 0)
+                            elif dy:
+                                face = (0, 1 if dy > 0
+                                        else -1)
+                            else:
+                                continue
+                            tap(dirs[face], 2, 60,
+                                "knight51 face")
+                            tap("C", 20, 900,
+                                "knight51 talk")
+                            tap("A", 20, 300,
+                                "knight51 dismiss")
+                            if w(md.ram(),
+                                 0xFF02A8) != 0x7530:
+                                talked = True
+                                break
+                        if talked:
+                            break
+                    assert talked, snap(
+                        "knight51 no talk")
+                    ensure_menu("knight51")
+                    goto_menu(5, "knight51 buy menu")
+                    tap("B", 20, 600,
+                        "knight51 buy list")
+                    shot("knight51_buy_list")
+                    F["knight51_buys"] = []
+                    for n, downs in enumerate(
+                            (0, 1)):
+                        for kk in range(downs):
+                            tap("D", 6, 300,
+                                f"knight51 down{n}")
+                        gold0 = snap(
+                            f"knight51 prebuy{n}")["gold"]
+                        tap("B", 20, 600,
+                            f"knight51 buy{n}")
+                        for kk in range(3):
+                            tap("A", 20, 300,
+                                f"knight51 buy{n} "
+                                f"more{kk}")
+                        d = snap(f"knight51 bought{n}")
+                        F["knight51_buys"].append(
+                            [gold0, d["gold"]])
+                    assert [a - b for a, b in
+                            F["knight51_buys"]] == \
+                        [65, 65], F
+                    r = md.ram()
+                    sb = 0xFF02B4 + 52 * \
+                        party_array()[1]
+                    F["slash_bitmap2e"] = bytes(
+                        r[sb - 0xFF0000 + 0x2E:
+                          sb - 0xFF0000 + 0x32]).hex()
+                    assert F["slash_bitmap2e"] == \
+                        "07000000", F
+                    quit_menu("knight51")
+                    camp_exit("knight51")
+                    # No XP grind: roaming human groups
+                    # near the guild are lethal at this
+                    # level and random battles have no
+                    # flee (run54: "Die Sorcerer!" group
+                    # at (164,121) dealt 29 in round 0,
+                    # Buc 35 -> 6 -> 0; run52 camp-heal
+                    # battle likewise). The Mines are
+                    # staged instead (below): bandits
+                    # do not respawn (run46), so exit +
+                    # idle-heal before the dest-58 group
+                    # and fight it at full HP.
+                    # Return to the Dragon at
+                    # (172,109) for the flower
+                    # flight.
+                    walk_to((170, 109))
+                    fly_to("flower145", (43, 143))
+                    enter_anchor("flower145", (43, 143),
+                                 "BD", 48, 145)
+                    # Wait for day before talking
+                    # (spell-merchant night selection
+                    # never worked, 2026-12-27).
+                    for _ in range(90000):
+                        clk = w(md.ram(), 0xFF0E16)
+                        if 600 <= clk <= 1700:
+                            break
+                        step("")
+                    F["flower_talk_clock"] = w(
+                        md.ram(), 0xFF0E16)
+                    open_talk(151, 125, 11,
+                              "flower_merchant", alt=31)
+                    # Greeting is an ANSWER Yes/No
+                    # menu ("Are you truly perfect?",
+                    # City of Perfection), not the
+                    # TALK menu: B = Yes first.
+                    tap("B", 20, 600, "flower answer yes")
+                    for kk in range(3):
+                        tap("A", 20, 300,
+                            f"flower answer more{kk}")
+                    ensure_menu("flower_merchant")
+                    shot("flower_talk_menu")
+                    goto_menu(5, "flower buy menu")
+                    tap("B", 20, 600, "flower buy list")
+                    shot("flower_buy_list")
+                    F["flower_list"] = snap(
+                        "flower list")
+                    gold0 = F["flower_list"]["gold"]
+                    d = tap("B", 20, 600, "buy flower")
+                    shot("flower_bought")
+                    F["flower_buy"] = {
+                        "gold_before": gold0,
+                        "gold_after": d["gold"],
+                        "goods8": d["goods8"],
+                        "buf": d["buf"]}
+                    assert d["goods8"] == 1, d
+                    camp_exit("flower145")
+                    # Direct to the Mines (2026-12-29
+                    # correction): the Alexi-first
+                    # detour added earlier today is a
+                    # dead end -- its Fire Key keeper
+                    # (template 175, spawn 151 level
+                    # 4 rank 6) is far harder than the
+                    # Mines bandits (spawn 50 level 0
+                    # rank 2; dest-58 group 51/50/44),
+                    # anchor 157's F Wood chest is
+                    # boat-entry only (key (54,108)
+                    # class 12, south approach
+                    # (54,109) class 1 water, no foot
+                    # edge into the key from any
+                    # side), and the flower->fire155
+                    # flight has no parity-matched
+                    # dismount (board (44,143) mixed
+                    # parity, fire island dismount
+                    # cells unmixed; runs 29/30/36/38/
+                    # 39). With Slash's Cleave/Knives
+                    # bought above and explicit
+                    # casting (battle_cast), the
+                    # 2-person party descends the
+                    # Mines directly. Board (44,143)
+                    # -> mines approach (37,80) has a
+                    # parity-matched dismount
+                    # (36,75).
+                    fly_to("mines100", approach100)
+                    # Staged descent (below): the
+                    # dest-58 group killed the
+                    # level-1 party at HP 15
+                    # (run41), interior idle does
+                    # not regen (run42), and Mines
+                    # bandits do not respawn on
+                    # re-entry (run46: XP unchanged
+                    # on re-entry cycles).
+                    heal_camp("mines100")
+                    # Quill control: descend the Mines
+                    # and Show without 834 -- refused,
+                    # no join, bits 19/21 stay set.
+                    # Staged: clear dest 61/60/59
+                    # bandits (run41: HP 35 -> 15 by
+                    # dest 58, group then lethal),
+                    # exit + heal to full (bandits do
+                    # not respawn, run46), re-descend
+                    # and fight the dest-58 group at
+                    # full HP.
+                    def mines_exit_heal(tag, loc):
+                        ups = {58: [(135, (1, 1), 59,
+                                     "1064"),
+                                    (136, (1, 8), 60,
+                                     "2064"),
+                                    (137, (6, 4), 61,
+                                     "3064")],
+                               59: [(136, (1, 8), 60,
+                                     "2064"),
+                                    (137, (6, 4), 61,
+                                     "3064")],
+                               60: [(137, (6, 4), 61,
+                                     "3064")],
+                               61: []}[loc]
+                        for chunk, cell, dest, word \
+                                in ups:
+                            stair(tag + f" up{dest}",
+                                  chunk, cell, dest,
+                                  word)
+                        camp_exit(tag)
+                        heal_camp(tag)
+                        F[tag + "_heal"] = kstate(
+                            tag + " heal")
+
+                    # Trip 1: entry + dest-60 bandit.
+                    enter_anchor("mines100",
+                                 approach100, "BL",
+                                 61, 100)
+                    stair("stage mines61", 138,
+                          (6, 4), 60, "2064")
+                    walk_interior(
+                        137, 11,
+                        {(0, 8), (2, 8), (1, 7),
+                         (1, 9)}, "stage60 walk")
+                    mines_exit_heal("stage60", 60)
+                    # Trip 2: dest-59 bandit.
+                    enter_anchor("mines100t2",
+                                 approach100, "BL",
+                                 61, 100)
+                    stair("stage2 mines61", 138,
+                          (6, 4), 60, "2064")
+                    stair("stage2 mines60", 137,
+                          (1, 8), 59, "1064")
+                    walk_interior(
+                        136, 11,
+                        {(0, 1), (2, 1), (1, 0),
+                         (1, 2)}, "stage59 walk")
+                    mines_exit_heal("stage59", 59)
+                    # Trip 3: dest-58 group + Quill.
+                    enter_anchor("mines100s",
+                                 approach100, "BL",
+                                 61, 100)
+                    mines_down("control")
+                    F["feather_placement_control"] = \
+                        find_npc(115, 124)
+                    xp_ctrl = kstate(
+                        "before quill control")["xp"]
+                    msgs = talk_show(114, 135, 11,
+                                     "quill_control",
+                                     alt=118)
+                    assert not any(
+                        "present Feather" in m["text"]
+                        for m in msgs), msgs
+                    assert party_array()[2] == 0, F
+                    assert bit_now(19) == 1, F
+                    assert bit_now(21) == 1, F
+                    # XP may rise en route (dest-58
+                    # group battle during the walk to
+                    # Quill, run58: 177 -> 185); the
+                    # Show itself grants none.
+                    assert F["quill_control_state"][
+                        "xp"] >= xp_ctrl, F
+                    F["quill_control_xp"] = [
+                        xp_ctrl,
+                        F["quill_control_state"]["xp"]]
+                    quit_menu("quill control")
+                    mines_up("control")
+                    camp_exit("mines100 control")
+                    heal_camp("mines100 control", sleep=True)
+
+                    # Lenny control: Show without 900.
+                    enter_anchor("lenny90", (18, 82),
+                                 "BU", 68, 90)
+                    msgs = talk_show(102, 145, 11,
+                                     "lenny_control",
+                                     alt=125)
+                    assert F["lenny_control_state"][
+                        "goods4"] == 0, F
+                    assert bit_now(22) == 1, F
+                    quit_menu("lenny control")
+                    # Wait inside before exiting: the
+                    # roaming group on the Lenny->Flip
+                    # walk killed the party at HP 26
+                    # (run68); let it move on.
+                    for _ in range(6000):
+                        step("")
+                    camp_exit("lenny90 control")
+
+                    # Flip Stone ground item, anchor 99
+                    # stand-on entry (key class 8).
+                    enter_anchor("flip99", (16, 93),
+                                 "B", 57, 99)
+                    pos = walk_interior(
+                        134, 11, {(6, 6), (5, 5),
+                                  (7, 5), (6, 4)},
+                        "flip walk")
+                    dxy = (6 - pos[0], 5 - pos[1])
+                    assert dxy in dirs, pos
+                    tap("B" + dirs[dxy], 6, 60,
+                        "flip face")
+                    msg0 = len(log["messages"])
+                    tap("B", 20, 900, "flip pickup")
+                    for kk in range(4):
+                        tap("A", 20, 300,
+                            f"flip more{kk}")
+                    shot("feather_flip")
+                    F["flip_state"] = kstate(
+                        "flip pickup")
+                    F["flip_msgs"] = \
+                        log["messages"][msg0:]
+                    assert F["flip_state"]["goods4"] \
+                        == 1, F
+                    assert bit_now(23) == 0, F
+                    # Repeat B: no second stone.
+                    tap("B" + dirs[dxy], 6, 60,
+                        "flip face2")
+                    tap("B", 20, 900, "flip repeat")
+                    for kk in range(3):
+                        tap("A", 20, 300,
+                            f"flip repeat more{kk}")
+                    assert kstate("flip repeat")[
+                        "goods4"] == 1, F
+                    camp_exit("flip99")
+
+                    # Lenny: Show 900 -> map 1089.
+                    enter_anchor("lenny90b", (18, 82),
+                                 "BU", 68, 90)
+                    msgs = talk_show(102, 145, 11,
+                                     "lenny_map", alt=125)
+                    assert any("Mines of Misery" in
+                               m["text"] for m in msgs), \
+                        msgs
+                    st = F["lenny_map_state"]
+                    assert st["goods4"] == 0, st
+                    assert int(st["papers"][0:2], 16) \
+                        & 0x02, st
+                    assert bit_now(22) == 0, F
+                    assert bit_now(132) == 1, F
+                    quit_menu("lenny map")
+                    F["lenny_after_slot"] = \
+                        find_npc(102, 125)[0]
+                    # Wait inside: roaming group on
+                    # the Lenny->Arrow walk killed
+                    # the party at HP 26 (run70).
+                    for _ in range(6000):
+                        step("")
+                    camp_exit("lenny90 map")
+
+                    # Arrow: Flower gatekeeper, then
+                    # Show map -> Ar Sym 834.
+                    enter_anchor("arrow85", (11, 90),
+                                 "BU", 64, 85)
+                    F["door20_before"] = cell_tile_g(
+                        141, 11, 2, 6)
+                    assert bit_now(20) == 0, F
+                    msgs = talk_show(105, 141, 11,
+                                     "gatekeeper",
+                                     alt=119,
+                                     avoid={(2, 6)})
+                    assert any("Guildmistress Arrow"
+                               in m["text"]
+                               for m in msgs), msgs
+                    assert bit_now(20) == 1, F
+                    assert F["gatekeeper_state"][
+                        "goods8"] == 0, F
+                    F["door20_after"] = cell_tile_g(
+                        141, 11, 2, 6)
+                    quit_menu("gatekeeper")
+                    stair("arrow85", 141, (5, 1), 65,
+                          "4055")
+                    xp_before = kstate(
+                        "before arrow show")["xp"]
+                    msgs = talk_show(104, 142, 11,
+                                     "arrow_symbol",
+                                     alt=123)
+                    assert any("Quill" in m["text"]
+                               for m in msgs), msgs
+                    st = F["arrow_symbol_state"]
+                    # Ar Sym 834 = items byte0 bit2;
+                    # map 1089 papers bit taken.
+                    assert int(st["items"][0:2], 16) \
+                        & 0x04, st
+                    assert not int(st["papers"][0:2],
+                                   16) & 0x02, st
+                    assert bit_now(166) == 1, F
+                    quit_menu("arrow symbol")
+                    # Repeat Show: no second symbol
+                    # (map already taken).
+                    msgs = talk_show(104, 142, 11,
+                                     "arrow_repeat",
+                                     alt=123)
+                    assert int(F["arrow_repeat_state"]
+                               ["items"][0:2], 16) \
+                        & 0x04, F
+                    quit_menu("arrow repeat")
+                    # Wait inside: the roaming group
+                    # at the Arrow approach killed
+                    # the party on CAMP wake before
+                    # any input (run74, hp 26 -> 0);
+                    # let it move on, then exit on
+                    # foot and walk straight to the
+                    # Mines (bandits already cleared
+                    # in the Quill control descent,
+                    # no heal camp needed).
+                    for _ in range(6000):
+                        step("")
+                    # Exit on foot (run73: CAMP exit
+                    # from upstairs dropped into a
+                    # lethal roaming battle): stair
+                    # down through the opened door
+                    # room to the entry cell (2,10),
+                    # step south out; CAMP fallback.
+                    stair("arrow85 down", 142, (5, 1),
+                          64, "3055")
+                    walk_interior(
+                        141, 11, {(2, 10)},
+                        "arrow85 exit walk")
+                    for pad in ("D", "BD", "D", "B"):
+                        d = tap(pad, 40, 900,
+                                "arrow85 exit " + pad)
+                        if d["loc"] == 0xFFFF:
+                            break
+                        if d["loc"] == 80:
+                            battle_cast(
+                                "arrow85 exit")
+                            break
+                    if w(md.ram(), 0xFF0E98) != 0xFFFF:
+                        camp_exit("arrow85")
+                    F["arrow85_outside"] = kstate(
+                        "arrow85 outside")
+
+                    F["pre_mines"] = kstate("pre-mines")
+
+                    # Quill: Show 834 -> Feather joins.
+                    enter_anchor("mines100b",
+                                 approach100, "BL",
+                                 61, 100)
+                    mines_down("join")
+                    F["feather_placement"] = \
+                        find_npc(115, 124)
+                    xp_before = kstate(
+                        "before quill show")["xp"]
+                    msgs = talk_show(114, 135, 11,
+                                     "quill_join",
+                                     alt=118)
+                    shot("feather_joined")
+                    assert any("present Feather" in
+                               m["text"] for m in msgs), \
+                        msgs
+                    st = F["quill_join_state"]
+                    assert party_array()[2] != 0, F
+                    assert bit_now(19) == 0, F
+                    assert bit_now(21) == 0, F
+                    assert not int(st["items"][0:2],
+                                   16) & 0x04, st
+                    assert st["xp"] == xp_before + 100, \
+                        (xp_before, st)
+                    F["xp_before_join"] = xp_before
+                    F["xp_after_join"] = st["xp"]
+                    r = md.ram()
+                    fslot = party_array()[2]
+                    fb = 0xFF02B4 + 52 * fslot
+                    F["feather_char"] = {
+                        "slot": fslot,
+                        "mode": w(r, fb) & 0xF,
+                        "id": w(r, fb + 2),
+                        "xy": [w(r, fb + 0xC),
+                               w(r, fb + 0xE)],
+                        "sel25": int(r[fb - 0xFF0000
+                                       + 0x25]),
+                        "hp": w(r, fb + 0x1C)}
+                    # Repeat Show: no second join.
+                    msgs = talk_show(114, 135, 11,
+                                     "quill_repeat",
+                                     alt=118)
+                    assert party_array()[2] == fslot, F
+                    quit_menu("quill repeat")
+                    F["end"] = kstate("feather end")
+                    chars_all("end")
+                    log["feather_sweep"] = \
+                        feather_static_sweep(
+                            Path(rom_path)
+                            .read_bytes())
+                    log["verdict"] = (
+                        "plain-ROM continuous run, no "
+                        "forge: Knight-symbol chain "
+                        "through Slash joining, Dragon "
+                        "re-board + flight west, Flower "
+                        "merchant anchor 145, Mines "
+                        "descent + Quill Show-without-"
+                        "834 control, Lenny Show-"
+                        "without-Flip control (anchor "
+                        "90), Flip Stone ev23 ground "
+                        "item (anchor 99 stand-on), "
+                        "Lenny map 1089, Flower "
+                        "gatekeeper (bit 20) + Arrow "
+                        "Show map -> Ar Sym 834 "
+                        "(anchor 85), Quill Show 834 "
+                        "Feather joins party slot 2 "
+                        "(+100 XP, bits 19/21 clear), "
+                        "repeat-Show controls; see "
+                        "log['feather']")
+                    out = out_dir / \
+                        "probe_feather_log.json"
+                    out.write_text(json.dumps(
+                        log, indent=1))
+                    print(out)
+                    print(log["verdict"])
+                    return
                 if spell_buy:
                     # Spell buying live, same plain run:
                     # Slash has joined, so the Knight
@@ -11179,6 +12792,353 @@ def recruit_static_sweep(rom, check_md5=True):
                           "Alexi": 170},
             "templates": {str(k): v
                           for k, v in tmpl.items()}}
+
+
+def feather_static_sweep(rom, check_md5=True):
+    """Static sweep for Feather's join (#274 remainder).
+
+    Plain verdict: Feather (party slot 2, spawn record 3,
+    name 61) joins by dialogue, gated by the Archer
+    symbol 834 (cat 13 minor 2, price rec 155 Ar Sym),
+    and the whole prerequisite chain is shipped data:
+    Flower 904 -> gatekeeper -> Arrow -> map 1089 ->
+    Lenny -> Flip Stone 900, in reverse dependency
+    order. No forge is needed anywhere.
+
+    Chain, verbatim records (text = rec + 96):
+    - Gatekeeper template 105 (spawn 119 Nobody, anchor
+      85 nibble 3, (5,9), id 2153): greeting rec141
+      (bit 20 clear, b4 20 b5 $FA, texts 237/238 "Sorry,
+      I can't let you into the upper chambers... If you
+      bring me a bouquet of the flowers...") chains
+      rec142; Show Flower 904 (cat 14 minor 8, price
+      rec 194, goods slot 8) rec143 (text 239) ->
+      rec144 (text 240 "Go on in -- Guildmistress Arrow
+      is upstairs") SETs bit 20 and takes 904. Bit 20's
+      only dialogue setter is rec144. Door ev20 (kind 1
+      code 99, anchor 85, cell (2,6), init CLEAR) is
+      that bit; stair tile 282 at chunk 141 (5,1) goes
+      dest 64 -> 65 (locword $3055 -> $4055), where
+      Arrow stands. 904 occurs in no event and in
+      dialogue only at rec143/144, so it is bought:
+      goods merchants (cat 14, merchant-kind byte
+      $1B) sell it in a window (template byte +14 =
+      offset, +15 = count); the only offset-8 window
+      is template 151 (spawn 31, anchor 145 (43,144)
+      class 14, approach north B+D, dest 48), whose
+      buy list is Flower alone. The anchor-44
+      supplies merchant's window is offset 0/count 3
+      (Food/Water/Gems only, live-observed).
+    - Arrow template 104 (spawn 123, anchor 85 nibble
+      4, (8,7), id 123): first greeting rec131 (bit 166
+      clear) SETs bit 166 (its only setter), chains
+      rec132/133 (texts 227/228/230/231, "...bring me
+      a map to the Mines of Misery..."); topic 2 rec134
+      is the reminder (Show-834 test, texts 230/231);
+      Show map 1089 (cat 17 minor 1, papers, price
+      rec 159 Map) rec137 (text 233) -> rec138 grants
+      834 (text 234) -> rec139 takes 1089 (text 235
+      "Go to the Mines of Misery... give this Symbol
+      to Quill... She'll allow Feather to join you");
+      Show 834 again rec140 is the reminder (text 236).
+      834's only dialogue grant is rec138; it is in no
+      event and cat 13 is not shop-buyable (merchant
+      key B = 0, knight sweep).
+    - Lenny template 102 (spawn 125, anchor 90 nibble
+      3, (3,3), id 2150, gate ev22 init SET): greeting
+      rec145 (text 241 "get me a Flip Stone... I'll
+      tell you where the Mines of Misery are"); Show
+      Flip Stone 900 (cat 14 minor 4, price rec 190,
+      goods slot 4) rec146 (text 242) -> rec147 takes
+      900 (text 243) -> rec148 grants map 1089 (text
+      244) -> rec149 CLEARs bit 22 (Lenny's spawn
+      gate) and SETs bit 132 (text 245 "<Lenny Flips
+      Out>"). 1089 occurs in dialogue only at
+      rec137/139/148 and in no event: Lenny is its
+      only source. Bits 22/132 move in dialogue only
+      at rec149.
+    - Flip Stone 900 itself: ev23 (kind 3, w0 $9B84,
+      anchor 99, cell (6,5), init SET) is the ground
+      item at anchor 99 (key (16,93) class 8 =
+      stand-on entry, dest 57, chunk 134); B facing
+      the mode-5 entity grants 900 and clears bit 23
+      (live-proven under forged arrival by
+      --flip-stone). 900 is also buy-list slot 4 at
+      goods merchants; the ground stone is the free
+      source and the one this run uses. No dialogue
+      record sets/clears bit 23.
+    - Quill template 114 (spawn 118, anchor 100
+      nibble 0, (7,2), id 2162) and Feather placement
+      template 115 (spawn 124, nibble 0, (8,2), gate
+      ev21 init SET) sit at the bottom of the Mines
+      of Misery: anchor 100 (key (36,80) class 15,
+      approach east B+L, dest 61, chunk 138, door
+      ev19 (8,4) init SET/open) -> stair 283 (6,4)
+      dest 60 chunk 137 -> stair 283 (1,8) dest 59
+      chunk 136 -> stair 283 (1,1) dest 58 chunk 135.
+      (The other 137/136 stairs are decoys: 137 (9,2)
+      lands in 136's east pocket whose only stair
+      leads back up; (9,6)/(9,8) are unreachable.)
+      Quill greeting rec151/152 (texts 247/248 "show
+      me the Archers' symbol"); Show 834 rec153 (text
+      249 "I'm pleased to present Feather") -> rec154
+      spawn-party Feather (slot 2) -> rec155 CLEARs
+      ev19 (the door above seals, text 253) -> rec156
+      CLEARs ev21 -> rec157 takes 834, +100 XP
+      (texts 250-253). Bits 19/21 clear in dialogue
+      only at rec155/156. Repeat greeting rec150 is
+      Feather herself (id 124, text 246), no spawn arm.
+    Anchors: 85 (11,89) dest 64 class 12 (approach
+    south B+U), 90 (18,81) dest 68 class 12, 99
+    (16,93) dest 57 class 8 (stand-on B), 100 (36,80)
+    dest 61 class 15 (approach east B+L). Foot BFS
+    (mode 0) between approaches: 100->90 29, 90->99
+    13, 99->90 13, 90->85 15, 85->100 38; guild
+    approach (170,109) is in the same foot component
+    (320 to anchor 85) but the run re-boards the
+    Dragon left at the dismount cell and flies west.
+    Live proof: --feather-join (plain ROM).
+    """
+    import hashlib, struct
+    if check_md5:
+        assert hashlib.md5(rom).hexdigest() == \
+            "30c18fdbe2183f64702ae9f1a45d63f9"
+
+    def w(a):
+        return struct.unpack_from(">H", rom, a)[0]
+
+    def kind(v):
+        return ((((v << 5) | (v >> 11)) & 0xFFFF) & 0xF)
+
+    def name(ni):
+        a = 0xCD430 + ni * 16
+        return rom[a + 1:a + 16].split(b"\0")[0] \
+            .decode()
+
+    def rec(i):
+        a = 0xD3102 + 12 * i
+        r = rom[a:a + 12]
+        return (r[1], w(a + 2), r[4], r[5],
+                "%04X" % w(a + 8), "%04X" % w(a + 10))
+
+    expect = {
+        131: (10, 123, 5, 0xFC, "F000", "C105"),
+        132: (10, 123, 0, 0, "F000", "1003"),
+        133: (10, 123, 19, 0xFA, "F000", "F000"),
+        134: (2, 123, 0, 0xFF, "F342", "0087"),
+        137: (9, 123, 0, 0xFE, "F441", "008A"),
+        138: (50, 123, 0, 0, "008B", "6342"),
+        139: (50, 123, 0, 0, "3008", "7441"),
+        140: (9, 123, 0, 0xFE, "F342", "F000"),
+        141: (10, 2153, 20, 0xFA, "F000", "008E"),
+        142: (50, 2153, 20, 0xFA, "F000", "F000"),
+        143: (9, 2153, 0, 0xFE, "F388", "0090"),
+        144: (50, 2153, 0, 0, "C014", "7388"),
+        145: (10, 2150, 0, 0, "F000", "F000"),
+        146: (9, 2150, 0, 0xFE, "F384", "0093"),
+        147: (50, 2150, 0, 0, "0094", "7384"),
+        148: (50, 2150, 0, 0, "0095", "6441"),
+        149: (50, 2150, 0, 0, "D016", "C084"),
+        150: (10, 124, 0, 0, "F000", "1003"),
+        151: (10, 2162, 0, 0, "1000", "0098"),
+        152: (50, 2162, 0, 0, "F000", "F000"),
+        153: (9, 2162, 0, 0xFE, "F342", "009A"),
+        154: (50, 2162, 0, 0, "009B", "3004"),
+        155: (50, 2162, 0, 0, "009C", "D013"),
+        156: (50, 2162, 0, 0, "009D", "D015"),
+        157: (50, 2162, 0, 0, "7342", "E064"),
+    }
+    for i, want in expect.items():
+        assert rec(i) == want, (i, rec(i), want)
+    # Events 19-23 verbatim + kind/code/init.
+    ev_expect = {
+        19: ("886330640804", 1, 99, 0x3064, (8, 4)),
+        20: ("086330550206", 1, 99, 0x3055, (2, 6)),
+        21: ("800000730000", 0, 0, 115, (0, 0)),
+        22: ("800000660000", 0, 0, 102, (0, 0)),
+        23: ("9B8430630605", 3, 900, 0x3063, (6, 5))}
+    for i, (hx, k, code, w1, xy) in ev_expect.items():
+        a = 0xD601E + 6 * i
+        assert rom[a:a + 6].hex().upper() == hx, i
+        assert kind(w(a)) == k, i
+        assert (w(a) & 0x7FF) == code, i
+        assert w(a + 2) == w1, i
+        assert (rom[a + 4], rom[a + 5]) == xy, i
+    # Init bits: 19/21/22/23 SET, 20 CLEAR.
+    for i, init in ((19, 1), (20, 0), (21, 1),
+                    (22, 1), (23, 1)):
+        assert (w(0xD601E + 6 * i) >> 15) == init, i
+    # Exhaustive code occurrence: dialogue + events.
+    for code, want_dlg, want_ev in (
+            (834, [(134, 8), (138, 10), (140, 8),
+                   (153, 8), (157, 8)], []),
+            (900, [(146, 8), (147, 10)], [23]),
+            (904, [(143, 8), (144, 10)], []),
+            (1089, [(137, 8), (139, 10), (148, 10)],
+             [])):
+        hits = [(i, off) for i in range(1005)
+                for off in (8, 10)
+                if (w(0xD3102 + 12 * i + off)
+                    & 0xFFF) == code]
+        assert hits == want_dlg, (code, hits)
+        evs = [i for i in range(161)
+               if (w(0xD601E + 6 * i) & 0x7FF) == code]
+        assert evs == want_ev, (code, evs)
+    # Bit setters/clearers in dialogue, exhaustive.
+    for target, want in (
+            (19, [(155, 10, 0xD013)]),
+            (20, [(144, 8, 0xC014)]),
+            (21, [(156, 10, 0xD015)]),
+            (22, [(149, 8, 0xD016)]),
+            (23, []),
+            (132, [(149, 10, 0xC084)]),
+            (166, [(131, 10, 0xC105)])):
+        hits = []
+        for i in range(1005):
+            for off in (8, 10):
+                v = w(0xD3102 + 12 * i + off)
+                if v >> 12 in (0xC, 0xD):
+                    low = v & 0xFFF
+                    bit = low - 95 if low >= 256 \
+                        else low
+                    if bit == target:
+                        hits.append((i, off, v))
+        assert hits == want, (target, hits)
+    # Anchors + key classes + foot distances.
+    sys.path.insert(0, str(REPO / "tools"))
+    import passability as P
+    anchors = {85: (11, 89, 64, 83, 12),
+               90: (18, 81, 68, 83, 12),
+               99: (16, 93, 57, 16, 8),
+               100: (36, 80, 61, 33, 15)}
+    for anc, (x, y, dest, msg, cls) in anchors.items():
+        ab = 0xD1D00 + 10 * anc
+        assert (w(ab), w(ab + 2), rom[ab + 4],
+                rom[ab + 5]) == (x, y, dest, msg), anc
+        assert P.cell(x, y)[2] == cls, anc
+    from collections import deque
+
+    def foot_dist(src, goal):
+        prev = {src: 0}
+        dq = deque([src])
+        while dq:
+            x, y = dq.popleft()
+            if (x, y) == goal:
+                return prev[(x, y)]
+            for dx, dy in ((1, 0), (-1, 0),
+                           (0, 1), (0, -1)):
+                n = (x + dx, y + dy)
+                if n not in prev and P.edge_ok(
+                        x, y, dx, dy, mode=0):
+                    prev[n] = prev[(x, y)] + 1
+                    dq.append(n)
+        return None
+
+    dists = {(37, 80): {(18, 82): 29},
+             (18, 82): {(16, 93): 13, (11, 90): 15},
+             (11, 90): {(37, 80): 38},
+             (170, 109): {(11, 90): 320}}
+    for src, goals in dists.items():
+        for goal, want in goals.items():
+            assert foot_dist(src, goal) == want, \
+                (src, goal)
+    # Templates: spawn/anchor/nibble/xy.
+    tmpl = {}
+    for t in (102, 104, 105, 114, 115):
+        a = 0xCF1AC + 24 * t
+        tmpl[t] = {"spawn": [w(a + 2 * j)
+                             for j in range(6)
+                             if w(a + 2 * j)],
+                   "anchor": w(a + 20) & 0x3FF,
+                   "nibble": w(a + 20) >> 12,
+                   "xy": [rom[a + 22], rom[a + 23]]}
+    assert tmpl[102] == {"spawn": [125], "anchor": 90,
+                         "nibble": 3, "xy": [3, 3]}
+    assert tmpl[104] == {"spawn": [123, 73],
+                         "anchor": 85, "nibble": 4,
+                         "xy": [8, 7]}
+    assert tmpl[105] == {"spawn": [119], "anchor": 85,
+                         "nibble": 3, "xy": [5, 9]}
+    assert tmpl[114] == {"spawn": [118],
+                         "anchor": 100, "nibble": 0,
+                         "xy": [7, 2]}
+    assert tmpl[115] == {"spawn": [124],
+                         "anchor": 100, "nibble": 0,
+                         "xy": [8, 2]}
+    # Spawn 3 = Feather (name 61); placement spawn
+    # 124 is the same name; Quill/Arrow/Lenny names.
+    assert name(w(0xCECF0 + 6 * 3)) == "Feather"
+    assert name(w(0xCECF0 + 6 * 124)) == "Feather"
+    assert name(w(0xCECF0 + 6 * 118)) == "Quill"
+    assert name(w(0xCECF0 + 6 * 123)) == "Arrow"
+    assert name(w(0xCECF0 + 6 * 125)) == "Lenny"
+    # Price records / categories: 834 cat13 (B=0, not
+    # buyable), 900/904 cat14 goods slots 4/8 (B=$1B),
+    # 1089 cat17 papers minor 1.
+    assert name(w(0xD6768 + 4 * 155)) == "Ar Sym"
+    assert name(w(0xD6768 + 4 * 159)) == "Map"
+    assert name(w(0xD6768 + 4 * 190)) == "FlipSt"
+    assert name(w(0xD6768 + 4 * 194)) == "Flower"
+    assert rom[0xD66A0 + 10 * 13 + 2] == 0
+    assert rom[0xD66A0 + 10 * 14 + 2] == 0x1B
+    # Flower window: only template with offset 8
+    # among goods-merchant (spawn +3 byte $1B)
+    # templates is 151 at anchor 145.
+    goods_tmpl = []
+    for t in range(462):
+        a = 0xCF1AC + 24 * t
+        sp = [w(a + 2 * j) for j in range(6)
+              if w(a + 2 * j)]
+        if any(rom[0xCECF0 + 6 * x + 3] == 0x1B
+               for x in sp):
+            goods_tmpl.append(
+                (t, rom[a + 14], rom[a + 15],
+                 w(a + 20) & 0x3FF))
+    assert [g for g in goods_tmpl if g[1] == 8] == \
+        [(151, 8, 1, 145)], goods_tmpl
+    ab = 0xD1D00 + 10 * 145
+    assert (w(ab), w(ab + 2), rom[ab + 4],
+            rom[ab + 5]) == (43, 144, 48, 18)
+    assert P.cell(43, 144)[2] == 14
+    # Interior stairs/doors, chunks dest+77.
+    from extract_text import dd5c_decompress
+    special = {}
+    for chunk in (134, 135, 136, 137, 138, 141, 142,
+                  145):
+        off, _size, _t = struct.unpack_from(
+            ">IIH", rom, 0x43850 + 10 * chunk)
+        data, _ = dd5c_decompress(rom, 0x44228 + off)
+        words = struct.unpack(
+            ">%dH" % (len(data) // 2), data)
+        special[chunk] = sorted(
+            (i % 11, i // 11, v & 0x1FF)
+            for i, v in enumerate(words[:121])
+            if (v & 0x1FF) in (263, 264, 274, 275,
+                               282, 283))
+    assert special[138] == [(6, 4, 283), (8, 4, 275)]
+    assert special[137] == [(1, 8, 283), (6, 4, 282),
+                            (9, 2, 283), (9, 6, 282),
+                            (9, 8, 283)]
+    assert special[136] == [(1, 1, 283), (1, 8, 282),
+                            (9, 2, 282), (9, 6, 283),
+                            (9, 8, 282)]
+    assert special[135] == [(1, 1, 282), (7, 1, 263),
+                            (9, 6, 282)]
+    assert special[141] == [(2, 6, 274), (5, 1, 282)]
+    assert special[142] == [(1, 2, 263), (2, 1, 263),
+                            (5, 1, 283)]
+    assert special[145] == [(8, 6, 274)]
+    return {"chain": "Flower 904 -> gatekeeper "
+            "(bit 20) -> Arrow Show map 1089 -> "
+            "Ar Sym 834 -> Quill Show -> Feather "
+            "slot 2; map from Lenny for FlipSt 900 "
+            "(ev23 anchor 99)",
+            "anchors": {str(k): list(v) for k, v
+                        in anchors.items()},
+            "templates": {str(k): v for k, v
+                          in tmpl.items()},
+            "special_tiles": {str(k): v for k, v
+                              in special.items()}}
 
 
 def knight_static_sweep(rom, check_md5=True):
@@ -13975,6 +15935,22 @@ def main():
                     help="run only the static sweep for "
                          "SPELLS-menu assignment and "
                          "print it as JSON")
+    ap.add_argument("--feather-join", action="store_true",
+                    help="Feather join live: extend the "
+                         "Knight-symbol run (Slash "
+                         "joined) west by Dragon to "
+                         "Quill (anchor 100, Show "
+                         "refusal control), Lenny "
+                         "(anchor 90), Flip Stone "
+                         "(anchor 99), map, Arrow "
+                         "(anchor 85, Flower gate), "
+                         "Archer symbol, Feather "
+                         "joins slot 2, plain ROM "
+                         "(see feather_static_sweep)")
+    ap.add_argument("--feather-sweep", action="store_true",
+                    help="run only the static sweep for "
+                         "Feather's join chain and "
+                         "print it as JSON")
     ap.add_argument("--recruit-sweep", action="store_true",
                     help="run only the static sweep for "
                          "party recruitment and print it "
@@ -14047,6 +16023,16 @@ def main():
         run_bit0_story(a.rom, out_dir, dragon_target=57,
                        knight_symbol=True,
                        spell_buy=True)
+        return
+    if a.feather_sweep:
+        print(json.dumps(
+            feather_static_sweep(
+                Path(a.rom).read_bytes()), indent=2))
+        return
+    if a.feather_join:
+        run_bit0_story(a.rom, out_dir, dragon_target=57,
+                       knight_symbol=True,
+                       feather_join=True)
         return
     if a.knight_symbol:
         run_bit0_story(a.rom, out_dir, dragon_target=57,
