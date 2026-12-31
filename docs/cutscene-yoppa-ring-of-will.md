@@ -1416,14 +1416,90 @@ cast with $FFBB70=0 and won, gold 1854 -> 1900,
 XP 170 -> 176, +0x25 back to 0. Post-battle
 CAMP exit to the overworld and both world PICK
 lists reopened (bb6f 1/2) with bitmaps intact.
-Scoped remainder: Feather/Mortimer/Obliky/Alexi
-joins and the un-forged Yoppa victory itself
-(supplies/gold chain for 401 -> 308 -> 195 and
-the 555-HP enemy group remain the blockers, not
-attempted live in this batch; note Inform/Jolt
-cannot be cast by level-1 Buc and Slash's
-Cleave/Knives cast path is still unobserved --
-he never got a battle menu turn).
+Scoped remainder then: Feather/Mortimer/Obliky/
+Alexi joins (Feather closed below) and the
+un-forged Yoppa victory itself (supplies/gold
+chain for 401 -> 308 -> 195 and the 555-HP enemy
+group remain the blockers, not attempted live in
+this batch; note Inform/Jolt cannot be cast by
+level-1 Buc and Slash's Cleave/Knives cast path
+is still unobserved -- he never got a battle
+menu turn).
+
+**Feather join live un-forged (2026-12-30):**
+plain verdict -- Feather joins party slot 2 by
+dialogue, and the whole prerequisite chain is
+shipped data with no forge anywhere.
+(`--feather-join` + `--feather-sweep`, one
+plain-ROM continuous run extending the
+Knight-symbol run, frame 437687, no forge.)
+Static chain (`feather_static_sweep`, exhaustive
+dialogue/event occurrence sweeps): Flower 904
+(cat 14 minor 8, goods slot 8) is bought -- its
+only dialogue records are gatekeeper rec143/144
+and the only goods-merchant window with offset 8
+is template 151 at anchor 145, buy list Flower
+alone; gatekeeper template 105 (anchor 85
+nibble 3, booth column (5,9) behind counter tile
+253) Show 904 rec143 -> rec144 SETs bit 20 (its
+only dialogue setter), takes 904, door ev20 at
+chunk 141 (2,6) tile 274 -> 275; Arrow template
+104 (nibble 4, dest 65) greeting rec131 SETs bit
+166, Show map 1089 rec137 -> rec138 grants Ar
+Sym 834 (its only dialogue grant; cat 13 not
+shop-buyable) -> rec139 takes the map; map 1089
+comes only from Lenny template 102 (anchor 90)
+Show Flip Stone 900 rec146 -> rec147 takes 900
+-> rec148 grants 1089 -> rec149 CLEARs bit 22,
+SETs bit 132; 900 is the ev23 ground item at
+anchor 99 (stand-on entry, cell (6,5)); Quill
+template 114 (anchor 100, Mines of Misery dest
+58) Show 834 rec153 -> rec154 spawn-party
+Feather slot 2 -> rec155 CLEARs ev19 (door above
+seals) -> rec156 CLEARs ev21 (Feather placement
+gate) -> rec157 takes 834, +100 XP. Live:
+Knight merchant anchor 51 Cleave/Knives for
+Slash (65 each, gold 248 -> 118, bitmap
+`07000000`), Dragon re-board at (172,109) and
+flight west to Flower merchant anchor 145
+(dismount (44,143)), Flower bought 118 -> 114
+(goods8 = 1, greeting ANSWER Yes first), flight
+to Mines approach (37,80), staged descent
+(bandits do not respawn; exit + heal between
+floors, explicit Stun/Stab casting, no Berzerk)
+and Quill Show-without-834 control ("You have
+nothing that interests me.", party [1,14,0],
+bits 19/21 set, Feather placement slot 12 at
+(8,2)); Lenny Show-without-Flip control (same
+refusal, goods4 = 0, bit 22 set -- selected-NPC
+identity is now verified by merchant slot, after
+a run talked to the Mayor template 100 instead);
+Flip Stone B-pickup at anchor 99 (goods4 = 1,
+bit 23 clear, repeat B grants nothing); Lenny
+Show 900 ("You kept your end of the bargain...
+here, I'll make a map for you." / "<Lenny Flips
+Out>", goods4 taken, papers `41` -> `43`, bit 22
+clear, bit 132 set); gatekeeper talked across
+the counter from stand (3,9) facing east (C scan
+fails at distance 6; the locked bit-20 door is
+avoided in the search BFS), Show Flower ("Go on
+in -- Guildmistress Arrow is upstairs.",
+goods8 1 -> 0, bit 20 set, door tile 274 ->
+275); stair to dest 65, Arrow Show map ("Go to
+the Mines of Misery... give this Symbol to
+Quill... She'll allow Feather to join you.",
+items `41` -> `45` = Ar Sym bit, papers map bit
+taken, bit 166 set), repeat Show reminder only;
+exit on foot (CAMP exit/wake at the Arrow
+approach dropped into a lethal roaming battle
+twice), walk to the Mines, re-descend, Quill
+Show 834 ("I'm pleased to present Feather,
+Arrow's best student.", party [1,14,9,0,0,0],
+Feather char slot 9 mode 4 id 3 HP 20, XP 185
+-> 285, bits 19/21 clear, 834 taken), repeat
+Show generic refusal, no second join. Scoped
+remainder: Mortimer/Obliky/Alexi joins and the
+un-forged Yoppa victory itself.
 
 **Static-only** (verified verbatim against ROM bytes / `rop.s`,
 not run live): the Cathedral name identification (§8, scoped
@@ -1500,8 +1576,15 @@ forge).
   C=8 assignment claim); combat PICK is the cast
   menu -- Inform writes Buc +0x25=3 uncast, Jolt
   refused, Clue/Stun cast via bb70=1/0, battle
-  won gold 1854 -> 1900. Remainder: other four
-  joins, un-forged victory.
+  won gold 1854 -> 1900. Feather join closed
+  2026-12-30 (`--feather-join` +
+  `--feather-sweep`, §9): Flower 904 anchor 145,
+  Quill/Lenny Show controls, Flip Stone ev23,
+  Lenny map 1089, gatekeeper bit 20/door ev20,
+  Arrow Ar Sym 834, Quill Show joins Feather
+  party slot 2 (+100 XP, bits 19/21 clear), all
+  live un-forged. Remainder: Mortimer/Obliky/
+  Alexi joins, un-forged victory.
   Original
   item: vessel-mode arrival at anchors 195/308/401 (in-room
   walks, C-select, TALK cursor to Show, greeting, script,
